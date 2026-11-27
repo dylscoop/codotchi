@@ -102,6 +102,9 @@ PyCharm via a cross-platform JSON file.
 
 ## Quick install
 
+Already installed? Follow the [VS Code quick start](vscode/README.md#quick-start)
+or the [JetBrains quick start](pycharm/README.md#quick-start) to hatch your pet.
+
 ### VS Code
 
 Install **[Codotchi from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=dylscoop.codotchi)**,

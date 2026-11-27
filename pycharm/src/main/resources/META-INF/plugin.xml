@@ -11,6 +11,14 @@
 
 <p>Grow and raise your personal virtual pet as a JetBrains plugin while you code.</p>
 
+<h2>Quick start</h2>
+<ol>
+  <li>Install Codotchi from <b>Settings → Plugins → Marketplace</b> and restart the IDE.</li>
+  <li>Open <b>View → Tool Windows → Codotchi</b>.</li>
+  <li>Name your pet, pick a pet type, and click <b>Hatch!</b></li>
+  <li>Use <b>Feed</b>, <b>Play</b>, <b>Sleep</b>, and <b>Clean</b> to care for your pet.</li>
+</ol>
+
 <h2>Overview</h2>
 
 <p>codotchi is a JetBrains plugin that lets you raise a digital pet inspired by the original Tamagotchi. Your pet

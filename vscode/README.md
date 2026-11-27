@@ -6,6 +6,13 @@
 
 Grow and raise your personal virtual pet as a VS Code extension while you code.
 
+## Quick start
+
+1. Install [Codotchi from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=dylscoop.codotchi).
+2. Click the Codotchi activity bar icon or run **Codotchi: Open Pet Panel**.
+3. Name your pet, pick a pet type, and click **Hatch!**
+4. Use **Feed**, **Play**, **Sleep**, and **Clean** to care for your pet.
+
 ## Overview
 
 codotchi is a VS Code extension that lets you raise a digital pet inspired
