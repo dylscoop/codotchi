@@ -836,7 +836,7 @@ Most valuable first.
 | 12 | Tests and CI | `[x]` | Done in v2.21.3. `usageBackfill.test.ts` isn't in opencode's `test` script; claude-desktop has no tests; no sprite-data test; add a GitHub Actions workflow that runs every suite |
 | 13 | Doc drift | `[x]` | Done in v2.21.3. See the list below |
 | 14 | README quick-start guide | `[x]` | Install → open panel → hatch → care in both IDE READMEs and `plugin.xml`, linked from the root README |
-| 15 | Shorten the READMEs | `[ ]` | **Blocks 3.0.0.** Cut them down a lot: one line per feature in Features, and trim the Actions, Mini-games and Today's Token Cost prose |
+| 15 | Shorten the READMEs | `[x]` | Condensed Features, Actions, Mini-games and Today's Token Cost in both IDE READMEs and `plugin.xml` |
 | 16 | Remove Boss Battle from the READMEs | `[x]` | Removed the dev-mode preview from the public IDE READMEs and `plugin.xml` |
 | 17 | Deathless mode section | `[x]` | Covered health, sickness, old age, score eligibility and menu conversion in both IDE READMEs and `plugin.xml` |
 | 18 | Update README header sprites | `[ ]` | **Blocks 3.0.0.** `dog_adult_1x.png`, `dragon_adult_1x.png`, `kangaroo_adult_1x.png` at repo root; the dog art changed in v2.37.0 |
