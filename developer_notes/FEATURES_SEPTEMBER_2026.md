@@ -837,7 +837,7 @@ Most valuable first.
 | 13 | Doc drift | `[x]` | Done in v2.21.3. See the list below |
 | 14 | README quick-start guide | `[x]` | Install → open panel → hatch → care in both IDE READMEs and `plugin.xml`, linked from the root README |
 | 15 | Shorten the READMEs | `[ ]` | **Blocks 3.0.0.** Cut them down a lot: one line per feature in Features, and trim the Actions, Mini-games and Today's Token Cost prose |
-| 16 | Remove Boss Battle from the READMEs | `[ ]` | **Blocks 3.0.0.** Still a dev-mode preview. Drop it from the Play row in the Actions table and from the Mini-games table in both READMEs and `plugin.xml` |
+| 16 | Remove Boss Battle from the READMEs | `[x]` | Removed the dev-mode preview from the public IDE READMEs and `plugin.xml` |
 | 17 | Deathless mode section | `[ ]` | **Blocks 3.0.0.** A short section of its own: no death from neglect (health ≥ 1), still gets sick and dies of old age, off the leaderboard and high score, convert the current pet from the menu |
 | 18 | Update README header sprites | `[ ]` | **Blocks 3.0.0.** `dog_adult_1x.png`, `dragon_adult_1x.png`, `kangaroo_adult_1x.png` at repo root; the dog art changed in v2.37.0 |
 | 19 | Update the Preview image | `[ ]` | **Blocks 3.0.0.** Replace `Cat_example.png`; waiting on the user's screenshot |
