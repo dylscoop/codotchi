@@ -60,6 +60,11 @@ Visit <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotch
   <li><b>Configurable</b> — customise font size, pet size, stage height, colours, idle thresholds, attention call behaviour, and more via <b>Settings → Tools → Codotchi</b>. Developer-mode settings sit in a collapsed <b>Developer settings</b> section</li>
 </ul>
 
+<h2>Deathless mode</h2>
+<p>Select <b>♾ Deathless</b> before hatching, or select it in the pet menu, click <b>Continue</b>, and confirm to
+convert your current pet. Health stays at 1 or above, so neglect won't kill your pet. It can still get sick and
+die of old age. Deathless pets are excluded from the leaderboard and your high score.</p>
+
 <h2>Requirements</h2>
 <ul>
   <li>JetBrains IDE version <b>2024.1 or later</b> (IntelliJ IDEA, PyCharm, WebStorm, GoLand, Rider, etc.)</li>

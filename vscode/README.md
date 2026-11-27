@@ -71,10 +71,6 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
   and it dies. A sick pet won't eat, snack, play or take a break until it's
   had its medicine — the Medicine button counts the doses left. A cat doesn't
   die: it goes back to its original owners or off hunting, and moves on
-- **Deathless mode** — tick **♾ Deathless** when you hatch a pet (or tick it on the menu and press
-  **Continue** to convert your current pet, after a confirm) and your pet can't die from neglect: health stays
-  at 1 or above. It still gets sick and can still pass away of old age. A
-  deathless pet can't go on the leaderboard and doesn't count towards your high score
 - **The Afterlife** — when a pet dies, **Cremate** it and it rests in your
   Afterlife with its name, age and time alive. Open it with **View
   Afterlife** on the Menu screen, remove pets or clear it with **Edit**, and
@@ -110,6 +106,13 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
 - **Configurable** — customise font size, pet size, stage height, colours, idle thresholds,
   attention call behaviour, and more via **Settings → Extensions → codotchi**.
   Developer-mode settings live in their own **Developer** section
+
+## Deathless mode
+
+Select **♾ Deathless** before hatching, or select it in the pet menu, click
+**Continue**, and confirm to convert your current pet. Health stays at 1 or
+above, so neglect won't kill your pet. It can still get sick and die of old
+age. Deathless pets are excluded from the leaderboard and your high score.
 
 ## Installation
 

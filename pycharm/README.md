@@ -127,6 +127,13 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
   attention call behaviour, and more via **Settings → Tools → Codotchi**.
   Developer-mode settings sit in a collapsed **Developer settings** section
 
+## Deathless mode
+
+Select **♾ Deathless** before hatching, or select it in the pet menu, click
+**Continue**, and confirm to convert your current pet. Health stays at 1 or
+above, so neglect won't kill your pet. It can still get sick and die of old
+age. Deathless pets are excluded from the leaderboard and your high score.
+
 ## Requirements
 
 - JetBrains IDE version **2024.1 or later** (IntelliJ IDEA, PyCharm, WebStorm,
