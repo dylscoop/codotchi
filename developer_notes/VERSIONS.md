@@ -1,6 +1,14 @@
 # Version History
 
-## v2.39.2 — current (unreleased)
+## v2.40.0 — current (unreleased)
+
+- Began the 3.0 launch cleanup: IDE quick starts, shorter public docs, a
+  dedicated Deathless mode section, removal of Boss Battle preview mentions,
+  and refreshed adult sprite headers.
+- Bumped all five platforms to 2.40.0. The launch screenshot, demos, and ASCII
+  redistribution permission are still pending.
+
+## v2.39.2 — unreleased
 
 ### Stu hunger and Praise follow-up (BUGFIX-230)
 

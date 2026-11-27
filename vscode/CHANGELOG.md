@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.40.0] - Unreleased
+
+- Added a quick start and a dedicated Deathless mode section, shortened the
+  public documentation, and refreshed the header sprites.
+- Removed the dev-mode Boss Battle preview from the public README.
+
 ## [2.39.2] - Unreleased
 
 - Stu gains 10 hunger per meal and 2 per snack. Normal food hunger, all weight

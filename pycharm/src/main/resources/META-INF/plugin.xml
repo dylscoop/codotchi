@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.39.2</version>
+    <version>2.40.0</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -175,6 +175,11 @@ all three). Finishing all three on consecutive weekdays builds a streak.</p>
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>2.40.0</h3>
+<ul>
+  <li>Added a quick start and a Deathless mode section, refreshed the header sprites, and shortened the listing.</li>
+  <li>Removed the dev-mode Boss Battle preview from the public listing.</li>
+</ul>
 <h3>2.39.2</h3>
 <ul><li>Stu gains 10 hunger per meal and 2 per snack; normal food hunger, weight gains and allowances are unchanged.</li><li>Every successful Praise resets the snack streak, without refilling food or curing existing sickness.</li></ul>
 <ul><li>Deep idle now protects hunger, happiness and energy even when your pet is healthy. Stats already low do not decay further, without being automatically restored. Regular idle is unchanged.</li></ul>
