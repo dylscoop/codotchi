@@ -190,6 +190,7 @@ class CodotchiBrowserPanel(
         html = html.replace("{{backgroundOpacity}}", backgroundOpacity)
         html = html.replace("{{backgroundAnimations}}", backgroundAnimations.toString())
         html = html.replace("{{idleResetOnMouseMovement}}", "true")
+        html = html.replace("{{leaderboardModeByDefault}}", (settings?.leaderboardModeByDefault == true).toString())
 
         // Remove the VS Code Content-Security-Policy meta tag — PyCharm uses a native
         // JCEF browser which does not honour webview CSPs and the literal {{cspSource}}

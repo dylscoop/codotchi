@@ -577,7 +577,7 @@ class CodotchiPlugin : Disposable {
                     nextState = if (state.paused) resume(state) else pause(state)
                 }
 
-                // Continue with the menu's Deathless box ticked, after the user confirmed.
+                // The user confirmed the permanent switch for the current pet.
                 "make_deathless" -> {
                     if (state == null || !state.alive) return@withLock
                     nextState = markDeathless(state)
@@ -640,13 +640,11 @@ class CodotchiPlugin : Disposable {
                     }
                     val unlockedCharacter = customChar?.spriteType
                     Afterlife.save(Afterlife.settleBeforeNewPet(Afterlife.load(), state))
-                    // Deathless is chosen on the hatch screen, per pet (there is no setting).
-                    val deathless = message["deathless"] == true
                     // An heir egg is only offered once its parent has died; it is used up either way.
                     val heirName = rawName.ifEmpty { state?.let { "${it.name} II" } ?: defaultName }
                     val heir = if (message["heir"] == true && state != null && !state.alive) hatchHeir(state, heirName, state.trainer) else null
                     val hatched = heir ?: createPet(resolvedName, petType, color, unlockedCharacter, state?.trainer)
-                    nextState = if (deathless) markDeathless(hatched) else hatched
+                    nextState = if (message["leaderboardMode"] == true) hatched else markDeathless(hatched)
                 }
 
                 // Idle timer already reset above; no state change needed (BUGFIX-015).
@@ -1241,6 +1239,14 @@ class CodotchiPlugin : Disposable {
 
     fun unregisterStatusWidget(widget: CodotchiStatusWidget) {
         statusWidgets.remove(widget)
+    }
+
+    fun updateHatchDefaults() {
+        ApplicationManager.getApplication().invokeLater {
+            val enabled = service<CodotchiSettings>().leaderboardModeByDefault
+            val payload = """{"type":"hatchDefaults","leaderboardModeByDefault":$enabled}"""
+            browserPanels.forEach { it.postMessage(payload) }
+        }
     }
 
     /**

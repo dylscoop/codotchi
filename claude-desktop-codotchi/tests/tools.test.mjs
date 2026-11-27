@@ -67,7 +67,7 @@ describe("claude-desktop tools", () => {
     assert.ok(!tools.show(readConfig()).asciiArt.includes("Care score"));
   });
 
-  it("show() hatches a fresh pet on first run and writes it to the VS Code path", () => {
+  it("show() hatches a Deathless pet on first run and keeps the mode on reload", () => {
     const out = tools.show(readConfig());
     assert.equal(out.source, SOURCE);
     assert.equal(out.state.name, "Desky");
@@ -75,6 +75,7 @@ describe("claude-desktop tools", () => {
     assert.ok(out.asciiArt.includes("Claude Desktop"), out.asciiArt);
     assert.ok(!/\x1b\[/.test(out.asciiArt), "asciiArt must have no ANSI codes");
     assert.ok(fs.existsSync(resolveIDEStatePath()));
+    assert.equal(tools.show(readConfig()).state.leaderboardIneligible, "deathless");
   });
 
   it("feed() raises hunger and saves the pet back", () => {
@@ -83,6 +84,7 @@ describe("claude-desktop tools", () => {
     assert.ok(out.state.hunger > 10, `hunger ${out.state.hunger}`);
     const stored = JSON.parse(fs.readFileSync(resolveIDEStatePath(), "utf8"));
     assert.equal(stored.state.hunger, out.state.hunger);
+    assert.notEqual(stored.state.leaderboardIneligible, "deathless");
   });
 
   it("Stu receives +10 meal and +2 snack hunger across tool loads, with unchanged weights", () => {

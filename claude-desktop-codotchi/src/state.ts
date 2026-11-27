@@ -23,6 +23,7 @@ import os from "node:os";
 import {
   type PetState,
   createPet,
+  markDeathless,
   serialiseState,
   deserialiseState,
   applyOfflineDecay,
@@ -154,7 +155,7 @@ export function loadPet(cfg: DesktopConfig): LoadedPet {
   }
 
   if (!stored || !stored.state) {
-    const fresh = createPet(cfg.petName, cfg.petType);
+    const fresh = markDeathless(createPet(cfg.petName, cfg.petType));
     return { state: fresh, mealsGivenThisCycle: 0 };
   }
 

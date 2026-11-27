@@ -781,7 +781,7 @@ Status: `[x]`
 | Senior age-related random sickness (after age ≥ 365d) | `[x]` | Fires `became_sick_old_age` event once per day boundary; chance = `3 × computeOldAgeDeathChance(state)` (`OLD_AGE_SICK_CHANCE_MULTIPLIER = 3`); skipped if already sick; message: "came down with an age-related illness." |
 | Peaceful death animation | `[x]` | Covered by `died` reaction in section 5.6 (v2.22.0) |
 | `[S]` `gotchi.offlineDecayMaxFraction` (default 0.60) | `[ ]` | Cap offline stat loss; value hardcoded, expose as setting |
-| Deathless mode (Menu choice, default off) | `[x]` | Health is floored at 1 for life: no death from neglect or sickness, but sickness and care mistakes still apply. Seniors at day 365+ retain exactly the normal care-based old-age death chances. Selected with confirmation on the Menu/setup screen, not an IDE setting; shown by the "♾ DEATHLESS" badge. The sticky sealed `leaderboardIneligible = "deathless"` mark blocks submit, live push and high scores. |
+| Deathless mode (default for new pets) | `[x]` | Health is floored at 1 for life; sickness, care mistakes and old age still apply. Choose **Leaderboard mode** at hatch to opt into death at 0 health and normal score eligibility. The IDE setting can preselect that option for future hatches. Existing pets keep their mode unless converted permanently by the confirmed menu action. A sealed `leaderboardIneligible = "deathless"` mark blocks submission, live push and high scores. |
 | Afterlife: cremation record | `[x]` | v2.35.0, reworked in v2.35.1: the death screen has a single **⚱ Cremate** button; a pet left uncremated when a new one hatches is cremated then. Each cremation adds an entry (name, age, real time alive, date, ♾ marker; stage and cause in the tooltip), newest first, capped at 100. Stored per IDE (`codotchi.afterlife.v1` in VS Code globalState / PyCharm PropertiesComponent). "View Afterlife" toggle on the Menu (setup) screen with **Edit** (✕ per entry, `afterlife_remove`) and **Clear Afterlife** with confirm (`afterlife_clear`); `codotchi.afterlifeName` renames it. Logic in `vscode/src/afterlife.ts` / `pycharm/.../Afterlife.kt` |
 
 ---
@@ -844,6 +844,7 @@ Since v2.23.0 `contributes.configuration` is an array of two categories, each wi
 
 | Setting | Type | Default | Description | Status |
 |---------|------|---------|-------------|--------|
+| `codotchi.leaderboardModeByDefault` | boolean | `false` | Preselect Leaderboard mode in the hatch menu. Does not change existing pets or sharing preferences. | `[x]` |
 | `gotchi.fontSize` | enum | `normal` | Sidebar font size: `small` / `normal` / `large` | `[x]` |
 | `gotchi.reducedMotion` | boolean | `false` | Disable all pet movement and reaction animations | `[x]` |
 | `gotchi.codingRewards` | boolean | `true` | Enable coding-activity stat rewards | `[ ]` |

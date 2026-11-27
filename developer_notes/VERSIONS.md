@@ -8,6 +8,12 @@
 - Bumped all five platforms to 2.40.0. The launch screenshot, demos, and ASCII
   redistribution permission are still pending.
 
+| Files | Launch behaviour |
+|------|------------------|
+| `vscode/media/sidebar.html`, `sidebar.js`, `vscode/src/sidebarProvider.ts`, `CodotchiBrowserPanel.kt`, `CodotchiPlugin.kt` | Default new hatches to Deathless; require an explicit Leaderboard mode choice; keep conversion of the current pet separate. |
+| `vscode/package.json`, `CodotchiSettings.kt`, `CodotchiConfigurable.kt` | Add a user setting at the top of each IDE's configuration to preselect Leaderboard mode for future hatches. |
+| `claude-desktop-codotchi/src/state.ts` | Mark pets created outside the IDE on first run Deathless; preserve the mode of imported IDE pets. |
+
 ## v2.39.2 — unreleased
 
 ### Stu hunger and Praise follow-up (BUGFIX-230)

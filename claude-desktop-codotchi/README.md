@@ -21,6 +21,10 @@ Node.js ships inside Claude Desktop, so there's nothing else to install.
 
 ## How it works
 
+If Claude Desktop creates your first pet, it starts in Deathless mode. An
+existing IDE pet keeps its mode. To hatch a leaderboard-eligible pet, choose
+**Leaderboard mode** in the VS Code or JetBrains hatch menu.
+
 A local MCP server (bundled into the `.mcpb`) runs the shared Codotchi game
 engine and persists an independent pet. Every pet-facing tool returns the pet
 rendered as an ASCII text block.

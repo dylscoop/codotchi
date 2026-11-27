@@ -72,7 +72,8 @@ You can also appear on the leaderboard **while your pet is still alive**. Your e
 Only scores sent by the Codotchi plugin itself are accepted. Each one is signed, and hand-written GitHub issues are rejected. A pet can't be submitted (or pushed live) if:
 
 - it **ever** ran with dev mode on, even if you turn dev mode off later
-- it **ever** lived in deathless mode, even if you turn deathless off later
+- it ever lived in Deathless mode (new pets start Deathless unless you choose
+  **Leaderboard mode** at hatch)
 - its save file was edited outside Codotchi
 - it hatched before this check existed (v2.27.0). Your next pet can be submitted.
 

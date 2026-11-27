@@ -57,9 +57,12 @@ Visit <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotch
 </ul>
 
 <h2>Deathless mode</h2>
-<p>Select <b>♾ Deathless</b> before hatching, or select it in the pet menu, click <b>Continue</b>, and confirm to
-convert your current pet. Health stays at 1 or above, so neglect won't kill your pet. It can still get sick and
-die of old age. Deathless pets are excluded from the leaderboard and your high score.</p>
+<p>New pets hatch in <b>Deathless mode</b>. Health stays at 1 or above, so neglect won't kill them. They can still
+get sick or die of old age, and they don't count toward the leaderboard or high score.</p>
+<p>Choose <b>Leaderboard mode</b> at hatch to make your pet eligible. In that mode, the pet will die if its health
+reaches 0. Turn on <b>Leaderboard mode by default</b> in Codotchi settings to preselect it for future hatches.
+Signing in and sharing scores are separate. Existing pets keep their mode; <b>Make current pet Deathless</b>
+in the pet menu is a permanent switch.</p>
 
 <h2>Requirements</h2>
 <ul>
@@ -177,6 +180,7 @@ all three). Finishing all three on consecutive weekdays builds a streak.</p>
     <change-notes><![CDATA[
 <h3>2.40.0</h3>
 <ul>
+  <li>New pets hatch Deathless by default. Opt into Leaderboard mode at hatch or preselect it in Codotchi settings.</li>
   <li>Added a quick start and a Deathless mode section, refreshed the header sprites, and shortened the listing.</li>
   <li>Removed the dev-mode Boss Battle preview from the public listing.</li>
 </ul>

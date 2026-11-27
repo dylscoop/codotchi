@@ -45,6 +45,7 @@ import {
   happinessDeltaForMinigame,
   serialiseState,
   deserialiseState,
+  markDeathless,
   resetFloorSnacks,
   TICK_INTERVAL_SECONDS,
   CODE_ACTIVITY_THROTTLE_SECONDS,
@@ -3164,6 +3165,24 @@ describe("integration — fixed attention response windows", () => {
       assert.ok(pet.events.includes(`attention_call_expired_${type}`));
     });
   }
+});
+
+describe("integration — hatch mode persistence", () => {
+  it("keeps new Deathless pets protected and existing unmarked pets mortal after loading", () => {
+    const pet = makePet({ stage: "adult", health: 0.5, sick: true, happiness: 0, energy: 0 });
+    const legacy = serialiseState(pet) as Record<string, unknown>;
+    delete legacy.leaderboardIneligible;
+    const existingPet = deserialiseState(legacy);
+    const deathless = deserialiseState(serialiseState(markDeathless(pet)));
+
+    const protectedPet = tick(deathless, false, false, DEFAULT_GAME_CONFIG);
+    assert.equal(protectedPet.health, 1);
+    assert.equal(protectedPet.alive, true);
+    assert.equal(protectedPet.leaderboardIneligible, "deathless");
+    const mortalPet = tick(existingPet, false, false, DEFAULT_GAME_CONFIG);
+    assert.equal(mortalPet.health, 0);
+    assert.equal(mortalPet.alive, false);
+  });
 });
 
 describe("integration — old-age care score", () => {

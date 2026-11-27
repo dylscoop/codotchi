@@ -114,8 +114,8 @@ interface WebviewMessage {
   color?: string;  // deprecated — ignored, kept for message back-compat only
   /** afterlife_remove: the entry's spawnedAt. */
   spawnedAt?: number;
-  /** new_game: hatch in deathless mode. */
-  deathless?: boolean;
+  /** new_game: explicit opt-in to a mortal, leaderboard-eligible hatch. */
+  leaderboardMode?: boolean;
   /** new_game: hatch the dead pet's heir egg (next generation) instead of a fresh egg. */
   heir?: boolean;
 }
@@ -353,6 +353,10 @@ export class SidebarProvider
     // BUGFIX-001: hot-reload the webview HTML when the font-size setting changes.
     // Also reload on stageHeight, petSize or reducedMotion changes.
     const configListener = vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("codotchi.leaderboardModeByDefault")) {
+        const enabled = vscode.workspace.getConfiguration("codotchi").get<boolean>("leaderboardModeByDefault", false);
+        host.postMessage({ type: "hatchDefaults", leaderboardModeByDefault: enabled });
+      }
       if (
         e.affectsConfiguration("codotchi.fontSize") ||
         e.affectsConfiguration("codotchi.background") ||
@@ -468,6 +472,7 @@ export class SidebarProvider
 
     const idleResetOnMouseMovement = cfg.get<boolean>("idleResetOnMouseMovement", true);
     html = html.replace("{{idleResetOnMouseMovement}}", idleResetOnMouseMovement ? "true" : "false");
+    html = html.replace("{{leaderboardModeByDefault}}", String(cfg.get<boolean>("leaderboardModeByDefault", false)));
 
     return html;
   }
@@ -634,7 +639,7 @@ export class SidebarProvider
         break;
 
       case "make_deathless":
-        // Continue with the menu's Deathless box ticked, after the user confirmed.
+        // The user confirmed the permanent switch for the current pet.
         if (state === null || !state.alive) { return; }
         nextState = markDeathless(state);
         break;
@@ -692,14 +697,12 @@ export class SidebarProvider
         const petType = message.petType ?? "codeling";
         const unlockedCharacter = customChar?.spriteType ?? null;
         saveAfterlife(this.context, settleBeforeNewPet(loadAfterlife(this.context), state));
-        // Deathless is chosen on the hatch screen, per pet (there is no setting).
-        const deathless = message.deathless === true;
         const trainer = state?.trainer ?? loadTrainer(this.context);
         // An heir egg is only offered once its parent has died; it is used up either way.
         const heirName = userTyped || (state ? `${state.name} II` : defaultName);
         const heir = message.heir === true && state !== null && !state.alive ? hatchHeir(state, heirName, trainer) : null;
         const hatched = heir ?? createPet(petName, petType, unlockedCharacter, trainer);
-        nextState = deathless ? markDeathless(hatched) : hatched;
+        nextState = message.leaderboardMode === true ? hatched : markDeathless(hatched);
         break;
       }
 

@@ -2,6 +2,8 @@
 
 ## [2.40.0] - Unreleased
 
+- New pets hatch Deathless by default. Opt into Leaderboard mode at hatch or
+  preselect it in Codotchi settings. Existing pets keep their mode.
 - Added a quick start and a dedicated Deathless mode section, shortened the
   public documentation, and refreshed the header sprites.
 - Removed the dev-mode Boss Battle preview from the public README.
