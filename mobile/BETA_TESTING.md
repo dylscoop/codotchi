@@ -25,9 +25,17 @@ Where the APK appears depends on one setup choice:
   closed is caught up, the same way the IDE handles time it was closed.
 - Every pet is **deathless**: it can get sick or die of old age, but not from
   neglect.
+- **Settings** (the Settings link under Menu): display, gameplay, the character
+  passcode and **Developer mode**. Turn Developer mode on and enter passcode
+  `1234` for faster ageing (the multiplier), a health floor, and the Friends and
+  Boss Battle previews, as in the IDEs.
+- A **home-screen widget**: long-press the home screen → **Widgets** →
+  **Codotchi Beta**. It shows the pet stage, the four stats and what the pet
+  needs. **Feed**, **Pat** and **Clean** open the app and do that action. It
+  updates whenever the app saves, so while the app is closed it shows the time
+  of the last save.
 
-Not in the beta yet: notifications, the home-screen widget, linking with your
-IDE pet, and settings (font size, background, and so on).
+Not in the beta yet: notifications and linking with your IDE pet.
 There's no leaderboard, token cost or coding achievements on mobile by design.
 
 ## One-time setup
@@ -96,8 +104,13 @@ delete the leftover draft.
       happiness have dropped (but not below about 20).
 - [ ] Rotate the phone, try the afterlife, and check nothing overlaps the notch
       or the gesture bar.
-- [ ] Press the Android back button in a minigame or the menu: it should go
-      back a screen, and only leave the app from the main pet screen.
+- [ ] Press the Android back button in a minigame, the menu or Settings: it
+      should go back a screen, and only leave the app from the main pet screen.
+- [ ] Change display settings (text size, pet size, background), tap **Done**:
+      the screen redraws with your pet intact.
+- [ ] Turn on Developer mode with passcode `1234` and check the pet ages faster.
+- [ ] Add the widget, tap **Feed**: the app opens and the pet is fed. Leave the
+      app and check the widget's stats and time updated.
 - [ ] Note anything that's hard to tap or doesn't fit the screen.
 
 ## Try it in a desktop browser instead

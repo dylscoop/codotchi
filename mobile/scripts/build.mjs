@@ -79,8 +79,9 @@ export function buildIndexHtml(template) {
     html = html.replaceAll(`{{${key}}}`, value);
   }
   html = html.replace('<body class="', '<body class="mobile-host ');
-  // hostShim.js must run before sidebar.js calls acquireVsCodeApi().
-  html = html.replace('<script src="spriteConstants.js">', '<script src="hostShim.js"></script>\n  <script src="spriteConstants.js">');
+  // hostShim.js must run before sidebar.js calls acquireVsCodeApi(), and
+  // boot.js (the saved display settings) before sidebar.js reads <body>.
+  html = html.replace('<script src="spriteConstants.js">', '<script src="hostShim.js"></script>\n  <script src="boot.js"></script>\n  <script src="spriteConstants.js">');
   html = html.replace('<script src="sidebar.js"></script>', '<script src="sidebar.js"></script>\n  <script src="host.js"></script>');
   const left = html.match(/\{\{\w+\}\}/g);
   if (left) { throw new Error(`build.mjs: unfilled placeholders in sidebar.html: ${[...new Set(left)].join(", ")}`); }
@@ -107,18 +108,12 @@ async function main() {
   const template = fs.readFileSync(path.join(mediaDir, "sidebar.html"), "utf8");
   fs.writeFileSync(path.join(wwwDir, "index.html"), buildIndexHtml(template), "utf8");
 
+  const page = { bundle: true, platform: "browser", format: "iife", target: "es2020", plugins: [noNodeBuiltins], logLevel: "warning" };
+  await esbuild.build({ ...page, entryPoints: [path.join(mobileDir, "src", "boot.ts")], outfile: path.join(wwwDir, "boot.js") });
+  await esbuild.build({ ...page, entryPoints: [path.join(mobileDir, "src", "main.ts")], outfile: path.join(wwwDir, "host.js") });
   await esbuild.build({
-    entryPoints: [path.join(mobileDir, "src", "main.ts")],
-    outfile: path.join(wwwDir, "host.js"),
-    bundle: true,
-    platform: "browser",
-    format: "iife",
-    target: "es2020",
-    plugins: [noNodeBuiltins],
-    logLevel: "warning",
-  });
-  await esbuild.build({
-    entryPoints: [path.join(mobileDir, "src", "mobileHost.ts")],
+    // Everything the Node tests import, as one ESM bundle (no DOM, no Capacitor).
+    entryPoints: [path.join(mobileDir, "src", "testEntry.ts")],
     outfile: path.join(buildDir, "mobileHost.mjs"),
     bundle: true,
     platform: "neutral",

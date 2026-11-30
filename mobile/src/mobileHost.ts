@@ -22,13 +22,20 @@ import {
   serialiseState,
   deserialiseState,
   deserialiseTrainer,
-  bossAccessFor,
   MOBILE_GAME_CONFIG,
   TICK_INTERVAL_SECONDS,
 } from "./gameEngine.js";
 import { routeCommand, type CommandMessage } from "./commandRouter.js";
 import { buildStateUpdate, buildNoGameUpdate, type HostFeatures } from "./stateView.js";
 import { type Afterlife, EMPTY_AFTERLIFE, parseAfterlife } from "./afterlife.js";
+import {
+  type MobileSettings,
+  DEFAULT_SETTINGS,
+  devModeOn,
+  gameConfigFor,
+  bossAccessForSettings,
+  unlockedCharacterFor,
+} from "./settings.js";
 
 /** No leaderboard (no key ships in the app), no token cost, no coding achievements. */
 export const MOBILE_HOST_FEATURES: HostFeatures = { tokenCost: false, leaderboard: false, codingAchievements: false };
@@ -72,10 +79,12 @@ export interface MobileHostDeps {
   now?: () => number;
   /** Makes a writerId on first run. */
   newId?: () => string;
+  /** The current settings (read on every use, so changes apply at once). */
+  settings?: () => MobileSettings;
+  /** Called after every save, e.g. to refresh the home-screen widget. */
+  onSaved?: (pet: PetState | null, savedAt: number) => void;
 }
 
-const AFTERLIFE_NAME = "Afterlife";
-const DEFAULT_PET_NAME = "Codotchi";
 
 function randomId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -116,8 +125,20 @@ export class MobileHost {
     this.now = deps.now ?? Date.now;
   }
 
-  /** The current pet (for tests and, later, the widget snapshot). */
+  /** The current pet (for tests and the widget snapshot). */
   get pet(): PetState | null { return this.state; }
+
+  private get settings(): MobileSettings {
+    return this.deps.settings?.() ?? DEFAULT_SETTINGS;
+  }
+
+  /** Settings changed: show the pet again with them (the engine uses them from the next tick). */
+  refresh(): Promise<void> {
+    return this.enqueue(() => {
+      if (this.state !== null) { this.state = { ...this.state, events: [] }; }
+      this.broadcast();
+    });
+  }
 
   /** Run `fn` after every earlier operation has finished. */
   private enqueue<T>(fn: () => Promise<T> | T): Promise<T> {
@@ -169,7 +190,9 @@ export class MobileHost {
   runTick(): Promise<void> {
     return this.enqueue(async () => {
       if (this.state === null) { return; }
-      this.state = tick(this.state, false, false, MOBILE_GAME_CONFIG, this.now());
+      // MOBILE_GAME_CONFIG is the base; the user's settings (attention calls,
+      // developer mode) are applied on top, as in the IDE.
+      this.state = tick(this.state, false, false, { ...MOBILE_GAME_CONFIG, ...gameConfigFor(this.settings) }, this.now());
       if (this.now() - this.lastSavedAt >= TICK_SAVE_INTERVAL_MS) { await this.save(); }
       this.broadcast();
     });
@@ -179,8 +202,8 @@ export class MobileHost {
   handleMessage(message: CommandMessage): Promise<void> {
     return this.enqueue(async () => {
       const result = routeCommand(this.state, message, {
-        bossAccess: () => bossAccessFor(false, false, false),
-        characterPasscode: () => "",
+        bossAccess: () => bossAccessForSettings(this.settings),
+        characterPasscode: () => this.settings.characterPasscode,
         loadTrainer: () => this.trainer,
         afterlife: {
           load: () => this.afterlife,
@@ -238,30 +261,33 @@ export class MobileHost {
     };
     await this.deps.store.set(SAVE_KEY, JSON.stringify(file));
     this.lastSavedAt = savedAt;
+    this.deps.onSaved?.(this.state, savedAt);
   }
 
   private broadcast(): void {
+    const s = this.settings;
+    const character = unlockedCharacterFor(s);
     if (this.state === null) {
       this.deps.post(buildNoGameUpdate({
         highScore: this.highScore,
         afterlife: this.afterlife,
-        afterlifeName: AFTERLIFE_NAME,
-        unlockedCharacter: null,
-        defaultPetName: DEFAULT_PET_NAME,
+        afterlifeName: s.afterlifeName,
+        unlockedCharacter: character.spriteType,
+        defaultPetName: character.defaultName,
         hostFeatures: MOBILE_HOST_FEATURES,
       }));
       return;
     }
     this.deps.post(buildStateUpdate(this.state, {
       highScore: this.highScore,
-      devMode: false,
-      unlockedCharacter: null,
-      defaultPetName: DEFAULT_PET_NAME,
-      levelsEnabled: false,
-      bossAccess: bossAccessFor(false, false, false),
-      socialEnabled: false,
+      devMode: devModeOn(s),
+      unlockedCharacter: character.spriteType,
+      defaultPetName: character.defaultName,
+      levelsEnabled: s.enableLevels,
+      bossAccess: bossAccessForSettings(s),
+      socialEnabled: devModeOn(s) && s.devModeSocial,
       afterlife: this.afterlife,
-      afterlifeName: AFTERLIFE_NAME,
+      afterlifeName: s.afterlifeName,
       hostFeatures: MOBILE_HOST_FEATURES,
     }));
   }
