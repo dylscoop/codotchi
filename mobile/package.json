@@ -9,7 +9,7 @@
     "typecheck": "npm run sync-core && tsc --noEmit -p .",
     "build": "npm run sync-core && node scripts/build.mjs",
     "pretest": "npm run build",
-    "test": "node --test tests/build.test.mjs tests/host.test.mjs tests/settings.test.mjs",
+    "test": "node --test tests/build.test.mjs tests/host.test.mjs tests/settings.test.mjs tests/notifications.test.mjs",
     "serve": "node scripts/serve.mjs",
     "android": "npm run build && npx cap sync android"
   },
@@ -17,6 +17,7 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/preferences": "^8.0.1"
   },
   "devDependencies": {

@@ -18,7 +18,7 @@ import {
   type HighScore,
   type TrainerProgress,
   tick,
-  catchUp,
+  catchUpOffline,
   serialiseState,
   deserialiseState,
   deserialiseTrainer,
@@ -83,6 +83,10 @@ export interface MobileHostDeps {
   settings?: () => MobileSettings;
   /** Called after every save, e.g. to refresh the home-screen widget. */
   onSaved?: (pet: PetState | null, savedAt: number) => void;
+  /** The app went to the background and has saved: schedule notifications for the closed time. */
+  onBackground?: (pet: PetState | null, savedAt: number) => void;
+  /** The app is open again (cold start or resume): cancel those notifications. */
+  onForeground?: () => void;
 }
 
 
@@ -158,6 +162,7 @@ export class MobileHost {
       this.state = save?.pet ? deserialiseState(save.pet) : null;
       this.lastSavedAt = save?.savedAt ?? 0;
       this.started = true;
+      this.deps.onForeground?.();
       await this.catchUpAndShow();
     });
   }
@@ -166,6 +171,7 @@ export class MobileHost {
   resume(): Promise<void> {
     return this.enqueue(async () => {
       if (!this.started) { return; }
+      this.deps.onForeground?.();
       await this.catchUpAndShow();
       this.startTicker();
     });
@@ -174,7 +180,10 @@ export class MobileHost {
   /** Going to the background: stop ticking and save. */
   pause(): Promise<void> {
     this.stopTicker();
-    return this.enqueue(() => this.save());
+    return this.enqueue(async () => {
+      await this.save();
+      if (this.started) { this.deps.onBackground?.(this.state, this.lastSavedAt); }
+    });
   }
 
   startTicker(): void {
@@ -237,11 +246,11 @@ export class MobileHost {
     });
   }
 
-  /** Apply offline decay since the last save, save, and show the result. */
+  /** Apply the phone offline rule (core projectOffline) since the last save, save, and show the result. */
   private async catchUpAndShow(): Promise<void> {
     if (this.state !== null) {
       // Events from catch-up (e.g. auto_woke_up) are fresh, so they're shown.
-      this.state = catchUp(this.state, this.lastSavedAt, this.now());
+      this.state = catchUpOffline(this.state, this.lastSavedAt, this.now());
       await this.save();
     }
     this.broadcast();

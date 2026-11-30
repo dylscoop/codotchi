@@ -21,8 +21,15 @@ Where the APK appears depends on one setup choice:
 - The full Tamagotchi-style game from the IDE sidebar: hatch, feed, snack, play
   the minigames, sleep, clean, medicine, praise and scold, items, and the
   afterlife.
-- Your pet is saved on the phone. When you reopen the app, the time it was
-  closed is caught up, the same way the IDE handles time it was closed.
+- Your pet is saved on the phone, and it keeps going while the app is closed:
+  hunger, happiness and energy drop by about 10 points an hour (the IDE's idle
+  rate), never below 20. It doesn't age or poop while closed, and a sleeping
+  pet finishes its sleep. (The IDEs keep their own closed-laptop rule.)
+- **Notifications** while the app is closed: when hunger, happiness or energy
+  drops to 30, and a check-in if you haven't opened the app for a day. Android
+  13+ asks for permission the first time. Turn either off in Settings →
+  Notifications. They're worked out when you leave the app, so they can be a
+  few minutes late if the phone is saving battery.
 - Every pet is **deathless**: it can get sick or die of old age, but not from
   neglect.
 - **Settings** (the Settings link under Menu): display, gameplay, the character
@@ -35,7 +42,7 @@ Where the APK appears depends on one setup choice:
   updates whenever the app saves, so while the app is closed it shows the time
   of the last save.
 
-Not in the beta yet: notifications and linking with your IDE pet.
+Not in the beta yet: linking with your IDE pet.
 There's no leaderboard, token cost or coding achievements on mobile by design.
 
 ## One-time setup
@@ -100,8 +107,11 @@ delete the leftover draft.
 - [ ] Hatch a pet, then feed, play a minigame, clean and put it to sleep.
 - [ ] Swipe the app away (close it fully), reopen it, and check the pet is still
       there.
-- [ ] Close the app for an hour or more, reopen it, and check hunger and
-      happiness have dropped (but not below about 20).
+- [ ] Close the app for an hour or more, reopen it, and check hunger,
+      happiness and energy have dropped by about 10 an hour (never below 20).
+- [ ] Allow notifications, feed the pet to full, leave the app, and check a
+      "getting low" notification arrives after a few hours. Tapping it opens
+      the app, and reopening the app clears any that are still due.
 - [ ] Rotate the phone, try the afterlife, and check nothing overlaps the notch
       or the gesture bar.
 - [ ] Press the Android back button in a minigame, the menu or Settings: it
@@ -126,8 +136,8 @@ npm run serve        # http://localhost:8100
 
 Open the page in Chrome and press **Ctrl+Shift+M** for a phone-sized view. The
 save lives in the browser's localStorage under `CapacitorStorage.codotchi.*`. To
-fake time away, edit `savedAt` in `CapacitorStorage.codotchi.state.v1`, then
-reload.
+fake time away, close the tab, edit `savedAt` in `CapacitorStorage.codotchi.save`,
+then open the page again (a reload saves the open pet over your edit first).
 
 ## Uninstall
 
