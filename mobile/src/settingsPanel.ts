@@ -1,0 +1,206 @@
+/**
+ * settingsPanel.ts: the phone app's Settings screen. Settings UI is host-owned
+ * (the IDEs use their own settings pages); it reuses the webview's styles
+ * (field-label, option-row/opt-btn, text-input, action-btn, link-btn).
+ */
+
+import { type MobileSettings, SETTING_CHOICES, DISPLAY_KEYS } from "./settings.js";
+
+type Key = keyof MobileSettings;
+
+interface Field {
+  key: Key;
+  label: string;
+  hint?: string;
+  /** Labels for choice values (defaults to the value, capitalised). */
+  names?: Record<string, string>;
+  /** Shown only while Developer mode is enabled. */
+  devOnly?: boolean;
+}
+
+const SECTIONS: { title: string; fields: Field[] }[] = [
+  {
+    title: "Display",
+    fields: [
+      { key: "fontSize", label: "Text size" },
+      { key: "petSize", label: "Pet size" },
+      { key: "stageHeight", label: "Stage height", names: { extraTall: "Extra tall" } },
+      { key: "background", label: "Background" },
+      { key: "backgroundStyle", label: "Background style" },
+      { key: "backgroundOpacity", label: "Background strength" },
+      { key: "backgroundAnimations", label: "Animate the background" },
+      { key: "reducedMotion", label: "Reduce motion", hint: "Draw the pet still, with no walking or effects." },
+    ],
+  },
+  {
+    title: "Gameplay",
+    fields: [
+      { key: "enableAttentionCalls", label: "Attention calls", hint: "The pet calls you when it needs care." },
+      { key: "attentionCallRate", label: "How often it calls" },
+      { key: "enableLevels", label: "Levels (beta)", hint: "Trainer and pet levels, XP and daily challenges." },
+      { key: "characterPasscode", label: "Character passcode", hint: "Unlocks a secret character for your next hatch." },
+      { key: "afterlifeName", label: "Afterlife name" },
+    ],
+  },
+  {
+    title: "Developer",
+    fields: [
+      { key: "devModeEnabled", label: "Developer mode", hint: "Needs the developer passcode too." },
+      { key: "developerPasscode", label: "Developer passcode", devOnly: true },
+      { key: "devModeAgingMultiplier", label: "Ageing speed (×)", devOnly: true },
+      { key: "devModeHealthFloor", label: "Health floor", hint: "The pet can't drop below this. 0 lets it die.", devOnly: true },
+      { key: "devModeSocial", label: "Friends and family (preview)", devOnly: true },
+      { key: "devModeBossBattle", label: "Boss Battle (preview)", devOnly: true },
+      { key: "devModeBossBattleAlways", label: "Boss Battle always available", devOnly: true },
+    ],
+  },
+];
+
+const capitalise = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
+
+export interface SettingsPanelOptions {
+  get(): MobileSettings;
+  /** Persist a change. Display changes reload the page when Settings closes. */
+  set(next: MobileSettings): void;
+}
+
+export class SettingsPanel {
+  private readonly root: HTMLElement;
+  private pendingReload = false;
+
+  constructor(private readonly opts: SettingsPanelOptions) {
+    this.root = document.createElement("section");
+    this.root.id = "mobile-settings";
+    this.root.className = "screen mobile-settings hidden";
+    this.root.setAttribute("aria-label", "Settings");
+    document.body.appendChild(this.root);
+  }
+
+  get isOpen(): boolean { return !this.root.classList.contains("hidden"); }
+
+  open(): void {
+    this.render();
+    this.root.classList.remove("hidden");
+    this.root.scrollTop = 0;
+  }
+
+  close(): void {
+    this.root.classList.add("hidden");
+    if (this.pendingReload) { this.pendingReload = false; window.location.reload(); }
+  }
+
+  /** Add a "Settings" link under each given element (the Menu links). */
+  addEntryAfter(anchor: Element | null): void {
+    if (!anchor) { return; }
+    const link = document.createElement("button");
+    link.className = "link-btn mobile-settings-link";
+    link.textContent = "Settings";
+    link.addEventListener("click", () => this.open());
+    anchor.insertAdjacentElement("afterend", link);
+  }
+
+  private update<K extends Key>(key: K, value: MobileSettings[K]): void {
+    const next = { ...this.opts.get(), [key]: value };
+    if (DISPLAY_KEYS.includes(key)) { this.pendingReload = true; }
+    this.opts.set(next);
+    if (key === "devModeEnabled") { this.render(); }
+  }
+
+  private render(): void {
+    const s = this.opts.get();
+    this.root.replaceChildren();
+    const title = document.createElement("h1");
+    title.className = "screen-title";
+    title.textContent = "Settings";
+    this.root.appendChild(title);
+
+    for (const section of SECTIONS) {
+      const h = document.createElement("h2");
+      h.className = "mobile-settings-section";
+      h.textContent = section.title;
+      this.root.appendChild(h);
+      for (const field of section.fields) {
+        if (field.devOnly && !s.devModeEnabled) { continue; }
+        this.root.appendChild(this.renderField(field, s));
+      }
+    }
+
+    const note = document.createElement("p");
+    note.className = "mobile-settings-note";
+    note.textContent = "Display changes apply when you close Settings.";
+    this.root.appendChild(note);
+
+    const done = document.createElement("button");
+    done.className = "action-btn primary";
+    done.textContent = "Done";
+    done.addEventListener("click", () => this.close());
+    this.root.appendChild(done);
+  }
+
+  private renderField(field: Field, s: MobileSettings): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "mobile-settings-field";
+    const value = s[field.key];
+    const id = `setting-${field.key}`;
+    const choices = SETTING_CHOICES[field.key];
+
+    if (typeof value === "boolean") {
+      const label = document.createElement("label");
+      label.className = "mobile-settings-toggle";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.id = id;
+      box.checked = value;
+      box.addEventListener("change", () => this.update(field.key, box.checked as never));
+      label.append(box, document.createTextNode(" " + field.label));
+      wrap.appendChild(label);
+    } else {
+      const label = document.createElement("label");
+      label.className = "field-label";
+      label.htmlFor = id;
+      label.textContent = field.label;
+      wrap.appendChild(label);
+      if (choices) {
+        const row = document.createElement("div");
+        row.className = "option-row";
+        row.setAttribute("role", "group");
+        for (const choice of choices) {
+          const b = document.createElement("button");
+          b.className = "opt-btn" + (choice === value ? " selected" : "");
+          b.textContent = field.names?.[choice] ?? capitalise(choice);
+          b.addEventListener("click", () => {
+            row.querySelectorAll(".opt-btn").forEach((o) => o.classList.remove("selected"));
+            b.classList.add("selected");
+            this.update(field.key, choice as never);
+          });
+          row.appendChild(b);
+        }
+        wrap.appendChild(row);
+      } else {
+        const input = document.createElement("input");
+        input.id = id;
+        input.className = "text-input";
+        const numeric = typeof value === "number";
+        input.type = numeric ? "number" : "text";
+        if (numeric) { input.inputMode = "numeric"; }
+        input.value = String(value);
+        input.addEventListener("change", () => {
+          if (numeric) {
+            const n = Number(input.value);
+            if (Number.isFinite(n)) { this.update(field.key, n as never); } else { input.value = String(value); }
+          } else {
+            this.update(field.key, input.value.trim() as never);
+          }
+        });
+        wrap.appendChild(input);
+      }
+    }
+    if (field.hint) {
+      const hint = document.createElement("p");
+      hint.className = "mobile-settings-hint";
+      hint.textContent = field.hint;
+      wrap.appendChild(hint);
+    }
+    return wrap;
+  }
+}

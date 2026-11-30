@@ -17,9 +17,9 @@ describe("www/index.html", () => {
     assert.doesNotMatch(html, /Content-Security-Policy/);
   });
 
-  it("loads the shim first, sidebar.js next to last and the host last", () => {
+  it("loads the shim and boot first, sidebar.js next to last and the host last", () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
-    assert.equal(scripts[0], "hostShim.js");
+    assert.deepEqual(scripts.slice(0, 2), ["hostShim.js", "boot.js"]);
     assert.deepEqual(scripts.slice(-2), ["sidebar.js", "host.js"]);
     for (const s of scripts) { assert.ok(fs.existsSync(path.join(mobileDir, "www", s)), s); }
   });

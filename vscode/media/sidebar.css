@@ -723,3 +723,74 @@ body.mobile-host input {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* Mobile app: finger-sized controls (Android recommends 48dp touch targets). */
+body.mobile-host {
+  font-size: 14px;
+}
+body.mobile-host .action-btn {
+  min-height: 48px;
+  font-size: 1em;
+  padding: 8px 10px;
+}
+body.mobile-host .action-btn.primary {
+  min-height: 52px;
+}
+body.mobile-host .opt-btn {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+body.mobile-host .link-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.95em;
+}
+body.mobile-host .text-input {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 16px; /* 16px stops the WebView zooming in on focus */
+}
+
+/* Mobile Settings screen (mobile/src/settingsPanel.ts). */
+body.mobile-host .mobile-settings {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  background: var(--vscode-sideBar-background, #1e1e1e);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  gap: 10px;
+}
+body.mobile-host .mobile-settings.hidden {
+  display: none;
+}
+.mobile-settings-section {
+  font-size: 1em;
+  margin-top: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--vscode-panel-border, #3a3a3a);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.mobile-settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mobile-settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.mobile-settings-toggle input {
+  width: 22px;
+  height: 22px;
+}
+.mobile-settings-hint,
+.mobile-settings-note {
+  margin: 0;
+  font-size: 0.85em;
+  opacity: 0.65;
+}

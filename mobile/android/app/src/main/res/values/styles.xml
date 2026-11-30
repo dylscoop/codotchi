@@ -22,4 +22,13 @@
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_codotchi_foreground</item>
     </style>
+
+    <!-- Home-screen widget buttons (layout/codotchi_widget.xml). -->
+    <style name="CodotchiWidgetButton">
+        <item name="android:background">@drawable/widget_button</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">#E8E8E8</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
 </resources>
