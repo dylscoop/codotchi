@@ -36,18 +36,6 @@
     "verified": true
   },
   {
-    "username": "dylscoop",
-    "petName": "Scout",
-    "petRunId": "0",
-    "spawnedAt": 1793879580943,
-    "ageDays": 239,
-    "stage": "adult",
-    "petType": "pixelpup",
-    "updatedAt": 1796048665967,
-    "clientVersion": "2.40.2",
-    "verified": true
-  },
-  {
     "username": "PurryFury",
     "petName": "Codotchi",
     "petRunId": "0",
@@ -69,6 +57,18 @@
     "petType": "codeling",
     "updatedAt": 1796049205025,
     "clientVersion": "2.39.2",
+    "verified": true
+  },
+  {
+    "username": "dylscoop",
+    "petName": "Scout",
+    "petRunId": "0",
+    "spawnedAt": 1793879580943,
+    "ageDays": 239,
+    "stage": "adult",
+    "petType": "pixelpup",
+    "updatedAt": 1796049568561,
+    "clientVersion": "2.40.2",
     "verified": true
   }
 ]
