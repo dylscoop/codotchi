@@ -6,7 +6,7 @@ JetBrains (PyCharm/IntelliJ, 2024.1+) plugin for Codotchi: a Kotlin host that ru
 
 - `build.gradle.kts` — IntelliJ Gradle plugin 1.17.4, plugin `version`, `generateLeaderboardKey` task, `processResources` copying `../vscode/media` into `webview/`, and the `unitTest` JavaExec task.
 - `settings.gradle.kts` — sets root project name `pycharm-codotchi` (zip name).
-- `gradle.properties` — Gradle caching/config-cache flags; its `pluginGroup`/`pluginVersion` keys are stale and unused (real version is in build.gradle.kts).
+- `gradle.properties` — Gradle caching/config-cache flags; the plugin version lives in build.gradle.kts.
 - `gradlew` / `gradlew.bat` — Gradle wrapper launchers.
 - `README.md` — Marketplace-facing user docs; must match the `plugin.xml` `<description>`.
 - `LICENSE.md` — MIT licence.

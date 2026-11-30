@@ -90,5 +90,6 @@ npx @modelcontextprotocol/inspector node dist/server.mjs
 
 ### Engine parity
 
-The `gameEngine.ts` and `asciiArt.ts` sources are copied from `claude-codotchi/`;
-keep them in sync when the shared engine changes (see the repo's parity skills).
+`gameEngine.ts`, `asciiArt.ts`, `integrity.ts` and `integrityFlags.ts` are generated
+from `packages/core/src/` by `node scripts/sync-core.mjs` (run from the repo
+root). Edit the core copy, never these files.

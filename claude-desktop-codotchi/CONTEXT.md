@@ -25,5 +25,4 @@ Claude Desktop integration: a stdio MCP server, packaged as a one-click `.mcpb` 
 - Commands (from this folder): `npm install`, `npm run build`, `npm test`, `npm run bundle`, `npm start`; inspect with `npx @modelcontextprotocol/inspector node dist/server.mjs`.
 - `dist/`, `out-test/`, `codotchi-desktop.mcpb` and `archive/` are generated/untracked.
 - Shared logic goes in `packages/core` (`.claude/skills/shared-base/SKILL.md`); keep parity with OpenCode and Claude Code (`.claude/skills/opencode-claude-parity/SKILL.md`).
-- README's "Engine parity" says engine files are copied from `claude-codotchi/`; they actually come from `packages/core` via sync-core.
 - Keep `version` in `package.json` and `manifest.json` in step.

@@ -13,7 +13,7 @@ those are covered by `git-workflow`.
 
 ## Step 1 — Confirm the version number
 
-The current version must be identical in all **five** source-of-truth locations:
+The current version must be identical in every source-of-truth location:
 
 | File | Field |
 |------|-------|
@@ -22,8 +22,15 @@ The current version must be identical in all **five** source-of-truth locations:
 | `pycharm/src/main/resources/META-INF/plugin.xml` | `<version>X.Y.Z</version>` |
 | `opencode-codotchi/package.json` | `"version": "X.Y.Z"` |
 | `claude-desktop-codotchi/package.json` | `"version": "X.Y.Z"` |
+| `claude-desktop-codotchi/manifest.json` | `"version": "X.Y.Z"` |
+| `claude-desktop-codotchi/src/server.ts` | `version: "X.Y.Z"` |
+| `claude-codotchi/package.json` | `"version": "X.Y.Z"` |
+| `claude-codotchi/.claude-plugin/plugin.json` | `"version": "X.Y.Z"` |
+| `.claude-plugin/marketplace.json` | `"version": "X.Y.Z"` |
 
-If any of the five differs, fix them to agree before doing anything else.
+Each `package-lock.json` beside a `package.json` carries the same version in
+its top-level and `packages[""]` entries. If any location differs, fix them to
+agree before doing anything else.
 
 > **Version bump rule:** A bug fix or feature **always** requires a patch version bump (e.g. 1.19.1 → 1.19.2). Never build artifacts at the same version number as the previous release — the artifact filename will collide. Bump first, archive the old artifact, then build.
 

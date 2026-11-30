@@ -9,4 +9,4 @@ Claude Code marketplace manifest that lets the repo root be added with `/plugin 
 ## Notes for agents
 
 - The plugin's real manifest is `claude-codotchi/.claude-plugin/plugin.json`; edit plugin metadata there.
-- The `version` here (2.18.0 at time of writing) lags `plugin.json`; Claude plugin versions should match the main X.Y.Z, so update both when bumping.
+- The `version` here must match `plugin.json`. Claude plugin versions should match the main X.Y.Z, so update both when bumping.

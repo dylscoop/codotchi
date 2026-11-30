@@ -1,3 +1,10 @@
+---
+name: sprite-sketching
+description: Governs designing or redesigning a sprite before any pixel data is written — research the current sprite, ask design questions, sketch the adult stage first and get explicit confirmation, then sketch the other stages and save to sprites/<animal>.md. Works alongside sprite-drawing, which covers the pixel rules.
+license: MIT
+compatibility: opencode
+---
+
 # Skill: sprite-sketching
 
 ## When to apply this skill
