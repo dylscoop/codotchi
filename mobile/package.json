@@ -1,0 +1,27 @@
+{
+  "name": "codotchi-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Codotchi for Android and iOS: a Capacitor host for the shared webview and game engine.",
+  "type": "module",
+  "scripts": {
+    "sync-core": "node ../scripts/sync-core.mjs",
+    "typecheck": "npm run sync-core && tsc --noEmit -p .",
+    "build": "npm run sync-core && node scripts/build.mjs",
+    "pretest": "npm run build",
+    "test": "node --test tests/build.test.mjs tests/host.test.mjs",
+    "serve": "node scripts/serve.mjs",
+    "android": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/preferences": "^8.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.0.0"
+  }
+}

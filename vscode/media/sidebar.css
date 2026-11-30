@@ -708,3 +708,18 @@ body.no-leaderboard [data-host-feature="leaderboard"],
 body.no-token-cost [data-host-feature="tokenCost"] {
   display: none !important;
 }
+
+/* Mobile app only (mobile/scripts/build.mjs adds body.mobile-host): keep clear of
+   the notch and home bar, and stop double-tap zoom and tap flashes on buttons. */
+body.mobile-host {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.mobile-host input {
+  -webkit-user-select: text;
+  user-select: text;
+}
