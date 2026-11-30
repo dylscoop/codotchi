@@ -1,8 +1,6 @@
 ---
 name: doc-sync
 description: Whenever a bug is fixed or a feature is added, always update the relevant markdown documentation files before committing.
-license: MIT
-compatibility: opencode
 ---
 
 ## Rule
@@ -19,10 +17,10 @@ behind.
 |----------------|-------------------|
 | New bug fix | `BUGFIXES.md` — add a new `BUGFIX-NNN` section |
 | Bug behaviour changed / status updated | `BUGFIXES.md` — update the relevant section |
-| New feature or feature behaviour change | `vscode/FEATURES.md` — update the status cell (`[x]` / `[~]` / `[ ]`) and any effect descriptions in the care-actions or stats tables |
+| New feature or feature behaviour change | `developer_notes/vscode/FEATURES.md` — update the status cell (`[x]` / `[~]` / `[ ]`) and any effect descriptions in the care-actions or stats tables |
 | New constant or removed constant | `VERSIONS.md` — add/remove from the "New constants" / "Removed constants" block for the current version |
 | Any code change in a release cycle | `VERSIONS.md` — add a row to the current version's changes table |
-| New VS Code setting added | `vscode/FEATURES.md` section 11 (Settings Reference) |
+| New VS Code setting added | `developer_notes/vscode/FEATURES.md` section 11 (Settings Reference) |
 
 ---
 

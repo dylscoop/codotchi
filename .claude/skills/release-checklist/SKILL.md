@@ -108,7 +108,7 @@ Add one row per changed file to the in-flight version's changes table:
 
 If a constant changed value, also update its row in the "Updated constants" block.
 
-### 3b. vscode/FEATURES.md
+### 3b. developer_notes/vscode/FEATURES.md
 
 Update when:
 - A `[ ]` feature is fully implemented → change to `[x]`
@@ -146,14 +146,10 @@ Add a new entry at the **bottom**:
 
 ### 3e — OpenCode npm package (when OpenCode plugin files change)
 
-| Source of truth | Mirror in npm package |
-|---|---|
-| `.opencode/plugins/gotchi.ts` | `opencode-codotchi/src/index.ts` |
-| `.opencode/plugins/gameEngine.ts` | `opencode-codotchi/src/gameEngine.ts` |
-| `.opencode/plugins/asciiArt.ts` | `opencode-codotchi/src/asciiArt.ts` |
-| `.opencode/commands/codotchi.md` | `opencode-codotchi/commands/codotchi.md` |
+`opencode-codotchi/src/` is the source. Its shared core files are written by
+`node scripts/sync-core.mjs`, so never edit them by hand.
 
-After copying, verify: `node bin/install.js --install` from `opencode-codotchi/`.
+After changes, verify: `node bin/install.js --install` from `opencode-codotchi/`.
 
 ### 3f — OpenCode zip artifact and reinstall
 
@@ -180,14 +176,13 @@ Rebuild zip: `node scripts/package.js` (from `opencode-codotchi/`). Always ask u
 4. [ ] VS Code artifact rebuilt: `vscode/codotchi-X.Y.Z.vsix` exists
 5. [ ] PyCharm artifact rebuilt: `pycharm/build/distributions/pycharm-codotchi-X.Y.Z.zip` exists
 6. [ ] `VERSIONS.md` updated
-7. [ ] `vscode/FEATURES.md` updated
+7. [ ] `developer_notes/vscode/FEATURES.md` updated
 8. [ ] README prose updated — no hardcoded numbers refer to old constant values
 9. [ ] README filenames updated — all `.vsix` / `.zip` references match current version
 10. [ ] `BUGFIXES.md` updated (bug fixes only)
-11. [ ] `opencode-codotchi/` files updated to mirror any `.opencode/plugins/` changes
-12. [ ] `opencode-codotchi/package.json` version matches repo version
-13. [ ] `opencode-codotchi/opencode-codotchi-X.Y.Z.zip` rebuilt
-14. [ ] Local reinstall done: `.vsix` into **VSCodium** (never VS Code) and PyCharm zip into the plugins folder (see 3g)
-15. [ ] `claude-desktop-codotchi/package.json` version matches repo version
-16. [ ] `claude-desktop-codotchi/` rebuilt: `npm run build && npm run bundle`
-17. [ ] Artifacts rebuilt locally and NOT staged (gitignored; only `claude-codotchi/dist/` is committed)
+11. [ ] `opencode-codotchi/package.json` version matches repo version
+12. [ ] `opencode-codotchi/opencode-codotchi-X.Y.Z.zip` rebuilt
+13. [ ] Local reinstall done: `.vsix` into **VSCodium** (never VS Code) and PyCharm zip into the plugins folder (see 3g)
+14. [ ] `claude-desktop-codotchi/package.json` version matches repo version
+15. [ ] `claude-desktop-codotchi/` rebuilt: `npm run build && npm run bundle`
+16. [ ] Artifacts rebuilt locally and NOT staged (gitignored; only `claude-codotchi/dist/` is committed)
