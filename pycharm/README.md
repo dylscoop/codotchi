@@ -19,6 +19,25 @@ Your pet lives beside your code, reacts to your work, and evolves with care.
 See the [version history](../developer_notes/VERSIONS.md) for recent gameplay
 changes and balance details.
 
+## Pet Types
+
+| Type        | Tendency                                    |
+| ----------- | ------------------------------------------- |
+| Codeling    | Balanced across all stats                   |
+| Bytebug     | High energy, hunger decays faster           |
+| Pixelpup    | High happiness, but happiness decays faster |
+| Shellscript | Slow evolver, high base health              |
+
+Each pet animal has its own sprite set
+
+## Mini-games
+
+| Game | What it does |
+| --- | --- |
+| **Left / Right** | Pick the door hiding your pet. |
+| **Higher or Lower** | Guess whether the next number will be higher or lower. |
+| **Coin Flip** | Call Heads or Tails before the flip. |
+
 ## Integrations
 
 Looking for the **Claude Code** or **OpenCode** terminal integrations?
@@ -27,19 +46,11 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
 ## Features
 
 - **Tool window** — Keep your animated pet beside your code.
-- **Care and evolution** — Feed, play with, and care for your pet from egg to senior.
-- **Animated moods** — Watch your pet eat, sleep, and react to your care and coding.
-- **Pet customisation** — Choose a name and a pet type with its own stat tendencies.
-- **Alerts and whims** — Get notified when stats run low or your pet wants attention.
-- **Sickness and recovery** — Keep the panel clean and use medicine when your pet is sick.
-- **Idle protection** — Stats decay more slowly while you are away, and idle time does not drain health.
+- **Evolution** — Watch your pet grow from egg to senior.
+- **Idle protection** — Your pet is looked after while you are away.
 - **Seasonal scenes** — Follow the season and time of day, or pick a fixed background.
-- **Break reminders** — Praise your pet when it asks for a break to start a short nap.
-- **Shared pet** — Keep the same pet in your IDE, OpenCode, Claude Code, and Claude Desktop.
-- **Today's Token Cost** — See Claude Code and OpenCode spending and your Copilot quota.
-- **Leaderboard** — Opt in with GitHub to share eligible live and all-time scores.
-- **Status bar** — See your pet and its attention calls without opening the panel.
-- **Saved progress** — Resume where you left off, with capped offline decay.
+- **Leaderboard** — Opt in with GitHub to share your scores.
+- **Saved progress** — Resume where you left off.
 - **Settings** — Adjust appearance, alerts, and idle behaviour in Settings → Tools → Codotchi.
 
 ## Deathless mode
@@ -73,19 +84,14 @@ For manual installation, see the [root install guide](../README.md#jetbrains).
 
 | Action | What it does |
 | --- | --- |
-| **Feed** | Give a meal to restore Hunger. |
-| **Snack** | Restore a little Hunger and Happiness. Too many in a row can cause sickness. |
-| **Play** | Open mini-games, Pat, and Today's Token Cost. Games use energy. |
-| **Pat** | Boost Happiness at the cost of energy. |
-| **Sleep** | Rest below 40 energy. Wake manually or wait for full energy. |
-| **Clean** | Clear droppings before they make your pet sick. |
-| **Medicine** | Cure sickness in three doses. Medicine does not restore Health. |
-| **Praise** | Raise Discipline and reset the consecutive-snack streak. |
-| **Scold** | Correct bad behaviour and raise Discipline. |
-
-Feed, Snack, and Play are unavailable while sick. Meal and snack allowances
-refill when normal sleep reaches 100 energy. Waking early and break naps do
-not refill them.
+| **Feed** | Give your pet a meal. |
+| **Snack** | Give your pet a treat. |
+| **Play** | Play mini-games, pat your pet, or check Today's Token Cost. |
+| **Pat** | Give your pet some affection. |
+| **Sleep** | Put your pet to bed, or wake it up. |
+| **Clean** | Clean up after your pet. |
+| **Medicine** | Help your pet when it's sick. |
+| **Praise / Scold** | Actions you can do to your pet. |
 
 ## Today's Token Cost
 
@@ -152,58 +158,17 @@ If it doesn't work:
 - **You were signed out unexpectedly:** you probably revoked Codotchi at
   github.com/settings/applications. Sign in again.
 
-## Levels & Achievements (beta)
+## More
 
-**Off by default while in beta.** Turn it on with **Settings → Tools → Codotchi →
-Levels, achievements and daily challenges (beta)**. Your progress is tracked even while it's off, so turning it on later
-shows everything you've earned.
+<details>
+<summary><b>Levels & Achievements (beta)</b></summary>
 
-Coding, committing, answering your pet's calls and winning mini-games all earn
-XP. Feeding, playing, cleaning and the other care buttons only earn XP when
-they answer a call from your pet. You have a **trainer level** that stays with
-you when a pet dies, and each pet has its own **pet level**. Both show under
-the pet with an XP bar.
+A beta feature, off by default. If you want to try it, turn it on in
+**Settings → Tools → Codotchi → Levels, achievements and daily challenges
+(beta)**. You and your pet earn levels as you code and care for it, and you can
+unlock achievements and take on daily challenges.
 
-| Source | XP | Cap per hour | Cap per day |
-|--------|----|--------------|-------------|
-| Answering a call | 10 | - | 100 |
-| Mini-game win | 10 | 20 | 50 |
-| Code activity | 2 | 10 | 40 |
-| Commit | 15 | 30 | 90 |
-| Evolution | 30 | - | - |
-| Achievement unlock | 50 | - | - |
-
-Click the level line to open the achievements panel. Achievements are split
-into two paths, **🧑‍💻 Coder** and **🐾 Keeper**, with trainer-level milestones
-shared by both. Each one shows a progress bar and a "How:" line explaining what
-counts towards it. A few (Detective, First
-Blood, Exterminator) are greyed out as *Coming soon*.
-
-### Daily challenges
-
-Each pet gets three challenges a day: one Coder, one Keeper and one wildcard.
-They reset at local midnight. Each pays 25 XP, plus 25 more for finishing all
-three. Finishing all three on consecutive weekdays builds a 🔥 streak; weekends
-don't break it (or add to it), and the streak is lost when the pet dies.
-
-## Mini-games
-
-| Game | What it does |
-| --- | --- |
-| **Left / Right** | Pick the door hiding your pet. |
-| **Higher or Lower** | Guess whether the next number will be higher or lower. |
-| **Coin Flip** | Call Heads or Tails before the flip. |
-
-## Pet Types
-
-| Type        | Tendency                                    |
-| ----------- | ------------------------------------------- |
-| Codeling    | Balanced across all stats                   |
-| Bytebug     | High energy, hunger decays faster           |
-| Pixelpup    | High happiness, but happiness decays faster |
-| Shellscript | Slow evolver, high base health              |
-
-Each pet animal has its own sprite set
+</details>
 
 ---
 
