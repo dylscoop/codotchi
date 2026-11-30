@@ -17,7 +17,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: mobile-android-${{ github.ref }}
+  # One build at a time across branches, so two publishes never race.
+  group: mobile-android
   cancel-in-progress: true
 
 jobs:
@@ -60,18 +61,31 @@ jobs:
           path: codotchi-beta.apk
 
       # The repo's tag ruleset (linear history, no deletion) blocks the Actions
-      # bot from creating or moving tags, so the mobile-beta prerelease and its
-      # tag are made once by an admin. Each build only replaces its APK and notes.
-      - name: Upload to the mobile-beta prerelease
+      # bot from creating or moving tags. So:
+      #  - if an admin has made the public `mobile-beta` prerelease, replace its APK;
+      #  - otherwise keep one DRAFT release with the latest APK. Drafts create no
+      #    tag and are only visible to repo admins (logged in on github.com).
+      # Every branch builds and keeps the APK artifact; only main, feat/mobile-*
+      # branches and manual runs replace the beta that testers install.
+      - name: Publish the APK on a release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/mobile') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
+          TITLE: Codotchi mobile beta
         run: |
-          if ! gh release view mobile-beta >/dev/null 2>&1; then
-            echo "::warning::No mobile-beta release yet. An admin must create it once (see mobile/BETA_TESTING.md). The APK is in this run's artifacts."
-            exit 0
-          fi
           notes="Beta build ${{ github.run_number }} from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
 
           Android only. Install codotchi-beta.apk on your phone: see mobile/BETA_TESTING.md."
-          gh release edit mobile-beta --prerelease --title "Codotchi mobile beta" --notes "$notes"
-          gh release upload mobile-beta codotchi-beta.apk --clobber
+          if gh release view mobile-beta >/dev/null 2>&1; then
+            gh release edit mobile-beta --prerelease --title "$TITLE" --notes "$notes"
+            gh release upload mobile-beta codotchi-beta.apk --clobber
+            exit 0
+          fi
+          # Replace the previous beta draft (only drafts with this exact title).
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                        --jq ".[] | select(.draft and .name == \"$TITLE (draft)\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create mobile-beta --draft --prerelease --target "$GITHUB_SHA" \
+            --title "$TITLE (draft)" --notes "$notes" codotchi-beta.apk
+          echo "::notice::Draft release updated: https://github.com/$GITHUB_REPOSITORY/releases"
