@@ -16,7 +16,7 @@ Grow and raise your personal virtual pet as a VS Code extension while you code.
 Raise a virtual pet inspired by [Tamagotchi](https://en.wikipedia.org/wiki/Tamagotchi).
 Your pet lives beside your code, reacts to your work, and evolves with care.
 
-See the [version history](../developer_notes/VERSIONS.md) for recent gameplay
+See the [version history](https://github.com/dylscoop/codotchi/blob/main/developer_notes/VERSIONS.md) for recent gameplay
 changes and balance details.
 
 ## Pet Types

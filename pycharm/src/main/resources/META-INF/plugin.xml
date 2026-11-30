@@ -5,7 +5,7 @@
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/bad31ac045cc864adee2fc2b1fbdc86db1658f20/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
 
 <p>Grow and raise your personal virtual pet as a JetBrains plugin while you code.</p>
 
@@ -19,12 +19,10 @@
 
 <h2>Overview</h2>
 
-<p>codotchi is a JetBrains plugin that lets you raise a digital pet inspired by the original Tamagotchi. Your pet
-lives in a tool window panel, reacts to your coding activity, and needs regular care to survive and evolve into
-its final form. Any support and feedback is much appreciated — see the Support section below!</p>
+<p>Raise a virtual pet inspired by <a href="https://en.wikipedia.org/wiki/Tamagotchi">Tamagotchi</a>.
+Your pet lives beside your code, reacts to your work, and evolves with care.</p>
 
-<p>Your pet is drawn from one of <b>7 sprite sets</b>, with more to be added in the future, assigned to you
-at random when you start a new game.</p>
+<p>See the <a href="https://github.com/dylscoop/codotchi/blob/main/developer_notes/VERSIONS.md">version history</a> for recent gameplay changes and balance details.</p>
 
 <h2>Pet Types</h2>
 <table>
@@ -155,6 +153,12 @@ and you can unlock achievements and take on daily challenges.</p>
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>2.40.2</h3>
+<ul>
+  <li>New mascot, Scout, and a simpler listing: pet types and mini-games first, fewer features, plain action descriptions, and Levels &amp; Achievements as a short beta note.</li>
+  <li>The sidebar leaderboard rank now counts every live pet, including pets that share an installation ID.</li>
+  <li>A pet revived by Claude Desktop's dev mode can no longer be submitted to the leaderboard.</li>
+</ul>
 <h3>2.40.0</h3>
 <ul>
   <li>New pets hatch Deathless by default. Opt into Leaderboard mode at hatch or preselect it in Codotchi settings.</li>
