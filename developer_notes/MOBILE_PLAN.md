@@ -109,16 +109,97 @@ existing hosts.
 - **Android:** a Glance widget that reads the snapshot. Buttons are deep links.
 - Limits: no animation, and iOS refresh is budgeted (about 40–70 a day).
 
-### 4. Link with the IDE (about 2 weeks)
+### 4. Link with the IDE
 
-- A private GitHub Gist, using the OAuth device flow on mobile. GitHub auth
-  already exists in `githubAuth.ts` and `GitHubAuth.kt`.
-- Conflicts: extend the tick-lease idea. The device the user last acted on holds
-  the lease, and the others follow plus apply catch-up decay. Push on save
-  (debounced), pull on resume or focus.
+**Ground rule: linking must never harm an existing IDE pet.** It is opt-in on
+every device, it ships in steps, and each step can be turned off without
+changing any pet. The app stays fully usable without ever linking.
+
+**Transport:** one **secret** GitHub Gist on the user's own account, found by
+its description (`SYNC_GIST_DESCRIPTION`). Each IDE writes **only its own
+file** (`codotchi-vscode.json`, `codotchi-pycharm.json`), so two IDEs can't
+overwrite each other. A file holds a `SyncEntry`: `{ schema, host, savedAt,
+pet }`, where `pet` is the same serialised `PetState` JSON as the IDE's state
+file. The token only has the `gist` scope.
+
+**Shared code:** `packages/core/src/phoneLink.ts` (synced to `vscode` and
+`mobile`) is a fetch-injected, browser-safe client:
+- `buildSyncEntry` / `parseSyncEntry`
+- `findSyncGist`, `publishSyncEntry` (PATCH its own file, else find, else
+  create a secret gist), `readSyncEntries` (GET only)
+- the device flow: `requestDeviceCode` / `pollDeviceToken`, using the existing
+  OAuth app (`CODOTCHI_GITHUB_CLIENT_ID`, the one PyCharm's sign-in uses)
+
+PyCharm gets a small Kotlin port, as with the other Kotlin mirrors.
+
+#### Step 4a: read-only (in progress)
+
+The IDEs publish and the phone views. Nothing is ever read back into an IDE,
+so IDE pets can't change.
+
+1. **Core:** `phoneLink.ts` with unit tests (fake GitHub). **Done.**
+2. **VS Code:**
+   - setting `codotchi.phoneLink.enabled`, default `false`
+   - when it's turned on, ask for a GitHub session with the `gist` scope
+     (`vscode.authentication`)
+   - `vscode/src/phoneLinkPublisher.ts`: after a successful `saveState`,
+     publish at most every `SYNC_PUBLISH_INTERVAL_MS` (2 min), with a trailing
+     publish so the last change is sent, and once when the window loses focus
+   - remember the gist id in `globalState`
+   - failures are silent, apart from one "sign in again" notice on `auth`
+   - it never blocks or changes a save
+   - tests: throttling, and that a failure never touches the state
+3. **PyCharm (ide-parity):**
+   - the same setting in `CodotchiSettings` / `CodotchiConfigurable`
+   - a device-flow sign-in with the `gist` scope, with the token kept in
+     PasswordSafe, apart from the leaderboard token
+   - `PhoneLinkPublisher.kt` ports `publishSyncEntry` and the 2-minute
+     throttle, hooked after each persistence save
+4. **Phone:**
+   - Settings → **Link with your IDE** → "Sign in with GitHub" (device flow:
+     shows the code and opens github.com/login/device)
+   - the token is kept in Preferences, with **Sign out** to forget it
+   - `CapacitorHttp` is enabled so the github.com device-flow calls work
+     (github.com has no CORS)
+   - an **IDE pets** screen lists each entry: name, stage, age and the four
+     stats, caught up to now with the IDE rule (`catchUp`), plus "last seen in
+     VS Code 5 min ago"
+   - it's view-only: there are no buttons that act on the pet
+   - it refreshes on open and on resume
+   - tests: `mobile/tests/link.test.mjs` with a fake fetch (signed out,
+     signed in with no gist yet, two pets, a revoked token)
+5. **Docs:**
+   - `BETA_TESTING.md`: how to link, and a test to try first with a
+     throwaway IDE pet
+   - the VS Code and PyCharm READMEs (pycharm-docs-parity), `CONTEXT.md`
+     files, and this plan
+6. **Verify:**
+   - core, vscode, mobile and PyCharm tests
+   - the vsix in VSCodium with a test GitHub account or a throwaway pet:
+     turn it on, check that the gist appears as secret and holds only
+     `codotchi-vscode.json`
+   - the phone beta shows the pet
+   - turn it off: no more writes, and the pet is unchanged
+
+#### Step 4b: adopt an IDE pet on the phone (later, needs a go-ahead)
+
+- **"Bring to phone"** copies an IDE pet into the phone as a new local pet.
+  The phone save is **backed up first** (`codotchi.save.backup.<time>`), and
+  the IDE pet is untouched.
+- The phone then publishes its own file, `codotchi-phone.json`, the same way.
+
+#### Step 4c: two-way (later, needs a go-ahead and its own review)
+
+- A pet is owned by one device at a time, extending the tick lease. The device
+  the user last acted on holds the lease; the others follow and apply catch-up.
+- Push on save (debounced), pull on resume or focus.
+- `isStaleAgainst` and the lease move to browser-safe core (review item 3).
+- **Before any IDE file is overwritten:** a backup next to its state file, and
+  a confirm dialog the first time.
+- Leaderboard (sealed, mortal) pets stay **view-only** on the phone, because
+  the phone can't seal and an unsealed write would mark them unverified.
 - The phone ignores fields it doesn't use. The `deserialise*` defaults already
   tolerate this.
-- The app is fully usable without ever linking.
 
 ### 5. Store release
 
