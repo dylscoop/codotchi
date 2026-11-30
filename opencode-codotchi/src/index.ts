@@ -54,6 +54,7 @@ import {
   GameConfig,
   tick,
   applyOfflineDecay,
+  catchUp,
   applyCodeActivity,
   feedMeal,
   startSnack,
@@ -687,8 +688,7 @@ function loadLocalState(): void {
       return;
     }
     
-    const elapsed = (Date.now() - raw.savedAt) / 1_000;
-    localPetState    = pinnedCompanionStats(applyOfflineDecay(deserialiseState(raw.state), elapsed));
+    localPetState    = pinnedCompanionStats(catchUp(deserialiseState(raw.state), raw.savedAt));
     localLastSavedAt = raw.savedAt;
     // If the pet is dead (old age), immediately respawn
     if (!localPetState.alive) {

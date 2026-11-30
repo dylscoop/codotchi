@@ -20,6 +20,7 @@ import {
   HighScore,
   GameConfig,
   applyOfflineDecay,
+  buildGameConfig,
   isDeathlessPet,
   progressionMessage,
   tick,
@@ -472,21 +473,16 @@ export function activate(context: vscode.ExtensionContext): void {
       Date.now() - lastDeepIdleTickMs < DEEP_IDLE_REENTRY_GRACE_MS;
     const deepIdle = rawDeepIdle || inGracePeriod;
 
-    // Map the attentionCallRate setting to a rate divisor.
-    const rateMap: Record<string, number> = { fast: 3.0, medium: 4.5, slow: 6.0 };
-    const rateKey = cfg.get<string>("attentionCallRate", "fast");
-    const attentionCallRateDivisor = rateMap[rateKey] ?? 3.0;
-
-    const gameConfig: GameConfig = {
-      attentionCallsEnabled:    cfg.get<boolean>("enableAttentionCalls", true),
-      attentionCallRateDivisor,
-      devMode:                  cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234",
-      devModeAgingMultiplier:   Math.max(1, cfg.get<number>("devModeAgingMultiplier", 10)),
-      devModeHealthFloor:       Math.max(0, Math.min(100, cfg.get<number>("devModeHealthFloor", 1))),
+    const devModeOn = cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234";
+    const gameConfig: GameConfig = buildGameConfig({
+      attentionCalls:         cfg.get<boolean>("enableAttentionCalls", true),
+      attentionCallRate:      cfg.get<string>("attentionCallRate", "fast"),
+      devMode:                devModeOn,
+      devModeAgingMultiplier: cfg.get<number>("devModeAgingMultiplier", 10),
+      devModeHealthFloor:     cfg.get<number>("devModeHealthFloor", 1),
       // Dev-mode preview until release (like codotchi.devModeBossBattle).
-      socialEnabled:            cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234"
-                                && cfg.get<boolean>("devModeSocial", false),
-    };
+      socialEnabled:          devModeOn && cfg.get<boolean>("devModeSocial", false),
+    });
     const next = tick(currentState, idle, deepIdle, gameConfig);
     handleStateUpdate(next, idle);
   }
