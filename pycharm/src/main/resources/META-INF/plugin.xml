@@ -9,6 +9,9 @@
 
 <p>Grow and raise your personal virtual pet as a JetBrains plugin while you code.</p>
 
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/dragon_adult_1x.png" height="64" alt="Dragon sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/kangaroo_adult_1x.png" height="64" alt="Kangaroo sprite" />
+
 <h2>Quick start</h2>
 <ol>
   <li>Install Codotchi from <b>Settings → Plugins → Marketplace</b> and restart the IDE.</li>
