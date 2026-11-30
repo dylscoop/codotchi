@@ -1,3 +1,5 @@
+// GENERATED from packages/core/src/attentionNotification.ts by scripts/sync-core.mjs — do not edit here.
+// Edit packages/core/src/attentionNotification.ts, then run: node scripts/sync-core.mjs
 /**
  * attentionNotification.ts
  *
@@ -7,7 +9,7 @@
  * `vscode` so it can be unit-tested; mirrored in PyCharm's AttentionNotification.kt.
  */
 
-import type { AttentionCallType } from "./gameEngine";
+import type { AttentionCallType } from "./gameEngine.js";
 
 /** The call type an `attention_call_*` event announces, or null for any other event. */
 export function attentionCallTypeForEvent(event: string): AttentionCallType | null {

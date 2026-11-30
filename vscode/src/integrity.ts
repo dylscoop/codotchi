@@ -22,6 +22,9 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { deserialiseState, type PetState } from "./gameEngine.js";
 import { LEADERBOARD_KEY } from "./leaderboardKey.js";
+import { leaderboardBlockedReasonFor } from "./integrityFlags.js";
+
+export { leaderboardBlockedReasonFor };
 
 /** Bumped whenever the sealed field list changes. */
 export const SEAL_VERSION = "codotchi-seal-v1";
@@ -110,21 +113,7 @@ export function verifySeal(state: PetState, seal: unknown, key: string = LEADERB
 /** Why this pet can't be submitted right now, or null when it can. */
 export function leaderboardBlockedReason(state: PetState, devModeActive: boolean,
                                          key: string = LEADERBOARD_KEY): string | null {
-  if (!leaderboardKeyAvailable(key)) {
-    return "This build of Codotchi can't submit to the leaderboard.";
-  }
-  if (devModeActive || state.devModeEverUsed) {
-    return "This pet has lived in dev mode, so it can't go on the leaderboard.";
-  }
-  if (state.leaderboardIneligible === "tampered") {
-    return "This pet's save file was edited outside Codotchi, so it can't go on the leaderboard.";
-  }
-  if (state.leaderboardIneligible === "deathless") {
-    return "This pet has lived in deathless mode, so it can't go on the leaderboard.";
-  }
-  // "unverified" (a save from before seals existed) is still allowed: those pets
-  // were hatched by a real client before 2.27, and every submission is signed.
-  return null;
+  return leaderboardBlockedReasonFor(state, devModeActive, leaderboardKeyAvailable(key));
 }
 
 /** Fields covered by a leaderboard submission signature. */

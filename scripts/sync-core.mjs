@@ -3,7 +3,7 @@
  * sync-core.mjs — copy the shared TypeScript core into every plugin, and mirror
  * .claude/skills/ into .opencode/skills/.
  *
- * packages/core/src/ is the only place to edit gameEngine.ts and asciiArt.ts.
+ * packages/core/src/ is the only place to edit the files listed in TARGETS.
  * This script writes a copy (with a "do not edit" header) into each plugin's
  * src/ so every plugin keeps its own tsc / bun / esbuild setup unchanged.
  *
@@ -27,6 +27,12 @@ const TARGETS = {
   "asciiArt.ts":   ["opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi"],
   "integrity.ts":  ["vscode", "opencode-codotchi", "claude-desktop-codotchi"],
   "safeStateFile.ts": ["vscode", "opencode-codotchi"],
+  "integrityFlags.ts": ["vscode", "opencode-codotchi", "claude-desktop-codotchi"],
+  "afterlife.ts":        ["vscode"],
+  "cravingItem.ts":      ["vscode"],
+  "giftItem.ts":         ["vscode"],
+  "customCharacters.ts": ["vscode"],
+  "attentionNotification.ts": ["vscode"],
 };
 
 /** Plugins that seal the shared state file and so need the leaderboard key. */

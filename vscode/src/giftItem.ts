@@ -1,3 +1,5 @@
+// GENERATED from packages/core/src/giftItem.ts by scripts/sync-core.mjs — do not edit here.
+// Edit packages/core/src/giftItem.ts, then run: node scripts/sync-core.mjs
 /**
  * giftItem.ts — which gift a custom character's gift call brings.
  *
@@ -8,8 +10,8 @@
  * reload mid-call re-rolls. Mirrors cravingItem.ts.
  */
 
-import { PetState } from "./gameEngine";
-import { CustomCharacterGift, getCustomCharacterBySpriteType } from "./customCharacters";
+import { PetState } from "./gameEngine.js";
+import { CustomCharacterGift, getCustomCharacterBySpriteType } from "./customCharacters.js";
 
 let current: CustomCharacterGift | null = null;
 
