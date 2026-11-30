@@ -1,6 +1,19 @@
 {
   "scores": [
     {
+      "schemaVersion": 2,
+      "githubUsername": "Stuart-Mac",
+      "petName": "Tserinac",
+      "ageDays": 472,
+      "stage": "senior",
+      "petType": "bytebug",
+      "spawnedAt": 1790951299663,
+      "diedAt": 1796059132189,
+      "clientVersion": "2.38.4",
+      "verified": true,
+      "submittedAt": 1796059171545
+    },
+    {
       "schemaVersion": 1,
       "githubUsername": "Stuart-Mac",
       "petName": "Big Gordon",
