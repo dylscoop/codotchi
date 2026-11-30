@@ -1,0 +1,45 @@
+// Checks the built web app in www/ (npm test runs the build first).
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { MEDIA_FILES } from "../scripts/build.mjs";
+
+const mobileDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const www = (f) => fs.readFileSync(path.join(mobileDir, "www", f), "utf8");
+
+describe("www/index.html", () => {
+  const html = www("index.html");
+
+  it("has no placeholders or VS Code CSP left", () => {
+    assert.doesNotMatch(html, /\{\{\w+\}\}/);
+    assert.doesNotMatch(html, /Content-Security-Policy/);
+  });
+
+  it("loads the shim first, sidebar.js next to last and the host last", () => {
+    const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+    assert.equal(scripts[0], "hostShim.js");
+    assert.deepEqual(scripts.slice(-2), ["sidebar.js", "host.js"]);
+    for (const s of scripts) { assert.ok(fs.existsSync(path.join(mobileDir, "www", s)), s); }
+  });
+
+  it("ships every webview file unchanged from vscode/media", () => {
+    for (const f of MEDIA_FILES) {
+      assert.equal(www(f), fs.readFileSync(path.join(mobileDir, "..", "vscode", "media", f), "utf8"), f);
+    }
+  });
+});
+
+describe("www/host.js", () => {
+  const bundle = www("host.js");
+
+  it("has no Node built-ins", () => {
+    assert.doesNotMatch(bundle, /require\(["'](node:)?(crypto|fs|path)["']\)/);
+  });
+
+  it("ships no leaderboard key or sealing code", () => {
+    assert.doesNotMatch(bundle, /LEADERBOARD_KEY|sealSerialisedState|createHmac/);
+    assert.ok(!fs.existsSync(path.join(mobileDir, "src", "integrity.ts")));
+  });
+});
