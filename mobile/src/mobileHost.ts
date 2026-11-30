@@ -5,6 +5,12 @@
  * Everything game-related comes from the shared core (synced into this folder
  * by scripts/sync-core.mjs): the router, the stateUpdate builder, the engine.
  * This file only does what a host must: storage, timers and message transport.
+ *
+ * Two rules keep the pet consistent:
+ *  - Every operation (start, resume, pause, tick, message) runs through one
+ *    queue, so an async save or load never interleaves with another change.
+ *  - Storage is read once, at start. After that the in-memory pet is the
+ *    truth; resume catches it up in memory from the last save.
  */
 
 import {
@@ -27,19 +33,36 @@ import { type Afterlife, EMPTY_AFTERLIFE, parseAfterlife } from "./afterlife.js"
 /** No leaderboard (no key ships in the app), no token cost, no coding achievements. */
 export const MOBILE_HOST_FEATURES: HostFeatures = { tokenCost: false, leaderboard: false, codingAchievements: false };
 
-/** Storage keys. Values are JSON strings. */
-export const KEYS = {
-  state: "codotchi.state.v1",
-  highScore: "codotchi.highScore.v1",
-  afterlife: "codotchi.afterlife.v1",
-  trainer: "codotchi.trainer.v1",
-} as const;
+/** The one storage key: the whole save is written as a single JSON document. */
+export const SAVE_KEY = "codotchi.save";
+
+/** Bump when the SaveFile shape changes; load() migrates older schemas. */
+export const SAVE_SCHEMA = 1;
+
+/**
+ * Everything the app persists, written in one go so it can never be half
+ * saved. `savedAt` and `writerId` follow the IDEs' shared state file, ready
+ * for Gist sync with the IDE pet later.
+ */
+export interface SaveFile {
+  schema: number;
+  savedAt: number;
+  /** Random per install: which device wrote this save. */
+  writerId: string;
+  pet: Record<string, unknown> | null;
+  /** Kept outside the pet too, as in VS Code, so a new game keeps trainer progress. */
+  trainer: unknown;
+  afterlife: Afterlife;
+  highScore: HighScore | null;
+}
+
+/** While the app is open, save at least this often (plus after every action and on pause). */
+export const TICK_SAVE_INTERVAL_MS = 30_000;
 
 /** Async key-value storage: Capacitor Preferences on a device, a Map in tests. */
 export interface KeyValueStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
-  remove(key: string): Promise<void>;
 }
 
 export interface MobileHostDeps {
@@ -47,16 +70,34 @@ export interface MobileHostDeps {
   /** Send a message to the webview (window.postMessage on a device). */
   post(message: Record<string, unknown>): void;
   now?: () => number;
+  /** Makes a writerId on first run. */
+  newId?: () => string;
 }
-
-interface SavedState { state: Record<string, unknown>; savedAt: number }
 
 const AFTERLIFE_NAME = "Afterlife";
 const DEFAULT_PET_NAME = "Codotchi";
 
-function parseJson(raw: string | null): unknown {
+function randomId(): string {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+/** Parse a stored save, or null if it's missing or unreadable. */
+export function parseSaveFile(raw: string | null): SaveFile | null {
   if (raw === null) { return null; }
-  try { return JSON.parse(raw); } catch { return null; }
+  let data: unknown;
+  try { data = JSON.parse(raw); } catch { return null; }
+  if (typeof data !== "object" || data === null) { return null; }
+  const d = data as Partial<SaveFile>;
+  if (d.schema !== SAVE_SCHEMA) { return null; }
+  return {
+    schema: SAVE_SCHEMA,
+    savedAt: typeof d.savedAt === "number" ? d.savedAt : 0,
+    writerId: typeof d.writerId === "string" ? d.writerId : "",
+    pet: typeof d.pet === "object" && d.pet !== null ? d.pet : null,
+    trainer: d.trainer ?? null,
+    afterlife: parseAfterlife(d.afterlife),
+    highScore: d.highScore ?? null,
+  };
 }
 
 export class MobileHost {
@@ -64,7 +105,11 @@ export class MobileHost {
   private highScore: HighScore | null = null;
   private afterlife: Afterlife = EMPTY_AFTERLIFE;
   private trainer: TrainerProgress | null = null;
+  private writerId = "";
+  private lastSavedAt = 0;
+  private started = false;
   private timer: ReturnType<typeof setInterval> | undefined;
+  private queue: Promise<unknown> = Promise.resolve();
   private readonly now: () => number;
 
   constructor(private readonly deps: MobileHostDeps) {
@@ -74,34 +119,41 @@ export class MobileHost {
   /** The current pet (for tests and, later, the widget snapshot). */
   get pet(): PetState | null { return this.state; }
 
-  /** Load everything, apply decay for the time the app was closed, and show it. */
-  async start(): Promise<void> {
-    const { store } = this.deps;
-    const [rawState, rawHigh, rawAfterlife, rawTrainer] = await Promise.all([
-      store.get(KEYS.state), store.get(KEYS.highScore), store.get(KEYS.afterlife), store.get(KEYS.trainer),
-    ]);
-    this.highScore = (parseJson(rawHigh) as HighScore | null) ?? null;
-    this.afterlife = parseAfterlife(parseJson(rawAfterlife));
-    const trainer = parseJson(rawTrainer);
-    this.trainer = trainer === null ? null : deserialiseTrainer(trainer);
-    const saved = parseJson(rawState) as SavedState | null;
-    if (saved !== null && typeof saved.state === "object" && saved.state !== null) {
-      this.state = { ...catchUp(deserialiseState(saved.state), saved.savedAt, this.now()), events: [] };
-      await this.save();
-    }
-    this.broadcast();
+  /** Run `fn` after every earlier operation has finished. */
+  private enqueue<T>(fn: () => Promise<T> | T): Promise<T> {
+    const run = this.queue.then(fn);
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
-  /** The app came back to the foreground: catch up from the last save. */
-  async resume(): Promise<void> {
-    await this.start();
-    this.startTicker();
+  /** Cold start: load the save, catch up for the time the app was closed, show it. */
+  start(): Promise<void> {
+    return this.enqueue(async () => {
+      const save = parseSaveFile(await this.deps.store.get(SAVE_KEY));
+      this.writerId = save?.writerId || (this.deps.newId ?? randomId)();
+      this.highScore = save?.highScore ?? null;
+      this.afterlife = save?.afterlife ?? EMPTY_AFTERLIFE;
+      this.trainer = save?.trainer ? deserialiseTrainer(save.trainer) : null;
+      this.state = save?.pet ? deserialiseState(save.pet) : null;
+      this.lastSavedAt = save?.savedAt ?? 0;
+      this.started = true;
+      await this.catchUpAndShow();
+    });
   }
 
-  /** The app is going to the background: save and stop ticking. */
-  async pause(): Promise<void> {
+  /** Back in the foreground: catch up in memory from the save made on pause. */
+  resume(): Promise<void> {
+    return this.enqueue(async () => {
+      if (!this.started) { return; }
+      await this.catchUpAndShow();
+      this.startTicker();
+    });
+  }
+
+  /** Going to the background: stop ticking and save. */
+  pause(): Promise<void> {
     this.stopTicker();
-    await this.save();
+    return this.enqueue(() => this.save());
   }
 
   startTicker(): void {
@@ -114,57 +166,78 @@ export class MobileHost {
   }
 
   /** One game step. "Idle" on mobile means the app is closed, so a tick is never idle. */
-  async runTick(): Promise<void> {
-    if (this.state === null) { return; }
-    this.state = tick(this.state, false, false, MOBILE_GAME_CONFIG, this.now());
-    await this.save();
-    this.broadcast();
+  runTick(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.state === null) { return; }
+      this.state = tick(this.state, false, false, MOBILE_GAME_CONFIG, this.now());
+      if (this.now() - this.lastSavedAt >= TICK_SAVE_INTERVAL_MS) { await this.save(); }
+      this.broadcast();
+    });
   }
 
   /** A message from the webview (hostShim.js → window.__codotchiSend). */
-  async handleMessage(message: CommandMessage): Promise<void> {
-    const result = routeCommand(this.state, message, {
-      bossAccess: () => bossAccessFor(false, false, false),
-      characterPasscode: () => "",
-      loadTrainer: () => this.trainer,
-      afterlife: {
-        load: () => this.afterlife,
-        save: (a) => {
-          this.afterlife = a;
-          void this.deps.store.set(KEYS.afterlife, JSON.stringify(a));
+  handleMessage(message: CommandMessage): Promise<void> {
+    return this.enqueue(async () => {
+      const result = routeCommand(this.state, message, {
+        bossAccess: () => bossAccessFor(false, false, false),
+        characterPasscode: () => "",
+        loadTrainer: () => this.trainer,
+        afterlife: {
+          load: () => this.afterlife,
+          // Saved with everything else below.
+          save: (a) => { this.afterlife = a; },
         },
-      },
-    });
-    switch (result.kind) {
-      case "ignored":
-        return;
-      case "no_game":
-        this.broadcast();
-        return;
-      case "state":
-        this.state = result.next;
-        await this.save();
-        this.broadcast();
-        return;
-      case "host":
-        // Only the high score lives with this host. Leaderboard and token-cost
-        // commands don't exist on mobile (their buttons are hidden), so they're ignored.
-        if (message.command === "reset_high_score") {
-          this.highScore = null;
-          await this.deps.store.remove(KEYS.highScore);
+      });
+      switch (result.kind) {
+        case "ignored":
+          return;
+        case "no_game":
+          await this.save();
           this.broadcast();
-        }
-        return;
+          return;
+        case "state":
+          this.state = result.next;
+          await this.save();
+          this.broadcast();
+          return;
+        case "host":
+          // Only the high score lives with this host. Leaderboard and token-cost
+          // commands don't exist on mobile (their buttons are hidden), so they're ignored.
+          if (message.command === "reset_high_score") {
+            this.highScore = null;
+            if (this.state !== null) { this.state = { ...this.state, events: [] }; }
+            await this.save();
+            this.broadcast();
+          }
+          return;
+      }
+    });
+  }
+
+  /** Apply offline decay since the last save, save, and show the result. */
+  private async catchUpAndShow(): Promise<void> {
+    if (this.state !== null) {
+      // Events from catch-up (e.g. auto_woke_up) are fresh, so they're shown.
+      this.state = catchUp(this.state, this.lastSavedAt, this.now());
+      await this.save();
     }
+    this.broadcast();
   }
 
   private async save(): Promise<void> {
-    if (this.state === null) { return; }
-    const saved: SavedState = { state: serialiseState(this.state), savedAt: this.now() };
-    await this.deps.store.set(KEYS.state, JSON.stringify(saved));
-    // Kept outside the pet too, as in VS Code, so a new game keeps trainer progress.
-    await this.deps.store.set(KEYS.trainer, JSON.stringify(this.state.trainer));
-    this.trainer = this.state.trainer;
+    if (this.state !== null) { this.trainer = this.state.trainer; }
+    const savedAt = this.now();
+    const file: SaveFile = {
+      schema: SAVE_SCHEMA,
+      savedAt,
+      writerId: this.writerId,
+      pet: this.state === null ? null : serialiseState(this.state),
+      trainer: this.trainer,
+      afterlife: this.afterlife,
+      highScore: this.highScore,
+    };
+    await this.deps.store.set(SAVE_KEY, JSON.stringify(file));
+    this.lastSavedAt = savedAt;
   }
 
   private broadcast(): void {
