@@ -8,7 +8,7 @@ Internal developer documentation: changelog, bug log, game-mechanics reference, 
 - `BUGFIXES.md` — bug log from BUGFIX-201 on, oldest first (append at the bottom). Add a `BUGFIX-NNN` section for each fix, numbered after the last one.
 - `DEV_NOTES.md` — game-mechanics reference: passcodes, evolution timing, care score, death and Deathless, decay, idle states, poop, message protocol, attention-call formula, phrases. Update when a constant or rule changes.
 - `FEATURES_SEPTEMBER_2026.md` — September 2026 backlog (snapshot at v2.20.12): bugs BUG-S01+, new features, clean-up, marketing drafts. §4 is the live triage for all open items.
-- `MOBILE_PLAN.md` — draft plan for the Capacitor Android/iOS app: decisions, shared-base prep (Phase 0), v1 phases, risks. Governed by the `shared-base` skill.
+- `MOBILE_PLAN.md` — plan for the Capacitor Android/iOS app: decisions, shared-base prep (Phase 0), v1 phases, risks, spike findings. Governed by the `shared-base` skill.
 - `SPRITES.md` — huge sprite reference: grid sizes, pools, palettes, growth rules, per-animal grids. Read the Overview and grep; most zodiac grids are archived reference only.
 - `SPRITE_IMPORT.md` — bulk sprite pipeline guide: `sprites/<species>/` + `sprite.json` to `vscode/media/sprites.generated.js`, formats, single-image CLI, gotchas.
 - `SPONSOR.md` — Buy Me a Coffee / Liberapay links and sprite-request note, moved out of the READMEs; do not add back to READMEs without asking.

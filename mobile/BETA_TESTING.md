@@ -1,0 +1,101 @@
+# Codotchi mobile: beta testing on your Android phone
+
+> **Beta.** This is an early test build of the Codotchi mobile app. It's signed
+> with a debug-only key and isn't on the Play Store. Expect rough edges, and
+> expect your save to be wiped at some point before the real release.
+
+Every push that changes the app (`mobile/`, `packages/core/`, `vscode/media/`)
+makes GitHub build a fresh APK. It goes on the
+[`mobile-beta` prerelease](https://github.com/dylscoop/codotchi/releases/tag/mobile-beta).
+You never need Android Studio or a cable to test it.
+
+## What's in the beta
+
+- The full Tamagotchi-style game from the IDE sidebar: hatch, feed, snack, play
+  the minigames, sleep, clean, medicine, praise and scold, items, and the
+  afterlife.
+- Your pet is saved on the phone. When you reopen the app, the time it was
+  closed is caught up, the same way the IDE handles time it was closed.
+- Every pet is **deathless**: it can get sick or die of old age, but not from
+  neglect.
+
+Not in the beta yet: notifications, the home-screen widget, linking with your
+IDE pet, a custom app icon, and settings (font size, background, and so on).
+There's no leaderboard, token cost or coding achievements on mobile by design.
+
+## One-time setup
+
+1. **Enable installing from your browser.** On the phone, open **Settings →
+   Apps → Special app access → Install unknown apps**. Pick the browser you'll
+   download with (for example Chrome) and turn on **Allow from this source**.
+   The exact menu names vary by phone maker. Searching Settings for "unknown
+   apps" finds it.
+2. **Allow Play Protect to install it.** When you install it for the first
+   time, Play Protect may warn about an unrecognised developer. Tap **More
+   details → Install anyway**. It's expected for a debug-signed beta.
+
+## Install or update the beta
+
+1. On the phone, open
+   <https://github.com/dylscoop/codotchi/releases/tag/mobile-beta>.
+2. Under **Assets**, tap **`codotchi-beta.apk`** to download it.
+3. Open the download (from the notification or your Downloads app) and tap
+   **Install**. If it's an update, tap **Update**.
+4. Open **Codotchi Beta** from your app drawer.
+
+Updates install over the previous beta and keep your pet, because every beta
+APK is signed with the same key. The release notes show the build number. The
+app's version is `0.1.0-beta.<build>` (see **Settings → Apps → Codotchi Beta**).
+
+## Trigger a new build yourself
+
+- **Automatic:** push a commit that touches `mobile/`, `packages/core/`,
+  `vscode/media/` or `scripts/sync-core.mjs` to any branch.
+- **By hand:** open **Actions → mobile-android → Run workflow** on GitHub, and
+  pick the branch.
+
+Each run also keeps the APK as a workflow artifact (`codotchi-beta-<build>`) for
+90 days. That's handy for going back to an older build. Artifacts download as a
+zip, so the prerelease link is easier on a phone.
+
+Note: the prerelease always holds the **most recent** build from any branch.
+
+## What to test
+
+- [ ] Hatch a pet, then feed, play a minigame, clean and put it to sleep.
+- [ ] Swipe the app away (close it fully), reopen it, and check the pet is still
+      there.
+- [ ] Close the app for an hour or more, reopen it, and check hunger and
+      happiness have dropped (but not below about 20).
+- [ ] Rotate the phone, try the afterlife, and check nothing overlaps the notch
+      or the gesture bar.
+- [ ] Note anything that's hard to tap or doesn't fit the screen.
+
+## Try it in a desktop browser instead
+
+No phone needed. Run this from the repo:
+
+```bash
+cd mobile
+npm install
+npm run build
+npm run serve        # http://localhost:8100
+```
+
+Open the page in Chrome and press **Ctrl+Shift+M** for a phone-sized view. The
+save lives in the browser's localStorage under `CapacitorStorage.codotchi.*`. To
+fake time away, edit `savedAt` in `CapacitorStorage.codotchi.state.v1`, then
+reload.
+
+## Uninstall
+
+Long-press **Codotchi Beta → App info → Uninstall**. This deletes the save.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "App not installed" when updating | An APK signed with a different key is installed (for example, one you built yourself). Uninstall Codotchi Beta, then install again. |
+| Nothing happens when you tap the APK | Step 1 of the setup isn't done for the app that opened the file. Allow that app too, or open the file from the Files app. |
+| The release has no APK | The build failed or is still running. Check the latest **mobile-android** run under **Actions**. |
+| Blank white screen | Report it with the build number. Running `npx cap run android` from a computer with Android Studio shows the WebView console. |

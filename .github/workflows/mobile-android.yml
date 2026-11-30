@@ -1,0 +1,76 @@
+# Builds the Codotchi mobile app for Android and publishes it as the
+# `mobile-beta` prerelease, so a tester can install it straight from a phone.
+# See mobile/BETA_TESTING.md.
+name: mobile-android
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - "packages/core/**"
+      - "vscode/media/**"
+      - "scripts/sync-core.mjs"
+      - ".github/workflows/mobile-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: beta APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+        working-directory: mobile
+      - name: Test (builds www/ first)
+        run: npm test
+        working-directory: mobile
+      - run: npx cap sync android
+        working-directory: mobile
+
+      - name: Build the debug APK
+        working-directory: mobile/android
+        env:
+          CODOTCHI_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/codotchi-beta.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codotchi-beta-${{ github.run_number }}
+          path: codotchi-beta.apk
+
+      - name: Publish the mobile-beta prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f mobile-beta "$GITHUB_SHA"
+          git push -f origin refs/tags/mobile-beta
+          notes="Beta build ${{ github.run_number }} from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+
+          Android only. Install codotchi-beta.apk on your phone: see mobile/BETA_TESTING.md."
+          if gh release view mobile-beta >/dev/null 2>&1; then
+            gh release edit mobile-beta --prerelease --title "Codotchi mobile beta" --notes "$notes"
+          else
+            gh release create mobile-beta --prerelease --title "Codotchi mobile beta" --notes "$notes"
+          fi
+          gh release upload mobile-beta codotchi-beta.apk --clobber

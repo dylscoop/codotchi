@@ -7,11 +7,13 @@ file. The main ones:
 
 | File | Copied into |
 |------|-------------|
-| `src/gameEngine.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/` |
+| `src/gameEngine.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/`, `mobile/src/` |
 | `src/asciiArt.ts` | `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/` |
-| `src/integrity.ts`, `src/integrityFlags.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-desktop-codotchi/src/` |
-| `src/commandRouter.ts`, `src/stateView.ts` | `vscode/src/` (and the planned mobile host) |
-| `src/afterlife.ts`, `cravingItem.ts`, `giftItem.ts`, `customCharacters.ts`, `attentionNotification.ts` | `vscode/src/` |
+| `src/integrity.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-desktop-codotchi/src/` (never mobile: Node `crypto` and the leaderboard key) |
+| `src/integrityFlags.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-desktop-codotchi/src/`, `mobile/src/` |
+| `src/commandRouter.ts`, `src/stateView.ts` | `vscode/src/`, `mobile/src/` |
+| `src/afterlife.ts`, `cravingItem.ts`, `giftItem.ts`, `customCharacters.ts` | `vscode/src/`, `mobile/src/` |
+| `src/attentionNotification.ts` | `vscode/src/` |
 | `src/safeStateFile.ts` | `vscode/src/`, `opencode-codotchi/src/` (Node-only) |
 
 Browser-safe: everything except `integrity.ts` (Node `crypto`) and

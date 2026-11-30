@@ -169,4 +169,53 @@ existing hosts.
    catch-up decay on resume. iOS goes through CI once the shell works.
 3. Record the spike's findings here, then refine the milestones.
 
+## Spike findings (2026-11-30, branch `feat/mobile-spike`)
+
+**Status:**
+
+- Phase 0 is done: P1–P4 in #8090, and N1 (`vscode/media/hostShim.js`) and N3
+  (`buildGameConfig`, `MOBILE_GAME_CONFIG`, `catchUp`) on this branch.
+- N2 (notification text in core) moves into phase 2.
+
+**What worked:**
+
+- **Webview:** it ran unchanged. `mobile/scripts/build.mjs` fills
+  `sidebar.html` the way PyCharm does, and the only CSS added is a
+  `body.mobile-host` block (safe area, no double-tap zoom).
+- **The 390 px layout** already works: two-column action buttons, full-width
+  stage.
+- **Host adapter:** `mobile/src/mobileHost.ts` is about 200 lines, with no game
+  logic. Everything else comes from core through `sync-core.mjs`.
+- **The browser check** (headless Chrome at 390×844):
+  - hatch, feed, reload and save all worked
+  - a faked 3 h gap caught up (hunger 90 → 65)
+  - the leaderboard and token cost were hidden
+  - there were no console errors
+- **Bundle:** `www/host.js` is about 160 KB, and the build fails on any Node
+  built-in. No leaderboard key ships.
+
+**Decisions made during the spike:**
+
+- **Beta:** no local Android SDK. GitHub Actions builds a debug APK, signed with
+  a committed debug-only key, and publishes it as the `mobile-beta`
+  prerelease. See `mobile/BETA_TESTING.md`.
+- **Deathless:** every mobile pet is deathless (`new_game` hatches deathless
+  without the leaderboard opt-in), so the high score never updates on mobile.
+  Revisit this if mobile gets its own best-run record.
+- **Defaults:** settings use the VS Code defaults for now. There's no settings
+  screen yet.
+
+**Gaps for the next milestones:**
+
+- an app icon and splash screen (still the Capacitor defaults)
+- a settings screen
+- the Android back button (it exits the app)
+- the status-bar colour
+- a long gap in the background only catches up on resume. Notifications
+  (phase 2) need forward simulation, as planned.
+
+**Revised estimates:** the shell took far less than the two weeks estimated,
+because the webview needed almost no changes. Phase 1 polish (icon, settings,
+back button) is about 3–4 days. Phases 2–5 are unchanged.
+
 No CHANGELOG entries until it's published.
