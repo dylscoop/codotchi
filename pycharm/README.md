@@ -87,7 +87,6 @@ For manual installation, see the [root install guide](https://github.com/dylscoo
 | **Feed** | Give your pet a meal. |
 | **Snack** | Give your pet a treat. |
 | **Play** | Play mini-games, pat your pet, or check Today's Token Cost. |
-| **Pat** | Give your pet some affection. |
 | **Sleep** | Put your pet to bed, or wake it up. |
 | **Clean** | Clean up after your pet. |
 | **Medicine** | Help your pet when it's sick. |

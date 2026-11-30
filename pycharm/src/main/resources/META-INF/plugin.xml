@@ -84,7 +84,6 @@ select a runtime with <b>JCEF</b> in its name, and restart the IDE.</p>
   <tr><td><b>Feed</b></td><td>Give your pet a meal.</td></tr>
   <tr><td><b>Snack</b></td><td>Give your pet a treat.</td></tr>
   <tr><td><b>Play</b></td><td>Play mini-games, pat your pet, or check Today's Token Cost.</td></tr>
-  <tr><td><b>Pat</b></td><td>Give your pet some affection.</td></tr>
   <tr><td><b>Sleep</b></td><td>Put your pet to bed, or wake it up.</td></tr>
   <tr><td><b>Clean</b></td><td>Clean up after your pet.</td></tr>
   <tr><td><b>Medicine</b></td><td>Help your pet when it's sick.</td></tr>
