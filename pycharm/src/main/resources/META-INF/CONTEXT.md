@@ -8,7 +8,6 @@ Plugin descriptor, icons and licence packaged into the JetBrains plugin jar.
 - `codotchi-jcef.xml` — intentionally empty descriptor for the optional `com.intellij.modules.jcef` dependency so JCEF classes are visible to the plugin.
 - `pluginIcon.svg` / `pluginIcon_dark.svg` — Marketplace and plugin-manager icon (light / dark).
 - `codotchi_icon.svg` / `codotchi_icon_dark.svg` — tool-window icon (`icon="/META-INF/codotchi_icon.svg"` in plugin.xml); the `_dark` variant is picked automatically.
-- `icon_128.png` — 128 px raster icon; not referenced from plugin.xml or Kotlin (VS Code uses its own copy in vscode/media).
 - `LICENSE.md` — MIT licence bundled with the plugin.
 
 ## Notes for agents

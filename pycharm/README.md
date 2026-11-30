@@ -142,7 +142,7 @@ or any changes to your GitHub settings.
 
 If it doesn't work:
 
-- **The browser didn't open:** go to https://github.com/login/device yourself
+- **The browser didn't open:** go to <https://github.com/login/device> yourself
   and enter the code from the notification.
 - **The code expired:** codes last about 15 minutes. Click **Try again** on the
   notification, or click the sign-in button again.

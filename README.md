@@ -50,7 +50,7 @@ evolved form — but only if you take care of it. Feed it, play with it, put it
 to sleep, and keep its environment clean. Neglect it and it gets sick. Leave it
 sick long enough and it dies.
 
-Your coding activity matters too: every file you save and commit makes your pet a 
+Your coding activity matters too: every file you save and commit makes your pet a
 little happier.
 
 ## Leaderboard
@@ -362,5 +362,3 @@ See [developer_notes/VERSIONS.md](developer_notes/VERSIONS.md) for the full chan
 Current release: **v2.38.4** — built by [dylscoop](https://github.com/dylscoop)
 
 > "Grow your best pet by writing your best code."
-
-
