@@ -21,6 +21,7 @@ import {
   GameConfig,
   applyOfflineDecay,
   buildGameConfig,
+  isDevModeActive,
   isDeathlessPet,
   progressionMessage,
   tick,
@@ -473,7 +474,7 @@ export function activate(context: vscode.ExtensionContext): void {
       Date.now() - lastDeepIdleTickMs < DEEP_IDLE_REENTRY_GRACE_MS;
     const deepIdle = rawDeepIdle || inGracePeriod;
 
-    const devModeOn = cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234";
+    const devModeOn = isDevModeActive(cfg.get<boolean>("devModeEnabled", false), cfg.get<string>("developerPasscode", ""));
     const gameConfig: GameConfig = buildGameConfig({
       attentionCalls:         cfg.get<boolean>("enableAttentionCalls", true),
       attentionCallRate:      cfg.get<string>("attentionCallRate", "fast"),

@@ -364,6 +364,12 @@ export const LOCAL_PET_GAME_CONFIG = {
 export const MOBILE_GAME_CONFIG = {
     ...DEFAULT_GAME_CONFIG,
 };
+/** The developer passcode (the `developerPasscode` setting). */
+export const DEVELOPER_PASSCODE = "1234";
+/** Developer mode is on only when it's enabled *and* the passcode is right. */
+export function isDevModeActive(enabled, passcode) {
+    return enabled && passcode === DEVELOPER_PASSCODE;
+}
 /** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */
 export const ATTENTION_CALL_RATE_DIVISORS = {
     fast: 3.0, medium: 4.5, slow: 6.0,
