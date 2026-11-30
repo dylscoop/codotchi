@@ -5,6 +5,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { createPet, isDeathlessPet, markDeathless, PetState, TrainerProgress } from "../../src/gameEngine";
 import { routeCommand, RouterDeps, SLEEP_BLOCKED, PAUSE_BLOCKED, RouteResult } from "../../src/commandRouter";
 import { buildStateUpdate, buildNoGameUpdate, IDE_HOST_FEATURES } from "../../src/stateView";
@@ -101,6 +103,40 @@ describe("routeCommand", () => {
       assert.deepEqual(routeCommand(pet, { command }, deps()), { kind: "host", state: pet }, command);
     }
     assert.equal(routeCommand(pet, { command: "user_activity" }, deps()).kind, "ignored");
+  });
+});
+
+describe("webview host features", () => {
+  const media = path.join(__dirname, "../../../media");
+  const html = fs.readFileSync(path.join(media, "sidebar.html"), "utf8");
+
+  it("tags the leaderboard controls and the token cost button", () => {
+    for (const id of ["setup-leaderboard-mode", "btn-submit-leaderboard", "btn-live-subscribe", "btn-sign-in-leaderboard"]) {
+      assert.ok(html.includes(`id="${id}"`), id);
+    }
+    assert.match(html, /<div data-host-feature="leaderboard" id="leaderboard-section"/);
+    assert.match(html, /<label data-host-feature="leaderboard" class="deathless-option" for="setup-leaderboard-mode">/);
+    assert.match(html, /<button data-host-feature="tokenCost" class="action-btn mg-game-btn" id="btn-mg-cost">/);
+  });
+
+  it("hides tagged controls only when the host turns the feature off", () => {
+    const css = fs.readFileSync(path.join(media, "sidebar.css"), "utf8");
+    assert.match(css, /body\.no-leaderboard \[data-host-feature="leaderboard"\],\s*body\.no-token-cost \[data-host-feature="tokenCost"\] \{\s*display: none !important;/);
+    const js = fs.readFileSync(path.join(media, "sidebar.js"), "utf8");
+    assert.ok(js.includes('document.body.classList.toggle("no-leaderboard", hostFeatures.leaderboard === false);'));
+    assert.ok(js.includes('document.body.classList.toggle("no-token-cost", hostFeatures.tokenCost === false);'));
+  });
+
+  it("is sent by buildStateUpdate, defaulting to every feature on", () => {
+    const off = { tokenCost: false, leaderboard: false, codingAchievements: false };
+    const base = {
+      highScore: null, devMode: false, unlockedCharacter: null, defaultPetName: "Codotchi",
+      levelsEnabled: false, bossAccess: "off" as const, socialEnabled: false,
+      afterlife: EMPTY_AFTERLIFE, afterlifeName: "Afterlife",
+    };
+    assert.deepEqual(buildStateUpdate(hatched(), { ...base, hostFeatures: off }).hostFeatures, off);
+    assert.deepEqual(buildNoGameUpdate({ highScore: null, afterlife: EMPTY_AFTERLIFE, afterlifeName: "a" }).hostFeatures,
+      IDE_HOST_FEATURES);
   });
 });
 

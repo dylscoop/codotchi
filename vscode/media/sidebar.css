@@ -10,7 +10,7 @@
 body {
   font-family: var(--vscode-font-family, monospace);
   font-size: 12px;
-  color: var(--vscode-foreground);
+  color: var(--vscode-foreground, #cccccc);
   background: var(--vscode-sideBar-background, #1e1e1e);
   padding: 8px;
   display: flex;
@@ -52,8 +52,8 @@ body.font-large  { font-size: 16px; }
 
 .text-input {
   width: 100%;
-  background: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background, #3c3c3c);
+  color: var(--vscode-input-foreground, #cccccc);
   border: 1px solid var(--vscode-input-border, #555);
   padding: 4px 6px;
   font-family: inherit;
@@ -699,4 +699,12 @@ body.font-large  { font-size: 16px; }
 .reset-hs-btn {
   display: block;
   margin-top: 4px;
+}
+
+/* Host features: a host that lacks a feature (e.g. the mobile app has no
+   leaderboard or token cost) sends hostFeatures in stateUpdate, and sidebar.js
+   adds these body classes. Overrides any per-control "hidden" toggling. */
+body.no-leaderboard [data-host-feature="leaderboard"],
+body.no-token-cost [data-host-feature="tokenCost"] {
+  display: none !important;
 }

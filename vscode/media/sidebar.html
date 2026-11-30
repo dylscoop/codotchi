@@ -49,11 +49,11 @@
       <button class="opt-btn" data-value="shellscript">Shellscript</button>
     </div>
 
-    <label class="deathless-option" for="setup-leaderboard-mode">
+    <label data-host-feature="leaderboard" class="deathless-option" for="setup-leaderboard-mode">
       <input type="checkbox" id="setup-leaderboard-mode" aria-describedby="leaderboard-mode-hint" />
       Leaderboard mode for this hatch
     </label>
-    <p id="leaderboard-mode-hint" class="deathless-hint">In Leaderboard mode, your pet will die if its health reaches 0 at any point. Leave this off for Deathless mode: your pet can still get sick or die of old age, but can't die from neglect and won't count toward the leaderboard or high score.</p>
+    <p data-host-feature="leaderboard" id="leaderboard-mode-hint" class="deathless-hint">In Leaderboard mode, your pet will die if its health reaches 0 at any point. Leave this off for Deathless mode: your pet can still get sick or die of old age, but can't die from neglect and won't count toward the leaderboard or high score.</p>
 
     <div id="heir-option" class="heir-option hidden">
       <label class="deathless-option" for="setup-heir">
@@ -65,14 +65,14 @@
 
     <button id="start-btn" class="action-btn primary">Hatch!</button>
 
-    <button id="btn-make-deathless" class="link-btn hidden">Make current pet Deathless</button>
+    <button data-host-feature="leaderboard" id="btn-make-deathless" class="link-btn hidden">Make current pet Deathless</button>
     <div id="deathless-confirm" class="reset-hs-confirm hidden">
       <span id="deathless-confirm-text" class="reset-hs-question"></span>
       <button id="btn-deathless-yes" class="action-btn danger-btn">Switch to Deathless</button>
       <button id="btn-deathless-cancel" class="link-btn">Cancel</button>
     </div>
-    <button id="btn-retry-withdrawal" class="link-btn hidden">Retry leaderboard removal</button>
-    <p id="leaderboard-withdrawal-status" class="deathless-hint hidden" role="status"></p>
+    <button data-host-feature="leaderboard" id="btn-retry-withdrawal" class="link-btn hidden">Retry leaderboard removal</button>
+    <p data-host-feature="leaderboard" id="leaderboard-withdrawal-status" class="deathless-hint hidden" role="status"></p>
 
     <button id="btn-view-afterlife" class="link-btn hidden" aria-expanded="false" aria-controls="afterlife-section">View Afterlife</button>
     <div id="afterlife-section" class="afterlife-section hidden">
@@ -179,7 +179,7 @@
       <ul id="achievements-list" class="achievements-list"></ul>
     </div>
     <div id="rank-display" class="rank-display hidden"></div>
-    <a id="btn-view-leaderboard-live" class="link-btn hidden" href="#">View Leaderboard</a>
+    <a data-host-feature="leaderboard" id="btn-view-leaderboard-live" class="link-btn hidden" href="#">View Leaderboard</a>
 
     <!-- Action area: shows btn-grid normally; swaps to game-panels while playing -->
     <div id="action-area">
@@ -208,7 +208,7 @@
           <button class="action-btn mg-game-btn hidden" id="btn-mg-boss">Boss Battle</button>
           <button class="action-btn mg-game-btn" id="btn-mg-pat">Pat</button>
           <button class="action-btn mg-game-btn hidden" id="btn-pet-companion">🐾 Pet cat</button>
-          <button class="action-btn mg-game-btn" id="btn-mg-cost">Today's Token Cost</button>
+          <button data-host-feature="tokenCost" class="action-btn mg-game-btn" id="btn-mg-cost">Today's Token Cost</button>
           <button class="link-btn mg-cancel-btn" id="btn-mg-cancel">Cancel</button>
         </div>
 
@@ -331,10 +331,10 @@
     <ul id="event-log" class="event-log" aria-label="Event log" aria-live="polite"></ul>
 
     <!-- Live leaderboard subscribe toggle (above Menu) -->
-    <p id="lb-sign-in-status" class="live-push-status hidden"></p>
-    <button id="btn-sign-in-leaderboard" class="link-btn hidden">Sign in to GitHub (Leaderboard)</button>
-    <button id="btn-live-subscribe" class="link-btn hidden"></button>
-    <p id="live-push-status" class="live-push-status hidden"></p>
+    <p data-host-feature="leaderboard" id="lb-sign-in-status" class="live-push-status hidden"></p>
+    <button data-host-feature="leaderboard" id="btn-sign-in-leaderboard" class="link-btn hidden">Sign in to GitHub (Leaderboard)</button>
+    <button data-host-feature="leaderboard" id="btn-live-subscribe" class="link-btn hidden"></button>
+    <p data-host-feature="leaderboard" id="live-push-status" class="live-push-status hidden"></p>
 
     <!-- New-game link -->
     <button id="btn-new-game" class="link-btn">Menu</button>
@@ -357,15 +357,15 @@
       <p class="high-score-title">High Score</p>
       <p id="high-score-stats" class="high-score-stats"></p>
     </div>
-    <div id="leaderboard-section" class="hidden">
+    <div data-host-feature="leaderboard" id="leaderboard-section" class="hidden">
       <button id="btn-submit-leaderboard" class="action-btn secondary">Submit to Leaderboard</button>
       <p id="leaderboard-status" class="leaderboard-status hidden"></p>
     </div>
-    <div id="leaderboard-delete-section" class="hidden">
+    <div data-host-feature="leaderboard" id="leaderboard-delete-section" class="hidden">
       <button id="btn-delete-leaderboard" class="link-btn delete-link">Delete my entry</button>
       <p id="leaderboard-delete-status" class="leaderboard-status hidden"></p>
     </div>
-    <a id="btn-view-leaderboard" class="link-btn hidden" href="#">View Leaderboard</a>
+    <a data-host-feature="leaderboard" id="btn-view-leaderboard" class="link-btn hidden" href="#">View Leaderboard</a>
     <button id="btn-restart" class="action-btn primary">New Game</button>
   </section>
 

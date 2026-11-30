@@ -38,7 +38,7 @@ describe("live progress button (shared webview)", () => {
   const sidebar = read("vscode/media/sidebar.js");
 
   it("the button exists and a click sends toggle_live_subscribe", () => {
-    assert.match(read("vscode/media/sidebar.html"), /<button id="btn-live-subscribe"/);
+    assert.match(read("vscode/media/sidebar.html"), /<button data-host-feature="leaderboard" id="btn-live-subscribe"/);
     assert.match(sidebar, /btnLiveSubscribe\.addEventListener\("click", function \(\) \{\n\s*vscode\.postMessage\(\{ command: "toggle_live_subscribe" \}\);/);
   });
 

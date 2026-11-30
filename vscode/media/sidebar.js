@@ -6065,6 +6065,13 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (message.highScore) { latestHighScore = message.highScore; }
     if (message.highScore === null) { latestHighScore = null; }
 
+    // Optional host features (stateView.ts HostFeatures). Hosts that don't send
+    // them (older builds, PyCharm) show everything.
+    var hostFeatures = message.hostFeatures || {};
+    document.body.classList.toggle("no-leaderboard", hostFeatures.leaderboard === false);
+    document.body.classList.toggle("no-token-cost", hostFeatures.tokenCost === false);
+    document.body.classList.toggle("no-coding-achievements", hostFeatures.codingAchievements === false);
+
     // Track whether the host supports leaderboard submission
     if (message.leaderboardAvailable) { leaderboardAvailable = true; }
     leaderboardBlocked = message.leaderboardBlockedReason || null;
