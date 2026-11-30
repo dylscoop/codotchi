@@ -329,6 +329,12 @@
             "default": false,
             "description": "When enabled via the sidebar toggle button, pushes your pet's current age to the leaderboard hourly while it is alive. Requires a GitHub sign-in (prompted on first push).",
             "order": 28
+          },
+          "codotchi.phoneLink.enabled": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "(Beta) Show this pet in the Codotchi phone app. After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account, which the phone app reads, view-only. Asks for a GitHub sign-in with the `gist` scope only. Nothing is ever read back into VS Code, so your pet can't be changed by the link.",
+            "order": 29
           }
         }
       },
@@ -391,7 +397,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "node ../scripts/sync-core.mjs",
-    "test": "tsc -p tsconfig.test.json && node --test out-test/tests/unit/gameEngine.test.js out-test/tests/unit/copilotQuota.test.js out-test/tests/unit/claudeUsage.test.js out-test/tests/unit/githubAuth.test.js out-test/tests/unit/stageHeight.test.js out-test/tests/unit/whimSpeech.test.js out-test/tests/unit/spriteData.test.js out-test/tests/unit/spriteImportBulk.test.js out-test/tests/unit/webviewAnimations.test.js out-test/tests/unit/minigameArt.test.js out-test/tests/unit/bossArt.test.js out-test/tests/unit/backgroundArt.test.js out-test/tests/unit/criticalStatNotifier.test.js out-test/tests/unit/tokenCostBubble.test.js out-test/tests/unit/statusBarText.test.js out-test/tests/unit/tickLease.test.js out-test/tests/unit/integrity.test.js out-test/tests/unit/customCharacterText.test.js out-test/tests/unit/liveProgress.test.js out-test/tests/unit/progression.test.js out-test/tests/unit/attentionNotification.test.js out-test/tests/unit/petHosts.test.js out-test/tests/unit/deathless.test.js out-test/tests/unit/social.test.js out-test/tests/unit/companion.test.js out-test/tests/unit/dailyAgeBump.test.js out-test/tests/unit/safeStateFile.test.js out-test/tests/unit/commandRouter.test.js out-test/tests/unit/hostShim.test.js out-test/tests/unit/gameConfig.test.js out-test/tests/unit/phoneLink.test.js"
+    "test": "tsc -p tsconfig.test.json && node --test out-test/tests/unit/gameEngine.test.js out-test/tests/unit/copilotQuota.test.js out-test/tests/unit/claudeUsage.test.js out-test/tests/unit/githubAuth.test.js out-test/tests/unit/stageHeight.test.js out-test/tests/unit/whimSpeech.test.js out-test/tests/unit/spriteData.test.js out-test/tests/unit/spriteImportBulk.test.js out-test/tests/unit/webviewAnimations.test.js out-test/tests/unit/minigameArt.test.js out-test/tests/unit/bossArt.test.js out-test/tests/unit/backgroundArt.test.js out-test/tests/unit/criticalStatNotifier.test.js out-test/tests/unit/tokenCostBubble.test.js out-test/tests/unit/statusBarText.test.js out-test/tests/unit/tickLease.test.js out-test/tests/unit/integrity.test.js out-test/tests/unit/customCharacterText.test.js out-test/tests/unit/liveProgress.test.js out-test/tests/unit/progression.test.js out-test/tests/unit/attentionNotification.test.js out-test/tests/unit/petHosts.test.js out-test/tests/unit/deathless.test.js out-test/tests/unit/social.test.js out-test/tests/unit/companion.test.js out-test/tests/unit/dailyAgeBump.test.js out-test/tests/unit/safeStateFile.test.js out-test/tests/unit/commandRouter.test.js out-test/tests/unit/hostShim.test.js out-test/tests/unit/gameConfig.test.js out-test/tests/unit/phoneLink.test.js out-test/tests/unit/phoneLinkPublisher.test.js"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
