@@ -39,6 +39,7 @@ const TARGETS = {
   "commandRouter.ts": ["vscode", "mobile"],
   "stateView.ts":     ["vscode", "mobile"],
   "stageHeight.ts":   ["vscode", "mobile"],
+  "phoneLink.ts":     ["vscode", "mobile"],
 };
 
 /** Plugins that seal the shared state file and so need the leaderboard key. */
