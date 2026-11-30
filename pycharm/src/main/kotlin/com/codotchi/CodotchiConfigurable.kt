@@ -37,6 +37,7 @@ class CodotchiConfigurable : Configurable {
     private var enableAttentionCallsCheck: JCheckBox?          = null
     private var osNotificationsCheck:      JCheckBox?          = null
     private var statusBarEnabledCheck:     JCheckBox?          = null
+    private var phoneLinkCheck:            JCheckBox?          = null
     private var idleThresholdSpinner:      JSpinner?           = null
     private var idleDeepThresholdSpinner:  JSpinner?           = null
     private var attentionCallRateCombo:    JComboBox<String>?  = null
@@ -83,6 +84,9 @@ class CodotchiConfigurable : Configurable {
         val attentionCheck  = JCheckBox("Enable attention calls")
         val osNotificationsCheckbox = JCheckBox("Desktop notification when hunger, happiness or energy hits 0, or health drops below 25")
         val statusBarEnabledCheckbox = JCheckBox("Show the pet in the status bar (⚠ while it has an attention call)")
+        val phoneLinkCheckbox = JCheckBox("(Beta) Show this pet in the Codotchi phone app (view-only, via a secret GitHub gist)")
+        phoneLinkCheckbox.toolTipText = "After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account. " +
+            "Asks for a GitHub sign-in with the gist scope only. Nothing is read back into PyCharm, so your pet can't be changed by the link."
         val idleSpinner     = JSpinner(SpinnerNumberModel(120, 10, 3600, 10))
         val deepIdleSpinner = JSpinner(SpinnerNumberModel(600, 30, 7200, 30))
         val rateCombo       = JComboBox(arrayOf("Fast", "Medium", "Slow"))
@@ -143,6 +147,7 @@ class CodotchiConfigurable : Configurable {
         enableAttentionCallsCheck = attentionCheck
         osNotificationsCheck     = osNotificationsCheckbox
         statusBarEnabledCheck    = statusBarEnabledCheckbox
+        phoneLinkCheck           = phoneLinkCheckbox
         idleThresholdSpinner     = idleSpinner
         idleDeepThresholdSpinner = deepIdleSpinner
         attentionCallRateCombo   = rateCombo
@@ -207,6 +212,7 @@ class CodotchiConfigurable : Configurable {
         addLabeled(panel, "Attention call rate:", rateCombo)
         addFull(panel, osNotificationsCheckbox)
         addFull(panel, statusBarEnabledCheckbox)
+        addFull(panel, phoneLinkCheckbox)
         addLabeled(panel, "Pet size:", petSizeDropdown)
         addFull(panel, reducedMotionCheckbox)
         addFull(panel, enableLevelsCheckbox)
@@ -280,6 +286,7 @@ class CodotchiConfigurable : Configurable {
     override fun isModified(): Boolean {
         val settings = service<CodotchiSettings>()
         return (leaderboardModeByDefaultCheck?.isSelected == true) != settings.leaderboardModeByDefault
+            || (phoneLinkCheck?.isSelected == true) != settings.phoneLinkEnabled
             || otherSettingsModified(settings)
     }
 
@@ -356,6 +363,17 @@ class CodotchiConfigurable : Configurable {
         val settings = service<CodotchiSettings>()
         settings.leaderboardModeByDefault = leaderboardModeByDefaultCheck?.isSelected == true
         val plugin = ApplicationManager.getApplication().service<CodotchiPlugin>()
+        // Phone link: applied on its own (it doesn't need the webview reloaded).
+        val uiPhoneLink = phoneLinkCheck?.isSelected == true
+        if (uiPhoneLink != settings.phoneLinkEnabled) {
+            settings.phoneLinkEnabled = uiPhoneLink
+            if (uiPhoneLink) {
+                val persistence = service<CodotchiPersistence>()
+                PhoneLinkService.turnedOn(persistence.petStateJson, persistence.lastSaveTimestamp)
+            } else {
+                PhoneLinkService.stop()
+            }
+        }
         if (!otherSettingsModified(settings)) {
             plugin.updateHatchDefaults()
             return
@@ -418,6 +436,7 @@ class CodotchiConfigurable : Configurable {
         enableAttentionCallsCheck?.isSelected = settings.enableAttentionCalls
         osNotificationsCheck?.isSelected      = settings.osNotifications
         statusBarEnabledCheck?.isSelected     = settings.statusBarEnabled
+        phoneLinkCheck?.isSelected            = settings.phoneLinkEnabled
         idleThresholdSpinner?.value        = settings.idleThresholdSeconds
         idleDeepThresholdSpinner?.value    = settings.idleDeepThresholdSeconds
         attentionCallRateCombo?.selectedIndex   = rateKeyToIndex(settings.attentionCallRate)
