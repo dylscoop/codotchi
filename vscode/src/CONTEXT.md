@@ -17,7 +17,7 @@ TypeScript source of the VS Code extension: a thin host adapter around the share
 - `copilotQuota.ts` — Copilot Chat quota via GitHub sign-in and an undocumented endpoint; cached, never throws.
 - `githubAuth.ts` — `resolveGithubUser` for the leaderboard; treats 401/403 as expired session and re-prompts interactively.
 - `tokenCostBubble.ts` — `tokenCostBubbleMessage`: the "Today's Token Cost" `showBubble` webview message.
-- `stageHeight.ts` — `STAGE_HEIGHT_PX` / `stageHeightPx`: stage-height setting → canvas pixels.
+- `stageHeight.ts` — GENERATED from `packages/core/src/stageHeight.ts`: `STAGE_HEIGHT_PX` / `stageHeightPx`, stage-height setting → canvas pixels.
 - `spritePreviewPanel.ts` — dev-mode `SpritePreviewPanel` showing `media/sprite_preview.html`.
 - `gameEngine.ts` — GENERATED from core: all pet rules (`createPet`, `tick`, actions, `PetState`); edit `packages/core/src/`.
 - `commandRouter.ts` — GENERATED from core: `routeCommand`, webview command → engine call; edit `packages/core/src/`.

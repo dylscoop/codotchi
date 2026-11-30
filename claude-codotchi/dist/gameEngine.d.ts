@@ -269,6 +269,10 @@ export declare const LOCAL_PET_GAME_CONFIG: GameConfig;
  * covers, so the foreground ticker always passes isIdle = false.
  */
 export declare const MOBILE_GAME_CONFIG: GameConfig;
+/** The developer passcode (the `developerPasscode` setting). */
+export declare const DEVELOPER_PASSCODE = "1234";
+/** Developer mode is on only when it's enabled *and* the passcode is right. */
+export declare function isDevModeActive(enabled: boolean, passcode: string): boolean;
 /** How often attention calls spawn: the `attentionCallRate` setting. */
 export type AttentionCallRate = "fast" | "medium" | "slow";
 /** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */

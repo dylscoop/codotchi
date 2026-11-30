@@ -495,6 +495,14 @@ export const MOBILE_GAME_CONFIG: GameConfig = {
   ...DEFAULT_GAME_CONFIG,
 };
 
+/** The developer passcode (the `developerPasscode` setting). */
+export const DEVELOPER_PASSCODE = "1234";
+
+/** Developer mode is on only when it's enabled *and* the passcode is right. */
+export function isDevModeActive(enabled: boolean, passcode: string): boolean {
+  return enabled && passcode === DEVELOPER_PASSCODE;
+}
+
 /** How often attention calls spawn: the `attentionCallRate` setting. */
 export type AttentionCallRate = "fast" | "medium" | "slow";
 
