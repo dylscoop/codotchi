@@ -1066,6 +1066,39 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     hideMgOverlay();
   });
 
+  /**
+   * A hardware Back press (the mobile app calls this; IDE hosts never do).
+   * Closes the innermost open thing and returns true, or returns false when
+   * there's nothing to close, so the host can leave the app.
+   */
+  window.__codotchiHandleBack = function () {
+    function shown(el) { return !!el && !el.classList.contains("hidden") && el.offsetParent !== null; }
+    var cancels = ["btn-reset-hs-cancel", "btn-deathless-cancel", "btn-afterlife-clear-cancel"];
+    for (var i = 0; i < cancels.length; i++) {
+      var cancel = document.getElementById(cancels[i]);
+      if (shown(cancel)) { cancel.click(); return true; }
+    }
+    if (!mgPanels.classList.contains("hidden")) {
+      // Leave from the game menu or a result screen; mid-round, Back is ignored
+      // so a half-played game isn't abandoned.
+      if (shown(document.getElementById("mg-select")) || shown(document.getElementById("btn-mg-ok"))) {
+        hideMgOverlay();
+      }
+      return true;
+    }
+    if (afterlifeOpen) {
+      afterlifeOpen = false;
+      afterlifeEditing = false;
+      syncAfterlifePanel();
+      return true;
+    }
+    if (currentScreen === "setup" && hasActiveGame && btnContinue) {
+      btnContinue.click();
+      return true;
+    }
+    return false;
+  };
+
   // ── Left / Right game ─────────────────────────────────────────────────────
 
   var lrRound, lrScore, lrPetSide, lrAnswered, lrTimerId, lrCountdown;
