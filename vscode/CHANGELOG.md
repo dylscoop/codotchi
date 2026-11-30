@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.40.2] - Unreleased
+
+- New mascot, Scout, and a simpler README: pet types and mini-games first,
+  fewer features, plain action descriptions, and Levels & Achievements as a
+  short beta note under More.
+- The sidebar leaderboard rank now counts every live pet, including pets that
+  share an installation ID.
+- A pet revived by Claude Desktop's dev mode can no longer be submitted to the
+  leaderboard.
+
 ## [2.40.0] - Unreleased
 
 - New pets hatch Deathless by default. Opt into Leaderboard mode at hatch or

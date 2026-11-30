@@ -4,6 +4,9 @@
 
 Grow and raise your personal virtual pet as a JetBrains plugin while you code.
 
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/dragon_adult_1x.png" height="64" alt="Dragon sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/kangaroo_adult_1x.png" height="64" alt="Kangaroo sprite" />
+
 ## Quick start
 
 1. Install [Codotchi from the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/33203-codotchi) and restart the IDE.
@@ -16,7 +19,7 @@ Grow and raise your personal virtual pet as a JetBrains plugin while you code.
 Raise a virtual pet inspired by [Tamagotchi](https://en.wikipedia.org/wiki/Tamagotchi).
 Your pet lives beside your code, reacts to your work, and evolves with care.
 
-See the [version history](../developer_notes/VERSIONS.md) for recent gameplay
+See the [version history](https://github.com/dylscoop/codotchi/blob/main/developer_notes/VERSIONS.md) for recent gameplay
 changes and balance details.
 
 ## Pet Types
@@ -78,7 +81,7 @@ with the GitHub account that posted the pet.
 > ⇧⌘A), search for **"Choose Boot Java Runtime for the IDE"**, select a runtime
 > with **JCEF** in its name, and restart the IDE.
 
-For manual installation, see the [root install guide](../README.md#jetbrains).
+For manual installation, see the [root install guide](https://github.com/dylscoop/codotchi#jetbrains).
 
 ## Actions
 
@@ -87,7 +90,6 @@ For manual installation, see the [root install guide](../README.md#jetbrains).
 | **Feed** | Give your pet a meal. |
 | **Snack** | Give your pet a treat. |
 | **Play** | Play mini-games, pat your pet, or check Today's Token Cost. |
-| **Pat** | Give your pet some affection. |
 | **Sleep** | Put your pet to bed, or wake it up. |
 | **Clean** | Clean up after your pet. |
 | **Medicine** | Help your pet when it's sick. |
