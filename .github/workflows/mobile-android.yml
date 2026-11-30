@@ -59,18 +59,19 @@ jobs:
           name: codotchi-beta-${{ github.run_number }}
           path: codotchi-beta.apk
 
-      - name: Publish the mobile-beta prerelease
+      # The repo's tag ruleset (linear history, no deletion) blocks the Actions
+      # bot from creating or moving tags, so the mobile-beta prerelease and its
+      # tag are made once by an admin. Each build only replaces its APK and notes.
+      - name: Upload to the mobile-beta prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git tag -f mobile-beta "$GITHUB_SHA"
-          git push -f origin refs/tags/mobile-beta
+          if ! gh release view mobile-beta >/dev/null 2>&1; then
+            echo "::warning::No mobile-beta release yet. An admin must create it once (see mobile/BETA_TESTING.md). The APK is in this run's artifacts."
+            exit 0
+          fi
           notes="Beta build ${{ github.run_number }} from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
 
           Android only. Install codotchi-beta.apk on your phone: see mobile/BETA_TESTING.md."
-          if gh release view mobile-beta >/dev/null 2>&1; then
-            gh release edit mobile-beta --prerelease --title "Codotchi mobile beta" --notes "$notes"
-          else
-            gh release create mobile-beta --prerelease --title "Codotchi mobile beta" --notes "$notes"
-          fi
+          gh release edit mobile-beta --prerelease --title "Codotchi mobile beta" --notes "$notes"
           gh release upload mobile-beta codotchi-beta.apk --clobber
