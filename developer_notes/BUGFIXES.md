@@ -308,3 +308,16 @@ multiplier from IDE/webview character overrides. Normal hunger and all weight
 values, food limits, sickness thresholds and deep-idle protection stay unchanged.
 Integration tests cover snack/Praise sequences without medicine, allowance
 preservation, call/no-call/nap behavior, sick refusal and actual CLI/Desktop gains.
+
+## BUGFIX-231 — Sidebar leaderboard count drops pets that share an installation ID
+
+**Status:** Fixed (branch `chore/mobile-prep`)
+**File:** `pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt`, `vscode/src/sidebarProvider.ts`
+
+**Problem:** The sidebar excluded every live entry with the local installation
+ID. Two different live pets reported ID `0`, so the sidebar showed 14 entries
+while the leaderboard showed 15.
+
+**Fix:** Exclude the current live entry by its hatch timestamp before adding
+the current pet back to the rank calculation. Other pets that share an
+installation ID still count.

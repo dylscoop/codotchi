@@ -1,6 +1,12 @@
 # Version History
 
-## v2.40.0 — current (unreleased)
+## v2.40.1 — current (unreleased)
+
+| Files | What changed |
+|-------|--------------|
+| `CodotchiPlugin.kt`, `vscode/src/sidebarProvider.ts` | Count distinct live pets that share an installation ID in the sidebar leaderboard rank (BUGFIX-231). |
+
+## v2.40.0 — launch cleanup
 
 - Began the 3.0 launch cleanup: IDE quick starts, shorter public docs, a
   dedicated Deathless mode section, removal of Boss Battle preview mentions,
