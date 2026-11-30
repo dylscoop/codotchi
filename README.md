@@ -8,7 +8,7 @@ Desktop.
 
 ## What is it?
 
-**v2.40.1 development version:** the rotation animals have sourced full-body ASCII
+**v2.40.2 development version:** the rotation animals have sourced full-body ASCII
 art in OpenCode and Claude Code (also shared with Desktop). Classic and people
 art is unchanged. Artwork credits and the outstanding redistribution-permission
 review are in [ASCII artwork credits](packages/core/ASCII_ART_CREDITS.md).
@@ -168,7 +168,7 @@ On OpenCode 1.x the key is `"plugin"` (singular) instead of `"plugins"`.
 
 Restart OpenCode. It downloads the package on startup, and the plugin
 registers both the `codotchi` tool and the `/codotchi` slash command, so
-there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.1 is unreleased.
+there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.2 is unreleased.
 
 > If you prefer files on disk, `npx opencode-codotchi --install` runs the same
 > installer as Option 2 straight from npm.
@@ -336,7 +336,7 @@ Requires Node.js ≥ 18.
 cd vscode
 npm install
 npx vsce package
-# produces codotchi-2.40.1.vsix
+# produces codotchi-2.40.2.vsix
 ```
 
 ### JetBrains plugin
@@ -352,7 +352,7 @@ cd pycharm
 # Windows
 gradlew.bat buildPlugin
 
-# produces pycharm/build/distributions/pycharm-codotchi-2.40.1.zip
+# produces pycharm/build/distributions/pycharm-codotchi-2.40.2.zip
 ```
 
 ## Version history
