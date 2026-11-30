@@ -6,26 +6,27 @@ Intended audience: AI agents and developers. Provides context to allow agents to
 
 ## Project Overview
 
-Codotchi is a VS Code extension that lets developers raise a virtual pet
-while they write code, inspired by the original Tamagotchi. It consists of:
+Codotchi is a Tamagotchi-style virtual pet that lives in your tools: a VS Code
+extension, a JetBrains plugin, and plugins for OpenCode, Claude Code and Claude
+Desktop. A Capacitor phone app is planned in
+[`developer_notes/MOBILE_PLAN.md`](../developer_notes/MOBILE_PLAN.md).
 
-- A **TypeScript extension host** — registers a sidebar webview, status bar
-  item, commands, and event hooks via the VS Code extension API
-- A **TypeScript game engine** (`src/gameEngine.ts`) — owns all pet state
-  logic (stat decay, evolution, sickness, death) and is called directly by the
-  extension host with no subprocess or IPC
-- A **webview UI** (`media/`) — plain HTML/CSS/JS rendered in a VS Code
-  sidebar panel; no front-end framework
+- **Shared core** (`packages/core/src/`) — game engine, integrity, command
+  router and state view. `scripts/sync-core.mjs` copies it into each host;
+  never edit the `// GENERATED` copies.
+- **Webview** (`vscode/media/`) — plain HTML/CSS/JS, the single UI source; the
+  PyCharm build copies it.
+- **PyCharm** has its own Kotlin engine, mirrored by hand (`ide-parity` skill).
 
-The extension is **entirely self-contained** — it has no runtime dependencies
-outside of VS Code itself and ships as a standard `.vsix` bundle.
+Start with [`CONTEXT.md`](../CONTEXT.md) at the repo root; every folder has
+one. The shared-base rule is in
+[`.claude/skills/shared-base/SKILL.md`](../.claude/skills/shared-base/SKILL.md).
 
 ## Architecture Decision
 
-The authoritative design document is
-[`docs/adr/2026-03-11-architecture.md`](../docs/adr/2026-03-11-architecture.md).
-See amendment A1 for the decision to remove the Python subprocess and move to
-an all-TypeScript architecture.
+The architecture decision records live in
+[`developer_notes/adr/`](../developer_notes/adr/), starting with
+[`2026-03-11-architecture.md`](../developer_notes/adr/2026-03-11-architecture.md).
 
 ## Validation Workflow
 
@@ -33,12 +34,10 @@ For tooling, validation workflow, and definition of done, see [agents.md](./agen
 
 ## Testing
 
-Tests are written in TypeScript and co-located under `tests/`. The framework
-is TBD pending the game engine port; `npm test` is the single entry point.
-
-Unit tests cover individual functions in `src/gameEngine.ts` in isolation with
-no VS Code API and no filesystem I/O. Integration tests exercise the full
-activation and action-dispatch flow.
+- `npm test` in `vscode/` (Node test runner, unit and integration tests under `tests/`).
+- `./gradlew unitTest` in `pycharm/`.
+- `npm test` in each plugin folder.
+- `node scripts/sync-core.mjs --check` must pass (CI runs it).
 
 ## Design Patterns: Encourage and Discourage
 

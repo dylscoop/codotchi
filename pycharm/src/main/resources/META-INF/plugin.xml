@@ -1,13 +1,11 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.40.0</version>
+    <version>2.40.2</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/dog_adult_1x.png" height="64" alt="Dog sprite" />
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/dragon_adult_1x.png" height="64" alt="Dragon sprite" />
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/kangaroo_adult_1x.png" height="64" alt="Kangaroo sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/bad31ac045cc864adee2fc2b1fbdc86db1658f20/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
 
 <p>Grow and raise your personal virtual pet as a JetBrains plugin while you code.</p>
 
@@ -28,9 +26,23 @@ its final form. Any support and feedback is much appreciated — see the Support
 <p>Your pet is drawn from one of <b>7 sprite sets</b>, with more to be added in the future, assigned to you
 at random when you start a new game.</p>
 
-<h2>Preview</h2>
+<h2>Pet Types</h2>
+<table>
+  <tr><th>Type</th><th>Tendency</th></tr>
+  <tr><td><b>Codeling</b></td><td>Balanced across all stats</td></tr>
+  <tr><td><b>Bytebug</b></td><td>High energy, hunger decays faster</td></tr>
+  <tr><td><b>Pixelpup</b></td><td>High happiness, but happiness decays faster</td></tr>
+  <tr><td><b>Shellscript</b></td><td>Slow evolver, high base health</td></tr>
+</table>
+<p>Each pet animal has its own sprite set.</p>
 
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Cat_example.png" width="400" alt="A cat Codotchi in a winter scene — Codotchi in action"/>
+<h2>Mini-games</h2>
+<table>
+  <tr><th>Game</th><th>What it does</th></tr>
+  <tr><td><b>Left / Right</b></td><td>Pick the door hiding your pet.</td></tr>
+  <tr><td><b>Higher or Lower</b></td><td>Guess whether the next number will be higher or lower.</td></tr>
+  <tr><td><b>Coin Flip</b></td><td>Call Heads or Tails before the flip.</td></tr>
+</table>
 
 <h2>Integrations</h2>
 
@@ -40,19 +52,11 @@ Visit <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotch
 <h2>Features</h2>
 <ul>
   <li><b>Tool window</b> — Keep your animated pet beside your code.</li>
-  <li><b>Care and evolution</b> — Feed, play with, and care for your pet from egg to senior.</li>
-  <li><b>Animated moods</b> — Watch your pet eat, sleep, and react to your care and coding.</li>
-  <li><b>Pet customisation</b> — Choose a name and a pet type with its own stat tendencies.</li>
-  <li><b>Alerts and whims</b> — Get notified when stats run low or your pet wants attention.</li>
-  <li><b>Sickness and recovery</b> — Keep the panel clean and use medicine when your pet is sick.</li>
-  <li><b>Idle protection</b> — Stats decay more slowly while you are away, and idle time does not drain health.</li>
+  <li><b>Evolution</b> — Watch your pet grow from egg to senior.</li>
+  <li><b>Idle protection</b> — Your pet is looked after while you are away.</li>
   <li><b>Seasonal scenes</b> — Follow the season and time of day, or pick a fixed background.</li>
-  <li><b>Break reminders</b> — Praise your pet when it asks for a break to start a short nap.</li>
-  <li><b>Shared pet</b> — Keep the same pet in your IDE, OpenCode, Claude Code, and Claude Desktop.</li>
-  <li><b>Today's Token Cost</b> — See Claude Code and OpenCode spending and your Copilot quota.</li>
-  <li><b>Leaderboard</b> — Opt in with GitHub to share eligible live and all-time scores.</li>
-  <li><b>Status bar</b> — See your pet and its attention calls without opening the panel.</li>
-  <li><b>Saved progress</b> — Resume where you left off, with capped offline decay.</li>
+  <li><b>Leaderboard</b> — Opt in with GitHub to share your scores.</li>
+  <li><b>Saved progress</b> — Resume where you left off.</li>
   <li><b>Settings</b> — Adjust appearance, alerts, and idle behaviour in Settings → Tools → Codotchi.</li>
 </ul>
 
@@ -79,17 +83,15 @@ select a runtime with <b>JCEF</b> in its name, and restart the IDE.</p>
 <h2>Actions</h2>
 <table>
   <tr><th>Action</th><th>What it does</th></tr>
-  <tr><td><b>Feed</b></td><td>Give a meal to restore Hunger.</td></tr>
-  <tr><td><b>Snack</b></td><td>Restore a little Hunger and Happiness. Too many in a row can cause sickness.</td></tr>
-  <tr><td><b>Play</b></td><td>Open mini-games, Pat, and Today's Token Cost. Games use energy.</td></tr>
-  <tr><td><b>Pat</b></td><td>Boost Happiness at the cost of energy.</td></tr>
-  <tr><td><b>Sleep</b></td><td>Rest below 40 energy. Wake manually or wait for full energy.</td></tr>
-  <tr><td><b>Clean</b></td><td>Clear droppings before they make your pet sick.</td></tr>
-  <tr><td><b>Medicine</b></td><td>Cure sickness in three doses. Medicine does not restore Health.</td></tr>
-  <tr><td><b>Praise</b></td><td>Raise Discipline and reset the consecutive-snack streak.</td></tr>
-  <tr><td><b>Scold</b></td><td>Correct bad behaviour and raise Discipline.</td></tr>
+  <tr><td><b>Feed</b></td><td>Give your pet a meal.</td></tr>
+  <tr><td><b>Snack</b></td><td>Give your pet a treat.</td></tr>
+  <tr><td><b>Play</b></td><td>Play mini-games, pat your pet, or check Today's Token Cost.</td></tr>
+  <tr><td><b>Pat</b></td><td>Give your pet some affection.</td></tr>
+  <tr><td><b>Sleep</b></td><td>Put your pet to bed, or wake it up.</td></tr>
+  <tr><td><b>Clean</b></td><td>Clean up after your pet.</td></tr>
+  <tr><td><b>Medicine</b></td><td>Help your pet when it's sick.</td></tr>
+  <tr><td><b>Praise / Scold</b></td><td>Actions you can do to your pet.</td></tr>
 </table>
-<p>Feed, Snack, and Play are unavailable while sick. Meal and snack allowances refill when normal sleep reaches 100 energy; waking early and break naps do not refill them.</p>
 
 <h2>Today's Token Cost</h2>
 <p>Open Play → Today’s Token Cost to see Claude Code and OpenCode spending since local midnight, average tokens per message, and Claude Code spending over the last hour.</p>
@@ -133,37 +135,11 @@ settings.</p>
   Sign in again.</li>
 </ul>
 
-<h2>Levels &amp; Achievements (beta)</h2>
-<p><b>Off by default while in beta.</b> Turn it on in <b>Settings → Tools → Codotchi →
-Levels, achievements and daily challenges (beta)</b>. Your progress is tracked even while
-it's off, so turning it on later shows everything you've earned.</p>
-<p>Coding, committing, answering your pet's calls and winning mini-games all earn
-XP; care buttons only earn XP when they answer a call. You have a <b>trainer level</b>
-that stays with you when a pet dies, and each pet has its own <b>pet level</b>. Both
-show under the pet with an XP bar. Code activity, commits, calls and mini-game wins
-are capped per hour and per day.</p>
-<p>Click the level line to see your achievements, split into <b>Coder</b> and
-<b>Keeper</b> paths with a progress bar and a "How:" hint for each, and today's three
-<b>daily challenges</b> (one Coder, one Keeper, one wildcard; 25 XP each plus 25 for
-all three). Finishing all three on consecutive weekdays builds a streak.</p>
-
-<h2>Mini-games</h2>
-<table>
-  <tr><th>Game</th><th>What it does</th></tr>
-  <tr><td><b>Left / Right</b></td><td>Pick the door hiding your pet.</td></tr>
-  <tr><td><b>Higher or Lower</b></td><td>Guess whether the next number will be higher or lower.</td></tr>
-  <tr><td><b>Coin Flip</b></td><td>Call Heads or Tails before the flip.</td></tr>
-</table>
-
-<h2>Pet Types</h2>
-<table>
-  <tr><th>Type</th><th>Tendency</th></tr>
-  <tr><td><b>Codeling</b></td><td>Balanced across all stats</td></tr>
-  <tr><td><b>Bytebug</b></td><td>High energy, hunger decays faster</td></tr>
-  <tr><td><b>Pixelpup</b></td><td>High happiness, but happiness decays faster</td></tr>
-  <tr><td><b>Shellscript</b></td><td>Slow evolver, high base health</td></tr>
-</table>
-<p>Each pet animal has its own sprite set.</p>
+<h2>More</h2>
+<h3>Levels &amp; Achievements (beta)</h3>
+<p>A beta feature, off by default. If you want to try it, turn it on in <b>Settings → Tools → Codotchi →
+Levels, achievements and daily challenges (beta)</b>. You and your pet earn levels as you code and care for it,
+and you can unlock achievements and take on daily challenges.</p>
 
 <hr/>
 <p><em>"Grow your best pet by writing your best code."</em></p>

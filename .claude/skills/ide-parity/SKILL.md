@@ -5,6 +5,8 @@ description: Enforces feature parity between the VS Code extension and PyCharm p
 
 ## Rule
 
+> **Apply `shared-base` first.** Move anything host-independent into `packages/core` or `vscode/media/` and sync it. This skill covers only what can't be shared.
+
 Any time a feature or functional change is requested for one IDE, apply the equivalent change to the other IDE as well — unless the user **explicitly** says to change only one (e.g. "VS Code only", "just PyCharm", "don't touch the other plugin").
 
 When in doubt, always do both.
@@ -15,13 +17,13 @@ When in doubt, always do both.
 
 | Concern | VS Code | PyCharm |
 |---------|---------|---------|
-| Game engine (logic) | `packages/core/src/gameEngine.ts` (synced to `vscode/src/` by `scripts/sync-core.mjs`) | `pycharm/src/main/kotlin/com/gotchi/engine/GameEngine.kt` |
-| Pet state model | `vscode/src/gameEngine.ts` (`PetState` interface) | `pycharm/src/main/kotlin/com/gotchi/engine/PetState.kt` |
-| Constants / tuning | `vscode/src/gameEngine.ts` (top of file) | `pycharm/src/main/kotlin/com/gotchi/engine/Constants.kt` |
-| Command handling / message routing | `vscode/src/sidebarProvider.ts` | `pycharm/src/main/kotlin/com/gotchi/GotchiPlugin.kt` |
-| Persistence | `vscode/src/persistence.ts` | `pycharm/src/main/kotlin/com/gotchi/GotchiPersistence.kt` |
-| Status bar | `vscode/src/statusBar.ts` | `pycharm/src/main/kotlin/com/gotchi/GotchiStatusWidget.kt` |
-| Extension entry point | `vscode/src/extension.ts` | `pycharm/src/main/kotlin/com/gotchi/GotchiPlugin.kt` |
+| Game engine (logic) | `packages/core/src/gameEngine.ts` (synced to `vscode/src/` by `scripts/sync-core.mjs`) | `pycharm/src/main/kotlin/com/codotchi/engine/GameEngine.kt` |
+| Pet state model | `vscode/src/gameEngine.ts` (`PetState` interface) | `pycharm/src/main/kotlin/com/codotchi/engine/PetState.kt` |
+| Constants / tuning | `vscode/src/gameEngine.ts` (top of file) | `pycharm/src/main/kotlin/com/codotchi/engine/Constants.kt` |
+| Command handling / message routing | `vscode/src/sidebarProvider.ts` | `pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt` |
+| Persistence | `vscode/src/persistence.ts` | `pycharm/src/main/kotlin/com/codotchi/CodotchiPersistence.kt` |
+| Status bar | `vscode/src/statusBar.ts` | `pycharm/src/main/kotlin/com/codotchi/CodotchiStatusWidget.kt` |
+| Extension entry point | `vscode/src/extension.ts` | `pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt` |
 | Webview (HTML / CSS / JS, sprites, sprite preview) | `vscode/media/` | same files — copied into `webview/` by `processResources` in `pycharm/build.gradle.kts` |
 | Plugin manifest | `vscode/package.json` | `pycharm/src/main/resources/META-INF/plugin.xml` |
 | Build config | `vscode/package.json` | `pycharm/build.gradle.kts` |
@@ -38,12 +40,12 @@ When in doubt, always do both.
 ### Host → JS messaging
 
 - **VS Code**: `webview.postMessage(payload)` in `sidebarProvider.ts`
-- **PyCharm**: `browser.cefBrowser.executeJavaScript("window.dispatchEvent(new MessageEvent('message',{data:$json}))", ...)` in `GotchiPlugin.kt`
+- **PyCharm**: `browser.cefBrowser.executeJavaScript("window.dispatchEvent(new MessageEvent('message',{data:$json}))", ...)` in `CodotchiPlugin.kt`
 
 ### Settings / configuration
 
 - **VS Code**: `vscode.workspace.getConfiguration('gotchi')` + `contributes.configuration` in `package.json`
-- **PyCharm**: `GotchiSettings.kt` (app service) + `GotchiConfigurable.kt` (Settings UI), registered in `plugin.xml`
+- **PyCharm**: `CodotchiSettings.kt` (app service) + `CodotchiConfigurable.kt` (Settings UI), registered in `plugin.xml`
 
 ### Threading
 

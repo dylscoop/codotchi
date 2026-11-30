@@ -1,12 +1,14 @@
 ﻿# codotchi
 
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
+
 A virtual Tamagotchi-style pet that lives inside your IDE and reacts to your
 coding activity. Available for VS Code, JetBrains IDEs, OpenCode, and Claude
 Desktop.
 
 ## What is it?
 
-**v2.40.0 development version:** the rotation animals have sourced full-body ASCII
+**v2.40.2 development version:** the rotation animals have sourced full-body ASCII
 art in OpenCode and Claude Code (also shared with Desktop). Classic and people
 art is unchanged. Artwork credits and the outstanding redistribution-permission
 review are in [ASCII artwork credits](packages/core/ASCII_ART_CREDITS.md).
@@ -48,7 +50,7 @@ evolved form — but only if you take care of it. Feed it, play with it, put it
 to sleep, and keep its environment clean. Neglect it and it gets sick. Leave it
 sick long enough and it dies.
 
-Your coding activity matters too: every file you save and commit makes your pet a 
+Your coding activity matters too: every file you save and commit makes your pet a
 little happier.
 
 ## Leaderboard
@@ -166,7 +168,7 @@ On OpenCode 1.x the key is `"plugin"` (singular) instead of `"plugins"`.
 
 Restart OpenCode. It downloads the package on startup, and the plugin
 registers both the `codotchi` tool and the `/codotchi` slash command, so
-there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.0 is unreleased.
+there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.2 is unreleased.
 
 > If you prefer files on disk, `npx opencode-codotchi --install` runs the same
 > installer as Option 2 straight from npm.
@@ -301,9 +303,8 @@ codotchi/
 │   ├── src/main/kotlin/     Plugin source
 │   ├── src/main/resources/  plugin.xml + shared webview files
 │   └── README.md
-├── .opencode/               OpenCode terminal plugin (in-repo)
-│   ├── plugins/             codotchi.ts, gameEngine.ts, asciiArt.ts
-│   └── commands/            /codotchi slash command definition
+├── packages/core/           Shared TypeScript core (engine, integrity) — synced into hosts
+├── .claude/skills/          Agent skills (source; mirrored to .opencode/skills/)
 ├── opencode-codotchi/       OpenCode npm package (global install)
 │   ├── src/                 index.ts, gameEngine.ts, asciiArt.ts
 │   ├── commands/            /codotchi slash command definition
@@ -319,7 +320,9 @@ codotchi/
     ├── DEV_NOTES.md         Developer notes
     ├── SPRITES.md           Sprite index
     ├── sprites/             Per-pet-type sprite markdown files
-    ├── vscode/              VS Code-specific dev docs (FEATURES, DESIGN, BUILD_LOG)
+    ├── MOBILE_PLAN.md       Phone app plan
+    ├── vscode/              VS Code-specific dev docs (FEATURES)
+    ├── history/             Older changelog, bug log and retired docs
     └── adr/                 Architecture Decision Records
 ```
 
@@ -333,7 +336,7 @@ Requires Node.js ≥ 18.
 cd vscode
 npm install
 npx vsce package
-# produces codotchi-2.40.0.vsix
+# produces codotchi-2.40.2.vsix
 ```
 
 ### JetBrains plugin
@@ -349,7 +352,7 @@ cd pycharm
 # Windows
 gradlew.bat buildPlugin
 
-# produces pycharm/build/distributions/pycharm-codotchi-2.40.0.zip
+# produces pycharm/build/distributions/pycharm-codotchi-2.40.2.zip
 ```
 
 ## Version history
@@ -359,5 +362,3 @@ See [developer_notes/VERSIONS.md](developer_notes/VERSIONS.md) for the full chan
 Current release: **v2.38.4** — built by [dylscoop](https://github.com/dylscoop)
 
 > "Grow your best pet by writing your best code."
-
-

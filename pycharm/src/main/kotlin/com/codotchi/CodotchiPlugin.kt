@@ -855,19 +855,15 @@ class CodotchiPlugin : Disposable {
                 // Match leaderboard/index.html: live entries hidden after 48h,
                 // stored ageDays used as-is (no extrapolation).
                 val staleMs = 48L * 60 * 60 * 1000L
-                val selfRunId = com.intellij.openapi.application.PermanentInstallationID.get()
                 @Suppress("UNCHECKED_CAST")
                 val freshLive: List<Map<String, Any>> = if (liveText != null) {
                     val liveParsed = Gson().fromJson(liveText, Any::class.java)
                     val liveList = if (liveParsed is List<*>) liveParsed as List<Map<String, Any>> else emptyList()
                     liveList.filter { entry ->
                         val updatedAt = (entry["updatedAt"] as? Number)?.toLong() ?: 0L
-                        val entryRunId = entry["petRunId"] as? String
                         val entrySpawnedAt = (entry["spawnedAt"] as? Number)?.toLong()
-                        // Exclude own entry (by petRunId or spawnedAt) — the +1 below counts it.
-                        updatedAt > 0L && (now - updatedAt) < staleMs
-                            && entryRunId != selfRunId
-                            && entrySpawnedAt != spawnedAt
+                        // The +1 below counts this hatch. Installation IDs can be shared by different pets.
+                        updatedAt > 0L && (now - updatedAt) < staleMs && entrySpawnedAt != spawnedAt
                     }
                 } else emptyList()
 

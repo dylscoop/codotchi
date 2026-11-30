@@ -14,47 +14,21 @@ import * as os from "os";
 
 import {
   PetState,
-  oldAgeCareScore,
   HighScore,
-  createPet,
-  feedMeal,
-  startSnack,
-  consumeSnack,
-  play,
-  applyMinigameResult,
   bossAccessFor,
   type BossAccess,
-  pat,
   applyTokenCostView,
-  sleep,
-  wake,
-  clean,
-  giveMedicine,
-  scold,
-  praise,
+  resetFloorSnacks,
   pause,
   resume,
-  resetFloorSnacks,
-  dailiesView,
-  markDeathless,
   isDeathlessPet,
-  playWithFriend,
-  giveFriendGift,
-  sayGoodbyeToFriend,
-  petCompanion,
-  startFriendGame,
-  useItem,
-  acceptProposal,
-  declineProposal,
-  hatchHeir,
 } from "./gameEngine";
 
-import { getCustomCharacterByPasscode, getCustomCharacterBySpriteType } from "./customCharacters";
+import { getCustomCharacterByPasscode } from "./customCharacters";
 import { loadTrainer, loadAfterlife, saveAfterlife } from "./persistence";
-import { afterlifeView, clearAfterlife, cremate, removeAfterlifeEntry, settleBeforeNewPet } from "./afterlife";
-import { leaderboardBlockedReason, signSubmission } from "./integrity";
-import { cravingItemFor } from "./cravingItem";
-import { giftFor } from "./giftItem";
+import { leaderboardBlockedReason, leaderboardKeyAvailable, signSubmission } from "./integrity";
+import { routeCommand, type CommandMessage } from "./commandRouter";
+import { buildStateUpdate, buildNoGameUpdate } from "./stateView";
 import { StatusBarManager } from "./statusBar";
 import { stageHeightPx } from "./stageHeight";
 import { PetHost, PetHostSet } from "./petHosts";
@@ -100,25 +74,7 @@ function scanOpenCodeDailyUsage(): DailyUsage {
 export type StateUpdateCallback = (state: PetState) => void;
 
 /** Messages the webview JS can post to the extension host. */
-interface WebviewMessage {
-  command: string;
-  feedType?: "meal" | "snack";
-  /** Snacks on the webview's floor when Snack was pressed (the truth for the floor cap). */
-  floorSnacks?: number;
-  game?: string;
-  result?: string;
-  /** use_item / friend_gift: which item (ITEM_CATALOG id). */
-  itemId?: string;
-  name?: string;
-  petType?: string;
-  color?: string;  // deprecated — ignored, kept for message back-compat only
-  /** afterlife_remove: the entry's spawnedAt. */
-  spawnedAt?: number;
-  /** new_game: explicit opt-in to a mortal, leaderboard-eligible hatch. */
-  leaderboardMode?: boolean;
-  /** new_game: hatch the dead pet's heir egg (next generation) instead of a fresh egg. */
-  heir?: boolean;
-}
+type WebviewMessage = CommandMessage & { color?: string };
 
 export class SidebarProvider
   implements vscode.WebviewViewProvider, vscode.Disposable
@@ -302,32 +258,16 @@ export class SidebarProvider
     const bootstrapDefaultPetName = bootstrapCustomChar?.defaultName ?? "Codotchi";
     if (bootstrapState !== null) {
       this.postState(bootstrapState, bootstrapHs, bootstrapDevMode, bootstrapUnlockedChar, bootstrapDefaultPetName);
-    } else if (bootstrapHs !== null) {
-      // No active pet but we have a high score — push it so the setup screen
-      // can display it.
-      host.postMessage({
-        type: "stateUpdate",
-        state: { needs_new_game: true },
-        mealsGivenThisCycle: 0,
-        highScore: bootstrapHs,
-        devMode: false,
-        unlockedCharacter: bootstrapUnlockedChar,
-        defaultPetName: bootstrapDefaultPetName,
-        afterlife: this.afterlifeFor(null),
-      });
     } else {
-      // No pet and no high score — still push defaultPetName so setup screen
-      // can pre-fill the name input correctly.
-      host.postMessage({
-        type: "stateUpdate",
-        state: { needs_new_game: true },
-        mealsGivenThisCycle: 0,
-        highScore: null,
-        devMode: false,
+      // No pet: push the high score (if any) and defaultPetName so the setup
+      // screen can show the score and pre-fill the name input.
+      host.postMessage(buildNoGameUpdate({
+        highScore: bootstrapHs,
+        afterlife: loadAfterlife(this.context),
+        afterlifeName: this.afterlifeName(),
         unlockedCharacter: bootstrapUnlockedChar,
         defaultPetName: bootstrapDefaultPetName,
-        afterlife: this.afterlifeFor(null),
-      });
+      }));
     }
 
     const messageListener = webview.onDidReceiveMessage(
@@ -488,233 +428,42 @@ export class SidebarProvider
     // reset the idle timer immediately (BUGFIX-015).
     this.markActivity();
 
-    // Extension host does not hold the current state directly; the canonical
-    // copy lives in extension.ts via currentState.  We retrieve it via the
-    // onStateUpdate callback pattern: if we need to read state we must ask
-    // extension.ts to give it to us.  For simplicity, the sidebar re-requests
-    // the state through the extension's exported getter (injected via context).
-    const state = this.getCurrentState();
+    // The canonical state lives in extension.ts; read it through the injected getter.
+    const result = routeCommand(this.getCurrentState(), message, {
+      bossAccess: () => this.bossAccess(),
+      characterPasscode: () => vscode.workspace.getConfiguration("codotchi").get<string>("characterPasscode", ""),
+      loadTrainer: () => loadTrainer(this.context),
+      afterlife: {
+        load: () => loadAfterlife(this.context),
+        save: (a) => saveAfterlife(this.context, a),
+      },
+    });
 
-    // reset_high_score is handled independently of pet state
-    if (message.command === "reset_high_score") {
-      this.onResetHighScore();
-      return;
+    switch (result.kind) {
+      case "ignored":
+        return;
+      case "no_game":
+        this.postNoGame(this.getHighScore());
+        return;
+      case "state":
+        this.onStateUpdate(result.next);
+        if (result.withdrawLeaderboard) { void this.withdrawLeaderboard(result.next, false); }
+        return;
+      case "host":
+        this.handleHostCommand(message.command, result.state);
+        return;
     }
+  }
 
-    if (message.command === "afterlife_cremate") {
-      if (state === null) { return; }
-      saveAfterlife(this.context, cremate(loadAfterlife(this.context), state));
-      this.onStateUpdate({ ...state, events: [] });
-      return;
-    }
-
-    if (message.command === "afterlife_remove" || message.command === "afterlife_clear") {
-      const current = loadAfterlife(this.context);
-      saveAfterlife(this.context, message.command === "afterlife_clear"
-        ? clearAfterlife(current)
-        : removeAfterlifeEntry(current, typeof message.spawnedAt === "number" ? message.spawnedAt : -1));
-      if (state !== null) { this.onStateUpdate({ ...state, events: [] }); }
-      else { this.postNoGame(this.getHighScore()); }
-      return;
-    }
-
-    if (state === null && message.command !== "new_game") {
-      // No pet yet — nothing to do until a new game is started.
-      return;
-    }
-
-  // BUGFIX-002: block care actions while the pet is sleeping
-  const SLEEP_BLOCKED: readonly string[] = ["feed", "play", "pat", "clean", "medicine", "scold", "praise", "token_cost", "friend_play", "friend_gift"];
-    if (state !== null && state.sleeping && SLEEP_BLOCKED.includes(message.command)) {
-      return;
-    }
-
-    // Block all actions while paused, except the pause toggle itself and new_game
-    const PAUSE_BLOCKED: readonly string[] = ["feed", "snack_consumed", "play", "pat", "sleep", "wake", "clean", "medicine", "scold", "praise", "reset_high_score", "token_cost", "friend_play", "friend_gift", "accept_proposal", "decline_proposal"];
-    if (state !== null && state.paused && PAUSE_BLOCKED.includes(message.command)) {
-      return;
-    }
-
-    let nextState: PetState | null = null;
-
-    switch (message.command) {
-      case "feed":
-        if (state === null) {
-          return;
-        }
-        if (message.feedType === "snack") {
-          const _cc = getCustomCharacterBySpriteType(state.spriteType);
-          // Neither a stale host count nor a stale webview count may allow a fourth snack.
-          const floor = Math.max(state.snacksOnFloor, typeof message.floorSnacks === "number" && Number.isFinite(message.floorSnacks) ? message.floorSnacks : 0);
-          nextState = startSnack({ ...state, snacksOnFloor: floor }, { maxPerCycle: _cc?.feedSnackMaxPerCycle });
-        } else {
-          const _cc = getCustomCharacterBySpriteType(state.spriteType);
-          nextState = feedMeal(state, state.mealsGivenThisCycle, {
-            maxPerCycle: _cc?.feedMealMaxPerCycle,
-            hungerMult:  _cc?.feedHungerMult,
-            weightGain:  _cc?.feedMealWeightGain,
-          });
-        }
-        break;
-
-      case "snack_consumed":
-        if (state === null) {
-          return;
-        }
-        nextState = consumeSnack(state, {
-          hungerMult:    getCustomCharacterBySpriteType(state.spriteType)?.feedHungerMult,
-          sickThreshold: getCustomCharacterBySpriteType(state.spriteType)?.snackSickThreshold,
-          weightGain:    getCustomCharacterBySpriteType(state.spriteType)?.feedSnackWeightGain,
-        });
-        break;
-
-      case "play":
-        if (state === null) {
-          return;
-        }
-        nextState = play(state, {
-          weightLoss: getCustomCharacterBySpriteType(state.spriteType)?.playWeightLoss,
-        });
-        if (message.game !== undefined && message.result !== undefined) {
-          // Only apply minigame happiness delta if play wasn't refused
-          if (!nextState.events.some((e) => e === "play_refused_no_energy" || e === "play_refused_sick")) {
-            nextState = applyMinigameResult(nextState, message.game, message.result, this.bossAccess());
-          }
-        }
-        break;
-
-      case "sleep":
-        if (state === null) {
-          return;
-        }
-        nextState = sleep(state);
-        break;
-
-      case "wake":
-        if (state === null) {
-          return;
-        }
-        nextState = wake(state);
-        break;
-
-      case "clean":
-        if (state === null) {
-          return;
-        }
-        nextState = clean(state);
-        break;
-
-      case "medicine":
-        if (state === null) {
-          return;
-        }
-        nextState = giveMedicine(state);
-        break;
-
-      case "scold":
-        if (state === null) {
-          return;
-        }
-        nextState = scold(state);
-        break;
-
-      case "praise":
-        if (state === null) {
-          return;
-        }
-        nextState = praise(state, { breakWeightGain: getCustomCharacterBySpriteType(state.spriteType)?.breakNap?.weightGain });
-        break;
-
-      case "pat":
-        if (state === null) {
-          return;
-        }
-        nextState = pat(state);
-        break;
-
-      case "pause":
-        if (state === null) {
-          return;
-        }
-        nextState = state.paused ? resume(state) : pause(state);
-        break;
-
-      case "make_deathless":
-        if (state === null || !state.alive) { return; }
-        nextState = markDeathless(state);
-        if (nextState === state) { return; }
-        this.onStateUpdate(nextState);
-        void this.withdrawLeaderboard(nextState, false);
+  /** Commands that need VS Code itself: the high score, leaderboard and token cost. */
+  private handleHostCommand(command: string, state: PetState | null): void {
+    switch (command) {
+      case "reset_high_score":
+        this.onResetHighScore();
         return;
 
       case "retry_leaderboard_withdrawal":
         if (state !== null && this.isWithdrawalPending(state)) { void this.withdrawLeaderboard(state, true); }
-        return;
-
-      case "friend_play":
-        if (state === null) { return; }
-        nextState = playWithFriend(state, typeof message.result === "string" ? message.result : undefined);
-        break;
-
-      case "friend_play_start":
-        if (state === null) { return; }
-        nextState = startFriendGame(state);
-        break;
-
-      case "friend_gift":
-        if (state === null) { return; }
-        nextState = giveFriendGift(state, typeof message.itemId === "string" ? message.itemId : undefined);
-        break;
-
-      case "use_item":
-        if (state === null || typeof message.itemId !== "string") { return; }
-        nextState = useItem(state, message.itemId);
-        break;
-
-      case "friend_goodbye":
-        if (state === null) { return; }
-        nextState = sayGoodbyeToFriend(state);
-        break;
-
-      case "pet_companion":
-        if (state === null) { return; }
-        nextState = petCompanion(state);
-        break;
-
-      case "accept_proposal":
-        if (state === null) { return; }
-        nextState = acceptProposal(state);
-        break;
-
-      case "decline_proposal":
-        if (state === null) { return; }
-        nextState = declineProposal(state);
-        break;
-
-      case "new_game": {
-        const cfg = vscode.workspace.getConfiguration("codotchi");
-        const passcode = cfg.get<string>("characterPasscode", "");
-        const customChar = getCustomCharacterByPasscode(passcode);
-        const defaultName = customChar?.defaultName ?? "Codotchi";
-        const isTimChar   = customChar?.spriteType === "tim";
-        const userTyped   = message.name?.trim() ?? "";
-        const petName     = (isTimChar && userTyped.toLowerCase() === "codotchi")
-                            ? defaultName
-                            : (userTyped || defaultName);
-        const petType = message.petType ?? "codeling";
-        const unlockedCharacter = customChar?.spriteType ?? null;
-        saveAfterlife(this.context, settleBeforeNewPet(loadAfterlife(this.context), state));
-        const trainer = state?.trainer ?? loadTrainer(this.context);
-        // An heir egg is only offered once its parent has died; it is used up either way.
-        const heirName = userTyped || (state ? `${state.name} II` : defaultName);
-        const heir = message.heir === true && state !== null && !state.alive ? hatchHeir(state, heirName, trainer) : null;
-        const hatched = heir ?? createPet(petName, petType, unlockedCharacter, trainer);
-        nextState = message.leaderboardMode === true ? hatched : markDeathless(hatched);
-        break;
-      }
-
-      case "user_activity":
-        // Idle timer already reset above; no state change needed.
         return;
 
       case "submit_leaderboard":
@@ -761,16 +510,11 @@ export class SidebarProvider
       default:
         return;
     }
-
-    if (nextState !== null) {
-      this.onStateUpdate(nextState);
-    }
   }
 
-  /** Afterlife slice for the webview, under the user's chosen name. */
-  private afterlifeFor(state: PetState | null): ReturnType<typeof afterlifeView> {
-    const name = vscode.workspace.getConfiguration("codotchi").get<string>("afterlifeName", "Afterlife");
-    return afterlifeView(loadAfterlife(this.context), state, name);
+  /** The user's chosen name for the afterlife. */
+  private afterlifeName(): string {
+    return vscode.workspace.getConfiguration("codotchi").get<string>("afterlifeName", "Afterlife");
   }
 
   /**
@@ -874,36 +618,31 @@ export class SidebarProvider
     const liveLastPushedAt = this.context.globalState.get<number>("leaderboardLastPushedAt", 0);
 
     // Fetch rank whenever subscribed and alive (showing rank = opt-in via subscribe button).
-    if (liveSubscribed && state.alive) { void this.fetchLiveRank(state.ageDays, state.stage, this.leaderboardGithubUsername, state.spawnedAt); }
+    if (liveSubscribed && state.alive) { void this.fetchLiveRank(state.ageDays, state.stage, state.spawnedAt); }
 
     const cached = this.rankCache;
 
-    this.hosts.broadcast({
-      type: "stateUpdate",
-      state: { ...state, oldAgeCareScore: oldAgeCareScore(state) },
-      dailies: dailiesView(state),
-      levelsEnabled: vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", false),
-      bossAccess: this.bossAccess(),
-      socialEnabled: this.socialPreviewActive(),
-      mealsGivenThisCycle: state.mealsGivenThisCycle,
+    this.hosts.broadcast(buildStateUpdate(state, {
       highScore,
       devMode,
       unlockedCharacter,
       defaultPetName,
-      cravingItem: cravingItemFor(state),
-      gift: giftFor(state),
-      leaderboardAvailable: true,
-      leaderboardBlockedReason: leaderboardBlockedReason(state, devMode),
-      liveRank: (liveSubscribed && state.alive && cached) ? cached.rank : null,
-      liveTotalScores: (liveSubscribed && state.alive && cached) ? cached.total : null,
-      liveSubscribed,
-      liveLastPushedAt,
-      leaderboardGithubUsername: this.leaderboardGithubUsername,
-      leaderboardAuthExpired: this.isLeaderboardAuthExpired(),
-      deathless: isDeathlessPet(state),
-      leaderboardWithdrawalPending: this.isWithdrawalPending(state),
-      afterlife: this.afterlifeFor(state),
-    });
+      levelsEnabled: vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", false),
+      bossAccess: this.bossAccess(),
+      socialEnabled: this.socialPreviewActive(),
+      afterlife: loadAfterlife(this.context),
+      afterlifeName: this.afterlifeName(),
+      leaderboard: {
+        keyAvailable: leaderboardKeyAvailable(),
+        liveSubscribed,
+        liveLastPushedAt,
+        liveRank: cached?.rank ?? null,
+        liveTotalScores: cached?.total ?? null,
+        githubUsername: this.leaderboardGithubUsername,
+        authExpired: this.isLeaderboardAuthExpired(),
+        withdrawalPending: this.isWithdrawalPending(state),
+      },
+    }));
   }
 
   /**
@@ -913,14 +652,11 @@ export class SidebarProvider
    * @param highScore - The high score value to show (null to clear it).
    */
   postNoGame(highScore: HighScore | null): void {
-    this.hosts.broadcast({
-      type: "stateUpdate",
-      state: { needs_new_game: true },
-      mealsGivenThisCycle: 0,
+    this.hosts.broadcast(buildNoGameUpdate({
       highScore,
-      devMode: false,
-      afterlife: this.afterlifeFor(null),
-    });
+      afterlife: loadAfterlife(this.context),
+      afterlifeName: this.afterlifeName(),
+    }));
   }
 
   /** True when dev mode is on right now (enabled + correct passcode). */
@@ -1090,10 +826,8 @@ export class SidebarProvider
 
   private static readonly STAGE_ORDER: Record<string, number> = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
 
-  /** Fetch scores.json and compute current rank; result is cached for 5 minutes.
-   *  Pass username so the user's own live entry is excluded from the pool —
-   *  the unconditional +1 at the end already accounts for the current user. */
-  async fetchLiveRank(ageDays: number, stage: string, username: string | null = null, spawnedAt: number | null = null): Promise<void> {
+  /** Fetch leaderboard entries and compute current rank; result is cached for 5 minutes. */
+  async fetchLiveRank(ageDays: number, stage: string, spawnedAt: number): Promise<void> {
     const now = Date.now();
     if (this.rankCache && (now - this.rankCache.at) < SidebarProvider.RANK_CACHE_TTL_MS) {
       return; // still fresh
@@ -1108,14 +842,13 @@ export class SidebarProvider
       if (!scoresRes.ok) { return; }
       const scoresJson = await scoresRes.json() as { scores?: Array<{ ageDays: number; stage?: string }> } | Array<{ ageDays: number; stage?: string }>;
       const scores: Array<{ ageDays: number; stage?: string }> = Array.isArray(scoresJson) ? scoresJson : (scoresJson.scores ?? []);
-      const liveJson: Array<{ ageDays?: number; stage?: string; updatedAt?: number; username?: string; petRunId?: string; spawnedAt?: number }> = liveRes?.ok
-        ? await liveRes.json().catch(() => []) as Array<{ ageDays?: number; stage?: string; updatedAt?: number; username?: string; petRunId?: string; spawnedAt?: number }> : [];
+      const liveJson: Array<{ ageDays?: number; stage?: string; updatedAt?: number; spawnedAt?: number }> = liveRes?.ok
+        ? await liveRes.json().catch(() => []) as typeof liveJson : [];
       const staleMs = 48 * 60 * 60 * 1000;
-      const selfRunId = vscode.env.machineId;
-      // Exclude own entry by petRunId or spawnedAt — username exclusion was too broad.
+      // The +1 below counts this hatch. Installation IDs can be shared by different pets.
       const freshLive = liveJson
         .filter(e => e.updatedAt && (now - e.updatedAt) < staleMs)
-        .filter(e => e.petRunId !== selfRunId && !(spawnedAt && e.spawnedAt === spawnedAt))
+        .filter(e => e.spawnedAt !== spawnedAt)
         .map(e => ({
           ageDays: e.ageDays ?? 0,
           stage: e.stage,

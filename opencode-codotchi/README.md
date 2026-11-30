@@ -9,11 +9,14 @@ Raises your codotchi in the terminal alongside your coding session.
 - **Event hooks** — reacts to `file.edited` (coding reward), `session.idle` (idle), `server.connected` (greeting)
 - **`/codotchi` slash command** — 10 actions: `status`, `feed`, `snack`, `play`, `pat`, `sleep`, `wake`, `clean`, `medicine`, `new_game`
 - **ASCII art renderer** — sourced full-body cat, dog, kangaroo, sheep, snake and winged-dragon silhouettes; ANSI-coloured speech bubbles, status bars and toasts. Eggs, Classic and people keep their existing art. Species silhouettes/signatures are preserved across moods/stages; stage labels and status convey the pet's condition.
+- **Daily cost & token tracking** — the pet reports today's LLM spend and average
+  tokens per message, and changes tone by cost: normal ($0–$30), warning
+  ($30–$50) and shouting ($50+). Adjust with `warnthreshold` / `shoutthreshold`.
 - **Cross-IDE shared state** — auto-detects and links to the correct VS Code state file, including per-workspace state (`codotchi.perWorkspacePet`). Picks whichever `state.json` under `…/codotchi/vscode/` was written most recently at startup.
 
 ## Install
 
-**v2.40.0 development notice:** the selected ASCII art's software-redistribution
+**v2.40.2 development notice:** the selected ASCII art's software-redistribution
 permissions are not yet established. See [sources, credits and release blocker](ASCII_ART_CREDITS.md).
 Do not publish this development package until permissions are resolved.
 
@@ -83,6 +86,9 @@ Open any project in OpenCode and run `/codotchi` — your pet's stats appear.
 /codotchi medicine     — give medicine to cure sickness
 /codotchi show         — enable ASCII art display
 /codotchi hide         — disable ASCII art display
+/codotchi rename <name>           — rename the OpenCode pet
+/codotchi warnthreshold <usd>     — daily cost for the warning tone (default 30)
+/codotchi shoutthreshold <usd>    — daily cost for the shouting tone (default 50)
 /codotchi new_game name=<name> petType=<type>  — start a fresh pet
 ```
 

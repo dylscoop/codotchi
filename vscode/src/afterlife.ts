@@ -1,3 +1,5 @@
+// GENERATED from packages/core/src/afterlife.ts by scripts/sync-core.mjs — do not edit here.
+// Edit packages/core/src/afterlife.ts, then run: node scripts/sync-core.mjs
 /**
  * afterlife.ts — the user's local Afterlife: every pet they cremated, with its
  * name, age and real time alive. Stored in globalState, so it is local to this
@@ -7,7 +9,7 @@
  * The pure functions here are mirrored in pycharm's Afterlife.kt.
  */
 
-import { isDeathlessPet, type PetState } from "./gameEngine";
+import { isDeathlessPet, type PetState } from "./gameEngine.js";
 
 /** One cremated pet. */
 export interface AfterlifeEntry {

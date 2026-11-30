@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * sync-core.mjs — copy the shared TypeScript core into every plugin.
+ * sync-core.mjs — copy the shared TypeScript core into every plugin, and mirror
+ * .claude/skills/ into .opencode/skills/.
  *
- * packages/core/src/ is the only place to edit gameEngine.ts and asciiArt.ts.
+ * packages/core/src/ is the only place to edit the files listed in TARGETS.
  * This script writes a copy (with a "do not edit" header) into each plugin's
  * src/ so every plugin keeps its own tsc / bun / esbuild setup unchanged.
  *
@@ -26,6 +27,14 @@ const TARGETS = {
   "asciiArt.ts":   ["opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi"],
   "integrity.ts":  ["vscode", "opencode-codotchi", "claude-desktop-codotchi"],
   "safeStateFile.ts": ["vscode", "opencode-codotchi"],
+  "integrityFlags.ts": ["vscode", "opencode-codotchi", "claude-desktop-codotchi"],
+  "afterlife.ts":        ["vscode"],
+  "cravingItem.ts":      ["vscode"],
+  "giftItem.ts":         ["vscode"],
+  "customCharacters.ts": ["vscode"],
+  "attentionNotification.ts": ["vscode"],
+  "commandRouter.ts": ["vscode"],
+  "stateView.ts":     ["vscode"],
 };
 
 /** Plugins that seal the shared state file and so need the leaderboard key. */
@@ -64,6 +73,48 @@ for (const [file, plugins] of Object.entries(TARGETS)) {
   }
 }
 
+// Agent skills: .claude/skills/ is the only place to edit them. OpenCode reads
+// the same skills from .opencode/skills/, which is a generated mirror.
+{
+  const srcDir = path.join(root, ".claude", "skills");
+  const mirrorDir = path.join(root, ".opencode", "skills");
+  const listFiles = (dir, rel = "") =>
+    fs.existsSync(dir)
+      ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+          e.isDirectory() ? listFiles(path.join(dir, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)])
+      : [];
+  const read = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+  const wanted = new Set(listFiles(srcDir));
+  for (const rel of wanted) {
+    const dest = path.join(mirrorDir, rel);
+    const expected = read(path.join(srcDir, rel));
+    if (fs.existsSync(dest) && read(dest) === expected) continue;
+    if (check) {
+      stale.push(path.relative(root, dest));
+    } else {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, expected, "utf8");
+      console.log(`sync-core: wrote ${path.relative(root, dest)}`);
+    }
+  }
+  for (const rel of listFiles(mirrorDir)) {
+    if (wanted.has(rel)) continue;
+    const dest = path.join(mirrorDir, rel);
+    if (check) {
+      stale.push(`${path.relative(root, dest)} (not in .claude/skills)`);
+    } else {
+      fs.rmSync(dest);
+      console.log(`sync-core: removed ${path.relative(root, dest)}`);
+    }
+  }
+  if (!check) {
+    for (const e of fs.existsSync(mirrorDir) ? fs.readdirSync(mirrorDir, { withFileTypes: true }) : []) {
+      const d = path.join(mirrorDir, e.name);
+      if (e.isDirectory() && listFiles(d).length === 0) fs.rmSync(d, { recursive: true });
+    }
+  }
+}
+
 // The leaderboard HMAC key is never committed: it comes from the environment
 // or the gitignored repo-root .leaderboard-key file and is written into each
 // plugin's gitignored src/leaderboardKey.ts. No key = a build that can't submit.
@@ -85,7 +136,7 @@ if (!check) {
 }
 
 if (check && stale.length > 0) {
-  console.error("sync-core: these copies are out of date with packages/core/src:");
+  console.error("sync-core: these copies are out of date with packages/core/src or .claude/skills:");
   for (const f of stale) console.error(`  ${f}`);
   console.error("Run: node scripts/sync-core.mjs");
   process.exit(1);

@@ -5,6 +5,8 @@ description: Enforces feature parity between the OpenCode plugin, the Claude Cod
 
 ## Rule
 
+> **Apply `shared-base` first.** Move anything host-independent into `packages/core` or `vscode/media/` and sync it. This skill covers only what can't be shared.
+
 Any time a feature or functional change is made to any plugin, apply the equivalent change to the others as well — unless the user **explicitly** says to change only one (e.g. "OpenCode only", "just Claude Code", "don't touch the Desktop integration").
 
 When in doubt, always do all three.

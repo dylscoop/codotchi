@@ -28,7 +28,7 @@ const INSTRUCTIONS = [
 ].join(" ");
 
 const server = new McpServer(
-  { name: "codotchi-desktop", version: "2.40.0" },
+  { name: "codotchi-desktop", version: "2.40.2" },
   { instructions: INSTRUCTIONS },
 );
 

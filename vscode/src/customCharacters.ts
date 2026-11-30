@@ -1,3 +1,5 @@
+// GENERATED from packages/core/src/customCharacters.ts by scripts/sync-core.mjs — do not edit here.
+// Edit packages/core/src/customCharacters.ts, then run: node scripts/sync-core.mjs
 /**
  * customCharacters.ts — registry of hidden/unlockable custom characters.
  *
@@ -10,7 +12,7 @@
  *   6. Add entry to CustomCharacters.kt (pycharm mirror).
  */
 
-import { ROTATION_ANIMALS } from "./gameEngine";
+import { ROTATION_ANIMALS } from "./gameEngine.js";
 
 export interface CustomCharacterToasts {
   patted:      string;

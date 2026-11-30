@@ -361,7 +361,9 @@ describe("Boss Battle wiring", () => {
     assert.match(sidebarSource, /function pendingBossesOf[\s\S]*?if \(bossAccess === "off"\) \{ return \[\]; \}/);
     assert.ok(sidebarSource.includes('message.bossAccess === "queue" || message.bossAccess === "always"'));
     const provider = fs.readFileSync(path.join(repo, "vscode/src/sidebarProvider.ts"), "utf8");
-    assert.ok(provider.includes("bossAccess: this.bossAccess()") && provider.includes("message.result, this.bossAccess())"));
+    assert.ok(provider.includes("bossAccess: this.bossAccess()") && provider.includes("bossAccess: () => this.bossAccess()"));
+    const router = fs.readFileSync(path.join(repo, "packages/core/src/commandRouter.ts"), "utf8");
+    assert.ok(router.includes("message.result, deps.bossAccess())"));
     const panel = fs.readFileSync(path.join(repo, "pycharm/src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt"), "utf8");
     assert.ok(panel.includes('"bossAccess":"${bossAccessFor(devMode'));
     const plugin = fs.readFileSync(path.join(repo, "pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt"), "utf8");

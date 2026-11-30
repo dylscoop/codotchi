@@ -1,13 +1,7 @@
 ---
 name: git-workflow
-description: Enforces branch and commit discipline — never push directly to main, always work on a named feature branch, always ask the user for a branch name before touching any file, and commit after every completed todo item.
-license: MIT
-compatibility: opencode
+description: Enforces branch and commit discipline — never push or merge directly to main (main only changes through a GitHub PR with linear history), always work on a named feature branch, always ask the user for a branch name before touching any file, and commit after every completed todo item.
 ---
-
-> **`main` changes only through a PR (since 2026-09-30).** The GitHub rulesets require a PR and linear history, and block force pushes. Never `git merge` into `main` locally or push `main`: push the branch, `gh pr create`, then `gh pr merge --rebase` (or `--squash`). Where this file says otherwise, this note wins; see `.claude/skills/git-workflow/SKILL.md`.
-
-> **Artifacts are local only (since v2.21.3).** `releases/`, every `*/archive/` folder and all `*.vsix`, `*.zip` and `*.mcpb` files are gitignored. Use plain `mv`, never `git mv` / `git add`, and never commit them — they are only uploaded to GitHub Releases. Where this file says otherwise, this note wins; see `.claude/skills/` for the current rules.
 
 ## MANDATORY — do these two things before anything else
 
@@ -28,6 +22,7 @@ what is done before continuing.
 
 - **Never push directly to `main`.**
 - **Never commit directly to `main`.**
+- **Never merge into `main` locally** (`git merge` on `main`). `main` only changes through a GitHub pull request — see "`main` branch rules on GitHub" below.
 - **Never write, edit, or build any code until a feature branch is checked out.**
 - For every new feature or bug fix, ask the user what branch name to use. Suggest a name based on the feature (e.g. `feat/poo-animation`, `fix/health-bar-colour`).
 - Only skip asking if the user has already named the branch themselves in their message.
@@ -42,8 +37,8 @@ The following actions each require **explicit user instruction** before performi
 | Action | What "explicit" means |
 |--------|----------------------|
 | Push a branch to `origin` | User says "push the branch" or "push to origin" |
-| Merge into `main` | User says "merge to main" or "merge it" |
-| Push `main` to `origin` | User says "push main" |
+| Open a PR into `main` | User says "create the PR", "open a PR" or "merge to main" (merging means opening the PR) |
+| Merge the PR on GitHub | User says "merge the PR" or "merge it" once the PR exists |
 | Create a tag | User says "tag it" or "create a tag" |
 | Push a tag to `origin` | User says "push the tag" |
 | Create a GitHub release | User says "create a release" or "publish it" |
@@ -63,14 +58,14 @@ The following actions each require **explicit user instruction** before performi
    - What commits are on the branch
    - Which of the release steps still need to happen
 
-> **Do not apply step 5 between intermediate commits.** During an artifact rebuild sequence — IDE artifact build → commit → OpenCode zip rebuild → commit — each commit is an intermediate step, not "all work done". After each intermediate commit, immediately execute the next todo item's command without pausing, without reporting status, and without waiting for the user. Step 5 fires only once: after the final todo is marked complete and there are no more commands to run.
+> **Do not apply step 5 between intermediate steps.** During an artifact rebuild sequence — IDE artifact build → verify → OpenCode zip rebuild → verify — each build is an intermediate step, not "all work done". After each intermediate step, immediately execute the next todo item's command without pausing, without reporting status, and without waiting for the user. Step 5 fires only once: after the final todo is marked complete and there are no more commands to run.
 
 ---
 
 ## Commit style
 
 - **One commit per completed todo item.** Never batch multiple todos into a single commit.
-- Each commit must be self-contained: source change + its doc updates + rebuilt artifacts (if source changed) — but only for that one item.
+- Each commit must be self-contained: source change + its doc updates (and `claude-codotchi/dist/` if its source changed) — but only for that one item. Release artifacts are never committed.
 - **Commit immediately** when a todo item is marked done — do not continue to the next todo until the commit is made.
 - Message format: `<type>: <short description>` — types are `feat`, `fix`, `chore`, `refactor`, `docs`, `test`.
 
@@ -87,12 +82,11 @@ The following actions each require **explicit user instruction** before performi
 
 After any **artifact build** command completes (VS Code `vsce package`, PyCharm `buildPlugin`, or OpenCode `package.js`), you **must** do all four of the following before stopping or waiting:
 
-1. **Verify the artifact version** — immediately after the build command returns, run a directory listing to confirm the artifact file exists and its filename contains the correct version number (e.g. `Get-ChildItem vscode/codotchi-*.vsix` and `Get-ChildItem pycharm/build/distributions/*.zip`). If the filename does not match the expected version, stop and report the mismatch before committing anything.
+1. **Verify the artifact version** — immediately after the build command returns, run a directory listing to confirm the artifact file exists and its filename contains the correct version number (e.g. `Get-ChildItem vscode/codotchi-*.vsix` and `Get-ChildItem pycharm/build/distributions/*.zip`). If the filename does not match the expected version, stop and report the mismatch before going further.
 2. **List the artifact files produced** — state the exact filename and path of every artifact that was just built.
-3. **Commit the artifacts immediately** as `chore: rebuild artifacts for vX.Y.Z` — do not wait for the user to ask. The commit is already implied by the release flow. Stage and commit all three artifact files in a single commit.
-4. **Continue immediately** — after the commit succeeds, immediately execute the next todo item's command. Do not output a status summary. Do not stop and say "build succeeded" and wait. Do not ask "shall I continue?" or "keep going?" The next tool call must be the command for the next todo item — not a message to the user. Keep going until all todos are done or an explicit user decision is required (push, merge, tag, release, or reinstalling the OpenCode plugin via `node bin/install.js --install` — that step always requires explicit user confirmation before running; stop and ask, then wait for the answer).
+3. **Continue immediately** — after verifying, immediately execute the next todo item's command. Do not output a status summary. Do not stop and say "build succeeded" and wait. Do not ask "shall I continue?" or "keep going?" The next tool call must be the command for the next todo item — not a message to the user. Keep going until all todos are done or an explicit user decision is required (push, merge, tag, release, or reinstalling the OpenCode plugin via `node bin/install.js --install` — that step always requires explicit user confirmation before running; stop and ask, then wait for the answer).
 
-Never silently halt after a build. Never leave artifact files uncommitted. Never wait for the user to say "keep going" after a successful build.
+Never silently halt after a build. Never commit artifact files (they are gitignored). Never wait for the user to say "keep going" after a successful build.
 
 ### If the build tool call times out or is aborted by the user
 
@@ -100,10 +94,9 @@ The build may take longer than the tool timeout, causing the call to be aborted 
 
 1. **Immediately** run `Get-ChildItem` to verify the artifact exists at the expected path and version.
 2. List the artifact filename and path.
-3. Commit the artifact as `chore: rebuild artifacts for vX.Y.Z`.
-4. **Immediately execute the next todo item's command** — do not output a status summary, do not say "build succeeded", do not pause to report back to the user. The next command must be the very next thing you do after the commit succeeds. Treat pasted BUILD SUCCESSFUL exactly the same as a tool call that returned BUILD SUCCESSFUL: the session never paused, so neither should you.
+3. **Immediately execute the next todo item's command** — do not output a status summary, do not say "build succeeded", do not pause to report back to the user. Treat pasted BUILD SUCCESSFUL exactly the same as a tool call that returned BUILD SUCCESSFUL: the session never paused, so neither should you.
 
-**Do not wait to be told to continue. Do not ask "shall I proceed?". Do not write a summary message and wait. Receipt of BUILD SUCCESSFUL output — by any means — is the trigger to verify, commit, and immediately run the next command.**
+**Do not wait to be told to continue. Do not ask "shall I proceed?". Do not write a summary message and wait. Receipt of BUILD SUCCESSFUL output — by any means — is the trigger to verify and immediately run the next command.**
 
 > **Root cause of version mismatch:** If the version in `package.json` / `build.gradle.kts` was not bumped before building, the artifact will carry the old version number. Always bump versions in all four files (`vscode/package.json`, `pycharm/build.gradle.kts`, `pycharm/src/main/resources/META-INF/plugin.xml`, `opencode-codotchi/package.json`) and commit the bump **before** running any build.
 
@@ -111,15 +104,15 @@ The build may take longer than the tool timeout, causing the call to be aborted 
 
 ## Build artifacts — required before merging to main
 
-Do **not** rebuild on every individual commit. Rebuild once, as a dedicated
-`chore:` commit, immediately before the branch is ready to merge to `main`:
+Do **not** rebuild on every individual commit. Rebuild once, locally,
+immediately before the branch is ready to merge to `main` (artifacts are gitignored — do not commit them):
 
-| IDE | Command (run from the given directory) | Output artifact to commit |
+| IDE | Command (run from the given directory) | Output artifact (local only) |
 |-----|----------------------------------------|--------------------------|
 | VS Code | `npx @vscode/vsce package` (run from `vscode/`) | `vscode/codotchi-X.Y.Z.vsix` |
 | PyCharm | See PyCharm build procedure below | `pycharm/build/distributions/pycharm-codotchi-X.Y.Z.zip` |
 
-The build commit must come **after** all feature, fix, test, and doc commits on
+The build must come **after** all feature, fix, test, and doc commits on
 the branch — never rebuild mid-branch and then continue adding changes on top.
 
 Never merge to `main` without both artifacts present and up to date.
@@ -247,16 +240,31 @@ The release flow has multiple discrete steps. **Each step requires its own expli
 
 Typical release flow (each line needs separate approval):
 
-1. Rebuild both IDE artifacts and commit as `chore: rebuild artifacts for vX.Y.Z` — **this must be the last commit on the branch before merging**
-2. Rebuild the OpenCode zip: `node scripts/package.js` (run from `opencode-codotchi/`) and commit as `chore: rebuild opencode-codotchi zip for vX.Y.Z`
+1. Rebuild both IDE artifacts locally (they are gitignored, so there is nothing to commit; `claude-codotchi/dist/` is the exception and is still committed when it changes)
+2. Rebuild the OpenCode zip locally: `node scripts/package.js` (run from `opencode-codotchi/`)
 3. **Ask the user** to confirm before reinstalling the OpenCode plugin locally: `node bin/install.js --install` (run from `opencode-codotchi/`) — **never run without explicit user confirmation**
-4. `git push origin <branch>` — push the feature branch
-5. `git checkout main && git merge <branch>` — merge to main
-6. `git push origin main` — push main
-7. `git tag vX.Y.Z` — create the version tag locally on main
+4. `git push -u origin <branch>` — push the feature branch (rebase it onto `origin/main` first if `main` has moved: `git fetch && git rebase origin/main`)
+5. `gh pr create --base main --head <branch>` — open the PR (title `vX.Y.Z: <summary>`; body ends with the attribution line)
+6. `gh pr merge <n> --rebase` (or `--squash`) — merge on GitHub once CI (`tests` workflow) is green. **Never `--merge`**: merge commits are rejected
+7. `git checkout main && git pull --ff-only` — bring local `main` up to date, then `git tag vX.Y.Z` — create the version tag locally on main
 8. `git push origin vX.Y.Z` — push the tag (bypasses the rule with a "Bypassed rule violations" warning — this is expected and the tag is created successfully)
-9. Copy artifacts to `releases/`, apply the 3-version rule, move older releases to `releases/old_releases/` — see `release-management` skill — commit and push
+9. Copy artifacts to `releases/`, apply the 3-version rule, move older releases to `releases/old_releases/` — see `release-management` skill (local only, never committed)
 10. Create GitHub release — publish release notes
+
+## `main` branch rules on GitHub
+
+`main` has three active rulesets (Settings → Rules → Rulesets):
+
+| Ruleset | Rules | Bypass |
+|---------|-------|--------|
+| `main: require PR` | changes must come through a pull request (0 approvals needed) | repository admins |
+| `main: protections` / `main: hard protections` | no deletion, **no force push**, **linear history required** | nobody |
+
+Consequences:
+
+- A merge commit can never reach `main` — not by `git push`, not by the GitHub "Create a merge commit" button. Keep branches linear (`git rebase origin/main`, never `git merge main` into a branch) and merge PRs with **rebase** or **squash**.
+- Force-pushing `main` is blocked for everyone. It is never needed: if local `main` has diverged (e.g. an old local merge), put the work on a branch, rebase it onto `origin/main`, open a PR, and after it merges run `git checkout main && git reset --hard origin/main` (ask the user first — it discards local-only commits).
+- Force-pushing a **feature branch** after a rebase is fine: `git push --force-with-lease origin <branch>`.
 
 ## Pushing a tag
 
@@ -315,6 +323,11 @@ git remote set-url origin https://dylscoop@github.com/dylscoop/codotchi.git
 
 Always pass `username=dylscoop` explicitly when retrieving the PAT from the Windows Credential Manager (see "Step 1 — retrieve the stored PAT" below).
 
+> **Known PAT:** the user has a classic PAT (`ghp_` prefix) with `repo` scope. If
+> Credential Manager retrieval fails, ask the user to paste it. Fine-grained PATs
+> (`github_pat_` prefix) may authenticate successfully but fail release creation
+> with 403 — only a classic PAT is confirmed to work end-to-end.
+
 ---
 
 ## GitHub release body — what to include
@@ -352,6 +365,19 @@ When creating a GitHub release for `vX.Y.Z`, the release body must cover **every
 ## Creating a GitHub release without `gh` CLI
 
 `gh` is not installed. Use this PowerShell approach every time.
+
+### Step 0 — disable "Require immutable releases" in the tag Ruleset
+
+Before creating ANY release, verify the repo's tag Ruleset does not block publishing:
+
+1. Go to **https://github.com/dylscoop/codotchi/settings/rules**
+2. Find the ruleset protecting `v*` tags (likely named "Tag protection" or similar)
+3. Click **Edit**
+4. Under **Rules**, find **"Require immutable releases"** and **uncheck it**
+5. Save the ruleset
+
+Leave it unchecked permanently — immutable releases prevent all future edits,
+re-publishes, and asset uploads via both API and web UI, even after deletion.
 
 ### Step 1 — retrieve the stored PAT
 
@@ -398,7 +424,7 @@ $payload = @{
     target_commitish = 'main'
     name             = 'vX.Y.Z - Short release headline'
     body             = $releaseBody
-    draft            = $false
+    draft            = $true
     prerelease       = $false
 } | ConvertTo-Json -Depth 3
 
@@ -437,44 +463,49 @@ After creating the release, upload the three artifact files as release assets.
 by PATCHing `{"draft":false}`. Non-draft releases become immutable immediately and
 reject asset uploads.
 
-If publishing fails with "tag_name was used by an immutable release", the tag was
-previously consumed by a deleted release. Use a suffix tag (e.g. `v2.0.4-1`) instead.
+Upload from the `releases/` directory (not the build directories):
 
 ```powershell
 # upload_assets.ps1 (delete after use)
-$token = 'PASTE_TOKEN_HERE'
-$releaseId = RELEASE_ID_HERE
-$uploadBase = "https://uploads.github.com/repos/dylscoop/codotchi/releases/$releaseId/assets"
+$token     = 'PASTE_TOKEN_HERE'
+$releaseId = RELEASE_ID_HERE   # returned by the create call above
+$ver       = 'X.Y.Z'
 
 $artifacts = @(
-    @{ path = 'C:\personal_repos\codotchi\vscode\codotchi-X.Y.Z.vsix'; name = 'codotchi-X.Y.Z.vsix'; type = 'application/octet-stream' },
-    @{ path = 'C:\personal_repos\codotchi\pycharm\build\distributions\pycharm-codotchi-X.Y.Z.zip'; name = 'pycharm-codotchi-X.Y.Z.zip'; type = 'application/zip' },
-    @{ path = 'C:\personal_repos\codotchi\opencode-codotchi\opencode-codotchi-X.Y.Z.zip'; name = 'opencode-codotchi-X.Y.Z.zip'; type = 'application/zip' }
+    @{ path = "C:\personal_repos\codotchi\releases\codotchi-$ver.vsix";              name = "codotchi-$ver.vsix";              mime = 'application/octet-stream' },
+    @{ path = "C:\personal_repos\codotchi\releases\pycharm-codotchi-$ver.zip";       name = "pycharm-codotchi-$ver.zip";       mime = 'application/zip' },
+    @{ path = "C:\personal_repos\codotchi\releases\opencode-codotchi-$ver.zip";      name = "opencode-codotchi-$ver.zip";      mime = 'application/zip' }
 )
 
 foreach ($a in $artifacts) {
-    $uri = "$uploadBase`?name=$($a.name)"
-    $h = @{
-        Authorization          = "token $token"
-        Accept                 = 'application/vnd.github+json'
-        'X-GitHub-Api-Version' = '2022-11-28'
-        'Content-Type'         = $a.type
+    Write-Host "Uploading $($a.name)..."
+    $url = "https://uploads.github.com/repos/dylscoop/codotchi/releases/$releaseId/assets?name=$([Uri]::EscapeDataString($a.name))"
+    $client = New-Object System.Net.WebClient
+    $client.Headers.Add('Authorization', "token $token")
+    $client.Headers.Add('Content-Type', $a.mime)
+    $client.Headers.Add('Accept', 'application/vnd.github+json')
+    try {
+        $respBytes = $client.UploadFile($url, 'POST', $a.path)
+        $respJson  = [System.Text.Encoding]::UTF8.GetString($respBytes) | ConvertFrom-Json
+        Write-Host "  -> $($respJson.browser_download_url)"
+    } catch [System.Net.WebException] {
+        $stream = $_.Exception.Response.GetResponseStream()
+        $reader = New-Object System.IO.StreamReader($stream)
+        Write-Host "  ERROR: $($reader.ReadToEnd())"
     }
-    $bytes = [System.IO.File]::ReadAllBytes($a.path)
-    $r = Invoke-RestMethod -Uri $uri -Method Post -Headers $h -Body $bytes
-    Write-Host "Uploaded: $($r.name) ($($r.size) bytes)"
+    $client.Dispose()
 }
 
 # Publish the draft
-$headers = @{
-    Authorization          = "token $token"
-    Accept                 = 'application/vnd.github+json'
-    'X-GitHub-Api-Version' = '2022-11-28'
-}
+$headers = @{ 'Authorization' = "token $token"; 'Accept' = 'application/vnd.github+json' }
 $r = Invoke-RestMethod -Uri "https://api.github.com/repos/dylscoop/codotchi/releases/$releaseId" `
      -Method Patch -Headers $headers -Body '{"draft":false}' -ContentType 'application/json'
 Write-Host "Published: $($r.html_url)"
 ```
+
+> **IMPORTANT — use `WebClient.UploadFile` for binary assets, NOT `Invoke-RestMethod` with
+> `[File]::ReadAllBytes()`.** PowerShell 5.1's `Invoke-RestMethod` re-encodes binary bodies
+> and produces 422 errors for large files. `WebClient.UploadFile` sends the raw bytes correctly.
 
 Run it:
 ```
@@ -483,3 +514,23 @@ powershell -ExecutionPolicy Bypass -File upload_assets.ps1
 
 Then delete the script immediately (it contains the PAT).
 
+#### Immutable release — API or web UI blocked
+
+**Symptom A (API):** `"tag_name was used by an immutable release"` (422)  
+**Symptom B (web UI):** "tag name unavailable for this release" — tag field greyed out in the draft editor
+
+**Root cause:** The repo Ruleset has "Require immutable releases" for `v*` tags. This locks
+any release tied to a protected tag — permanently, even after the release is deleted.
+
+**Fix (disable the ruleset):**
+1. Go to https://github.com/dylscoop/codotchi/settings/rules
+2. Edit the tag-protection ruleset
+3. Uncheck **"Require immutable releases"** and save
+
+After disabling:
+- **Draft with assets already uploaded:** refresh the draft editor — the tag field becomes
+  selectable. Pick the version tag and click **Publish release**.
+- **No draft exists:** run Step 2 normally to create one.
+
+Do NOT delete the draft and recreate it — assets are already attached, and the tag's
+immutability state persists across deletion/recreation.
