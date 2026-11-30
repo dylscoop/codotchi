@@ -5,7 +5,7 @@ GitHub configuration: CI and leaderboard workflows, their helper scripts, Copilo
 ## Files
 
 - `agents.md` — agent rules: plan/build limits, branch and push discipline, dual-IDE parity, build commands, validation workflow, definition of done.
-- `copilot-instructions.md` — Copilot overview. Stale: describes a VS Code-only project with `src/gameEngine.ts` and links `docs/adr/` (now `developer_notes/adr/`); defers to `agents.md`.
+- `copilot-instructions.md` — Copilot overview: hosts, shared core, where to start (root CONTEXT.md), ADRs, test commands; defers to `agents.md`.
 - `FUNDING.yml` — GitHub Sponsor button: Buy Me a Coffee and Liberapay (`dylscoop`).
 
 ## Subdirectories
@@ -16,5 +16,5 @@ GitHub configuration: CI and leaderboard workflows, their helper scripts, Copilo
 
 ## Notes for agents
 
-- Current architecture rule: `.claude/skills/shared-base/SKILL.md` (hosts are thin adapters; shared logic in `packages/core` and `vscode/media`). It overrides the older picture in `copilot-instructions.md`.
+- Current architecture rule: `.claude/skills/shared-base/SKILL.md` (hosts are thin adapters; shared logic in `packages/core` and `vscode/media`).
 - Branch rules: `git-workflow` skill and `agents.md` — never commit or push to `main`.
