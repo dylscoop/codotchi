@@ -12,7 +12,7 @@
  *
  * Because a Claude Desktop MCP server only runs while one of its tools is being
  * called, real time passes "offline" between calls. On every load we apply
- * `applyOfflineDecay` for the elapsed gap so the pet reflects the time away —
+ * `catchUp` (offline decay) for the elapsed gap so the pet reflects the time away —
  * the same rule the VS Code extension uses when the IDE was closed.
  */
 
@@ -26,7 +26,7 @@ import {
   markDeathless,
   serialiseState,
   deserialiseState,
-  applyOfflineDecay,
+  catchUp,
   VALID_PET_TYPES,
 } from "./gameEngine.js";
 import { sealSerialisedState, verifySeal } from "./integrity.js";
@@ -160,11 +160,7 @@ export function loadPet(cfg: DesktopConfig): LoadedPet {
   }
 
   let state = verifySeal(deserialiseState(stored.state), stored.seal);
-  const savedAt = typeof stored.savedAt === "number" ? stored.savedAt : Date.now();
-  const elapsedSeconds = Math.max(0, (Date.now() - savedAt) / 1000);
-  if (elapsedSeconds > 0) {
-    state = applyOfflineDecay(state, elapsedSeconds);
-  }
+  state = catchUp(state, typeof stored.savedAt === "number" ? stored.savedAt : Date.now());
   return { state, mealsGivenThisCycle: state.mealsGivenThisCycle };
 }
 

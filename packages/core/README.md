@@ -28,6 +28,9 @@ runs it on every push.
 Plugin-specific behaviour lives behind config or options, not in forks:
 
 - `GameConfig.immortal` / `LOCAL_PET_GAME_CONFIG`: the Claude Code pet can't die.
+- `MOBILE_GAME_CONFIG`: the mobile app's preset. `buildGameConfig(settings)` turns
+  host settings into a `GameConfig`, and `catchUp(state, savedAtMs)` applies the
+  offline decay every host runs on load.
 - `buildContextualSpeech(..., { costStyle: "hourlyRate" })`: Claude Code's
   cost wording (🟢/🟡/🔴 lights and a `$X/hr` suffix). OpenCode uses the default
   `"lastHour"` wording.

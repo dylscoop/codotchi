@@ -476,6 +476,46 @@ export const LOCAL_PET_GAME_CONFIG: GameConfig = {
   immortal: true,
 };
 
+/**
+ * Config for the standalone mobile app. Mobile differences belong here, not in
+ * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
+ * covers, so the foreground ticker always passes isIdle = false.
+ */
+export const MOBILE_GAME_CONFIG: GameConfig = {
+  ...DEFAULT_GAME_CONFIG,
+};
+
+/** How often attention calls spawn: the `attentionCallRate` setting. */
+export type AttentionCallRate = "fast" | "medium" | "slow";
+
+/** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */
+export const ATTENTION_CALL_RATE_DIVISORS: Readonly<Record<AttentionCallRate, number>> = {
+  fast: 3.0, medium: 4.5, slow: 6.0,
+};
+
+/** The user settings a host reads to build a GameConfig. */
+export interface GameSettings {
+  attentionCalls: boolean;
+  attentionCallRate: string;
+  /** True only when developer mode is on *and* the passcode is right. */
+  devMode: boolean;
+  devModeAgingMultiplier: number;
+  devModeHealthFloor: number;
+  socialEnabled: boolean;
+}
+
+/** Build a GameConfig from host settings, clamping out-of-range values. */
+export function buildGameConfig(s: GameSettings): GameConfig {
+  return {
+    attentionCallsEnabled:    s.attentionCalls,
+    attentionCallRateDivisor: ATTENTION_CALL_RATE_DIVISORS[s.attentionCallRate as AttentionCallRate] ?? 3.0,
+    devMode:                  s.devMode,
+    devModeAgingMultiplier:   Math.max(1, s.devModeAgingMultiplier),
+    devModeHealthFloor:       Math.max(0, Math.min(100, s.devModeHealthFloor)),
+    socialEnabled:            s.socialEnabled,
+  };
+}
+
 /** Per-type stat multipliers applied on top of base config constants. */
 interface PetTypeModifiers {
   readonly hungerDecayMultiplier: number;
@@ -3016,6 +3056,16 @@ export function applyOfflineDecay(state: PetState, elapsedSeconds: number): PetS
     snacksGivenThisCycle: fullSleep ? 0 : state.snacksGivenThisCycle,
     events: fullSleep ? ["auto_woke_up"] : [],
   });
+}
+
+/**
+ * Apply offline decay for the time since `savedAtMs`. Every host does this on
+ * load or resume. A missing or future timestamp (a clock change) means no time
+ * has passed.
+ */
+export function catchUp(state: PetState, savedAtMs: number, nowMs: number = Date.now()): PetState {
+  const elapsedSeconds = (nowMs - savedAtMs) / 1_000;
+  return Number.isFinite(elapsedSeconds) ? applyOfflineDecay(state, elapsedSeconds) : state;
 }
 
 // ---------------------------------------------------------------------------
