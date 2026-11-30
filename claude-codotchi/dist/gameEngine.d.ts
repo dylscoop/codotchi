@@ -255,6 +255,28 @@ export declare const DEFAULT_GAME_CONFIG: GameConfig;
  * ?? DEFAULT_GAME_CONFIG` — the pet living in Claude's own chat is immortal.
  */
 export declare const LOCAL_PET_GAME_CONFIG: GameConfig;
+/**
+ * Config for the standalone mobile app. Mobile differences belong here, not in
+ * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
+ * covers, so the foreground ticker always passes isIdle = false.
+ */
+export declare const MOBILE_GAME_CONFIG: GameConfig;
+/** How often attention calls spawn: the `attentionCallRate` setting. */
+export type AttentionCallRate = "fast" | "medium" | "slow";
+/** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */
+export declare const ATTENTION_CALL_RATE_DIVISORS: Readonly<Record<AttentionCallRate, number>>;
+/** The user settings a host reads to build a GameConfig. */
+export interface GameSettings {
+    attentionCalls: boolean;
+    attentionCallRate: string;
+    /** True only when developer mode is on *and* the passcode is right. */
+    devMode: boolean;
+    devModeAgingMultiplier: number;
+    devModeHealthFloor: number;
+    socialEnabled: boolean;
+}
+/** Build a GameConfig from host settings, clamping out-of-range values. */
+export declare function buildGameConfig(s: GameSettings): GameConfig;
 /** All valid pet type identifiers. */
 export declare const VALID_PET_TYPES: readonly string[];
 /** Life-stage names in order. */
@@ -959,6 +981,12 @@ export declare function resume(state: PetState): PetState;
  * @returns A new PetState after offline decay is applied.
  */
 export declare function applyOfflineDecay(state: PetState, elapsedSeconds: number): PetState;
+/**
+ * Apply offline decay for the time since `savedAtMs`. Every host does this on
+ * load or resume. A missing or future timestamp (a clock change) means no time
+ * has passed.
+ */
+export declare function catchUp(state: PetState, savedAtMs: number, nowMs?: number): PetState;
 /** How long a friend's visit lasts, in ticks (3 min). Counts down even while idle. */
 export declare const VISIT_TICKS: number;
 /** Active ticks after a visit starts before another can start (~1 h). */

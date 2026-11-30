@@ -356,6 +356,29 @@ export const LOCAL_PET_GAME_CONFIG = {
     ...DEFAULT_GAME_CONFIG,
     immortal: true,
 };
+/**
+ * Config for the standalone mobile app. Mobile differences belong here, not in
+ * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
+ * covers, so the foreground ticker always passes isIdle = false.
+ */
+export const MOBILE_GAME_CONFIG = {
+    ...DEFAULT_GAME_CONFIG,
+};
+/** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */
+export const ATTENTION_CALL_RATE_DIVISORS = {
+    fast: 3.0, medium: 4.5, slow: 6.0,
+};
+/** Build a GameConfig from host settings, clamping out-of-range values. */
+export function buildGameConfig(s) {
+    return {
+        attentionCallsEnabled: s.attentionCalls,
+        attentionCallRateDivisor: ATTENTION_CALL_RATE_DIVISORS[s.attentionCallRate] ?? 3.0,
+        devMode: s.devMode,
+        devModeAgingMultiplier: Math.max(1, s.devModeAgingMultiplier),
+        devModeHealthFloor: Math.max(0, Math.min(100, s.devModeHealthFloor)),
+        socialEnabled: s.socialEnabled,
+    };
+}
 const PET_TYPE_MODIFIERS = {
     /**
      * Codeling — balanced default.
@@ -2469,6 +2492,15 @@ export function applyOfflineDecay(state, elapsedSeconds) {
         snacksGivenThisCycle: fullSleep ? 0 : state.snacksGivenThisCycle,
         events: fullSleep ? ["auto_woke_up"] : [],
     });
+}
+/**
+ * Apply offline decay for the time since `savedAtMs`. Every host does this on
+ * load or resume. A missing or future timestamp (a clock change) means no time
+ * has passed.
+ */
+export function catchUp(state, savedAtMs, nowMs = Date.now()) {
+    const elapsedSeconds = (nowMs - savedAtMs) / 1000;
+    return Number.isFinite(elapsedSeconds) ? applyOfflineDecay(state, elapsedSeconds) : state;
 }
 // ---------------------------------------------------------------------------
 // Social — CPU friends, gifts, marriage, heir egg, matchmaker (v2.36.0)
