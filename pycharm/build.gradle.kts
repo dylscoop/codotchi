@@ -109,7 +109,7 @@ tasks {
         from("../vscode/media") {
             include(
                 "sidebar.js", "sidebar.css", "sidebar.html",
-                "customCharacters.js", "spriteConstants.js", "sprites.generated.js", "sprites.js", "minigameArt.js", "bossArt.js",
+                "customCharacters.js", "hostShim.js", "spriteConstants.js", "sprites.generated.js", "sprites.js", "minigameArt.js", "bossArt.js",
                 "backgroundArt.js", "sprite_preview.html"
             )
             into("webview")
