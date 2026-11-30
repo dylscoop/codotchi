@@ -1022,7 +1022,7 @@ and TS and Kotlin share the same values (BUGFIX-166).
   sleep or wake to increment.
 
 - **No network.** All state is local. No telemetry, no sync, no leaderboard
-  (the leaderboard idea in archive/DESIGN.md is a future aspiration).
+  (the leaderboard idea in history/DESIGN.md is a future aspiration).
 
 ---
 

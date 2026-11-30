@@ -320,7 +320,7 @@ codotchi/
     ├── sprites/             Per-pet-type sprite markdown files
     ├── MOBILE_PLAN.md       Phone app plan
     ├── vscode/              VS Code-specific dev docs (FEATURES)
-    ├── archive/             Older changelog, bug log and retired docs
+    ├── history/             Older changelog, bug log and retired docs
     └── adr/                 Architecture Decision Records
 ```
 

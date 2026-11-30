@@ -104,7 +104,7 @@ vscode_gotchi/
 ├── package.json         # Extension manifest
 ├── tsconfig.json        # TypeScript compiler config
 ├── requirements.txt     # Pinned dev tooling: ruff, mypy, pytest
-└── BUILD_LOG.md         # Running build narrative and install guide (now in developer_notes/archive/)
+└── BUILD_LOG.md         # Running build narrative and install guide (now in developer_notes/history/)
 ```
 
 ---

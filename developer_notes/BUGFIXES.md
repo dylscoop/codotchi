@@ -4,7 +4,7 @@ All known bugs and their resolution status for the Codotchi project.
 
 ---
 
-Older fixes (BUGFIX-001 – BUGFIX-200, up to about v2.30): [archive/BUGFIXES-001-200.md](archive/BUGFIXES-001-200.md)
+Older fixes (BUGFIX-001 – BUGFIX-200, up to about v2.30): [history/BUGFIXES-001-200.md](history/BUGFIXES-001-200.md)
 
 ---
 

@@ -889,4 +889,4 @@ Bosses (min level, HP, attack, reflect, boss Patch 12% max HP):
 
 ---
 
-Older versions (v0.1.0 – v2.29.0): [archive/VERSIONS-pre-2.30.md](archive/VERSIONS-pre-2.30.md)
+Older versions (v0.1.0 – v2.29.0): [history/VERSIONS-pre-2.30.md](history/VERSIONS-pre-2.30.md)
