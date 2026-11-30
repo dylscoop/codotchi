@@ -31,7 +31,7 @@ Run `node scripts/sync-core.mjs` after editing a source of truth. CI runs
 - `.markdownlint.jsonc` — markdown lint config; MD013, MD033, MD041 and MD024 are off.
 - `.gitignore` — ignores build output, every `archive/` folder, `releases/`, generated webview and `leaderboardKey.ts`.
 - `.gitattributes` — forces LF for `pycharm/gradlew` and `*.sh` (Linux CI).
-- `Cat_example.png`, `dog_adult_1x.png`, `dragon_adult_1x.png`, `kangaroo_adult_1x.png` — listing images. Published READMEs and `plugin.xml` load them from `raw.githubusercontent.com/.../main/<name>`, so don't move or rename them.
+- `Scout.png` — the README mascot and listing preview (Scout the kelpie). The READMEs and `plugin.xml` load it from `raw.githubusercontent.com/.../main/Scout.png`, so don't move or rename it.
 - `bmc_qr.png` — Buy Me a Coffee QR code used by `developer_notes/SPONSOR.md`; same URL rule.
 
 ## Subdirectories

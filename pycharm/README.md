@@ -1,8 +1,6 @@
 # codotchi — JetBrains plugin
 
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/dog_adult_1x.png" height="64" alt="Dog sprite" />
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/dragon_adult_1x.png" height="64" alt="Dragon sprite" />
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/kangaroo_adult_1x.png" height="64" alt="Kangaroo sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
 
 Grow and raise your personal virtual pet as a JetBrains plugin while you code.
 
@@ -20,10 +18,6 @@ Your pet lives beside your code, reacts to your work, and evolves with care.
 
 See the [version history](../developer_notes/VERSIONS.md) for recent gameplay
 changes and balance details.
-
-## Preview
-
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Cat_example.png" width="400" alt="A cat Codotchi in a winter scene — Codotchi in action" />
 
 ## Integrations
 

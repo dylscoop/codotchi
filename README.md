@@ -1,12 +1,14 @@
 ﻿# codotchi
 
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
+
 A virtual Tamagotchi-style pet that lives inside your IDE and reacts to your
 coding activity. Available for VS Code, JetBrains IDEs, OpenCode, and Claude
 Desktop.
 
 ## What is it?
 
-**v2.40.0 development version:** the rotation animals have sourced full-body ASCII
+**v2.40.1 development version:** the rotation animals have sourced full-body ASCII
 art in OpenCode and Claude Code (also shared with Desktop). Classic and people
 art is unchanged. Artwork credits and the outstanding redistribution-permission
 review are in [ASCII artwork credits](packages/core/ASCII_ART_CREDITS.md).
@@ -166,7 +168,7 @@ On OpenCode 1.x the key is `"plugin"` (singular) instead of `"plugins"`.
 
 Restart OpenCode. It downloads the package on startup, and the plugin
 registers both the `codotchi` tool and the `/codotchi` slash command, so
-there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.0 is unreleased.
+there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.1 is unreleased.
 
 > If you prefer files on disk, `npx opencode-codotchi --install` runs the same
 > installer as Option 2 straight from npm.
@@ -334,7 +336,7 @@ Requires Node.js ≥ 18.
 cd vscode
 npm install
 npx vsce package
-# produces codotchi-2.40.0.vsix
+# produces codotchi-2.40.1.vsix
 ```
 
 ### JetBrains plugin
@@ -350,7 +352,7 @@ cd pycharm
 # Windows
 gradlew.bat buildPlugin
 
-# produces pycharm/build/distributions/pycharm-codotchi-2.40.0.zip
+# produces pycharm/build/distributions/pycharm-codotchi-2.40.1.zip
 ```
 
 ## Version history
