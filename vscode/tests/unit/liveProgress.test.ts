@@ -52,7 +52,9 @@ describe("live progress button (shared webview)", () => {
 
   it("the blocked reason comes from the stateUpdate payload in both IDEs", () => {
     assert.match(sidebar, /leaderboardBlocked = message\.leaderboardBlockedReason \|\| null;/);
-    assert.match(read("vscode/src/sidebarProvider.ts"), /leaderboardBlockedReason: leaderboardBlockedReason\(state, devMode\)/);
+    assert.match(read("packages/core/src/stateView.ts"),
+      /leaderboardBlockedReason: leaderboardBlockedReasonFor\(state, o\.devMode, lb\?\.keyAvailable \?\? false\)/);
+    assert.match(read("vscode/src/sidebarProvider.ts"), /keyAvailable: leaderboardKeyAvailable\(\)/);
     assert.match(read("pycharm/src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt"),
       /"leaderboardBlockedReason":\$\{jsonStringOrNull\(leaderboardBlockedReason\)\}/);
   });

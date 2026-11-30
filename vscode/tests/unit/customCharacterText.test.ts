@@ -106,7 +106,7 @@ describe("custom character text parity", () => {
     const ext = read("vscode/src/extension.ts");
     assert.match(ext, /patCall\.call\.replace/);
     assert.match(ext, /cravingItemFor\(state\)/);
-    assert.match(read("vscode/src/sidebarProvider.ts"), /cravingItem: cravingItemFor\(state\)/);
+    assert.match(read("packages/core/src/stateView.ts"), /cravingItem: cravingItemFor\(state\)/);
     const plugin = read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt");
     assert.match(plugin, /patCall\?\.call/);
     assert.match(plugin, /cravingItemFor\(state\)/);
@@ -191,7 +191,7 @@ describe("kangaroo (Skippy) Aussie voice", () => {
     const ext = read("vscode/src/extension.ts");
     assert.ok(ext.includes("giftFor(state)?.message ?? customChar?.giftMessage"));
     assert.ok(ext.includes('customChar?.breakNap?.call?.replace("__Name__", state.name)'));
-    assert.ok(read("vscode/src/sidebarProvider.ts").includes("gift: giftFor(state),"));
+    assert.ok(read("packages/core/src/stateView.ts").includes("gift: giftFor(state),"));
     const plugin = read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt");
     assert.ok(plugin.includes("giftFor(state)?.message"));
     assert.ok(plugin.includes('customChar?.breakNap?.call?.replace("__Name__", petName)'));
@@ -239,9 +239,9 @@ describe("floor snack cap (Stu's cycle cap is 15, so only the floor cap stops hi
 
   it("every host takes the floor count from the webview, so a stale counter can't let one through", () => {
     assert.match(read("vscode/media/sidebar.js"), /feedType: "snack", floorSnacks: snackItems\.length/);
-    assert.match(read("vscode/src/sidebarProvider.ts"), /startSnack\(\{ \.\.\.state, snacksOnFloor: floor \}/);
+    assert.match(read("packages/core/src/commandRouter.ts"), /startSnack\(\{ \.\.\.pet, snacksOnFloor: floor \}/);
     assert.match(read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt"), /startSnack\(state\.copy\(snacksOnFloor = floor\)/);
-    assert.match(read("vscode/src/sidebarProvider.ts"), /Math\.max\(state\.snacksOnFloor,/);
+    assert.match(read("packages/core/src/commandRouter.ts"), /Math\.max\(pet\.snacksOnFloor,/);
     assert.match(read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt"), /maxOf\(state\.snacksOnFloor,/);
   });
 
@@ -303,7 +303,9 @@ describe("dog voice, snacks and break bone", () => {
   });
 
   it("shows the break bone text in the IDE notifications", () => {
-    assert.ok(read("vscode/src/sidebarProvider.ts").includes("praise(state, { breakWeightGain: getCustomCharacterBySpriteType(state.spriteType)?.breakNap?.weightGain })"));
+    const router = read("packages/core/src/commandRouter.ts");
+    assert.ok(router.includes("const cc = getCustomCharacterBySpriteType(pet.spriteType);"));
+    assert.ok(router.includes("praise(pet, { breakWeightGain: cc?.breakNap?.weightGain })"));
     assert.ok(read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt").includes("breakWeightGain = getCustomCharacterBySpriteType(state.spriteType)?.breakNap?.weightGain ?: 0"));
     assert.ok(read("pycharm/src/main/kotlin/com/codotchi/CustomCharacters.kt").includes("weightGain = 5,"));
     const sidebar = read("vscode/media/sidebar.js");

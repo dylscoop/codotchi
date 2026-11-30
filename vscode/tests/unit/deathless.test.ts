@@ -288,10 +288,12 @@ describe("hatch mode and the pet menu", () => {
   });
 
   it("both hosts mark the living pet on make_deathless and report the pet's own mark", () => {
+    const router = read("../packages/core/src/commandRouter.ts");
+    assert.ok(/case "make_deathless":[\s\S]{0,200}markDeathless\(pet\)/.test(router));
+    assert.match(router, /withdrawLeaderboard: true/);
     const ts = read("src/sidebarProvider.ts");
-    assert.ok(/case "make_deathless":[\s\S]{0,200}markDeathless\(state\)/.test(ts));
-    assert.match(ts, /this\.onStateUpdate\(nextState\);\s+void this\.withdrawLeaderboard\(nextState, false\)/);
-    assert.ok(ts.includes("deathless: isDeathlessPet(state)"));
+    assert.match(ts, /this\.onStateUpdate\(result\.next\);\s+if \(result\.withdrawLeaderboard\) \{ void this\.withdrawLeaderboard\(result\.next, false\); \}/);
+    assert.ok(read("../packages/core/src/stateView.ts").includes("deathless: isDeathlessPet(state)"));
     const kt = read("../pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt");
     assert.ok(/"make_deathless" -> \{[\s\S]{0,200}markDeathless\(state\)/.test(kt));
     assert.match(kt, /withdrawLeaderboardAsync\(nextState, interactive = false\)/);
@@ -299,7 +301,7 @@ describe("hatch mode and the pet menu", () => {
   });
 
   it("both hosts require explicit opt-in before leaving the new pet mortal", () => {
-    assert.match(read("src/sidebarProvider.ts"), /nextState = message\.leaderboardMode === true \? hatched : markDeathless\(hatched\)/);
+    assert.match(read("../packages/core/src/commandRouter.ts"), /return message\.leaderboardMode === true \? hatched : markDeathless\(hatched\)/);
     assert.match(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt"), /nextState = if \(message\["leaderboardMode"\] == true\) hatched else markDeathless\(hatched\)/);
   });
 });

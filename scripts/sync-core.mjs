@@ -33,6 +33,8 @@ const TARGETS = {
   "giftItem.ts":         ["vscode"],
   "customCharacters.ts": ["vscode"],
   "attentionNotification.ts": ["vscode"],
+  "commandRouter.ts": ["vscode"],
+  "stateView.ts":     ["vscode"],
 };
 
 /** Plugins that seal the shared state file and so need the leaderboard key. */
