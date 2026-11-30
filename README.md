@@ -301,9 +301,8 @@ codotchi/
 │   ├── src/main/kotlin/     Plugin source
 │   ├── src/main/resources/  plugin.xml + shared webview files
 │   └── README.md
-├── .opencode/               OpenCode terminal plugin (in-repo)
-│   ├── plugins/             codotchi.ts, gameEngine.ts, asciiArt.ts
-│   └── commands/            /codotchi slash command definition
+├── packages/core/           Shared TypeScript core (engine, integrity) — synced into hosts
+├── .claude/skills/          Agent skills (source; mirrored to .opencode/skills/)
 ├── opencode-codotchi/       OpenCode npm package (global install)
 │   ├── src/                 index.ts, gameEngine.ts, asciiArt.ts
 │   ├── commands/            /codotchi slash command definition
@@ -319,7 +318,9 @@ codotchi/
     ├── DEV_NOTES.md         Developer notes
     ├── SPRITES.md           Sprite index
     ├── sprites/             Per-pet-type sprite markdown files
-    ├── vscode/              VS Code-specific dev docs (FEATURES, DESIGN, BUILD_LOG)
+    ├── MOBILE_PLAN.md       Phone app plan
+    ├── vscode/              VS Code-specific dev docs (FEATURES)
+    ├── archive/             Older changelog, bug log and retired docs
     └── adr/                 Architecture Decision Records
 ```
 
