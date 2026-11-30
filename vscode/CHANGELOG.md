@@ -4,6 +4,8 @@
 
 - New pets hatch Deathless by default. Opt into Leaderboard mode at hatch or
   preselect it in Codotchi settings. Existing pets keep their mode.
+- Removed the Deathless banner. Switching a current pet to Deathless now
+  requests removal of that run from the public leaderboard.
 - Added a quick start and a dedicated Deathless mode section, shortened the
   public documentation, and refreshed the header sprites.
 - Removed the dev-mode Boss Battle preview from the public README.

@@ -114,10 +114,16 @@ jobs:
           ENTRY_DESC=$(python3 -c "import json; e=json.load(open('/tmp/new_entry.json')); print(e['petName'] + ' ' + str(e['ageDays']) + 'd')")
           git commit -m "leaderboard: add ${{ github.event.issue.user.login }} ${ENTRY_DESC}"
           for i in 1 2 3; do
-            git push origin leaderboard && break
+            withdrawn=$(node tools/.github/scripts/leaderboard-withdrawn.mjs HEAD /tmp/leaderboard-result.json)
+            if [ "$withdrawn" = true ]; then exit 0; fi
+            if git push origin HEAD:leaderboard; then exit 0; fi
             echo "Push failed (attempt $i), rebasing..."
-            git pull --rebase origin leaderboard
+            git fetch origin leaderboard
+            withdrawn=$(node tools/.github/scripts/leaderboard-withdrawn.mjs FETCH_HEAD /tmp/leaderboard-result.json)
+            if [ "$withdrawn" = true ]; then exit 0; fi
+            git rebase FETCH_HEAD
           done
+          exit 1
 
       - name: Log and delete (success)
         if: steps.validate.outputs.valid == 'true'

@@ -257,15 +257,17 @@
   const mealsLeftEl    = document.getElementById("meals-left");
 
   const devModeBanner    = document.getElementById("dev-mode-banner");
-  const deathlessBanner     = document.getElementById("deathless-banner");
   const setupLeaderboardMode = document.getElementById("setup-leaderboard-mode");
   const btnMakeDeathless    = document.getElementById("btn-make-deathless");
+  const btnRetryWithdrawal  = document.getElementById("btn-retry-withdrawal");
+  const withdrawalStatus    = document.getElementById("leaderboard-withdrawal-status");
   const deathlessConfirm    = document.getElementById("deathless-confirm");
   const deathlessConfirmText = document.getElementById("deathless-confirm-text");
   const btnDeathlessYes     = document.getElementById("btn-deathless-yes");
   const btnDeathlessCancel  = document.getElementById("btn-deathless-cancel");
   /** Whether the current pet is deathless (from the host). */
   var petIsDeathless = false;
+  let withdrawalPending = false;
   let leaderboardModeByDefault = document.body.dataset.leaderboardModeByDefault === "true";
   let hatchModeChanged = false;
   setupLeaderboardMode.addEventListener("change", function () { hatchModeChanged = true; });
@@ -699,18 +701,19 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   }
   btnMakeDeathless.addEventListener("click", function () {
     if (!lastState || !lastState.alive || petIsDeathless) { return; }
-    deathlessConfirmText.textContent = "Make " + lastState.name + " Deathless? It can't die from neglect, " +
-      "but it leaves the leaderboard and high score for good.";
+    deathlessConfirmText.textContent = "Switch " + lastState.name + " to Deathless and remove this pet from the leaderboard? " +
+      "This is permanent. Your pet can't die from neglect and won't count toward the high score.";
     deathlessConfirm.classList.remove("hidden");
   });
   if (btnDeathlessYes) {
     btnDeathlessYes.addEventListener("click", function () {
       if (deathlessConfirm) { deathlessConfirm.classList.add("hidden"); }
       vscode.postMessage({ command: "make_deathless" });
-      petIsDeathless = true;
-      showScreen("game");
     });
   }
+  btnRetryWithdrawal.addEventListener("click", function () {
+    vscode.postMessage({ command: "retry_leaderboard_withdrawal" });
+  });
   if (btnDeathlessCancel) {
     btnDeathlessCancel.addEventListener("click", function () {
       if (deathlessConfirm) { deathlessConfirm.classList.add("hidden"); }
@@ -943,6 +946,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   function renderDeathlessAction(state) {
     const canSwitch = !!(state && state.alive && !petIsDeathless);
     btnMakeDeathless.classList.toggle("hidden", !canSwitch);
+    btnRetryWithdrawal.classList.toggle("hidden", !(state && withdrawalPending));
     if (!canSwitch) { deathlessConfirm.classList.add("hidden"); }
   }
 
@@ -6035,6 +6039,13 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
       return;
     }
+    if (message.type === "leaderboard_withdrawal_result") {
+      if (!lastState || lastState.spawnedAt !== message.spawnedAt) { return; }
+      btnRetryWithdrawal.disabled = message.status === "pending";
+      withdrawalStatus.textContent = message.message;
+      withdrawalStatus.classList.remove("hidden");
+      return;
+    }
     if (message.type === "hatchDefaults") {
       leaderboardModeByDefault = message.leaderboardModeByDefault === true;
       if (!hatchModeChanged) { setupLeaderboardMode.checked = leaderboardModeByDefault; }
@@ -6071,11 +6082,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       devModeBanner.classList.toggle("hidden", !message.devMode);
     }
 
-    // Report the current pet's mode independently of the next hatch choice.
-    if (deathlessBanner) {
-      deathlessBanner.classList.toggle("hidden", !(message.deathless && state && state.alive));
+    if (!lastState || !state || lastState.spawnedAt !== state.spawnedAt) {
+      withdrawalStatus.classList.add("hidden");
+      btnRetryWithdrawal.disabled = false;
     }
     petIsDeathless = !!message.deathless;
+    withdrawalPending = message.leaderboardWithdrawalPending === true;
 
     renderAfterlife(message.afterlife, state);
 

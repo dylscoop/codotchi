@@ -577,10 +577,19 @@ class CodotchiPlugin : Disposable {
                     nextState = if (state.paused) resume(state) else pause(state)
                 }
 
-                // The user confirmed the permanent switch for the current pet.
                 "make_deathless" -> {
                     if (state == null || !state.alive) return@withLock
                     nextState = markDeathless(state)
+                    if (nextState === state) return@withLock
+                    withdrawLeaderboardAsync(nextState, interactive = false)
+                }
+
+                "retry_leaderboard_withdrawal" -> {
+                    if (state != null && isDeathlessPet(state) && com.intellij.ide.util.PropertiesComponent.getInstance()
+                            .getBoolean(leaderboardWithdrawalKey(state), false)) {
+                        withdrawLeaderboardAsync(state, interactive = true)
+                    }
+                    return@withLock
                 }
 
                 // Social (v2.36.0) — mirrors sidebarProvider.ts
@@ -876,6 +885,80 @@ class CodotchiPlugin : Disposable {
         }
     }
 
+    private val withdrawalsInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    private fun withdrawLeaderboardAsync(state: PetState, interactive: Boolean) {
+        if (!withdrawalsInFlight.add(state.spawnedAt)) return
+        val props = com.intellij.ide.util.PropertiesComponent.getInstance()
+        val key = leaderboardWithdrawalKey(state)
+        props.setValue(key, true)
+        fun report(status: String, message: String) {
+            val payload = """{"type":"leaderboard_withdrawal_result","spawnedAt":${state.spawnedAt},"status":"$status","message":${jsonStringOrNull(message)}}"""
+            ApplicationManager.getApplication().invokeLater { browserPanels.forEach { it.postMessage(payload) } }
+        }
+        fun finish(status: String, message: String) {
+            withdrawalsInFlight.remove(state.spawnedAt)
+            report(status, message)
+            broadcastState()
+        }
+        report("pending", "Requesting leaderboard removal…")
+        AppExecutorUtil.getAppExecutorService().execute {
+            try {
+                val credentials = CredentialAttributes("Codotchi", "github-pat")
+                val token = PasswordSafe.instance.getPassword(credentials)
+                val username = token?.takeUnless { it.isBlank() }?.let {
+                    val connection = withdrawalConnection("https://api.github.com/user", it)
+                    try {
+                        if (connection.isGithubAuthFailure()) null
+                        else if (connection.responseCode == 200) connection.inputStream.bufferedReader().use { reader ->
+                            Gson().fromJson(reader, com.google.gson.JsonObject::class.java).get("login")?.asString
+                        } else throw java.io.IOException("Could not look up the GitHub account.")
+                    } finally { connection.disconnect() }
+                }
+                if (username == null || token == null) {
+                    if (interactive) {
+                        startDeviceFlowAsync(null, {
+                            withdrawalsInFlight.remove(state.spawnedAt)
+                            withdrawLeaderboardAsync(state, interactive = false)
+                        }, { error -> finish("error", error) })
+                    } else {
+                        finish("error", "If this pet was listed, retry with the GitHub account that posted it.")
+                    }
+                    return@execute
+                }
+                val connection = withdrawalConnection(GITHUB_ISSUES_API, token)
+                val status = try {
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    val issue = mapOf("title" to "[Leaderboard Delete] Withdraw pet run — @$username",
+                        "body" to buildWithdrawalIssueBody(state, username))
+                    connection.outputStream.writer(Charsets.UTF_8).use { it.write(Gson().toJson(issue)) }
+                    if (connection.isGithubAuthFailure()) handleLeaderboardAuthFailure(interactive = false, state = null)
+                    connection.responseCode
+                } finally { connection.disconnect() }
+                if (status == 201) {
+                    props.unsetValue(key)
+                    finish("success", "Removal requested. The leaderboard may take a moment to update.")
+                } else {
+                    finish("error", "Could not request leaderboard removal (HTTP $status). Please retry.")
+                }
+            } catch (_: Exception) {
+                finish("error", "Could not request leaderboard removal. Please retry.")
+            }
+        }
+    }
+
+    private fun withdrawalConnection(url: String, token: String): java.net.HttpURLConnection {
+        val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("Authorization", "token $token")
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "Codotchi-PyCharm")
+        return connection
+    }
+
     private fun pushLiveScoreAsync(state: PetState, promptIfNoToken: Boolean) {
         if (!state.alive) return
         if (leaderboardBlockedReason(state) != null) return
@@ -906,6 +989,9 @@ class CodotchiPlugin : Disposable {
                 val userMap = Gson().fromJson(userConn.inputStream.bufferedReader().readText(), Map::class.java) as Map<String, Any>
                 val username = userMap["login"] as? String ?: return@execute
                 setLeaderboardUsername(username)
+
+                val current = stateLock.withLock { currentState }
+                if (current == null || !current.alive || current.spawnedAt != state.spawnedAt || leaderboardBlockedReason(current) != null) return@execute
 
                 val entryJson = buildLiveEntryJson(
                     state, username,
@@ -1313,7 +1399,7 @@ class CodotchiPlugin : Disposable {
         val devMode = lastDevMode
         val unlockedCharacter2 = getCustomCharacterByPasscode(service<CodotchiSettings>().characterPasscode)?.spriteType
         val defaultPetName2 = getCustomCharacterByPasscode(service<CodotchiSettings>().characterPasscode)?.defaultName ?: "Codotchi"
-        val liveSubscribed2 = com.intellij.ide.util.PropertiesComponent.getInstance()
+        val liveSubscribed2 = state?.let { !isDeathlessPet(it) } == true && com.intellij.ide.util.PropertiesComponent.getInstance()
             .getBoolean("codotchi.liveSubscribed", false)
         val cached2 = rankCache
         val liveRank2 = if (liveSubscribed2 && state != null && state.alive && cached2 != null) cached2.rank else null
@@ -1625,7 +1711,7 @@ class CodotchiPlugin : Disposable {
             criticalStatTracker = emptyMap()
         }
 
-        val liveSubscribed = com.intellij.ide.util.PropertiesComponent.getInstance()
+        val liveSubscribed = state?.let { !isDeathlessPet(it) } == true && com.intellij.ide.util.PropertiesComponent.getInstance()
             .getBoolean("codotchi.liveSubscribed", false)
 
         // Kick off a background rank refresh when subscribed and alive.

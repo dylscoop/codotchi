@@ -61,8 +61,9 @@ Visit <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotch
 get sick or die of old age, and they don't count toward the leaderboard or high score.</p>
 <p>Choose <b>Leaderboard mode</b> at hatch to make your pet eligible. In that mode, the pet will die if its health
 reaches 0. Turn on <b>Leaderboard mode by default</b> in Codotchi settings to preselect it for future hatches.
-Signing in and sharing scores are separate. Existing pets keep their mode; <b>Make current pet Deathless</b>
-in the pet menu is a permanent switch.</p>
+Signing in and sharing scores are separate. <b>Make current pet Deathless</b> in the pet menu permanently
+switches that pet and requests removal of its live and all-time leaderboard entries. If needed, use
+<b>Retry leaderboard removal</b> with the GitHub account that posted the pet.</p>
 
 <h2>Requirements</h2>
 <ul>

@@ -4,10 +4,6 @@ on:
   issues:
     types: [opened]
 
-concurrency:
-  group: leaderboard-delete-action
-  cancel-in-progress: false
-
 jobs:
   # Always runs so non-matching issues end as a success instead of an all-skipped
   # run, which GitHub reports to the repo owner as "No jobs were run".
@@ -42,15 +38,22 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
         run: |
-          python3 - <<'PYEOF'
-          import json, os, re, sys
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin leaderboard
+            git switch --detach FETCH_HEAD
+            result=0
+            python3 - <<'PYEOF' || result=$?
+          import hashlib, json, os, re, sys
+          from pathlib import Path
 
           def fail(reason):
               with open(os.environ["GITHUB_OUTPUT"], "a") as f:
                   f.write("deleted=false\n")
                   # One line only: a newline in issue text could forge other outputs.
                   f.write("reason=" + " ".join(str(reason).split())[:300] + "\n")
-              sys.exit(0)
+              sys.exit(3)
 
           body   = os.environ.get("ISSUE_BODY", "")
           author = os.environ.get("ISSUE_AUTHOR", "").strip().lower()
@@ -63,6 +66,8 @@ jobs:
               data = json.loads(match.group(1))
           except json.JSONDecodeError as e:
               fail(f"Invalid JSON: {e}")
+          if not isinstance(data, dict):
+              fail("Expected a JSON object.")
 
           for field in ["schemaVersion", "githubUsername", "petRunId"]:
               if field not in data:
@@ -73,7 +78,13 @@ jobs:
           if claimed != author:
               fail(f"Username mismatch: issue author is '{author}' but body claims '{claimed}'.")
 
-          pet_run_id = int(data["petRunId"])
+          try:
+              pet_run_id = int(data["petRunId"])
+          except (TypeError, ValueError):
+              fail("Invalid petRunId.")
+          if pet_run_id <= 0:
+              fail("Invalid petRunId.")
+          withdraw = data.get("withdraw") is True
 
           with open("leaderboard/scores.json") as f:
               scores_data = json.load(f)
@@ -87,50 +98,43 @@ jobs:
               else:
                   kept.append(s)
 
-          if not removed:
-              fail(f"No entry found for user '{author}' with petRunId={pet_run_id}.")
-
-          scores_data["scores"] = kept
-          with open("leaderboard/scores.json", "w") as f:
-              json.dump(scores_data, f, indent=2)
-              f.write("\n")
-
-          removed_entry = removed[0]
-          with open("/tmp/removed_entry.json", "w") as f:
-              json.dump(removed_entry, f)
-
-          # Also remove any matching live entry for this run.
-          live_path = "leaderboard/live.json"
-          try:
-              with open(live_path) as f:
-                  live = json.load(f)
-              if not isinstance(live, list):
-                  live = []
-          except Exception:
-              live = []
+          live_path = Path("leaderboard/live.json")
+          live = json.loads(live_path.read_text()) if live_path.exists() else []
 
           live_pruned = [
               e for e in live
               if not (e.get("username", "").lower() == author and
                       int(e.get("spawnedAt", 0)) == pet_run_id)
           ]
-          with open(live_path, "w") as f:
-              json.dump(live_pruned, f, indent=2)
+          if not withdraw and not removed and len(live_pruned) == len(live):
+              fail(f"No entry found for user '{author}' with petRunId={pet_run_id}.")
 
-          print(f"Removed entry: {removed_entry['petName']} ({removed_entry['ageDays']}d) for '{author}'")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write("deleted=true\n")
+          if removed:
+              scores_data["scores"] = kept
+              Path("leaderboard/scores.json").write_text(json.dumps(scores_data, indent=2) + "\n")
+          if len(live_pruned) != len(live):
+              live_path.write_text(json.dumps(live_pruned, indent=2) + "\n")
+          if withdraw:
+              # Keep only a hash so a delayed live/score issue cannot relist this run.
+              withdrawn_path = Path("leaderboard/withdrawn.json")
+              withdrawn = set(json.loads(withdrawn_path.read_text())) if withdrawn_path.exists() else set()
+              withdrawn.add(hashlib.sha256(f"{author}:{pet_run_id}".encode()).hexdigest())
+              withdrawn_path.write_text(json.dumps(sorted(withdrawn), indent=2) + "\n")
           PYEOF
-
-      - name: Commit deletion
-        if: steps.delete.outputs.deleted == 'true'
-        run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add leaderboard/scores.json leaderboard/live.json
-          ENTRY_DESC=$(python3 -c "import json; e=json.load(open('/tmp/removed_entry.json')); print(e['petName'] + ' ' + str(e['ageDays']) + 'd')")
-          git commit -m "leaderboard: remove ${{ github.event.issue.user.login }} ${ENTRY_DESC}"
-          git push origin leaderboard
+            if [ "$result" -eq 3 ]; then exit 0; fi
+            if [ "$result" -ne 0 ]; then exit "$result"; fi
+            git add leaderboard/
+            if git diff --cached --quiet; then
+              echo 'deleted=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git commit -m 'leaderboard: remove a pet run'
+            if git push origin HEAD:leaderboard; then
+              echo 'deleted=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          exit 1
 
       - name: Log and delete (success)
         if: steps.delete.outputs.deleted == 'true'

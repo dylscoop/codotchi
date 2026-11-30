@@ -58,8 +58,10 @@ toward the leaderboard or high score.
 Select **Leaderboard mode** in the hatch menu if you want your new pet to count.
 In that mode, your pet will die if its health reaches 0. To preselect it for
 future hatches, turn on **Leaderboard Mode by Default** in Codotchi settings.
-Signing in and sharing scores are separate. Existing pets keep their mode;
-**Make current pet Deathless** in the pet menu is a permanent switch.
+Signing in and sharing scores are separate. **Make current pet Deathless** in
+the pet menu permanently switches that pet and requests removal of its live
+and all-time leaderboard entries. If needed, use **Retry leaderboard removal**
+with the GitHub account that posted the pet.
 
 ## Using Cursor?
 

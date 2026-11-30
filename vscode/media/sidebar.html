@@ -68,9 +68,11 @@
     <button id="btn-make-deathless" class="link-btn hidden">Make current pet Deathless</button>
     <div id="deathless-confirm" class="reset-hs-confirm hidden">
       <span id="deathless-confirm-text" class="reset-hs-question"></span>
-      <button id="btn-deathless-yes" class="action-btn danger-btn">Make Deathless</button>
+      <button id="btn-deathless-yes" class="action-btn danger-btn">Switch to Deathless</button>
       <button id="btn-deathless-cancel" class="link-btn">Cancel</button>
     </div>
+    <button id="btn-retry-withdrawal" class="link-btn hidden">Retry leaderboard removal</button>
+    <p id="leaderboard-withdrawal-status" class="deathless-hint hidden" role="status"></p>
 
     <button id="btn-view-afterlife" class="link-btn hidden" aria-expanded="false" aria-controls="afterlife-section">View Afterlife</button>
     <div id="afterlife-section" class="afterlife-section hidden">
@@ -94,7 +96,6 @@
   <section id="game-screen" class="screen hidden" aria-label="Pet status">
     <!-- Developer mode active banner -->
     <div id="dev-mode-banner" class="dev-mode-banner hidden" aria-label="Developer mode active">DEV MODE</div>
-    <div id="deathless-banner" class="deathless-banner hidden" title="Deathless mode: your pet can't die from neglect, only of old age. Not eligible for the leaderboard or high score.">♾ DEATHLESS</div>
 
     <!-- Pet display (always visible — sits above the mini-game overlay) -->
     <div class="pet-stage">

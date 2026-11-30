@@ -258,7 +258,7 @@ describe("hatch mode and the pet menu", () => {
         petNameInput: { value: "Pixel" }, setupDefaultName: "Codotchi", selectedPetType: "codeling",
         startBtn: element("start"), vscode: { postMessage: (msg: typeof messages[number]) => messages.push(msg) },
       });
-      runInContext(slice("const deathlessBanner", "const afterlifeChoice"), context);
+      runInContext(slice("const setupLeaderboardMode", "const afterlifeChoice"), context);
       runInContext(slice("function showScreen(name)", "var mgPanels"), context);
       runInContext(slice('startBtn.addEventListener("click"', "// ── Social buttons"), context);
       runInContext('showScreen("setup")', context);
@@ -277,20 +277,24 @@ describe("hatch mode and the pet menu", () => {
   it("converts the current pet through a separate confirmation, not Continue", () => {
     const html = read("media/sidebar.html");
     assert.ok(html.includes("id=\"deathless-confirm\"") && html.includes("id=\"btn-deathless-yes\""));
+    assert.ok(!html.includes("deathless-banner"));
     assert.ok(html.includes("will die if its health reaches 0 at any point"));
     const js = read("media/sidebar.js");
     const onContinue = js.slice(js.indexOf("btnContinue.addEventListener"), js.indexOf("btnMakeDeathless.addEventListener"));
     assert.doesNotMatch(onContinue, /deathlessConfirm|setupLeaderboardMode/);
     assert.match(js, /btnMakeDeathless\.addEventListener[\s\S]{0,450}deathlessConfirm\.classList\.remove\("hidden"\)/);
+    assert.ok(js.includes("and remove this pet from the leaderboard?"));
     assert.ok(/btnDeathlessYes[\s\S]{0,300}command: "make_deathless"/.test(js));
   });
 
   it("both hosts mark the living pet on make_deathless and report the pet's own mark", () => {
     const ts = read("src/sidebarProvider.ts");
     assert.ok(/case "make_deathless":[\s\S]{0,200}markDeathless\(state\)/.test(ts));
+    assert.match(ts, /this\.onStateUpdate\(nextState\);\s+void this\.withdrawLeaderboard\(nextState, false\)/);
     assert.ok(ts.includes("deathless: isDeathlessPet(state)"));
     const kt = read("../pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt");
     assert.ok(/"make_deathless" -> \{[\s\S]{0,200}markDeathless\(state\)/.test(kt));
+    assert.match(kt, /withdrawLeaderboardAsync\(nextState, interactive = false\)/);
     assert.ok(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt").includes("\"deathless\":${isDeathlessPet(state)}"));
   });
 

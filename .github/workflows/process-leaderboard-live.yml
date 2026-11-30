@@ -77,10 +77,16 @@ jobs:
           git add leaderboard/live.json
           git diff --cached --quiet || git commit -m "live: update ${{ github.event.issue.user.login }}'s run"
           for i in 1 2 3; do
-            git push origin leaderboard && break
+            withdrawn=$(node tools/.github/scripts/leaderboard-withdrawn.mjs HEAD /tmp/leaderboard-result.json)
+            if [ "$withdrawn" = true ]; then exit 0; fi
+            if git push origin HEAD:leaderboard; then exit 0; fi
             echo "Push failed (attempt $i), rebasing..."
-            git pull --rebase origin leaderboard
+            git fetch origin leaderboard
+            withdrawn=$(node tools/.github/scripts/leaderboard-withdrawn.mjs FETCH_HEAD /tmp/leaderboard-result.json)
+            if [ "$withdrawn" = true ]; then exit 0; fi
+            git rebase FETCH_HEAD
           done
+          exit 1
 
       - name: Delete this and any other open live issues for this user
         if: always()
