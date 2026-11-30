@@ -3110,6 +3110,146 @@ export function catchUp(state: PetState, savedAtMs: number, nowMs: number = Date
 }
 
 // ---------------------------------------------------------------------------
+// Phone offline rule (idle-rate decay) and its notification times
+// ---------------------------------------------------------------------------
+//
+// A phone app is closed most of the time, so the IDE's closed-laptop rule
+// (applyOfflineDecay: at most 60% loss, then frozen) would leave the pet almost
+// unchanged. On the phone, hunger, happiness and energy keep falling while the
+// app is closed, at the IDE's idle rate, and never below IDLE_STAT_FLOOR. There
+// is still no ageing and no poop. A sleeping pet finishes its sleep, and a
+// break nap keeps the stats frozen for its remaining time.
+//
+// Catch-up and the notification schedule both come from `offlineStatAt`, so a
+// notification fires exactly when the pet the user then opens has that stat.
+
+/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 10. */
+export const OFFLINE_IDLE_POINTS_PER_HOUR: number =
+  (3_600 / TICK_INTERVAL_SECONDS) / (DECAY_TICK_INTERVAL * IDLE_DECAY_TICK_DIVISOR);
+
+/** A stat at or below this is "getting low"; the phone notifies when it gets there. */
+export const LOW_STAT_THRESHOLD: number = 30;
+
+export const OFFLINE_STATS = ["hunger", "happiness", "energy"] as const;
+export type OfflineStat = (typeof OFFLINE_STATS)[number];
+
+interface OfflineCurve {
+  /** Seconds a break nap keeps everything frozen. */
+  frozenSeconds: number;
+  /** Seconds until a normal sleep ends (energy full), or null when not sleeping normally. */
+  sleepEndSeconds: number | null;
+  /** Energy gained per tick while sleeping. */
+  sleepRegenPerTick: number;
+  /** Points lost per second, per stat. */
+  ratePerSecond: Record<OfflineStat, number>;
+}
+
+function offlineCurve(state: PetState): OfflineCurve {
+  const m = PET_TYPE_MODIFIERS[state.petType] ?? PET_TYPE_MODIFIERS.codeling;
+  const perSecond = OFFLINE_IDLE_POINTS_PER_HOUR / 3_600;
+  const frozenSeconds = state.breakNapTicksRemaining * TICK_INTERVAL_SECONDS;
+  const sleepRegenPerTick = ENERGY_REGEN_PER_TICK_SLEEPING * m.energyRegenMultiplier;
+  const normalSleep = state.sleeping && state.breakNapTicksRemaining === 0;
+  return {
+    frozenSeconds,
+    sleepEndSeconds: normalSleep
+      ? Math.ceil(Math.max(0, STAT_MAX - state.energy) / sleepRegenPerTick) * TICK_INTERVAL_SECONDS
+      : null,
+    sleepRegenPerTick,
+    ratePerSecond: {
+      hunger: perSecond * m.hungerDecayMultiplier,
+      happiness: perSecond * m.happinessDecayMultiplier,
+      energy: perSecond,
+    },
+  };
+}
+
+/** Linear loss from `start`, never below the idle floor (and never raising a stat already under it). */
+function decayedFrom(start: number, rate: number, seconds: number): number {
+  return Math.max(start - rate * Math.max(0, seconds), Math.min(start, IDLE_STAT_FLOOR));
+}
+
+/** One stat's value after `seconds` with the phone app closed. */
+export function offlineStatAt(state: PetState, stat: OfflineStat, seconds: number): number {
+  const c = offlineCurve(state);
+  if (stat === "energy" && c.sleepEndSeconds !== null) {
+    if (seconds < c.sleepEndSeconds) {
+      return clampStat(state.energy + Math.floor(seconds / TICK_INTERVAL_SECONDS) * c.sleepRegenPerTick);
+    }
+    return decayedFrom(STAT_MAX, c.ratePerSecond.energy, seconds - c.sleepEndSeconds);
+  }
+  return decayedFrom(state[stat], c.ratePerSecond[stat], seconds - c.frozenSeconds);
+}
+
+/**
+ * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
+ * A dead or paused pet, or no elapsed time, is returned unchanged.
+ */
+export function projectOffline(state: PetState, elapsedSeconds: number): PetState {
+  if (!(elapsedSeconds > 0) || !Number.isFinite(elapsedSeconds) || !state.alive || state.paused) {
+    return state;
+  }
+  const c = offlineCurve(state);
+  const napTicksUsed = Math.min(state.breakNapTicksRemaining, Math.floor(elapsedSeconds / TICK_INTERVAL_SECONDS));
+  const breakNapTicksRemaining = state.breakNapTicksRemaining - napTicksUsed;
+  const napEnded = state.breakNapTicksRemaining > 0 && breakNapTicksRemaining === 0;
+  const sleepEnded = c.sleepEndSeconds !== null && elapsedSeconds >= c.sleepEndSeconds;
+  return withDerivedFields({
+    ...state,
+    hunger: offlineStatAt(state, "hunger", elapsedSeconds),
+    happiness: offlineStatAt(state, "happiness", elapsedSeconds),
+    energy: offlineStatAt(state, "energy", elapsedSeconds),
+    // Offline time breaks a starvation streak, as in applyOfflineDecay.
+    hungerZeroTicks: 0,
+    breakNapTicksRemaining,
+    ...(napEnded || sleepEnded ? { sleeping: false } : {}),
+    mealsGivenThisCycle: sleepEnded ? 0 : state.mealsGivenThisCycle,
+    snacksGivenThisCycle: sleepEnded ? 0 : state.snacksGivenThisCycle,
+    events: sleepEnded ? ["auto_woke_up"] : [],
+  });
+}
+
+/** `projectOffline` for the time since `savedAtMs` (the phone's version of `catchUp`). */
+export function catchUpOffline(state: PetState, savedAtMs: number, nowMs: number = Date.now()): PetState {
+  return projectOffline(state, (nowMs - savedAtMs) / 1_000);
+}
+
+/**
+ * Seconds from now until each stat drops to LOW_STAT_THRESHOLD with the app
+ * closed. A stat already at or below it, or one that never gets there, is left
+ * out. Empty for a dead or paused pet.
+ */
+export function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat, number>> {
+  if (!state.alive || state.paused) { return {}; }
+  const c = offlineCurve(state);
+  const out: Partial<Record<OfflineStat, number>> = {};
+  for (const stat of OFFLINE_STATS) {
+    const sleeping = stat === "energy" && c.sleepEndSeconds !== null;
+    const start = sleeping ? STAT_MAX : state[stat];
+    const from = sleeping ? c.sleepEndSeconds! : c.frozenSeconds;
+    const rate = c.ratePerSecond[stat];
+    if (start > LOW_STAT_THRESHOLD && rate > 0 && IDLE_STAT_FLOOR <= LOW_STAT_THRESHOLD) {
+      out[stat] = from + (start - LOW_STAT_THRESHOLD) / rate;
+    }
+  }
+  return out;
+}
+
+/** Phone notification text for a stat that has got low. */
+export function lowStatNotification(name: string, stat: OfflineStat): { title: string; body: string } {
+  switch (stat) {
+    case "hunger": return { title: `${name} is hungry`, body: "Open Codotchi to give them a meal." };
+    case "happiness": return { title: `${name} is feeling lonely`, body: "Play a game with them or give them a pat." };
+    case "energy": return { title: `${name} is getting tired`, body: "Open Codotchi and put them to bed." };
+  }
+}
+
+/** Phone notification text after a day without opening the app. */
+export function checkInNotification(name: string): { title: string; body: string } {
+  return { title: `${name} misses you`, body: "You haven't checked in for a day." };
+}
+
+// ---------------------------------------------------------------------------
 // Social — CPU friends, gifts, marriage, heir egg, matchmaker (v2.36.0)
 // ---------------------------------------------------------------------------
 
