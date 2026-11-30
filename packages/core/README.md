@@ -2,10 +2,20 @@
 
 The only place to edit the TypeScript code shared by the codotchi plugins.
 
+The `TARGETS` table in `scripts/sync-core.mjs` says which plugin gets which
+file. The main ones:
+
 | File | Copied into |
 |------|-------------|
 | `src/gameEngine.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/` |
 | `src/asciiArt.ts` | `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/` |
+| `src/integrity.ts`, `src/integrityFlags.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-desktop-codotchi/src/` |
+| `src/commandRouter.ts`, `src/stateView.ts` | `vscode/src/` (and the planned mobile host) |
+| `src/afterlife.ts`, `cravingItem.ts`, `giftItem.ts`, `customCharacters.ts`, `attentionNotification.ts` | `vscode/src/` |
+| `src/safeStateFile.ts` | `vscode/src/`, `opencode-codotchi/src/` (Node-only) |
+
+Browser-safe: everything except `integrity.ts` (Node `crypto`) and
+`safeStateFile.ts` (`fs`). See the `shared-base` skill.
 
 `node scripts/sync-core.mjs` (from the repo root) writes the copies. Each
 plugin's `build` / `compile` / `test` script runs it first, so a normal build

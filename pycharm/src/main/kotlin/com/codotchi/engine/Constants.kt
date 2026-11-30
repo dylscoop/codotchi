@@ -1,7 +1,7 @@
 ﻿package com.codotchi.engine
 
 // ---------------------------------------------------------------------------
-// Constants — ported 1:1 from vscode/src/gameEngine.ts
+// Constants — ported 1:1 from packages/core/src/gameEngine.ts (the TS source of truth)
 // ---------------------------------------------------------------------------
 
 const val TICK_INTERVAL_SECONDS: Int = 3
@@ -436,7 +436,7 @@ const val BREAK_NAP_TICKS: Int = 100
 /** neglectCount decrements by 1 every this many ticks (600 × 3 s = 30 min). */
 const val NEGLECT_DECAY_TICK_INTERVAL: Int = 600
 
-// Care-mistake thresholds — mirror of vscode/src/gameEngine.ts
+// Care-mistake thresholds — mirror of packages/core/src/gameEngine.ts
 /** Per-stage mistakes allowed before tier is penalised (equivalent of CARE_MISTAKE_BEST_MAX in TS). */
 const val CARE_MISTAKE_BEST_MAX: Int = 3
 /** Above this per-stage count, tier is capped at "low". */

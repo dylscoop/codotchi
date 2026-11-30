@@ -13,6 +13,7 @@ app.
 
 **Verdict: moderately hard, but much less than a rewrite.** The game engine and
 the webview UI are already portable. The new work is in four places:
+
 - a small shared-base refactor (Phase 0)
 - a Capacitor host
 - snapshot widgets
@@ -31,6 +32,7 @@ the webview UI are already portable. The new work is in four places:
 | Boss battles | Off | |
 
 Rejected:
+
 - **Native Kotlin + WebView:** it reuses PyCharm's Kotlin engine, but iOS would
   then need KMP or a Swift host.
 - **Flutter, React Native or Compose:** each means rewriting about 5.5k lines of
@@ -78,6 +80,7 @@ existing hosts.
 ## v1 phases
 
 ### 1. Standalone app shell (about 2 weeks)
+
 - New `mobile/` Capacitor package. Add it to `sync-core.mjs` `TARGETS`, and copy
   `vscode/media/` into `www/` at build, like PyCharm's `processResources`.
 - `mobile/src/host.ts` is only an adapter:
@@ -90,12 +93,14 @@ existing hosts.
 - A touch and layout pass on `sidebar.css` for phone widths.
 
 ### 2. Local notifications (about 1 week)
+
 - When the app goes to the background, simulate forward with the engine and
   pre-schedule the attention notifications. Background JS can't be relied on,
   especially on iOS.
 - The text comes from the shared `attentionMessage()`.
 
 ### 3. Snapshot widgets (about 2–3 weeks)
+
 - On save and on going to the background, the app writes a snapshot of stats,
   mood, a sprite PNG and `savedAt` to shared storage.
 - **iOS:** a WidgetKit timeline. Before going to the background, the app
@@ -105,6 +110,7 @@ existing hosts.
 - Limits: no animation, and iOS refresh is budgeted (about 40–70 a day).
 
 ### 4. Link with the IDE (about 2 weeks)
+
 - A private GitHub Gist, using the OAuth device flow on mobile. GitHub auth
   already exists in `githubAuth.ts` and `GitHubAuth.kt`.
 - Conflicts: extend the tick-lease idea. The device the user last acted on holds
@@ -115,12 +121,14 @@ existing hosts.
 - The app is fully usable without ever linking.
 
 ### 5. Store release
+
 - Apple Developer ($99/yr) and Google Play ($25).
 - A privacy policy.
 - iOS builds through a cloud Mac CI (for example, Codemagic), because the dev box
   is Windows.
 
 ### Later: custom sprites from pet photos
+
 - A native subject cut-out step (iOS Vision `VNGenerateForegroundInstanceMaskRequest`,
   Android ML Kit Subject Segmentation), then `spriteImport.js` ported to
   `OffscreenCanvas`, then the 48×32 / 32×48 grid, giving a DEFS entry stored with
@@ -129,6 +137,7 @@ existing hosts.
   The fallback is a larger grid or the "high-detail" `colors` mode.
 
 ## Key risks
+
 1. iOS widget refresh budget, and widgets that can only show snapshots.
 2. Background limits on notification timing. Mitigation: pre-schedule by
    simulating forward.
@@ -137,6 +146,7 @@ existing hosts.
 5. Photo → sprite quality (deferred).
 
 ## Verification (per phase)
+
 - **Phase 0:**
   - `node scripts/sync-core.mjs --check`, the core and vscode tests, and
     `tsc --noEmit`

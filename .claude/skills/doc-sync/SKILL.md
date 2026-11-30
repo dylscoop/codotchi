@@ -20,7 +20,7 @@ behind.
 | New feature or feature behaviour change | `developer_notes/vscode/FEATURES.md` — update the status cell (`[x]` / `[~]` / `[ ]`) and any effect descriptions in the care-actions or stats tables |
 | New constant or removed constant | `VERSIONS.md` — add/remove from the "New constants" / "Removed constants" block for the current version |
 | Any code change in a release cycle | `VERSIONS.md` — add a row to the current version's changes table |
-| New VS Code setting added | `developer_notes/vscode/FEATURES.md` section 11 (Settings Reference) |
+| New VS Code setting added | `developer_notes/vscode/FEATURES.md` section 12 (Settings Reference) |
 
 ---
 

@@ -13,7 +13,7 @@
  * unaffected) but the build can't submit to the leaderboard.
  *
  * The canonical strings must stay byte-identical to pycharm's Integrity.kt and
- * the workflows in .github/workflows — tests/fixtures/integrity-vector.json
+ * the workflows in .github/workflows — packages/core/fixtures/integrity-vector.json
  * pins all of them.
  */
 

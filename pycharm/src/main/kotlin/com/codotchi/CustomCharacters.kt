@@ -11,7 +11,7 @@ import com.codotchi.engine.ROTATION_ANIMALS
  *        (see developer_notes/SPRITE_IMPORT.md). The webview files are copied
  *        from vscode/media at build time.
  *   4. Add an entry to [CUSTOM_CHARACTERS] below — no other Kotlin changes needed.
- *   5. Add "<spriteType>" to SpriteType union in vscode/src/gameEngine.ts.
+ *   5. Add "<spriteType>" to SpriteType union in packages/core/src/gameEngine.ts (then run node scripts/sync-core.mjs).
  *   6. Add entry to vscode/src/customCharacters.ts and vscode/media/customCharacters.js.
  */
 

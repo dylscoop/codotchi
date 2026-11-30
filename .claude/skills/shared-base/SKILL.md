@@ -31,7 +31,7 @@ rendering **never** live in a host.
 | `stateUpdate` / new-game messages | `packages/core/src/stateView.ts` (`buildStateUpdate`, `buildNoGameUpdate`) | Synced. The host passes settings and storage in. |
 | Leaderboard rules with no crypto | `packages/core/src/integrityFlags.ts` | Synced. Browser-safe. `integrity.ts` (Node `crypto`) stays Node-only, and so does `safeStateFile.ts` (`fs`). |
 | Pure helpers (afterlife, craving, gift, custom characters, attention calls) | `packages/core/src/*.ts` | Synced |
-| Webview UI, sprites, art | `vscode/media/` | VS Code loads it directly. PyCharm copies it at build (`processResources` in `pycharm/build.gradle.kts`). Mobile copies it into its web root at build. |
+| Webview UI, sprites, art | `vscode/media/` | VS Code loads it directly. PyCharm copies an **explicit include list** at build (`processResources` in `pycharm/build.gradle.kts`), so add any new media file there. Mobile copies it into its web root at build. |
 | Agent skills | `.claude/skills/` | `sync-core.mjs` mirrors them into `.opencode/skills/` |
 
 **Known mirrors (the only tolerated duplicates):**
