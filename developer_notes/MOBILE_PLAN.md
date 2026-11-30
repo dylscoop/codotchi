@@ -205,17 +205,96 @@ existing hosts.
 - **Defaults:** settings use the VS Code defaults for now. There's no settings
   screen yet.
 
+**Done since the spike:** the egg app icon and splash; the Android Back
+button (closes the open screen, minimises from the pet screen).
+
 **Gaps for the next milestones:**
 
-- an app icon and splash screen (still the Capacitor defaults)
 - a settings screen
-- the Android back button (it exits the app)
 - the status-bar colour
 - a long gap in the background only catches up on resume. Notifications
   (phase 2) need forward simulation, as planned.
 
 **Revised estimates:** the shell took far less than the two weeks estimated,
-because the webview needed almost no changes. Phase 1 polish (icon, settings,
-back button) is about 3–4 days. Phases 2–5 are unchanged.
+because the webview needed almost no changes. The rest of phase 1 (settings) is
+about 2 days. Phases 2–5 are unchanged.
+
+## Architecture (as built)
+
+```text
+  vscode/media/ (webview: sidebar.html/js/css, sprites, art) ──copy──┐
+                                                                     ▼
+  WebView page   hostShim.js ─▶ sidebar.js ─▶ acquireVsCodeApi().postMessage
+                                    ▲                    │
+                     window.postMessage(stateUpdate)     ▼ window.__codotchiSend
+                                    │            main.ts (Capacitor glue: Preferences,
+                                    │             appStateChange, backButton)
+                                    │                    │
+                                    └──── MobileHost (one operation queue) ◀──┘
+                                           routeCommand · buildStateUpdate · tick
+                                           catchUp · MOBILE_GAME_CONFIG
+                                                 ▲ synced copies (sync-core.mjs)
+                                           packages/core/src
+```
+
+- **One engine, one UI.** `mobile/src` holds only `mobileHost.ts` (storage,
+  timers, transport) and `main.ts` (Capacitor glue). Everything else is a
+  synced copy of core, or the copied webview.
+- **Storage:** one `SaveFile` document (`schema`, `savedAt`, `writerId`, pet,
+  trainer, afterlife, high score). It's read once at cold start, and written
+  after every action, on pause, and every 30 s while ticking.
+- **Lifecycle:** every operation goes through one promise queue. Resume catches
+  up in memory from the pause save, and never reloads from storage.
+- **CI:** `mobile-android.yml` tests, builds and signs with the beta key. It
+  publishes from `main`, `feat/mobile-*` or a manual run.
+
+## Architecture review (2026-11-30)
+
+An independent review of the spike. These items were **fixed straight away**:
+
+- **Resume reloaded storage over the in-memory pet.** A tap during the reload
+  could be lost. It's now in-memory catch-up behind one operation queue.
+- **Four keys written every 3 s.** It's now one versioned `SaveFile`, saved
+  on actions, on pause and every 30 s. It has a `writerId` for sync.
+- **CI published from any branch,** and builds could race each other. It's now
+  limited to `main`, `feat/mobile-*` and manual runs, with one build at a
+  time.
+- **Smaller fixes:**
+  - catch-up events such as `auto_woke_up` are now shown
+  - `reset_high_score` no longer replays the pet's events
+  - the viewport and body class are now covered by a test
+
+**Open: decide before phase 2:**
+
+1. **Offline rules for a phone.** `applyOfflineDecay` is the IDE's
+   closed-laptop model:
+   - loss is capped at 60%
+   - stats never drop below 20
+   - no poop, no attention calls
+   - no ageing
+
+   On a phone the app is closed most of the time, so the pet would barely
+   change. It would also give notifications nothing to fire on. Decide the
+   mobile offline rules, then add a deterministic
+   `projectOffline(state, fromMs, toMs, config)` to core. It would return the
+   end state plus a timeline of threshold crossings. `catchUp`, notification
+   scheduling and the iOS widget timeline would all use it, so they can't
+   disagree.
+2. **Move to core:**
+   - notification text (N2, `attentionMessage`)
+   - the pure part of `vscode/src/criticalStatNotifier.ts`
+   - high-score recording (`extension.ts` `handleStateUpdate`). A pet synced
+     from the IDE can be mortal.
+3. **Sync format and seals.**
+   - Move `isStaleAgainst` (Node-only `safeStateFile.ts`) and the tick lease
+     (`vscode/src/tickLease.ts`) into browser-safe core.
+   - Decide what an unsealed phone write does to an IDE pet's leaderboard
+     eligibility. Today `verifySeal` marks it unverified.
+4. **Platform hooks.** Add optional `onSaved(snapshot)` /
+   `scheduleNotifications(timeline)` deps to `MobileHost` for widgets and
+   notifications. iOS App Group storage probably needs a small custom plugin.
+5. **Release versioning.** `versionCode` comes from the CI run number, which is
+   fine for the beta. Play Store releases need their own scheme and a release
+   key from CI secrets.
 
 No CHANGELOG entries until it's published.

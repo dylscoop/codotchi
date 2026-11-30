@@ -5,9 +5,16 @@
 > expect your save to be wiped at some point before the real release.
 
 Every push that changes the app (`mobile/`, `packages/core/`, `vscode/media/`)
-makes GitHub build a fresh APK. It goes on the
-[`mobile-beta` prerelease](https://github.com/dylscoop/codotchi/releases/tag/mobile-beta).
-You never need Android Studio or a cable to test it.
+makes GitHub build a fresh APK and attach it to a release. You never need
+Android Studio or a cable to test it.
+
+Where the APK appears depends on one setup choice:
+
+- **Now (no setup):** a **draft** release titled "Codotchi mobile beta
+  (draft)". Only repo admins can see drafts, so **sign in to GitHub in your
+  phone's browser** first.
+- **Optional, later:** a public `mobile-beta` prerelease that anyone can
+  download. See [Public beta link](#public-beta-link-optional).
 
 ## What's in the beta
 
@@ -20,7 +27,7 @@ You never need Android Studio or a cable to test it.
   neglect.
 
 Not in the beta yet: notifications, the home-screen widget, linking with your
-IDE pet, a custom app icon, and settings (font size, background, and so on).
+IDE pet, and settings (font size, background, and so on).
 There's no leaderboard, token cost or coding achievements on mobile by design.
 
 ## One-time setup
@@ -36,9 +43,13 @@ There's no leaderboard, token cost or coding achievements on mobile by design.
 
 ## Install or update the beta
 
-1. On the phone, open
-   <https://github.com/dylscoop/codotchi/releases/tag/mobile-beta>.
-2. Under **Assets**, tap **`codotchi-beta.apk`** to download it.
+1. On the phone, sign in at <https://github.com>, then open
+   <https://github.com/dylscoop/codotchi/releases>. If you've set up the
+   public link, open <https://github.com/dylscoop/codotchi/releases/tag/mobile-beta>
+   instead (no sign-in needed).
+2. Find **Codotchi mobile beta (draft)** (or **Codotchi mobile beta**). Under
+   **Assets**, tap **`codotchi-beta.apk`** to download it. If the site shows
+   the mobile layout without assets, tap **Desktop site** in the browser menu.
 3. Open the download (from the notification or your Downloads app) and tap
    **Install**. If it's an update, tap **Update**.
 4. Open **Codotchi Beta** from your app drawer.
@@ -50,23 +61,31 @@ app's version is `0.1.0-beta.<build>` (see **Settings → Apps → Codotchi Beta
 ## Trigger a new build yourself
 
 - **Automatic:** push a commit that touches `mobile/`, `packages/core/`,
-  `vscode/media/` or `scripts/sync-core.mjs` to any branch.
+  `vscode/media/` or `scripts/sync-core.mjs` to `main` or a `feat/mobile-*`
+  branch. Other branches build too, but only keep the APK as a workflow
+  artifact.
 - **By hand:** open **Actions → mobile-android → Run workflow** on GitHub, and
   pick the branch.
 
 Each run also keeps the APK as a workflow artifact (`codotchi-beta-<build>`) for
 90 days. That's handy for going back to an older build. Artifacts download as a
-zip, so the prerelease link is easier on a phone.
+zip, so the release link is easier on a phone.
 
-Note: the prerelease always holds the **most recent** build from any branch.
+Note: the release always holds the **most recent** published build.
 
-The release itself and its `mobile-beta` tag were created once by hand, because
-the repo's tag ruleset doesn't let the Actions bot create tags. If the release is
-ever deleted, recreate it as an admin, then rerun the workflow:
+## Public beta link (optional)
+
+The repo's tag ruleset doesn't let the Actions bot create tags, and a release
+needs a tag to be public. That's why builds go to a draft. To switch to a public
+`mobile-beta` prerelease, an admin creates it once:
 
 ```bash
 gh release create mobile-beta --prerelease --target main --title "Codotchi mobile beta" --notes "Android beta"
 ```
+
+The tag ruleset blocks deleting tags, so the `mobile-beta` tag is permanent.
+After that, each build replaces the APK on the public prerelease, and you can
+delete the leftover draft.
 
 ## What to test
 
@@ -77,6 +96,8 @@ gh release create mobile-beta --prerelease --target main --title "Codotchi mobil
       happiness have dropped (but not below about 20).
 - [ ] Rotate the phone, try the afterlife, and check nothing overlaps the notch
       or the gesture bar.
+- [ ] Press the Android back button in a minigame or the menu: it should go
+      back a screen, and only leave the app from the main pet screen.
 - [ ] Note anything that's hard to tap or doesn't fit the screen.
 
 ## Try it in a desktop browser instead
