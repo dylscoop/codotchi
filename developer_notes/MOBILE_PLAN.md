@@ -205,19 +205,33 @@ existing hosts.
 - **Defaults:** settings use the VS Code defaults for now. There's no settings
   screen yet.
 
-**Done since the spike:** the egg app icon and splash; the Android Back
-button (closes the open screen, minimises from the pet screen).
+**Done since the spike:**
+
+- the egg app icon and splash
+- the Android Back button (closes the open screen, minimises from the pet
+  screen)
+- a **Settings** screen that mirrors the IDE `codotchi.*` settings, including a
+  Developer section (passcode 1234)
+- 48 px touch targets
+- the **Android home-screen widget** (phase 3, Android half). It's a
+  snapshot-only widget, as planned: stage picture, stats and status.
+  **Feed**, **Pat** and **Clean** deep-link into the app.
 
 **Gaps for the next milestones:**
 
-- a settings screen
 - the status-bar colour
+- the widget only refreshes when the app saves, so a closed app's widget shows
+  stats as of its last save. iOS needs the forward-projected timeline
+  (review item 1) and a Mac CI.
 - a long gap in the background only catches up on resume. Notifications
   (phase 2) need forward simulation, as planned.
 
 **Revised estimates:** the shell took far less than the two weeks estimated,
-because the webview needed almost no changes. The rest of phase 1 (settings) is
-about 2 days. Phases 2–5 are unchanged.
+because the webview needed almost no changes. Phase 1 is done. Phase 3
+(widgets) is done for Android; iOS waits for the store-release CI. Next comes
+phase 2 (notifications), after the offline-rules decision, then phase 4
+(linking). Linking will be opt-in and read-only first, with backups before any
+overwrite. Leaderboard and mortal pets stay view-only on the phone.
 
 ## Architecture (as built)
 
