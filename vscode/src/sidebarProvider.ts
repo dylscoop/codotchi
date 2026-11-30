@@ -114,8 +114,8 @@ interface WebviewMessage {
   color?: string;  // deprecated — ignored, kept for message back-compat only
   /** afterlife_remove: the entry's spawnedAt. */
   spawnedAt?: number;
-  /** new_game: hatch in deathless mode. */
-  deathless?: boolean;
+  /** new_game: explicit opt-in to a mortal, leaderboard-eligible hatch. */
+  leaderboardMode?: boolean;
   /** new_game: hatch the dead pet's heir egg (next generation) instead of a fresh egg. */
   heir?: boolean;
 }
@@ -145,6 +145,7 @@ export class SidebarProvider
   // Cached GitHub username for the leaderboard — resolved on sign-in or subscribe.
   // Persisted to globalState so restart doesn't break the self-exclusion rank filter.
   private leaderboardGithubUsername: string | null = null;
+  private readonly withdrawalsInFlight = new Set<number>();
   private setLeaderboardUsername(username: string | null): void {
     this.leaderboardGithubUsername = username;
     void this.context.globalState.update("leaderboardGithubUsername", username ?? undefined);
@@ -353,6 +354,10 @@ export class SidebarProvider
     // BUGFIX-001: hot-reload the webview HTML when the font-size setting changes.
     // Also reload on stageHeight, petSize or reducedMotion changes.
     const configListener = vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("codotchi.leaderboardModeByDefault")) {
+        const enabled = vscode.workspace.getConfiguration("codotchi").get<boolean>("leaderboardModeByDefault", false);
+        host.postMessage({ type: "hatchDefaults", leaderboardModeByDefault: enabled });
+      }
       if (
         e.affectsConfiguration("codotchi.fontSize") ||
         e.affectsConfiguration("codotchi.background") ||
@@ -468,6 +473,7 @@ export class SidebarProvider
 
     const idleResetOnMouseMovement = cfg.get<boolean>("idleResetOnMouseMovement", true);
     html = html.replace("{{idleResetOnMouseMovement}}", idleResetOnMouseMovement ? "true" : "false");
+    html = html.replace("{{leaderboardModeByDefault}}", String(cfg.get<boolean>("leaderboardModeByDefault", false)));
 
     return html;
   }
@@ -634,10 +640,16 @@ export class SidebarProvider
         break;
 
       case "make_deathless":
-        // Continue with the menu's Deathless box ticked, after the user confirmed.
         if (state === null || !state.alive) { return; }
         nextState = markDeathless(state);
-        break;
+        if (nextState === state) { return; }
+        this.onStateUpdate(nextState);
+        void this.withdrawLeaderboard(nextState, false);
+        return;
+
+      case "retry_leaderboard_withdrawal":
+        if (state !== null && this.isWithdrawalPending(state)) { void this.withdrawLeaderboard(state, true); }
+        return;
 
       case "friend_play":
         if (state === null) { return; }
@@ -692,14 +704,12 @@ export class SidebarProvider
         const petType = message.petType ?? "codeling";
         const unlockedCharacter = customChar?.spriteType ?? null;
         saveAfterlife(this.context, settleBeforeNewPet(loadAfterlife(this.context), state));
-        // Deathless is chosen on the hatch screen, per pet (there is no setting).
-        const deathless = message.deathless === true;
         const trainer = state?.trainer ?? loadTrainer(this.context);
         // An heir egg is only offered once its parent has died; it is used up either way.
         const heirName = userTyped || (state ? `${state.name} II` : defaultName);
         const heir = message.heir === true && state !== null && !state.alive ? hatchHeir(state, heirName, trainer) : null;
         const hatched = heir ?? createPet(petName, petType, unlockedCharacter, trainer);
-        nextState = deathless ? markDeathless(hatched) : hatched;
+        nextState = message.leaderboardMode === true ? hatched : markDeathless(hatched);
         break;
       }
 
@@ -860,7 +870,7 @@ export class SidebarProvider
   postState(state: PetState, highScore: HighScore | null, devMode: boolean, unlockedCharacter: string | null = null, defaultPetName: string = "Codotchi"): void {
     if (this.hosts.size === 0) { return; }
 
-    const liveSubscribed = this.context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
+    const liveSubscribed = !isDeathlessPet(state) && this.context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
     const liveLastPushedAt = this.context.globalState.get<number>("leaderboardLastPushedAt", 0);
 
     // Fetch rank whenever subscribed and alive (showing rank = opt-in via subscribe button).
@@ -891,6 +901,7 @@ export class SidebarProvider
       leaderboardGithubUsername: this.leaderboardGithubUsername,
       leaderboardAuthExpired: this.isLeaderboardAuthExpired(),
       deathless: isDeathlessPet(state),
+      leaderboardWithdrawalPending: this.isWithdrawalPending(state),
       afterlife: this.afterlifeFor(state),
     });
   }
@@ -1159,6 +1170,8 @@ export class SidebarProvider
         if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(!promptAuth); }
         return;
       }
+      const current = this.getCurrentState();
+      if (!current?.alive || current.spawnedAt !== state.spawnedAt || leaderboardBlockedReason(current, this.isDevModeActive()) !== null) { return; }
       const { session, username } = user;
       this.setLeaderboardUsername(username);
 
@@ -1217,65 +1230,99 @@ export class SidebarProvider
     }
   }
 
-  /** Request deletion of the user's leaderboard entry via a GitHub issue. */
+  private isWithdrawalPending(state: PetState): boolean {
+    return isDeathlessPet(state) && this.context.globalState.get(`leaderboardWithdrawal:${state.spawnedAt}`, false);
+  }
+
+  private async withdrawLeaderboard(state: PetState, interactive: boolean): Promise<void> {
+    if (this.withdrawalsInFlight.has(state.spawnedAt)) { return; }
+    this.withdrawalsInFlight.add(state.spawnedAt);
+    const key = `leaderboardWithdrawal:${state.spawnedAt}`;
+    const report = (status: string, message: string): void => {
+      this.hosts.broadcast({ type: "leaderboard_withdrawal_result", spawnedAt: state.spawnedAt, status, message });
+    };
+    try {
+      await this.context.globalState.update(key, true);
+      report("pending", "Requesting leaderboard removal…");
+      const message = await this.requestLeaderboardDelete(state, interactive, true);
+      if (message) {
+        report("error", message);
+      } else {
+        await this.context.globalState.update(key, undefined);
+        report("success", "Removal requested. The leaderboard may take a moment to update.");
+      }
+    } catch {
+      report("error", "Could not request leaderboard removal. Please retry.");
+    } finally {
+      this.withdrawalsInFlight.delete(state.spawnedAt);
+      const current = this.getCurrentState();
+      if (current !== null) { this.onStateUpdate(current); }
+    }
+  }
+
+  /** Request deletion of the user's finished leaderboard entry via a GitHub issue. */
   private async handleLeaderboardDelete(): Promise<void> {
     const postResult = (status: string, message?: string): void => {
       this.hosts.broadcast({ type: "leaderboard_delete_result", status, message });
     };
-
+    const state = this.getCurrentState();
+    if (state === null || state.alive) {
+      postResult("error", "No finished run state available.");
+      return;
+    }
     try {
-      const state = this.getCurrentState();
-      if (state === null || state.alive) {
-        postResult("error", "No finished run state available.");
-        return;
-      }
-
-      const user = await this.resolveLeaderboardUser(true);
-      if (!user.ok) {
-        if (user.reason === "no_session") { postResult("cancelled"); return; }
-        if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(false); }
-        postResult("error", describeGithubUserFailure(user));
-        return;
-      }
-      const { session, username } = user;
-      this.setLeaderboardUsername(username);
-      this.clearLeaderboardAuthExpired();
-
-      const deleteData = {
-        schemaVersion: 1,
-        githubUsername: username,
-        petRunId: state.spawnedAt,
-        petName: state.name,
-      };
-      const issueBody =
-        `Leaderboard deletion request.\n\n\`\`\`json\n${JSON.stringify(deleteData, null, 2)}\n\`\`\``;
-      const issueTitle = `[Leaderboard Delete] ${state.name} — @${username}`;
-
-      const issueRes = await fetch(
-        `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `token ${session.accessToken}`,
-            "Accept": "application/vnd.github+json",
-            "Content-Type": "application/json",
-            "User-Agent": "Codotchi-VSCode",
-          },
-          body: JSON.stringify({ title: issueTitle, body: issueBody }),
-        }
-      );
-      if (issueRes.status === 201) {
-        postResult("success");
-      } else if (isAuthFailure(issueRes)) {
-        this.markLeaderboardAuthExpired(false);
-        postResult("error", "GitHub sign-in expired or lacks access — try again and accept the GitHub sign-in prompt.");
-      } else {
-        const errBody = await issueRes.text().catch(() => "");
-        postResult("error", `Failed to create issue (HTTP ${issueRes.status}): ${errBody.slice(0, 120)}`);
-      }
+      const message = await this.requestLeaderboardDelete(state, true, false);
+      if (message === "sign_in_required") { postResult("cancelled"); }
+      else if (message) { postResult("error", message); }
+      else { postResult("success"); }
     } catch {
       postResult("error", "Unexpected error during deletion request.");
     }
+  }
+
+  private async requestLeaderboardDelete(state: PetState, interactive: boolean, withdraw: boolean): Promise<string | null> {
+    const user = await this.resolveLeaderboardUser(interactive);
+    if (!user.ok) {
+      if (user.reason === "no_session") {
+        return withdraw ? "If this pet was listed, retry with the GitHub account that posted it." : "sign_in_required";
+      }
+      if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(false); }
+      return describeGithubUserFailure(user);
+    }
+    const { session, username } = user;
+    this.setLeaderboardUsername(username);
+    this.clearLeaderboardAuthExpired();
+
+    const deleteData = {
+      schemaVersion: 1,
+      githubUsername: username,
+      petRunId: state.spawnedAt,
+      ...(withdraw ? { withdraw: true } : { petName: state.name }),
+    };
+    const issueBody =
+      `Leaderboard deletion request.\n\n\`\`\`json\n${JSON.stringify(deleteData, null, 2)}\n\`\`\``;
+    const issueTitle = `[Leaderboard Delete] ${withdraw ? "Withdraw pet run" : state.name} — @${username}`;
+
+    const issueRes = await fetch(
+      `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `token ${session.accessToken}`,
+          "Accept": "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": "Codotchi-VSCode",
+        },
+        body: JSON.stringify({ title: issueTitle, body: issueBody }),
+      }
+    );
+    if (issueRes.status === 201) { return null; }
+    if (isAuthFailure(issueRes)) {
+      this.markLeaderboardAuthExpired(false);
+      return "GitHub sign-in expired or lacks access — try again and accept the GitHub sign-in prompt.";
+    }
+    const errBody = await issueRes.text().catch(() => "");
+    return `Failed to create issue (HTTP ${issueRes.status}): ${errBody.slice(0, 120)}`;
   }
 
   dispose(): void {

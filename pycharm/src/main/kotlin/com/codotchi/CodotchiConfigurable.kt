@@ -30,6 +30,7 @@ import javax.swing.SpinnerNumberModel
  */
 class CodotchiConfigurable : Configurable {
 
+    private var leaderboardModeByDefaultCheck: JCheckBox? = null
     private var afterlifeNameField:        JTextField?         = null
     private var fontSizeCombo:             JComboBox<String>? = null
     private var colorPanel:                ColorPanel?         = null
@@ -72,6 +73,9 @@ class CodotchiConfigurable : Configurable {
     override fun getDisplayName(): String = "Codotchi"
 
     override fun createComponent(): JComponent {
+        val leaderboardDefaultCheckbox = JCheckBox("Leaderboard mode by default")
+        leaderboardDefaultCheckbox.toolTipText = "Preselect for new pets, which die if health reaches 0. Existing pets and score sharing are unaffected."
+        leaderboardModeByDefaultCheck = leaderboardDefaultCheckbox
         val afterlifeNameTextField = JTextField(16)
         afterlifeNameField = afterlifeNameTextField
         val combo   = JComboBox(arrayOf("Small", "Normal", "Large"))
@@ -195,7 +199,7 @@ class CodotchiConfigurable : Configurable {
             row++
         }
 
-        // Afterlife (top of the page)
+        addFull(panel, leaderboardDefaultCheckbox)
         addLabeled(panel, "Afterlife name:", afterlifeNameTextField)
 
         // General
@@ -275,6 +279,11 @@ class CodotchiConfigurable : Configurable {
 
     override fun isModified(): Boolean {
         val settings = service<CodotchiSettings>()
+        return (leaderboardModeByDefaultCheck?.isSelected == true) != settings.leaderboardModeByDefault
+            || otherSettingsModified(settings)
+    }
+
+    private fun otherSettingsModified(settings: CodotchiSettings): Boolean {
         val uiFont       = fontSizeCombo?.selectedItem?.toString()?.lowercase() ?: "normal"
         val uiColor      = colorPanel?.selectedColor?.let { colorToHex(it) } ?: "#cccccc"
         val uiAttention  = enableAttentionCallsCheck?.isSelected ?: true
@@ -345,6 +354,12 @@ class CodotchiConfigurable : Configurable {
 
     override fun apply() {
         val settings = service<CodotchiSettings>()
+        settings.leaderboardModeByDefault = leaderboardModeByDefaultCheck?.isSelected == true
+        val plugin = ApplicationManager.getApplication().service<CodotchiPlugin>()
+        if (!otherSettingsModified(settings)) {
+            plugin.updateHatchDefaults()
+            return
+        }
         settings.afterlifeName          = afterlifeNameField?.text ?: "Afterlife"
         settings.fontSize               = fontSizeCombo?.selectedItem?.toString()?.lowercase() ?: "normal"
         settings.textColor              = colorPanel?.selectedColor?.let { colorToHex(it) } ?: "#cccccc"
@@ -383,7 +398,6 @@ class CodotchiConfigurable : Configurable {
         val prevPerWorkspace = settings.perWorkspacePet
         settings.perWorkspacePet           = newPerWorkspace
         // Reload the webview immediately so the change is visible without a restart
-        val plugin = ApplicationManager.getApplication().service<CodotchiPlugin>()
         if (newPerWorkspace && !prevPerWorkspace) {
             // First enable: copy shared state to project file then restart watcher
             plugin.onPerWorkspacePetEnabled()
@@ -397,6 +411,7 @@ class CodotchiConfigurable : Configurable {
 
     override fun reset() {
         val settings = service<CodotchiSettings>()
+        leaderboardModeByDefaultCheck?.isSelected = settings.leaderboardModeByDefault
         afterlifeNameField?.text           = settings.afterlifeName
         fontSizeCombo?.selectedItem        = settings.fontSize.replaceFirstChar { it.uppercaseChar() }
         colorPanel?.selectedColor          = hexToColor(settings.textColor)

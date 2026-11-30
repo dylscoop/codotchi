@@ -257,14 +257,20 @@
   const mealsLeftEl    = document.getElementById("meals-left");
 
   const devModeBanner    = document.getElementById("dev-mode-banner");
-  const deathlessBanner     = document.getElementById("deathless-banner");
-  const setupDeathless      = document.getElementById("setup-deathless");
+  const setupLeaderboardMode = document.getElementById("setup-leaderboard-mode");
+  const btnMakeDeathless    = document.getElementById("btn-make-deathless");
+  const btnRetryWithdrawal  = document.getElementById("btn-retry-withdrawal");
+  const withdrawalStatus    = document.getElementById("leaderboard-withdrawal-status");
   const deathlessConfirm    = document.getElementById("deathless-confirm");
   const deathlessConfirmText = document.getElementById("deathless-confirm-text");
   const btnDeathlessYes     = document.getElementById("btn-deathless-yes");
   const btnDeathlessCancel  = document.getElementById("btn-deathless-cancel");
   /** Whether the current pet is deathless (from the host). */
   var petIsDeathless = false;
+  let withdrawalPending = false;
+  let leaderboardModeByDefault = document.body.dataset.leaderboardModeByDefault === "true";
+  let hatchModeChanged = false;
+  setupLeaderboardMode.addEventListener("change", function () { hatchModeChanged = true; });
   const afterlifeChoice     = document.getElementById("afterlife-choice");
   const afterlifeChoiceDone = document.getElementById("afterlife-choice-done");
   const btnAfterlifeEdit        = document.getElementById("btn-afterlife-edit");
@@ -413,7 +419,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       command: "new_game",
       name: name,
       petType: selectedPetType,
-      deathless: !!(setupDeathless && setupDeathless.checked),
+      leaderboardMode: setupLeaderboardMode.checked,
       heir: heirAvailable(lastState) && !!(setupHeir && setupHeir.checked),
     });
   });
@@ -688,28 +694,26 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
 
   if (btnContinue) {
     btnContinue.addEventListener("click", function () {
-      // Deathless ticked on a living pet that isn't deathless yet: confirm first.
-      if (setupDeathless && setupDeathless.checked && lastState && lastState.alive && !petIsDeathless && deathlessConfirm) {
-        if (deathlessConfirmText) {
-          deathlessConfirmText.textContent = "Make " + lastState.name + " deathless? It can't die from neglect, " +
-            "but it leaves the leaderboard and high score for good.";
-        }
-        deathlessConfirm.classList.remove("hidden");
-        return;
-      }
       // After death, Continue returns to the dead-screen summary; otherwise
       // it returns to the live game screen.
       showScreen(lastState && !lastState.alive ? "dead" : "game");
     });
   }
+  btnMakeDeathless.addEventListener("click", function () {
+    if (!lastState || !lastState.alive || petIsDeathless) { return; }
+    deathlessConfirmText.textContent = "Switch " + lastState.name + " to Deathless and remove this pet from the leaderboard? " +
+      "This is permanent. Your pet can't die from neglect and won't count toward the high score.";
+    deathlessConfirm.classList.remove("hidden");
+  });
   if (btnDeathlessYes) {
     btnDeathlessYes.addEventListener("click", function () {
       if (deathlessConfirm) { deathlessConfirm.classList.add("hidden"); }
       vscode.postMessage({ command: "make_deathless" });
-      petIsDeathless = true;
-      showScreen("game");
     });
   }
+  btnRetryWithdrawal.addEventListener("click", function () {
+    vscode.postMessage({ command: "retry_leaderboard_withdrawal" });
+  });
   if (btnDeathlessCancel) {
     btnDeathlessCancel.addEventListener("click", function () {
       if (deathlessConfirm) { deathlessConfirm.classList.add("hidden"); }
@@ -918,18 +922,32 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
    * @param {"setup"|"game"|"dead"} name
    */
   function showScreen(name) {
+    if (name === "setup" && currentScreen !== "setup") {
+      hatchModeChanged = false;
+      setupLeaderboardMode.checked = leaderboardModeByDefault;
+    }
     currentScreen = name;
     setupScreen.classList.toggle("hidden", name !== "setup");
     gameScreen.classList.toggle("hidden",  name !== "game");
     deadScreen.classList.toggle("hidden",  name !== "dead");
     if (name === "game")  { resizeCanvas(); ensureAnimLoop(); }
     if (name === "setup") {
+      renderDeathlessAction(lastState);
       renderSetupHighScore(latestHighScore);
       renderHeirOption(lastState);
       if (btnContinue) {
         btnContinue.classList.toggle("hidden", !hasActiveGame);
       }
+    } else {
+      deathlessConfirm.classList.add("hidden");
     }
+  }
+
+  function renderDeathlessAction(state) {
+    const canSwitch = !!(state && state.alive && !petIsDeathless);
+    btnMakeDeathless.classList.toggle("hidden", !canSwitch);
+    btnRetryWithdrawal.classList.toggle("hidden", !(state && withdrawalPending));
+    if (!canSwitch) { deathlessConfirm.classList.add("hidden"); }
   }
 
   // ── Mini-game panel helpers ───────────────────────────────────────────────
@@ -6021,6 +6039,18 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
       return;
     }
+    if (message.type === "leaderboard_withdrawal_result") {
+      if (!lastState || lastState.spawnedAt !== message.spawnedAt) { return; }
+      btnRetryWithdrawal.disabled = message.status === "pending";
+      withdrawalStatus.textContent = message.message;
+      withdrawalStatus.classList.remove("hidden");
+      return;
+    }
+    if (message.type === "hatchDefaults") {
+      leaderboardModeByDefault = message.leaderboardModeByDefault === true;
+      if (!hatchModeChanged) { setupLeaderboardMode.checked = leaderboardModeByDefault; }
+      return;
+    }
     if (message.type !== "stateUpdate") { return; }
 
     const state = message.state;
@@ -6052,17 +6082,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       devModeBanner.classList.toggle("hidden", !message.devMode);
     }
 
-    // Deathless badge + in-game toggle label
-    if (deathlessBanner) {
-      deathlessBanner.classList.toggle("hidden", !(message.deathless && state && state.alive));
+    if (!lastState || !state || lastState.spawnedAt !== state.spawnedAt) {
+      withdrawalStatus.classList.add("hidden");
+      btnRetryWithdrawal.disabled = false;
     }
-    // The menu's Deathless box starts ticked for a deathless pet, except while
-    // the user is on the menu (so a tick doesn't undo their click).
     petIsDeathless = !!message.deathless;
-    if (setupDeathless && currentScreen !== "setup") {
-      setupDeathless.checked = petIsDeathless;
-      if (deathlessConfirm) { deathlessConfirm.classList.add("hidden"); }
-    }
+    withdrawalPending = message.leaderboardWithdrawalPending === true;
 
     renderAfterlife(message.afterlife, state);
 
@@ -6159,6 +6184,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (state && state.needs_new_game) {
       hasActiveGame = false;
       showScreen("setup");
+      renderDeathlessAction(null);
       return;
     }
 
@@ -6169,6 +6195,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       else if (state.alive && lastState && !lastState.alive) { leaderboardSubmitted = false; }
 
       if (currentScreen === "setup" && !pendingNewGame) {
+        renderDeathlessAction(state);
         if (btnContinue) { btnContinue.classList.toggle("hidden", !hasActiveGame); }
         return;
       }

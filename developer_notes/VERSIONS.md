@@ -1,6 +1,22 @@
 # Version History
 
-## v2.39.2 — current (unreleased)
+## v2.40.0 — current (unreleased)
+
+- Began the 3.0 launch cleanup: IDE quick starts, shorter public docs, a
+  dedicated Deathless mode section, removal of Boss Battle preview mentions,
+  and refreshed adult sprite headers.
+- Bumped all five platforms to 2.40.0. The launch screenshot, demos, and ASCII
+  redistribution permission are still pending.
+
+| Files | Launch behaviour |
+|------|------------------|
+| `vscode/media/sidebar.html`, `sidebar.js`, `vscode/src/sidebarProvider.ts`, `CodotchiBrowserPanel.kt`, `CodotchiPlugin.kt` | Default new hatches to Deathless; require an explicit Leaderboard mode choice; keep conversion of the current pet separate. |
+| `vscode/package.json`, `CodotchiSettings.kt`, `CodotchiConfigurable.kt` | Add a user setting at the top of each IDE's configuration to preselect Leaderboard mode for future hatches. |
+| `claude-desktop-codotchi/src/state.ts` | Mark pets created outside the IDE on first run Deathless; preserve the mode of imported IDE pets. |
+| Shared webview, VS Code `sidebarProvider.ts`, JetBrains `CodotchiPlugin.kt` and `LeaderboardSubmitter.kt` | Remove the Deathless banner; switch the current pet immediately and offer retry if the leaderboard withdrawal request cannot be sent. |
+| `.github/workflows/process-leaderboard*.yml`, `.github/scripts/leaderboard-withdrawn.mjs` | Remove the authenticated user's run from both lists and reject delayed submissions for withdrawn runs. |
+
+## v2.39.2 — unreleased
 
 ### Stu hunger and Praise follow-up (BUGFIX-230)
 

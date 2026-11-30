@@ -182,6 +182,17 @@ class IntegrityTest {
     }
 
     @Test
+    fun `withdrawal targets the authenticated user's pet run by spawn time`() {
+        val p = pet()
+        val body = buildWithdrawalIssueBody(p, "Stuart-Mac")
+        val json = JsonParser.parseString(body.substringAfter("```json\n").substringBeforeLast("\n```")).asJsonObject
+        assertEquals(1, json["schemaVersion"].asInt)
+        assertEquals("Stuart-Mac", json["githubUsername"].asString)
+        assertEquals(p.spawnedAt, json["petRunId"].asLong)
+        assertTrue(json["withdraw"].asBoolean)
+    }
+
+    @Test
     fun `live entry has the VS Code fields and a live signature`() {
         val p = pet().copy(ageDays = 3, stage = "child")
         val entry = JsonParser.parseString(

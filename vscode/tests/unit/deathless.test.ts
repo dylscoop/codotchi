@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { createContext, runInContext } from "node:vm";
 import {
   createPet,
   tick,
@@ -194,7 +195,7 @@ describe("afterlife", () => {
   });
 });
 
-describe("deathless is a menu choice, not a setting", () => {
+describe("hatch mode and the pet menu", () => {
   const root = path.join(__dirname, "../../..");
   const read = (p: string) => fs.readFileSync(path.join(root, p), "utf8");
 
@@ -227,30 +228,78 @@ describe("deathless is a menu choice, not a setting", () => {
     }
   });
 
-  it("has no codotchi.deathless setting in VS Code or PyCharm", () => {
+  it("offers an opt-in hatch default at the top of both IDEs' settings", () => {
     const pkg = JSON.parse(read("package.json"));
-    for (const section of pkg.contributes.configuration) {
-      assert.ok(!("codotchi.deathless" in section.properties));
-    }
-    assert.ok(!/var deathless:/.test(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiSettings.kt")));
-    assert.ok(!/deathlessCheck/.test(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiConfigurable.kt")));
+    const general = pkg.contributes.configuration.find((section: { title: string }) => section.title === "General");
+    assert.equal(Object.keys(general.properties)[0], "codotchi.leaderboardModeByDefault");
+    assert.equal(general.properties["codotchi.leaderboardModeByDefault"].default, false);
+    assert.match(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiSettings.kt"), /var leaderboardModeByDefault: Boolean = false/);
+    assert.match(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiConfigurable.kt"), /addFull\(panel, leaderboardDefaultCheckbox\)\s+addLabeled\(panel, "Afterlife name:/);
   });
 
-  it("Continue with Deathless ticked asks first, then sends make_deathless", () => {
+  it("uses the setting on entry but submits the user's actual hatch choice", () => {
+    const js = read("media/sidebar.js");
+    const slice = (from: string, to: string) => js.slice(js.indexOf(from), js.indexOf(to, js.indexOf(from)));
+    for (const preference of [false, true]) {
+      const callbacks = new Map<string, () => void>();
+      const messages: { command: string; leaderboardMode: boolean }[] = [];
+      const element = (id: string) => ({
+        checked: false,
+        addEventListener: (event: string, fn: () => void) => callbacks.set(`${id}:${event}`, fn),
+        classList: { toggle() {}, add() {} },
+      });
+      const checkbox = element("setup-leaderboard-mode");
+      const context = createContext({
+        document: { body: { dataset: { leaderboardModeByDefault: String(preference) } },
+          getElementById: (id: string) => id === "setup-leaderboard-mode" ? checkbox : element(id) },
+        currentScreen: "game", setupScreen: element("setup"), gameScreen: element("game"), deadScreen: element("dead"),
+        lastState: null, latestHighScore: null, hasActiveGame: false, pendingNewGame: false, btnContinue: null,
+        renderSetupHighScore() {}, renderHeirOption() {}, heirAvailable: () => false,
+        petNameInput: { value: "Pixel" }, setupDefaultName: "Codotchi", selectedPetType: "codeling",
+        startBtn: element("start"), vscode: { postMessage: (msg: typeof messages[number]) => messages.push(msg) },
+      });
+      runInContext(slice("const setupLeaderboardMode", "const afterlifeChoice"), context);
+      runInContext(slice("function showScreen(name)", "var mgPanels"), context);
+      runInContext(slice('startBtn.addEventListener("click"', "// ── Social buttons"), context);
+      runInContext('showScreen("setup")', context);
+      assert.equal(checkbox.checked, preference);
+      checkbox.checked = !preference;
+      callbacks.get("setup-leaderboard-mode:change")!();
+      runInContext('showScreen("setup")', context);
+      callbacks.get("start:click")!();
+      assert.equal(messages[0].command, "new_game");
+      assert.equal(messages[0].leaderboardMode, !preference);
+      runInContext('showScreen("dead"); showScreen("setup")', context);
+      assert.equal(checkbox.checked, preference);
+    }
+  });
+
+  it("converts the current pet through a separate confirmation, not Continue", () => {
     const html = read("media/sidebar.html");
     assert.ok(html.includes("id=\"deathless-confirm\"") && html.includes("id=\"btn-deathless-yes\""));
+    assert.ok(!html.includes("deathless-banner"));
+    assert.ok(html.includes("will die if its health reaches 0 at any point"));
     const js = read("media/sidebar.js");
-    const onContinue = js.slice(js.indexOf("btnContinue.addEventListener"), js.indexOf("if (btnDeathlessYes)"));
-    assert.ok(onContinue.includes("setupDeathless.checked") && onContinue.includes("deathlessConfirm.classList.remove(\"hidden\")"));
+    const onContinue = js.slice(js.indexOf("btnContinue.addEventListener"), js.indexOf("btnMakeDeathless.addEventListener"));
+    assert.doesNotMatch(onContinue, /deathlessConfirm|setupLeaderboardMode/);
+    assert.match(js, /btnMakeDeathless\.addEventListener[\s\S]{0,450}deathlessConfirm\.classList\.remove\("hidden"\)/);
+    assert.ok(js.includes("and remove this pet from the leaderboard?"));
     assert.ok(/btnDeathlessYes[\s\S]{0,300}command: "make_deathless"/.test(js));
   });
 
   it("both hosts mark the living pet on make_deathless and report the pet's own mark", () => {
     const ts = read("src/sidebarProvider.ts");
     assert.ok(/case "make_deathless":[\s\S]{0,200}markDeathless\(state\)/.test(ts));
+    assert.match(ts, /this\.onStateUpdate\(nextState\);\s+void this\.withdrawLeaderboard\(nextState, false\)/);
     assert.ok(ts.includes("deathless: isDeathlessPet(state)"));
     const kt = read("../pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt");
     assert.ok(/"make_deathless" -> \{[\s\S]{0,200}markDeathless\(state\)/.test(kt));
+    assert.match(kt, /withdrawLeaderboardAsync\(nextState, interactive = false\)/);
     assert.ok(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt").includes("\"deathless\":${isDeathlessPet(state)}"));
+  });
+
+  it("both hosts require explicit opt-in before leaving the new pet mortal", () => {
+    assert.match(read("src/sidebarProvider.ts"), /nextState = message\.leaderboardMode === true \? hatched : markDeathless\(hatched\)/);
+    assert.match(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt"), /nextState = if \(message\["leaderboardMode"\] == true\) hatched else markDeathless\(hatched\)/);
   });
 });

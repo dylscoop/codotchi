@@ -6,17 +6,14 @@ Desktop.
 
 ## What is it?
 
-**v2.39.2 development build:** the rotation animals have sourced full-body ASCII
+**v2.40.0 development version:** the rotation animals have sourced full-body ASCII
 art in OpenCode and Claude Code (also shared with Desktop). Classic and people
 art is unchanged. Artwork credits and the outstanding redistribution-permission
 review are in [ASCII artwork credits](packages/core/ASCII_ART_CREDITS.md).
 Do not publish the ASCII-containing packages until that review is resolved.
 
-Local all-platform bundle: `codotchi-2.39.2-all-platforms.zip` contains all five
-plugin packages, install notes, artwork credits and SHA-256 checksums. Reinstall
-the updated package and restart the application to use the new balance and
-deep-idle protection. Deep idle prevents further decay of already-low stats
-without automatically restoring them; healthy pets are protected too.
+Deep idle protects hunger, happiness, and energy, including for healthy pets.
+Already-low stats stop decaying without being automatically restored.
 
 Food allowances refill only after normal sleep reaches **100 energy**: normal
 pets get **3 meals (+5 weight each)** and **7 snacks (+3 each)**; Stu gets
@@ -75,7 +72,8 @@ You can also appear on the leaderboard **while your pet is still alive**. Your e
 Only scores sent by the Codotchi plugin itself are accepted. Each one is signed, and hand-written GitHub issues are rejected. A pet can't be submitted (or pushed live) if:
 
 - it **ever** ran with dev mode on, even if you turn dev mode off later
-- it **ever** lived in deathless mode, even if you turn deathless off later
+- it ever lived in Deathless mode (new pets start Deathless unless you choose
+  **Leaderboard mode** at hatch)
 - its save file was edited outside Codotchi
 - it hatched before this check existed (v2.27.0). Your next pet can be submitted.
 
@@ -102,6 +100,9 @@ PyCharm via a cross-platform JSON file.
 
 ## Quick install
 
+Already installed? Follow the [VS Code quick start](vscode/README.md#quick-start)
+or the [JetBrains quick start](pycharm/README.md#quick-start) to hatch your pet.
+
 ### VS Code
 
 Install **[Codotchi from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=dylscoop.codotchi)**,
@@ -115,7 +116,7 @@ code --install-extension dylscoop.codotchi
 
 #### Manual install (VSIX)
 
-1. Download a published VSIX from the [Releases page](https://github.com/dylscoop/codotchi/releases), or use the local development build `codotchi-2.39.2.vsix`.
+1. Download a published VSIX from the [Releases page](https://github.com/dylscoop/codotchi/releases), or [build one from source](#vs-code-extension).
 2. In VS Code: **Extensions** (`Ctrl+Shift+X`) → **⋯** → **Install from VSIX…**
 3. Select the file and reload.
 
@@ -139,7 +140,7 @@ or in your IDE go to **Settings → Plugins → Marketplace**, search for
 
 #### Manual install (ZIP)
 
-1. Download a published plugin from the [Releases page](https://github.com/dylscoop/codotchi/releases), or use the local development build `pycharm-codotchi-2.39.2.zip`.
+1. Download a published plugin from the [Releases page](https://github.com/dylscoop/codotchi/releases), or [build one from source](#jetbrains-plugin).
    Do **not** unzip it.
 2. In your IDE: **Settings → Plugins → ⚙ → Install Plugin from Disk…**
 3. Select the `.zip` file and restart the IDE.
@@ -165,7 +166,7 @@ On OpenCode 1.x the key is `"plugin"` (singular) instead of `"plugins"`.
 
 Restart OpenCode. It downloads the package on startup, and the plugin
 registers both the `codotchi` tool and the `/codotchi` slash command, so
-there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.39.2 is a local development build, not yet published.
+there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.0 is unreleased.
 
 > If you prefer files on disk, `npx opencode-codotchi --install` runs the same
 > installer as Option 2 straight from npm.
@@ -332,7 +333,7 @@ Requires Node.js ≥ 18.
 cd vscode
 npm install
 npx vsce package
-# produces codotchi-2.39.2.vsix
+# produces codotchi-2.40.0.vsix
 ```
 
 ### JetBrains plugin
@@ -348,7 +349,7 @@ cd pycharm
 # Windows
 gradlew.bat buildPlugin
 
-# produces pycharm/build/distributions/pycharm-codotchi-2.39.2.zip
+# produces pycharm/build/distributions/pycharm-codotchi-2.40.0.zip
 ```
 
 ## Version history
