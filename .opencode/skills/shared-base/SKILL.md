@@ -15,7 +15,7 @@ host is never the first choice.
 A **host** is a thin adapter. It owns only:
 
 - message transport (VS Code `postMessage`, the PyCharm JCEF bridge, the mobile
-  shim)
+  `__codotchiSend` adapter, both through `hostShim.js`)
 - persistence I/O (files, `globalState`, Capacitor Preferences)
 - platform APIs (notifications, status bar, widgets, settings UI, auth, URLs)
 
@@ -31,7 +31,9 @@ rendering **never** live in a host.
 | `stateUpdate` / new-game messages | `packages/core/src/stateView.ts` (`buildStateUpdate`, `buildNoGameUpdate`) | Synced. The host passes settings and storage in. |
 | Leaderboard rules with no crypto | `packages/core/src/integrityFlags.ts` | Synced. Browser-safe. `integrity.ts` (Node `crypto`) stays Node-only, and so does `safeStateFile.ts` (`fs`). |
 | Pure helpers (afterlife, craving, gift, custom characters, attention calls) | `packages/core/src/*.ts` | Synced |
-| Webview UI, sprites, art | `vscode/media/` | VS Code loads it directly. PyCharm copies an **explicit include list** at build (`processResources` in `pycharm/build.gradle.kts`), so add any new media file there. Mobile copies it into its web root at build. |
+| Webview UI, sprites, art | `vscode/media/` | VS Code loads it directly. PyCharm and mobile each copy an **explicit list** at build (`processResources` in `pycharm/build.gradle.kts`, `MEDIA_FILES` in `mobile/scripts/build.mjs`), so add any new media file to both. |
+| `acquireVsCodeApi` outside VS Code | `vscode/media/hostShim.js` | PyCharm and mobile load it before `sidebar.js` and set `window.__codotchiSend` |
+| Settings → `GameConfig`, offline catch-up | `buildGameConfig`, `catchUp`, the `*_GAME_CONFIG` presets in `gameEngine.ts` | Synced. Hosts read their own settings and pass them in. |
 | Agent skills | `.claude/skills/` | `sync-core.mjs` mirrors them into `.opencode/skills/` |
 
 **Known mirrors (the only tolerated duplicates):**
