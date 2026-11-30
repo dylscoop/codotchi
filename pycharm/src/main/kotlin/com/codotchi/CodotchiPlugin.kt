@@ -298,6 +298,9 @@ class CodotchiPlugin : Disposable {
                     stateLock.withLock { currentState }?.let { state ->
                         if (service<CodotchiPersistence>().savePetState(state)) {
                             service<CodotchiPersistence>().lastSaveTimestamp = System.currentTimeMillis()
+                            val p = service<CodotchiPersistence>()
+                            PhoneLinkService.onSaved(p.petStateJson, p.lastSaveTimestamp)
+                            PhoneLinkService.flush()
                         }
                     }
                     // BUGFIX-097: persist the deep-idle timestamp so the grace period
@@ -1581,6 +1584,7 @@ class CodotchiPlugin : Disposable {
                 reloadFromDisk()
                 return
             }
+            PhoneLinkService.onSaved(persistence.petStateJson, persistence.lastSaveTimestamp)
             persistence.mealsGivenThisCycle = meals
 
             // Update high score when pet dies (suppressed in dev mode and for deathless pets — scores don't count)
