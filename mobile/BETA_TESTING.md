@@ -60,6 +60,14 @@ zip, so the prerelease link is easier on a phone.
 
 Note: the prerelease always holds the **most recent** build from any branch.
 
+The release itself and its `mobile-beta` tag were created once by hand, because
+the repo's tag ruleset doesn't let the Actions bot create tags. If the release is
+ever deleted, recreate it as an admin, then rerun the workflow:
+
+```bash
+gh release create mobile-beta --prerelease --target main --title "Codotchi mobile beta" --notes "Android beta"
+```
+
 ## What to test
 
 - [ ] Hatch a pet, then feed, play a minigame, clean and put it to sleep.
