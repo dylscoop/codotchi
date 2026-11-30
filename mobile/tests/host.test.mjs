@@ -1,22 +1,31 @@
 // MobileHost with fake storage and a fake clock (bundled by scripts/build.mjs).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MobileHost, KEYS, MOBILE_HOST_FEATURES } from "../build/mobileHost.mjs";
+import { MobileHost, SAVE_KEY, SAVE_SCHEMA, MOBILE_HOST_FEATURES, TICK_SAVE_INTERVAL_MS, parseSaveFile } from "../build/mobileHost.mjs";
 
 function memoryStore() {
   const map = new Map();
   return {
     map,
+    writes: 0,
     get: async (k) => (map.has(k) ? map.get(k) : null),
-    set: async (k, v) => { map.set(k, v); },
-    remove: async (k) => { map.delete(k); },
+    async set(k, v) { this.writes++; map.set(k, v); },
   };
 }
 
 function makeHost(store, clock) {
   const posted = [];
-  const host = new MobileHost({ store, post: (m) => posted.push(m), now: () => clock.now });
+  const host = new MobileHost({ store, post: (m) => posted.push(m), now: () => clock.now, newId: () => "device-1" });
   return { host, posted, last: () => posted.at(-1) };
+}
+
+const saved = (store) => JSON.parse(store.map.get(SAVE_KEY));
+
+async function hatched(store, clock) {
+  const h = makeHost(store, clock);
+  await h.host.start();
+  await h.host.handleMessage({ command: "new_game", name: "Pip", petType: "codeling" });
+  return h;
 }
 
 describe("MobileHost", () => {
@@ -27,64 +36,103 @@ describe("MobileHost", () => {
     assert.deepEqual(last().hostFeatures, MOBILE_HOST_FEATURES);
   });
 
-  it("hatches, feeds and saves through the shared router", async () => {
+  it("hatches, feeds and saves everything in one versioned document", async () => {
     const store = memoryStore();
-    const { host, last } = makeHost(store, { now: 1_000 });
-    await host.start();
-    await host.handleMessage({ command: "new_game", name: "Pip", petType: "codeling" });
+    const { host, last } = await hatched(store, { now: 1_000 });
     assert.equal(host.pet.name, "Pip");
-    assert.equal(last().type, "stateUpdate");
     assert.equal(last().leaderboardAvailable, false);
     assert.equal(last().deathless, true, "no leaderboard on mobile, so every pet is deathless");
 
-    const before = host.pet.hunger;
     await host.handleMessage({ command: "feed", feedType: "meal" });
-    assert.ok(host.pet.hunger >= before);
-    const saved = JSON.parse(store.map.get(KEYS.state));
-    assert.equal(saved.state.name, "Pip");
-    assert.equal(saved.savedAt, 1_000);
+    const file = saved(store);
+    assert.equal(file.schema, SAVE_SCHEMA);
+    assert.equal(file.writerId, "device-1");
+    assert.equal(file.pet.name, "Pip");
+    assert.equal(file.savedAt, 1_000);
+    assert.ok(file.afterlife && Array.isArray(file.afterlife.cremated));
+    assert.deepEqual([...store.map.keys()], [SAVE_KEY]);
   });
 
   it("applies catch-up decay for the time the app was closed", async () => {
     const store = memoryStore();
     const clock = { now: 1_000_000 };
-    const first = makeHost(store, clock);
-    await first.host.start();
-    await first.host.handleMessage({ command: "new_game", name: "Pip", petType: "codeling" });
+    const first = await hatched(store, clock);
     // Hatch fully so stats decay (an egg doesn't), then save at a known hunger.
-    const pet = { ...first.host.pet, stage: "child", hunger: 90, happiness: 90 };
-    await store.set(KEYS.state, JSON.stringify({ state: pet, savedAt: clock.now }));
-    await first.host.pause();
+    const file = saved(store);
+    file.pet = { ...file.pet, stage: "child", hunger: 90, happiness: 90 };
+    store.map.set(SAVE_KEY, JSON.stringify(file));
+    first.host.stopTicker();
 
-    clock.now += 2 * 60 * 60 * 1_000; // two hours later
+    clock.now += 2 * 60 * 60 * 1_000; // two hours later, a cold start
     const second = makeHost(store, clock);
     await second.host.start();
     assert.equal(second.host.pet.name, "Pip");
     assert.ok(second.host.pet.hunger < 90, `hunger ${second.host.pet.hunger} should have decayed`);
-    assert.equal(JSON.parse(store.map.get(KEYS.state)).savedAt, clock.now);
+    assert.equal(saved(store).savedAt, clock.now);
+    assert.equal(saved(store).writerId, "device-1", "the writerId survives a restart");
   });
 
-  it("ticks the pet forward", async () => {
+  it("resume catches up in memory and keeps changes made before the pause", async () => {
+    const store = memoryStore();
+    const clock = { now: 50_000 };
+    const { host } = await hatched(store, clock);
+    await host.handleMessage({ command: "feed", feedType: "meal" });
+    const fedHunger = host.pet.hunger;
+    await host.pause();
+    // Something else rewrites storage while we're away; resume must not reload it.
+    const file = saved(store);
+    file.pet = { ...file.pet, name: "Stale" };
+    store.map.set(SAVE_KEY, JSON.stringify(file));
+    clock.now += 60_000;
+    await host.resume();
+    host.stopTicker();
+    assert.equal(host.pet.name, "Pip");
+    assert.ok(host.pet.hunger <= fedHunger);
+  });
+
+  it("runs operations in order even when they're fired together", async () => {
+    const store = memoryStore();
+    const clock = { now: 10_000 };
+    const { host } = makeHost(store, clock);
+    // Fired without awaiting, as the app lifecycle and webview do.
+    const ops = [
+      host.start(),
+      host.handleMessage({ command: "new_game", name: "Pip" }),
+      host.handleMessage({ command: "feed", feedType: "meal" }),
+      host.resume(),
+    ];
+    await Promise.all(ops);
+    host.stopTicker();
+    assert.equal(host.pet.name, "Pip");
+    assert.equal(saved(store).pet.name, "Pip");
+  });
+
+  it("ticks every 3 s but only saves every 30 s", async () => {
     const store = memoryStore();
     const clock = { now: 5_000 };
-    const { host, posted } = makeHost(store, clock);
-    await host.start();
-    await host.handleMessage({ command: "new_game", name: "Pip", petType: "codeling" });
-    const count = posted.length;
-    clock.now += 3_000;
+    const { host, posted } = await hatched(store, clock);
+    const writes = store.writes;
+    const shown = posted.length;
+    for (let i = 0; i < 5; i++) { clock.now += 3_000; await host.runTick(); }
+    assert.equal(posted.length, shown + 5);
+    assert.equal(store.writes, writes, "no save within 30 s of the last one");
+    clock.now += TICK_SAVE_INTERVAL_MS;
     await host.runTick();
-    assert.equal(posted.length, count + 1);
-    assert.equal(JSON.parse(store.map.get(KEYS.state)).savedAt, clock.now);
+    assert.equal(store.writes, writes + 1);
   });
 
   it("ignores leaderboard and token-cost commands", async () => {
-    const { host, posted } = makeHost(memoryStore(), { now: 0 });
-    await host.start();
-    await host.handleMessage({ command: "new_game", name: "Pip" });
+    const { host, posted } = await hatched(memoryStore(), { now: 0 });
     const count = posted.length;
     for (const command of ["token_cost", "submit_leaderboard", "sign_in_leaderboard", "open_leaderboard_url"]) {
       await host.handleMessage({ command });
     }
     assert.equal(posted.length, count);
+  });
+
+  it("rejects unreadable or unknown-schema saves", () => {
+    assert.equal(parseSaveFile(null), null);
+    assert.equal(parseSaveFile("{not json"), null);
+    assert.equal(parseSaveFile(JSON.stringify({ schema: 99 })), null);
   });
 });

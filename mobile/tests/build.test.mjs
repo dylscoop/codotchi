@@ -24,6 +24,11 @@ describe("www/index.html", () => {
     for (const s of scripts) { assert.ok(fs.existsSync(path.join(mobileDir, "www", s)), s); }
   });
 
+  it("uses a phone viewport and marks the body as the mobile host", () => {
+    assert.match(html, /<meta name="viewport" content="[^"]*viewport-fit=cover/);
+    assert.match(html, /<body class="mobile-host /);
+  });
+
   it("ships every webview file unchanged from vscode/media", () => {
     for (const f of MEDIA_FILES) {
       assert.equal(www(f), fs.readFileSync(path.join(mobileDir, "..", "vscode", "media", f), "utf8"), f);
