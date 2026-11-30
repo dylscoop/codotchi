@@ -321,3 +321,17 @@ while the leaderboard showed 15.
 **Fix:** Exclude the current live entry by its hatch timestamp before adding
 the current pet back to the rank calculation. Other pets that share an
 installation ID still count.
+
+## BUGFIX-232 — Claude Desktop dev-mode revive kept leaderboard eligibility
+
+**Status:** Fixed (branch `chore/mobile-prep`)
+**File:** `claude-desktop-codotchi/src/tools.ts`, `claude-desktop-codotchi/tests/tools.test.mjs`
+
+**Problem:** The Desktop bundle ships with `CODOTCHI_DEV_MODE=true`, and
+`applyDevMode` revived a dead pet on any tool call without setting
+`devModeEverUsed`. Desktop shares the IDE state file, so a Leaderboard-mode IDE
+pet could be brought back through Desktop and still be submitted.
+
+**Fix:** A revive now sets `devModeEverUsed`, so the pet is barred from the
+leaderboard for life. A Desktop test covers the revive, dev-mode-off and
+healthy-pet cases.

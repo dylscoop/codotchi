@@ -1,10 +1,21 @@
 # Version History
 
-## v2.40.1 — current (unreleased)
+## v2.40.2 — current (unreleased)
 
 | Files | What changed |
 |-------|--------------|
 | `CodotchiPlugin.kt`, `vscode/src/sidebarProvider.ts` | Count distinct live pets that share an installation ID in the sidebar leaderboard rank (BUGFIX-231). |
+| `claude-desktop-codotchi/src/tools.ts` | A pet revived by Desktop dev mode is marked `devModeEverUsed`, so it can't reach the leaderboard (BUGFIX-232). |
+| `vscode/README.md`, `pycharm/README.md`, `plugin.xml` | Simpler listing: Pet Types and Mini-games moved up, fewer Features, plain Actions descriptions, Levels & Achievements as a short beta note under More. |
+
+## v2.40.1 — dev preview
+
+| Files | What changed |
+|-------|--------------|
+| `packages/core/src/` | Command router, state view, integrity flags and the afterlife, craving, gift, custom-character and attention helpers moved into the shared core for the planned mobile app. No gameplay change. |
+| `vscode/media/` | Webview hides leaderboard, token-cost and coding-achievement controls when a host turns them off (`hostFeatures`). IDEs keep everything on. |
+| READMEs, `plugin.xml` | Scout is the mascot; the old header sprites and preview image are removed. |
+| Repo | `CONTEXT.md` in every folder, `shared-base` skill, `developer_notes/MOBILE_PLAN.md`, older history split into `developer_notes/history/`. |
 
 ## v2.40.0 — launch cleanup
 

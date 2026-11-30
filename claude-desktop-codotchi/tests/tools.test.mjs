@@ -216,4 +216,15 @@ describe("claude-desktop tools", () => {
     const out = tools.socialAction(readConfig(), "gift");
     assert.ok(out.asciiArt.includes("No friend is visiting"), out.asciiArt);
   });
+
+  it("bars a pet revived by dev mode from the leaderboard", () => {
+    const dead = { alive: false, health: 0, devModeEverUsed: false };
+    const revived = tools.applyDevMode(dead, { devMode: true });
+    assert.equal(revived.alive, true);
+    assert.equal(revived.health, 1);
+    assert.equal(revived.devModeEverUsed, true);
+    assert.equal(tools.applyDevMode(dead, { devMode: false }), dead);
+    const healthy = { alive: true, health: 50, devModeEverUsed: false };
+    assert.equal(tools.applyDevMode(healthy, { devMode: true }), healthy);
+  });
 });

@@ -47,11 +47,15 @@ import {
   saveSession,
 } from "./state.js";
 
-/** When devMode is on, prevent the pet from dying: revive it and floor health at 1. */
-function applyDevMode(state: PetState, cfg: DesktopConfig): PetState {
+/**
+ * When devMode is on, prevent the pet from dying: revive it and floor health at 1.
+ * A revived pet is marked devModeEverUsed, so it can never reach the leaderboard
+ * (the state file is shared with the IDEs, which would otherwise accept it).
+ */
+export function applyDevMode(state: PetState, cfg: DesktopConfig): PetState {
   if (!cfg.devMode) return state;
   if (state.alive && state.health >= 1) return state;
-  return { ...state, alive: true, health: Math.max(1, state.health), sick: false } as PetState;
+  return { ...state, alive: true, health: Math.max(1, state.health), sick: false, devModeEverUsed: true } as PetState;
 }
 
 export interface ToolPayload {
