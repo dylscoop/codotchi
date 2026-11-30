@@ -43,6 +43,13 @@ const SECTIONS: { title: string; fields: Field[] }[] = [
     ],
   },
   {
+    title: "Notifications",
+    fields: [
+      { key: "notifyLowStats", label: "When a stat gets low", hint: "Hungry, lonely or tired, while the app is closed." },
+      { key: "notifyCheckIn", label: "Daily check-in", hint: "If you haven’t opened the app for a day." },
+    ],
+  },
+  {
     title: "Developer",
     fields: [
       { key: "devModeEnabled", label: "Developer mode", hint: "Needs the developer passcode too." },

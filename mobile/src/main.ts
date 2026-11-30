@@ -5,6 +5,7 @@
 
 import { App } from "@capacitor/app";
 import { Preferences } from "@capacitor/preferences";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { registerPlugin } from "@capacitor/core";
 import type { CommandMessage } from "./commandRouter.js";
 import type { PetState } from "./gameEngine.js";
@@ -12,6 +13,7 @@ import { MobileHost, type KeyValueStore } from "./mobileHost.js";
 import { type MobileSettings, parseSettings, displayAttributes, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
 import { SettingsPanel } from "./settingsPanel.js";
 import { buildWidgetSnapshot, widgetActionFromUrl } from "./widget.js";
+import { planNotifications, NOTIFICATION_IDS } from "./notifications.js";
 
 declare global {
   interface Window {
@@ -81,6 +83,40 @@ function updateWidget(pet: PetState | null, savedAt: number): void {
   CodotchiWidget.update({ snapshot: JSON.stringify(snapshot) }).catch(() => { /* no widget support (browser) */ });
 }
 
+// ── Notifications: planned on the way to the background, cancelled on the way back.
+
+const ALL_NOTIFICATION_IDS = Object.values(NOTIFICATION_IDS).map((id) => ({ id }));
+
+function cancelNotifications(): void {
+  LocalNotifications.cancel({ notifications: ALL_NOTIFICATION_IDS }).catch(() => { /* browser */ });
+}
+
+async function scheduleNotifications(pet: PetState | null, savedAt: number): Promise<void> {
+  const plan = planNotifications(pet, savedAt, settings);
+  try {
+    await LocalNotifications.cancel({ notifications: ALL_NOTIFICATION_IDS });
+    if (plan.length === 0 || (await LocalNotifications.checkPermissions()).display !== "granted") { return; }
+    await LocalNotifications.schedule({
+      notifications: plan.map((n) => ({
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        schedule: { at: new Date(n.atMs), allowWhileIdle: true },
+        smallIcon: "ic_stat_codotchi",
+        iconColor: "#E8A33D",
+      })),
+    });
+  } catch { /* browser, or the OS refused */ }
+}
+
+/** Android 13+ asks once; the answer is remembered by the OS. */
+function askForNotifications(): void {
+  if (!settings.notifyLowStats && !settings.notifyCheckIn) { return; }
+  LocalNotifications.checkPermissions()
+    .then((p) => (p.display === "prompt" || p.display === "prompt-with-rationale" ? LocalNotifications.requestPermissions() : p))
+    .catch(() => { /* browser */ });
+}
+
 // ── The host
 
 const host = new MobileHost({
@@ -88,6 +124,8 @@ const host = new MobileHost({
   post: (message) => window.postMessage(message, "*"),
   settings: () => settings,
   onSaved: updateWidget,
+  onBackground: (pet, savedAt) => { void scheduleNotifications(pet, savedAt); },
+  onForeground: cancelNotifications,
 });
 
 const panel = new SettingsPanel({
@@ -97,6 +135,7 @@ const panel = new SettingsPanel({
     writeMirror(next);
     void store.set(SETTINGS_KEY, JSON.stringify(next));
     void host.refresh();
+    askForNotifications();
   },
 });
 panel.addEntryAfter(document.getElementById("btn-new-game"));
@@ -104,7 +143,7 @@ panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 
 // MobileHost queues every operation, so messages sent while the save is still
 // loading simply run after it. hostShim.js flushes anything posted before this.
-void loadSettings().then(() => host.start());
+void loadSettings().then(() => { askForNotifications(); return host.start(); });
 window.__codotchiSend = (msg) => { void host.handleMessage(msg as CommandMessage); };
 host.startTicker();
 

@@ -31,6 +31,9 @@ export interface MobileSettings {
   enableLevels: boolean;
   characterPasscode: string;
   afterlifeName: string;
+  // Notifications (phone only)
+  notifyLowStats: boolean;
+  notifyCheckIn: boolean;
   // Developer (only active with devModeEnabled and the right passcode)
   devModeEnabled: boolean;
   developerPasscode: string;
@@ -60,6 +63,8 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   enableLevels: false,
   characterPasscode: "",
   afterlifeName: "Afterlife",
+  notifyLowStats: true,
+  notifyCheckIn: true,
   devModeEnabled: false,
   developerPasscode: "",
   devModeAgingMultiplier: 10,

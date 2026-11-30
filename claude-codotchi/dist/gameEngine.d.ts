@@ -991,6 +991,37 @@ export declare function applyOfflineDecay(state: PetState, elapsedSeconds: numbe
  * has passed.
  */
 export declare function catchUp(state: PetState, savedAtMs: number, nowMs?: number): PetState;
+/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 10. */
+export declare const OFFLINE_IDLE_POINTS_PER_HOUR: number;
+/** A stat at or below this is "getting low"; the phone notifies when it gets there. */
+export declare const LOW_STAT_THRESHOLD: number;
+export declare const OFFLINE_STATS: readonly ["hunger", "happiness", "energy"];
+export type OfflineStat = (typeof OFFLINE_STATS)[number];
+/** One stat's value after `seconds` with the phone app closed. */
+export declare function offlineStatAt(state: PetState, stat: OfflineStat, seconds: number): number;
+/**
+ * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
+ * A dead or paused pet, or no elapsed time, is returned unchanged.
+ */
+export declare function projectOffline(state: PetState, elapsedSeconds: number): PetState;
+/** `projectOffline` for the time since `savedAtMs` (the phone's version of `catchUp`). */
+export declare function catchUpOffline(state: PetState, savedAtMs: number, nowMs?: number): PetState;
+/**
+ * Seconds from now until each stat drops to LOW_STAT_THRESHOLD with the app
+ * closed. A stat already at or below it, or one that never gets there, is left
+ * out. Empty for a dead or paused pet.
+ */
+export declare function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat, number>>;
+/** Phone notification text for a stat that has got low. */
+export declare function lowStatNotification(name: string, stat: OfflineStat): {
+    title: string;
+    body: string;
+};
+/** Phone notification text after a day without opening the app. */
+export declare function checkInNotification(name: string): {
+    title: string;
+    body: string;
+};
 /** How long a friend's visit lasts, in ticks (3 min). Counts down even while idle. */
 export declare const VISIT_TICKS: number;
 /** Active ticks after a visit starts before another can start (~1 h). */

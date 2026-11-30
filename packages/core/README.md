@@ -34,6 +34,10 @@ Plugin-specific behaviour lives behind config or options, not in forks:
   host settings into a `GameConfig`, and `catchUp(state, savedAtMs)` applies the
   offline decay every host runs on load. `isDevModeActive(enabled, passcode)`
   is the one developer-mode check.
+- `projectOffline(state, seconds)` / `catchUpOffline(state, savedAtMs)`: the
+  phone's offline rule (idle-rate decay, floor 20). `offlineLowStatTimes(state)`
+  says when each stat will reach 30 under that rule, for the phone's
+  notifications, and `lowStatNotification` / `checkInNotification` give their text.
 - `buildContextualSpeech(..., { costStyle: "hourlyRate" })`: Claude Code's
   cost wording (🟢/🟡/🔴 lights and a `$X/hr` suffix). OpenCode uses the default
   `"lastHour"` wording.

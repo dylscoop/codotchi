@@ -216,6 +216,21 @@ existing hosts.
 - the **Android home-screen widget** (phase 3, Android half). It's a
   snapshot-only widget, as planned: stage picture, stats and status.
   **Feed**, **Pat** and **Clean** deep-link into the app.
+- **Phase 2, notifications** (decided 2026-11-30: idle-speed decay; notify on
+  low stats and a daily check-in):
+  - **The phone offline rule** is core `projectOffline` / `catchUpOffline`.
+    While closed, hunger, happiness and energy fall at the IDE idle rate
+    (`OFFLINE_IDLE_POINTS_PER_HOUR`, 10 an hour before pet-type multipliers),
+    never below `IDLE_STAT_FLOOR` (20). There is no ageing and no poop. A
+    sleeping pet finishes its sleep, and a break nap stays frozen. The IDEs
+    keep `applyOfflineDecay`.
+  - **Notifications:** core `offlineLowStatTimes` gives when each stat reaches
+    `LOW_STAT_THRESHOLD` (30), from the same curve as catch-up, and core has
+    the text (`lowStatNotification`, `checkInNotification`). `mobile/src/notifications.ts`
+    plans one per stat plus a check-in 24 h after leaving. `main.ts` schedules
+    them with `@capacitor/local-notifications` on pause (`MobileHost`
+    `onBackground`) and cancels them on resume (`onForeground`). Both can be
+    turned off in Settings → Notifications.
 
 **Gaps for the next milestones:**
 
@@ -223,14 +238,16 @@ existing hosts.
 - the widget only refreshes when the app saves, so a closed app's widget shows
   stats as of its last save. iOS needs the forward-projected timeline
   (review item 1) and a Mac CI.
-- a long gap in the background only catches up on resume. Notifications
-  (phase 2) need forward simulation, as planned.
+- the widget still shows the last save while the app is closed. It could now
+  show `projectOffline` values, but Android only redraws it on a schedule
+  (`updatePeriodMillis`, at least 30 min) or from the app.
+- notifications are inexact on Android 12+ without the exact-alarm
+  permission. That's fine for "getting low"; leave it unless testers complain.
 
 **Revised estimates:** the shell took far less than the two weeks estimated,
 because the webview needed almost no changes. Phase 1 is done. Phase 3
-(widgets) is done for Android; iOS waits for the store-release CI. Next comes
-phase 2 (notifications), after the offline-rules decision, then phase 4
-(linking). Linking will be opt-in and read-only first, with backups before any
+(widgets) is done for Android; iOS waits for the store-release CI. Phase 2
+(notifications) is done for Android. Next is phase 4 (linking). Linking will be opt-in and read-only first, with backups before any
 overwrite. Leaderboard and mortal pets stay view-only on the phone.
 
 ## Architecture (as built)
@@ -280,7 +297,8 @@ An independent review of the spike. These items were **fixed straight away**:
 
 **Open: decide before phase 2:**
 
-1. **Offline rules for a phone.** `applyOfflineDecay` is the IDE's
+1. **Offline rules for a phone. (Done:** idle-speed decay, core
+   `projectOffline`. See "Done since the spike".**)** `applyOfflineDecay` is the IDE's
    closed-laptop model:
    - loss is capped at 60%
    - stats never drop below 20
