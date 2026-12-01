@@ -386,7 +386,7 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile && node ../scripts/require-leaderboard-key.mjs src/leaderboardKey.ts out/leaderboardKey.js",
     "precompile": "node ../scripts/sync-core.mjs",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",

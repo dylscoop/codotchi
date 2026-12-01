@@ -48,6 +48,9 @@ if (!fs.existsSync(path.join(distDir, "gameEngine.js"))) {
   process.exit(1);
 }
 
+// Never package a build that can't seal write-backs to the IDEs' state files.
+execSync("node ../scripts/require-leaderboard-key.mjs src/leaderboardKey.ts dist/leaderboardKey.js", { cwd: rootDir, stdio: "inherit" });
+
 // ── Items to stage ────────────────────────────────────────────────────────────
 
 const includes = [

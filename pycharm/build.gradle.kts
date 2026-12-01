@@ -81,6 +81,19 @@ val generateLeaderboardKey by tasks.registering {
 }
 
 tasks {
+    // Never package a build that can't submit to the leaderboard (or would
+    // check seals with the wrong key). Tests don't package, so they stay key-less.
+    buildPlugin {
+        val keyFile = file("src/main/kotlin/com/codotchi/generated/LeaderboardKey.kt")
+        val allowKeyless = providers.environmentVariable("CODOTCHI_ALLOW_KEYLESS_BUILD").orElse("")
+        doFirst {
+            if (allowKeyless.get() != "1" && keyFile.readText().contains("VALUE: String = \"\"")) {
+                throw GradleException("No leaderboard key: put it in the main checkout's .leaderboard-key " +
+                    "(or set CODOTCHI_LEADERBOARD_KEY) and rebuild. Set CODOTCHI_ALLOW_KEYLESS_BUILD=1 only for a build that must not reach players.")
+            }
+        }
+    }
+
     compileKotlin {
         dependsOn(generateLeaderboardKey)
     }

@@ -49,6 +49,9 @@ if (!fs.existsSync(bundleFile)) {
   process.exit(1);
 }
 
+// Never package a build that can't submit to the leaderboard.
+execSync(`node ../scripts/require-leaderboard-key.mjs src/leaderboardKey.ts dist-plugin/codotchi.js`, { cwd: rootDir, stdio: "inherit" });
+
 // ── Items to stage ────────────────────────────────────────────────────────────
 // dist-plugin/ is included so the installer can copy codotchi.js directly.
 // src/ is included as a source reference but must NOT be placed in plugins/.
