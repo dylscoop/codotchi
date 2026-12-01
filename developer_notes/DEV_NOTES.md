@@ -289,19 +289,28 @@ careScore or per-stage mistakes.
 
 ### Eligibility and timing
 
-Only seniors aged at least **365 game days** can die of old age. The engine
-rolls once when an eligible tick crosses a game-day boundary, not on every
-tick and not per real day. Idle/deep-idle ticks skip death and sickness rolls;
-missed boundaries are not replayed. Break naps return before these rolls.
-`immortal` skips both rolls. Deathless mode does **not** skip them.
+Only seniors aged at least **365 game days** can die of old age, and only at
+a day boundary that follows a day in which the pet was **sick at some point**
+(`wasSickToday`, from any cause — old-age illness, poop or snacks — and still
+counted if medicine cured it). A senior that stayed healthy all day cannot die
+of old age that night.
+
+The engine rolls once when an eligible tick crosses a game-day boundary, not
+on every tick and not per real day: first the death roll (if the day had
+sickness), then the old-age sickness roll. The flag then restarts from the
+pet's current sick state, so an illness still running (or one just rolled)
+counts for the new day. Idle/deep-idle ticks skip death and sickness rolls
+but still restart the flag; missed boundaries are not replayed. Break naps
+return before these rolls. `immortal` skips both rolls. Deathless mode does
+**not** skip them.
 
 The baseline is 5 active, awake minutes per game day, modified by pet type,
 sleep and developer aging settings; see [aging rates](#aging-rates).
 
-### Care-based daily death chance
+### Base old-age chance
 
-For senior pets (≥ day 365), a per-day death probability is computed from four
-longevity risk factors (each 0 = safest, 1 = riskiest):
+`computeOldAgeDeathChance` gives a per-day **base chance** from four longevity
+risk factors (each 0 = safest, 1 = riskiest):
 
 | Factor | Formula |
 |--------|---------|
@@ -314,14 +323,17 @@ longevity risk factors (each 0 = safest, 1 = riskiest):
 riskScore = (happinessFactor + weightFactor + disciplineFactor + mistakesFactor) / 4
 ```
 
-Death chance ramps linearly from onset (day 365) to peak (day 1825 = 5 in-game
-years), then stays at peak:
+The base chance ramps linearly from onset (day 365) to peak (day 1825 = 5
+in-game years), then stays at peak:
 
 ```text
 ageFactor = clamp((ageDays − 365) / (1825 − 365), 0, 1)
 minChance = lerp(0.001, 0.05, ageFactor)   ← best care  (riskScore = 0)
 maxChance = lerp(0.010, 0.10, ageFactor)   ← worst care (riskScore = 1)
-chance    = lerp(minChance, maxChance, riskScore)
+base      = lerp(minChance, maxChance, riskScore)
+
+sickness chance          = 3 × base               (only if not already sick)
+death chance after a sick day = min(1, 10 × base)
 ```
 
 `avgHappiness` is the current stage's accumulated average, falling back to
@@ -329,37 +341,52 @@ current happiness when there are no samples. Weight and discipline are current
 values; care mistakes are lifetime. The displayed care score is a different
 calculation, not `1 − riskScore`.
 
-| Age (game days) | Best care (risk = 0) | Midpoint risk (0.5) | Worst care (risk = 1) |
-|----------------|---------------------|---------------------|----------------------|
-| Under 365, or not senior | 0% | 0% | 0% |
-| 365 (onset) | 0.1% | 0.55% | 1% |
-| 730 | 1.325% | 2.2875% | 3.25% |
-| 1095 | 2.55% | 4.025% | 5.5% |
-| 1460 | 3.775% | 5.7625% | 7.75% |
-| 1825 and older (peak, capped) | 5% | 7.5% | 10% |
+The ×10 (`OLD_AGE_SICK_DAY_DEATH_MULTIPLIER`) is tuned so a perfect-care pet
+that only falls ill from the old-age sickness roll survives from day 365 to
+day 730 about **50%** of the time.
 
-All percentages are **per eligible game-day roll**, not guaranteed lifespan.
-Midpoint risk is an example, not a population average. Survival across multiple
-rolls is `product(1 − p_day)`; below peak, probabilities change as the pet ages.
-At peak with unchanged best/worst care, survival over 30 rolls is approximately
-21.46% / 4.24%; over 100 rolls it is 0.592% / 0.00266%.
+### Per-day chances
 
-### Old-age sickness
+| Age (game days) | Old-age sickness: best / mid (0.5) / worst | Death after a sick day: best / mid / worst |
+|----------------|-------------------------------------------|-------------------------------------------|
+| Under 365, or not senior | 0% | 0% |
+| 365 (onset) | 0.3% / 1.65% / 3% | 1% / 5.5% / 10% |
+| 730 | 3.98% / 6.86% / 9.75% | 13.3% / 22.9% / 32.5% |
+| 1095 | 7.65% / 12.1% / 16.5% | 25.5% / 40.3% / 55% |
+| 1460 | 11.3% / 17.3% / 23.3% | 37.8% / 57.6% / 77.5% |
+| 1825 and older (peak, capped) | 15% / 22.5% / 30% | 50% / 75% / 100% |
 
-After surviving the death roll, an eligible senior that is not already sick
-rolls for sickness at `3 × death chance`. At onset this is 0.3–3%; at peak it is
-15–30%. These are conditional sickness probabilities, not an additional death
-chance; unconditional new sickness probability is `(1 − p_death) × 3 × p_death`.
+All percentages are **per eligible game-day roll**. Midpoint risk is an
+example, not a population average.
 
-**Practical note:** A perfectly cared-for senior at peak age has a 5% daily
-death chance. A neglected one has 10%. Care matters but cannot make a senior
-immortal — longevity is ultimately a function of age.
+### Survival
+
+Assuming the pet only falls ill from the old-age roll and is cured within the
+day (sickness from poop or snacks makes it worse; an illness left untreated
+for several days gives a death roll after each of them):
+
+| riskScore | Survives day 365 → 730 | Survives day 365 → 1095 | Median death age |
+|-----------|------------------------|-------------------------|------------------|
+| 0 (perfect) | 50.2% | 0.71% | day 730 |
+| 0.25 | 23.7% | 0.015% | day 634 |
+| 0.5 | 8.4% | ~0% | day 568 |
+| 0.75 | 2.2% | ~0% | day 520 |
+| 1 (worst) | 0.44% | ~0% | day 485 |
+
+At peak age with perfect care the daily death risk is about 15% × 50% = 7.5%
+(30-roll survival ≈ 9.6%); with worst care it is about 30% (every sick day is
+fatal).
+
+**Practical note:** a healthy day is a safe day. Old age only kills through
+illness, so keeping a senior well — cleaning poop, not over-snacking, curing
+it quickly — matters as much as its care factors. Both chances still climb
+with age, so almost no pet lives past 3 in-game years.
 
 ### Deathless and the post-mortem care score
 
 - Deathless pets keep at least 1 health: neglect and sickness cannot kill them.
-- They still get sick. Only seniors at day 365 or later can die, using exactly
-  the normal care-based old-age probabilities above.
+- They still get sick. Only seniors at day 365 or later can die, after a sick
+  day, using exactly the normal old-age probabilities above.
 - The deathless mark is permanent for the pet and excludes leaderboard/high
   scores; disabling the setting does not remove its health protection.
 - After an old-age death, the death screen/message adds only `Care score: N`.
@@ -386,13 +413,16 @@ Only active ticks count (3 seconds each).
 ### Source references
 
 - `packages/core/src/gameEngine.ts`: `computeOldAgeDeathChance`,
-  `rollOldAgeDeath`, `rollOldAgeSickness`, `oldAgeCareScore`, `computeCareScore`.
+  `rollOldAgeDeath`, `rollOldAgeSickness`, `oldAgeCareScore`, `computeCareScore`;
+  the `wasSickToday` flag is set in `tick`, `consumeSnack` and `giveMedicine` and
+  restarted at each day boundary in `tick`.
 - Constants: `SENIOR_NATURAL_DEATH_AGE_DAYS = 365`,
   `OLD_AGE_DEATH_BASE_CHANCE_PER_DAY = 0.001`,
   `OLD_AGE_DEATH_RISK_MULTIPLIER = 9`, `OLD_AGE_DEATH_PEAK_AGE_DAYS = 1825`,
   `OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE = 0.05`,
   `OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE = 0.10`,
   `CARE_MISTAKE_OLD_AGE_SATURATE = 20`, `OLD_AGE_SICK_CHANCE_MULTIPLIER = 3`,
+  `OLD_AGE_SICK_DAY_DEATH_MULTIPLIER = 10`,
   `ATTENTION_CALL_RESPONSE_TICKS = 20`, `ATTENTION_CALL_EXPIRY_TICKS = 200`.
 - Kotlin equivalents: `pycharm/src/main/kotlin/com/codotchi/engine/GameEngine.kt`
   and `Constants.kt`. TypeScript client copies are generated with
