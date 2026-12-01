@@ -56,7 +56,7 @@ class DeathlessTest {
 
     @Test
     fun `old-age death still applies to a deathless pet`() {
-        val senior = markDeathless(pet().copy(stage = "senior", ageDays = 400))
+        val senior = markDeathless(pet().copy(stage = "senior", ageDays = 400, wasSickToday = true))
         val next = rollOldAgeDeath(senior, 0.0)
         assertFalse(next.alive)
         assertTrue("died_of_old_age" in next.events)
@@ -75,7 +75,7 @@ class DeathlessTest {
         for (stage in listOf("adult", "senior")) {
             for (age in listOf(364, 365, 730, 1825, 2000)) {
                 for (neglected in listOf(false, true)) {
-                    val normal = pet().copy(stage = stage, ageDays = age,
+                    val normal = pet().copy(stage = stage, ageDays = age, wasSickToday = true,
                         happiness = if (neglected) 0 else 100, discipline = if (neglected) 0 else 100,
                         weight = if (neglected) 99 else 40, lifetimeCareMistakes = if (neglected) 20 else 0)
                     val marked = markDeathless(normal)
@@ -100,7 +100,7 @@ class DeathlessTest {
 
     @Test
     fun `old-age care score uses existing score and survives transient event clearing`() {
-        val senior = pet().copy(stage = "senior", ageDays = 365)
+        val senior = pet().copy(stage = "senior", ageDays = 365, wasSickToday = true)
         assertNull(oldAgeCareScore(senior))
         val dead = rollOldAgeDeath(senior, 0.0)
         assertEquals(50, oldAgeCareScore(dead))

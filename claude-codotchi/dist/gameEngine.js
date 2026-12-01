@@ -328,6 +328,14 @@ export const OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE = 0.10;
  */
 export const OLD_AGE_SICK_CHANCE_MULTIPLIER = 3;
 /**
+ * A senior can only die of old age at a day boundary if it was sick at some
+ * point in the game day just ended (`wasSickToday`). That roll uses
+ * `min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state))`.
+ * Tuned so a perfect-care pet that only falls ill from the old-age sickness
+ * roll survives from day 365 to day 730 about 50% of the time (50.2%).
+ */
+export const OLD_AGE_SICK_DAY_DEATH_MULTIPLIER = 10;
+/**
  * Ticks elapsed while awake before the day timer advances by 1.0 (1 game day = 5 real minutes awake).
  * 5 min × 60 s ÷ 6 s/tick = 50 ticks.
  */
@@ -776,6 +784,7 @@ export function createPet(name, petType, unlockedCharacter = null, trainer = nul
         consecutiveSnacks: 0,
         hungerZeroTicks: 0,
         medicineDosesGiven: 0,
+        wasSickToday: false,
         careScoreHungerSum: 0,
         careScoreHappinessSum: 0,
         careScoreHealthSum: 0,
@@ -1454,6 +1463,7 @@ function tickCore(state, isIdle, isDeepIdle, config) {
         hunger, happiness, energy, health, weight, poops, ticksSinceLastPoop,
         nextPoopIntervalTicks,
         hungerZeroTicks, sick, alive, ticksAlive, sleeping, ageDays, dayTimer,
+        wasSickToday: state.wasSickToday || state.sick || sick,
         careScoreHungerSum, careScoreHappinessSum, careScoreHealthSum, careScoreTicks,
         events,
         // Only completed normal sleep refills food allowances (never a break nap).
@@ -1483,9 +1493,19 @@ function tickCore(state, isIdle, isDeepIdle, config) {
     const afterStage = isIdle ? withDerivedFields(afterDecay) : checkStageProgression(afterDecay);
     // ageDays is Math.floor(new dayTimer), computed above; state.ageDays is pre-tick value.
     // Skipped while idle so a senior can never die of old age while the user is away.
-    if (ageDays > state.ageDays && !config.immortal && !isIdle && !isDeepIdle) {
-        const afterDeath = rollOldAgeDeath(afterStage, Math.random());
-        return afterDeath.alive ? rollOldAgeSickness(afterDeath, Math.random()) : afterDeath;
+    // The death roll only fires if the pet was sick during the day just ended
+    // (wasSickToday). Every boundary, rolled or not, starts the new day's flag
+    // from the current sick state, so an illness still running carries over.
+    if (ageDays > state.ageDays) {
+        if (!config.immortal && !isIdle && !isDeepIdle) {
+            const afterDeath = rollOldAgeDeath(afterStage, Math.random());
+            if (!afterDeath.alive) {
+                return afterDeath;
+            }
+            const afterSick = rollOldAgeSickness(afterDeath, Math.random());
+            return { ...afterSick, wasSickToday: afterSick.sick };
+        }
+        return { ...afterStage, wasSickToday: afterStage.sick };
     }
     return afterStage;
 }
@@ -1776,6 +1796,7 @@ export function consumeSnack(state, opts) {
         snacksOnFloor: Math.max(0, state.snacksOnFloor - 1),
         companion: careForCompanion(state.companion, COMPANION_SNACK_HUNGER, COMPANION_SNACK_HAPPINESS),
         sick,
+        wasSickToday: state.wasSickToday || sick,
         events,
     }), "snack");
 }
@@ -2108,6 +2129,7 @@ export function giveMedicine(state) {
             ...state,
             ...(answered ?? {}),
             sick: sick,
+            wasSickToday: true,
             medicineDosesGiven: 0,
             consecutiveSnacks: 0,
             careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
@@ -2289,8 +2311,11 @@ export function promoteToSenior(state) {
  *   minChance = lerp(0.001, 0.05,  ageFactor)   ← best care  (riskScore = 0)
  *   maxChance = lerp(0.010, 0.10,  ageFactor)   ← worst care (riskScore = 1)
  *   chance    = lerp(minChance, maxChance, riskScore)
+ *
+ * This is the base chance. The old-age sickness roll uses 3× it; the death
+ * roll uses 10× it (capped at 1) and only after a day with sickness.
  */
-function computeOldAgeDeathChance(state) {
+export function computeOldAgeDeathChance(state) {
     const avgHappiness = state.careScoreTicks > 0
         ? state.careScoreHappinessSum / state.careScoreTicks
         : state.happiness;
@@ -2327,7 +2352,8 @@ function computeOldAgeDeathChance(state) {
  * Guards (all must pass before the roll fires):
  *   1. Pet is a senior.
  *   2. ageDays >= SENIOR_NATURAL_DEATH_AGE_DAYS (365).
- *   3. random < computeOldAgeDeathChance(state).
+ *   3. The pet was sick at some point in the day just ended (wasSickToday).
+ *   4. random < min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state)).
  *
  * The `random` parameter is injected so the function is deterministically testable.
  * Call sites should pass Math.random().
@@ -2344,7 +2370,10 @@ export function rollOldAgeDeath(state, random) {
     if (state.ageDays < SENIOR_NATURAL_DEATH_AGE_DAYS) {
         return state;
     }
-    const chance = computeOldAgeDeathChance(state);
+    if (!state.wasSickToday) {
+        return state;
+    }
+    const chance = Math.min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER * computeOldAgeDeathChance(state));
     if (random >= chance) {
         return state;
     }
@@ -3812,6 +3841,7 @@ export function serialiseState(state) {
         consecutiveSnacks: state.consecutiveSnacks,
         hungerZeroTicks: state.hungerZeroTicks,
         medicineDosesGiven: state.medicineDosesGiven,
+        wasSickToday: state.wasSickToday,
         careScoreHungerSum: state.careScoreHungerSum,
         careScoreHappinessSum: state.careScoreHappinessSum,
         careScoreHealthSum: state.careScoreHealthSum,
@@ -3921,6 +3951,8 @@ export function deserialiseState(data) {
         consecutiveSnacks: getNumber("consecutiveSnacks", 0),
         hungerZeroTicks: getNumber("hungerZeroTicks", 0),
         medicineDosesGiven: getNumber("medicineDosesGiven", 0),
+        // Back-compat: old saves count a currently sick pet as sick today.
+        wasSickToday: getBool("wasSickToday", getBool("sick", false)),
         careScoreHungerSum: getNumber("careScoreHungerSum", 0),
         careScoreHappinessSum: getNumber("careScoreHappinessSum", 0),
         careScoreHealthSum: getNumber("careScoreHealthSum", 0),

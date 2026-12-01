@@ -183,6 +183,14 @@ export declare const OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE: number;
  */
 export declare const OLD_AGE_SICK_CHANCE_MULTIPLIER: number;
 /**
+ * A senior can only die of old age at a day boundary if it was sick at some
+ * point in the game day just ended (`wasSickToday`). That roll uses
+ * `min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state))`.
+ * Tuned so a perfect-care pet that only falls ill from the old-age sickness
+ * roll survives from day 365 to day 730 about 50% of the time (50.2%).
+ */
+export declare const OLD_AGE_SICK_DAY_DEATH_MULTIPLIER: number;
+/**
  * Ticks elapsed while awake before the day timer advances by 1.0 (1 game day = 5 real minutes awake).
  * 5 min × 60 s ÷ 6 s/tick = 50 ticks.
  */
@@ -311,6 +319,12 @@ export interface PetState {
     readonly consecutiveSnacks: number;
     readonly hungerZeroTicks: number;
     readonly medicineDosesGiven: number;
+    /**
+     * True if the pet has been sick at any point in the current game day (from
+     * any cause, even if cured since). Reset to the current `sick` value at each
+     * day boundary. Old-age death is only rolled when this is true.
+     */
+    readonly wasSickToday: boolean;
     /**
      * Monotonically-increasing fractional day counter.
      * `ageDays` is derived as `Math.floor(dayTimer)` each tick.
@@ -903,12 +917,37 @@ export declare function applyCommitActivity(state: PetState): PetState;
  */
 export declare function promoteToSenior(state: PetState): PetState;
 /**
+ * Compute the per-day probability of old-age death for a senior pet.
+ *
+ * Four longevity factors, each in [0, 1] where 0 = safest, 1 = riskiest:
+ *   - happinessFactor        : based on per-stage average happiness (careScore accumulator)
+ *   - weightFactor           : 0 inside the healthy zone [17, 66]; scales to 1 at extremes
+ *   - disciplineFactor       : based on current discipline stat
+ *   - mistakesFactor         : based on lifetimeCareMistakes, saturates at CARE_MISTAKE_OLD_AGE_SATURATE
+ *
+ * riskScore = average of the four factors ∈ [0, 1]
+ *
+ * The chance ramps linearly from the onset values at day 365 (ageFactor = 0)
+ * up to the peak values at day 1825 (5 in-game years, ageFactor = 1), then
+ * stays at the peak:
+ *
+ *   ageFactor = clamp((ageDays − 365) / (1825 − 365), 0, 1)
+ *   minChance = lerp(0.001, 0.05,  ageFactor)   ← best care  (riskScore = 0)
+ *   maxChance = lerp(0.010, 0.10,  ageFactor)   ← worst care (riskScore = 1)
+ *   chance    = lerp(minChance, maxChance, riskScore)
+ *
+ * This is the base chance. The old-age sickness roll uses 3× it; the death
+ * roll uses 10× it (capped at 1) and only after a day with sickness.
+ */
+export declare function computeOldAgeDeathChance(state: PetState): number;
+/**
  * Roll for natural old-age death once per game-day boundary for a senior pet.
  *
  * Guards (all must pass before the roll fires):
  *   1. Pet is a senior.
  *   2. ageDays >= SENIOR_NATURAL_DEATH_AGE_DAYS (365).
- *   3. random < computeOldAgeDeathChance(state).
+ *   3. The pet was sick at some point in the day just ended (wasSickToday).
+ *   4. random < min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state)).
  *
  * The `random` parameter is injected so the function is deterministically testable.
  * Call sites should pass Math.random().
