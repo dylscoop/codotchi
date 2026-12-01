@@ -839,6 +839,7 @@ private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, conf
         ticksSinceLastPoop = ticksSinceLastPoop,
         nextPoopIntervalTicks = nextPoopIntervalTicks,
         hungerZeroTicks = hungerZeroTicks, sick = sick,
+        wasSickToday = state.wasSickToday || state.sick || sick,
         alive = alive, ticksAlive = ticksAlive,
         sleeping = sleeping, ageDays = ageDays, dayTimer = dayTimer,
         careScoreHungerSum = careScoreHungerSum,
@@ -872,10 +873,15 @@ private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, conf
     // reached while idle the promotion is simply deferred — not lost — to the next active tick.
     val afterStage = if (isIdle) withDerivedFields(afterDecay) else checkStageProgression(afterDecay)
     // Skipped while idle so a senior can never die of old age while the user is away.
-    return if (afterDecay.ageDays > state.ageDays && !isIdle && !isDeepIdle) {
-        val afterDeath = rollOldAgeDeath(afterStage)
-        if (afterDeath.alive) rollOldAgeSickness(afterDeath) else afterDeath
-    } else afterStage
+    // The death roll only fires if the pet was sick during the day just ended
+    // (wasSickToday). Every boundary, rolled or not, starts the new day's flag
+    // from the current sick state, so an illness still running carries over.
+    if (afterDecay.ageDays <= state.ageDays) return afterStage
+    if (isIdle || isDeepIdle) return afterStage.copy(wasSickToday = afterStage.sick)
+    val afterDeath = rollOldAgeDeath(afterStage)
+    if (!afterDeath.alive) return afterDeath
+    val afterSick = rollOldAgeSickness(afterDeath)
+    return afterSick.copy(wasSickToday = afterSick.sick)
 }
 
 // ---------------------------------------------------------------------------
@@ -1034,6 +1040,7 @@ fun consumeSnack(state: PetState, feedHungerMult: Double? = null, snackSickThres
             snacksOnFloor     = max(0, state.snacksOnFloor - 1),
             companion         = careForCompanion(state.companion, COMPANION_SNACK_HUNGER, COMPANION_SNACK_HAPPINESS),
             sick              = sick,
+            wasSickToday      = state.wasSickToday || sick,
             events            = events,
         )
     ).let { awardXp(it, "snack") }
@@ -1295,7 +1302,7 @@ fun giveMedicine(state: PetState): PetState {
         events.add("cured")
         withDerivedFields(
             state.copy(
-                sick = false, medicineDosesGiven = 0, consecutiveSnacks = 0,
+                sick = false, wasSickToday = true, medicineDosesGiven = 0, consecutiveSnacks = 0,
                 careMistakes = max(0.0, state.careMistakes - if (answered != null) CARE_MISTAKE_ANSWER_CREDIT else 0.0),
                 events = events,
                 activeAttentionCall      = if (answered != null) answered.activeAttentionCall else state.activeAttentionCall,
@@ -1446,6 +1453,9 @@ fun promoteToSenior(state: PetState): PetState {
  *   minChance = lerp(0.001, 0.05,  ageFactor)
  *   maxChance = lerp(0.010, 0.10,  ageFactor)
  *   chance    = lerp(minChance, maxChance, riskScore)
+ *
+ * This is the base chance. The old-age sickness roll uses 3× it; the death
+ * roll uses 10× it (capped at 1) and only after a day with sickness.
  */
 fun computeOldAgeDeathChance(state: PetState): Double {
     val avgHappiness = if (state.careScoreTicks > 0)
@@ -1491,7 +1501,9 @@ fun computeOldAgeDeathChance(state: PetState): Double {
 fun rollOldAgeDeath(state: PetState, random: Double = Math.random()): PetState {
     if (state.stage != "senior") return state
     if (state.ageDays < SENIOR_NATURAL_DEATH_AGE_DAYS) return state
-    val chance = computeOldAgeDeathChance(state)
+    // Only after a day in which the pet was sick at some point.
+    if (!state.wasSickToday) return state
+    val chance = minOf(1.0, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER * computeOldAgeDeathChance(state))
     if (random >= chance) return state
     return withDerivedFields(state.copy(alive = false, diedAt = System.currentTimeMillis(), events = listOf("died_of_old_age")))
 }

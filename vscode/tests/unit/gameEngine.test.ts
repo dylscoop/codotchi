@@ -61,6 +61,8 @@ import {
   OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE,
   OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE,
   OLD_AGE_SICK_CHANCE_MULTIPLIER,
+  OLD_AGE_SICK_DAY_DEATH_MULTIPLIER,
+  computeOldAgeDeathChance,
   CARE_MISTAKE_OLD_AGE_SATURATE,
   MAX_FLOOR_SNACKS,
   SNACK_MAX_PER_CYCLE,
@@ -834,7 +836,7 @@ describe("tick — no health loss while idle (BUG-S02)", () => {
       // ticksAlive 59 → 60, divisible by AGING_TICK_INTERVAL (3) and IDLE_DECAY_TICK_DIVISOR (20),
       // so aging advances even in regular idle and dayTimer crosses into the next whole day.
       const age = SENIOR_NATURAL_DEATH_AGE_DAYS + 10;
-      const pet = makePet({ stage: "senior", ticksAlive: 59, ageDays: age, dayTimer: age + 0.99999 });
+      const pet = makePet({ stage: "senior", ticksAlive: 59, ageDays: age, dayTimer: age + 0.99999, wasSickToday: true });
       const idleNext = tick(pet, true, false, NO_CALLS);
       assert.equal(idleNext.ageDays, age + 1, "precondition: day boundary crossed");
       assert.equal(idleNext.alive, true);
@@ -2350,47 +2352,55 @@ describe("promoteToSenior", () => {
 // ---------------------------------------------------------------------------
 
 describe("rollOldAgeDeath", () => {
+  // Death is only rolled after a day with sickness, at K × the base chance (capped at 1).
+  const K = OLD_AGE_SICK_DAY_DEATH_MULTIPLIER;
+  const sickSenior = (over: Partial<PetState>) => makePet({ stage: "senior", wasSickToday: true, ...over });
+  const perfectStats = { discipline: 100, weight: 40, careScoreHappinessSum: 10000, careScoreTicks: 100 };
+  const worstStats = { discipline: 0, weight: 1, careScoreHappinessSum: 0, careScoreTicks: 1,
+    lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE };
+
   it("returns unchanged state for non-senior pets", () => {
-    const pet = makePet({ stage: "adult", ageDays: 400 });
+    const pet = makePet({ stage: "adult", ageDays: 400, wasSickToday: true });
     const next = rollOldAgeDeath(pet, 0);          // random=0 guarantees a hit if guards pass
     assert.equal(next, pet);                        // same reference = no-op
   });
 
   it("returns unchanged state when ageDays < 365", () => {
-    const pet = makePet({ stage: "senior", ageDays: 364 });
-    const next = rollOldAgeDeath(pet, 0);
-    assert.equal(next, pet);
+    const pet = sickSenior({ ageDays: 364 });
+    assert.equal(rollOldAgeDeath(pet, 0), pet);
+  });
+
+  it("never rolls when the pet was not sick at any point in the day", () => {
+    const pet = makePet({ stage: "senior", ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS, wasSickToday: false, ...worstStats });
+    assert.equal(rollOldAgeDeath(pet, 0), pet);
   });
 
   it("kills the pet when random < chance", () => {
-    const pet = makePet({ stage: "senior", ageDays: 365 });
-    // Pass random=0, which is always < any positive chance
-    const next = rollOldAgeDeath(pet, 0);
+    const next = rollOldAgeDeath(sickSenior({ ageDays: 365 }), 0);
     assert.equal(next.alive, false);
     assert.ok(next.events.includes("died_of_old_age"));
   });
 
   it("spares the pet when random >= chance", () => {
-    const pet = makePet({ stage: "senior", ageDays: 365 });
-    // Pass random=0.9999, which is always >= any chance <= 0.01
-    const next = rollOldAgeDeath(pet, 0.9999);
-    assert.equal(next.alive, true);
-    assert.equal(next, pet);                        // same reference = no-op
+    const pet = sickSenior({ ageDays: 365 });
+    assert.equal(rollOldAgeDeath(pet, 0.9999), pet);   // same reference = no-op
+  });
+
+  it("death chance is K × computeOldAgeDeathChance", () => {
+    const pet = sickSenior({ ageDays: 730, discipline: 70, weight: 40,
+      careScoreHappinessSum: 6000, careScoreTicks: 100 });
+    const chance = K * computeOldAgeDeathChance(pet);
+    assert.ok(chance > 0 && chance < 1);
+    assert.equal(rollOldAgeDeath(pet, chance * 0.999).alive, false);
+    assert.equal(rollOldAgeDeath(pet, chance * 1.001), pet);
   });
 
   it("higher average happiness produces lower death chance than lower average happiness", () => {
-    const happyPet = makePet({ stage: "senior", ageDays: 365,
-      careScoreHappinessSum: 9000, careScoreTicks: 100,   // avg = 90
-      discipline: 50, weight: 40 });
-    const sadPet   = makePet({ stage: "senior", ageDays: 365,
-      careScoreHappinessSum: 1000, careScoreTicks: 100,   // avg = 10
-      discipline: 50, weight: 40 });
-    // happinessFactor(90) = 0.10, happinessFactor(10) = 0.90
-    // disciplineFactor(50) = 0.50, weightFactor(40) = 0
-    const happyChance = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * ((100 - 90) / 100 + 0 + 0.5) / 3);
-    const sadChance   = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * ((100 - 10) / 100 + 0 + 0.5) / 3);
+    const base = { ageDays: 365, discipline: 50, weight: 40, careScoreTicks: 100 };
+    const happyPet = sickSenior({ ...base, careScoreHappinessSum: 9000 });   // avg = 90
+    const sadPet   = sickSenior({ ...base, careScoreHappinessSum: 1000 });   // avg = 10
+    const happyChance = K * computeOldAgeDeathChance(happyPet);
+    const sadChance   = K * computeOldAgeDeathChance(sadPet);
     assert.ok(sadChance > happyChance);
     const midRandom = (happyChance + sadChance) / 2;
     assert.equal(rollOldAgeDeath(happyPet, midRandom), happyPet);
@@ -2398,62 +2408,45 @@ describe("rollOldAgeDeath", () => {
   });
 
   it("weight outside healthy zone increases death chance vs inside zone", () => {
-    const healthyPet = makePet({ stage: "senior", ageDays: 365,
-      weight: 40, discipline: 50,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });  // avg = 50
-    const thinPet    = makePet({ stage: "senior", ageDays: 365,
-      weight: 1,  discipline: 50,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });
-    const fatPet     = makePet({ stage: "senior", ageDays: 365,
-      weight: 99, discipline: 50,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });
-    // weightFactor inside zone = 0; outside = 1 at extremes → higher chance
-    // healthy chance: BASE*(1+9*(0.5+0+0.5)/3) = 0.001*4 = 0.004
-    // thin/fat chance: BASE*(1+9*(0.5+1+0.5)/3) = 0.001*7 = 0.007
-    // use r=0.005 — above healthy threshold (0.004) but below thin/fat threshold (0.007)
-    assert.equal(rollOldAgeDeath(healthyPet, 0.005), healthyPet);
-    assert.equal(rollOldAgeDeath(thinPet,    0.005).alive, false);
-    assert.equal(rollOldAgeDeath(fatPet,     0.005).alive, false);
+    const base = { ageDays: 365, discipline: 50, careScoreHappinessSum: 5000, careScoreTicks: 100 };
+    const healthyPet = sickSenior({ ...base, weight: 40 });
+    const thinPet    = sickSenior({ ...base, weight: 1 });
+    const fatPet     = sickSenior({ ...base, weight: 99 });
+    const healthyChance = K * computeOldAgeDeathChance(healthyPet);
+    const extremeChance = K * computeOldAgeDeathChance(thinPet);
+    assert.ok(extremeChance > healthyChance);
+    const midRandom = (healthyChance + extremeChance) / 2;
+    assert.equal(rollOldAgeDeath(healthyPet, midRandom), healthyPet);
+    assert.equal(rollOldAgeDeath(thinPet,    midRandom).alive, false);
+    assert.equal(rollOldAgeDeath(fatPet,     midRandom).alive, false);
   });
 
   it("higher discipline produces lower death chance than lower discipline", () => {
-    const disciplined = makePet({ stage: "senior", ageDays: 365,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });  // avg = 50
-    const unruly      = makePet({ stage: "senior", ageDays: 365,
-      discipline: 0,   weight: 40,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });
-    // disciplineFactor(100)=0, disciplineFactor(0)=1; happinessFactor=0.5, weightFactor=0
-    const disciplinedChance = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * (0.5 + 0 + 0) / 3);
-    const unrulyChance      = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * (0.5 + 0 + 1) / 3);
+    const base = { ageDays: 365, weight: 40, careScoreHappinessSum: 5000, careScoreTicks: 100 };
+    const disciplined = sickSenior({ ...base, discipline: 100 });
+    const unruly      = sickSenior({ ...base, discipline: 0 });
+    const disciplinedChance = K * computeOldAgeDeathChance(disciplined);
+    const unrulyChance      = K * computeOldAgeDeathChance(unruly);
     assert.ok(unrulyChance > disciplinedChance);
     const midRandom = (disciplinedChance + unrulyChance) / 2;
     assert.equal(rollOldAgeDeath(disciplined, midRandom), disciplined);
     assert.equal(rollOldAgeDeath(unruly,      midRandom).alive, false);
   });
 
-  it("chance is exactly BASE when all factors are 0 (perfect stats)", () => {
-    const perfect = makePet({ stage: "senior", ageDays: 365,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });  // avg = 100
-    // riskScore = 0, chance = BASE × 1 = 0.001
-    assert.equal(rollOldAgeDeath(perfect, 0.0009).alive, false);   // 0.0009 < 0.001 → dies
-    assert.equal(rollOldAgeDeath(perfect, 0.001),  perfect);       // 0.001 >= 0.001 → spares
+  it("base chance is exactly BASE when all factors are 0; the roll uses K × BASE", () => {
+    const perfect = sickSenior({ ageDays: 365, ...perfectStats });
+    assert.equal(computeOldAgeDeathChance(perfect), OLD_AGE_DEATH_BASE_CHANCE_PER_DAY);
+    const chance = K * OLD_AGE_DEATH_BASE_CHANCE_PER_DAY;   // 0.01
+    assert.equal(rollOldAgeDeath(perfect, chance - 0.0001).alive, false);
+    assert.equal(rollOldAgeDeath(perfect, chance + 0.0001), perfect);
   });
 
-  it("chance is BASE × (1 + MULTIPLIER) when all factors are 1 (worst stats)", () => {
-    const worst = makePet({ stage: "senior", ageDays: 365,
-      discipline: 0, weight: 1,
-      careScoreHappinessSum: 0, careScoreTicks: 1,
-      lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE });         // mistakesFactor=1
-    // happinessFactor=1, weightFactor=1, disciplineFactor=1 → riskScore=1
-    // At ageFactor=0 (day 365) the chance equals BASE × (1 + MULTIPLIER) ≈ 0.010
-    const maxChance = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY * (1 + OLD_AGE_DEATH_RISK_MULTIPLIER);
-    assert.equal(rollOldAgeDeath(worst, maxChance - 0.0001).alive, false);
-    // Use maxChance + small epsilon to stay safely above the floating-point threshold
-    assert.equal(rollOldAgeDeath(worst, maxChance + 0.0001), worst);
+  it("base chance is BASE × (1 + MULTIPLIER) when all factors are 1; the roll uses K × that", () => {
+    const worst = sickSenior({ ageDays: 365, ...worstStats });
+    const baseMax = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY * (1 + OLD_AGE_DEATH_RISK_MULTIPLIER);
+    assert.ok(Math.abs(computeOldAgeDeathChance(worst) - baseMax) < 1e-12);
+    assert.equal(rollOldAgeDeath(worst, K * baseMax - 0.001).alive, false);
+    assert.equal(rollOldAgeDeath(worst, K * baseMax + 0.001), worst);
   });
 
   it("SENIOR_NATURAL_DEATH_AGE_DAYS is 365", () => {
@@ -2461,50 +2454,134 @@ describe("rollOldAgeDeath", () => {
   });
 
   it("chance at mid-range age (day 1095) is greater than at onset (day 365) for perfect stats", () => {
-    const onsetPerfect = makePet({ stage: "senior", ageDays: 365,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });  // chance = 0.001
-    const midAgePerfect = makePet({ stage: "senior", ageDays: 1095,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });  // ageFactor=0.5 → chance ≈ 0.0255
-    // A value between the two thresholds: spares at onset but kills at mid-age
-    const midRandom = 0.002;
+    const onsetPerfect  = sickSenior({ ageDays: 365,  ...perfectStats });   // K × 0.001  = 0.01
+    const midAgePerfect = sickSenior({ ageDays: 1095, ...perfectStats });   // K × 0.0255 = 0.255
+    const midRandom = 0.02;
     assert.equal(rollOldAgeDeath(onsetPerfect,  midRandom), onsetPerfect);
     assert.equal(rollOldAgeDeath(midAgePerfect, midRandom).alive, false);
   });
 
-  it("at peak age (day 1825) with perfect stats, chance equals OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE", () => {
-    const perfect = makePet({ stage: "senior", ageDays: 1825,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });
-    // ageFactor=1, riskScore=0 → chance = OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE = 0.05
-    assert.equal(rollOldAgeDeath(perfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE - 0.001).alive, false);
-    assert.equal(rollOldAgeDeath(perfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE), perfect);
+  it("at peak age (day 1825) with perfect stats, base chance equals OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE", () => {
+    const perfect = sickSenior({ ageDays: 1825, ...perfectStats });
+    assert.ok(Math.abs(computeOldAgeDeathChance(perfect) - OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE) < 1e-12);
+    const chance = K * OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE;   // 0.5
+    assert.equal(rollOldAgeDeath(perfect, chance - 0.001).alive, false);
+    assert.equal(rollOldAgeDeath(perfect, chance + 0.001), perfect);
   });
 
-  it("at peak age (day 1825) with worst stats, chance equals OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE", () => {
-    const worst = makePet({ stage: "senior", ageDays: 1825,
-      discipline: 0, weight: 1,
-      careScoreHappinessSum: 0, careScoreTicks: 1,
-      lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE });  // mistakesFactor=1 → riskScore=1
-    // ageFactor=1, riskScore=1 → chance = OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE = 0.10
-    assert.equal(rollOldAgeDeath(worst, OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE - 0.001).alive, false);
-    assert.equal(rollOldAgeDeath(worst, OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE), worst);
+  it("at peak age (day 1825) with worst stats, the roll is capped at certain death", () => {
+    const worst = sickSenior({ ageDays: 1825, ...worstStats });
+    assert.ok(Math.abs(computeOldAgeDeathChance(worst) - OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE) < 1e-12);
+    assert.equal(rollOldAgeDeath(worst, 0.9999).alive, false);
   });
 
   it("chance is capped at peak values for ageDays beyond OLD_AGE_DEATH_PEAK_AGE_DAYS", () => {
-    const peakPerfect   = makePet({ stage: "senior", ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });
-    const beyondPerfect = makePet({ stage: "senior", ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS + 200,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });
-    // Both have ageFactor=1 → same chance (0.05); a value just below 0.05 kills both
-    assert.equal(rollOldAgeDeath(peakPerfect,   OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE - 0.001).alive, false);
-    assert.equal(rollOldAgeDeath(beyondPerfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE - 0.001).alive, false);
-    // A value at 0.05 spares both (same threshold)
-    assert.equal(rollOldAgeDeath(peakPerfect,   OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE), peakPerfect);
-    assert.equal(rollOldAgeDeath(beyondPerfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE), beyondPerfect);
+    const peakPerfect   = sickSenior({ ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS, ...perfectStats });
+    const beyondPerfect = sickSenior({ ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS + 200, ...perfectStats });
+    assert.equal(computeOldAgeDeathChance(beyondPerfect), computeOldAgeDeathChance(peakPerfect));
+  });
+
+  it("perfect care survives from day 365 to day 730 about 50% of the time (old-age sickness only)", () => {
+    // Each boundary: death roll if sick the day before, then the 3x sickness roll.
+    // The illness is cured within the day, so only a fresh old-age illness opens the gate.
+    let survival = 1;
+    let sickChancePrevDay = 0;
+    for (let day = 365; day < 730; day++) {
+      const base = computeOldAgeDeathChance(makePet({ stage: "senior", ageDays: day, ...perfectStats }));
+      survival *= 1 - sickChancePrevDay * Math.min(1, K * base);
+      sickChancePrevDay = OLD_AGE_SICK_CHANCE_MULTIPLIER * base;
+    }
+    assert.ok(Math.abs(survival - 0.5) < 0.01, `survival ${survival}`);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// wasSickToday — the old-age death gate
+// ---------------------------------------------------------------------------
+
+describe("wasSickToday", () => {
+  it("is set when a tick runs while the pet is sick", () => {
+    const next = tick(makePet({ sick: true, wasSickToday: false, ticksAlive: 1 }), false, false, NO_CALLS);
+    assert.equal(next.wasSickToday, true);
+  });
+
+  it("stays false for a healthy pet within the same day", () => {
+    const next = tick(makePet({ sick: false, wasSickToday: false, ticksAlive: 1 }), false, false, NO_CALLS);
+    assert.equal(next.wasSickToday, false);
+  });
+
+  it("is set when snacks make the pet sick", () => {
+    const pet = makePet({ snacksOnFloor: 1, consecutiveSnacks: 100, wasSickToday: false });
+    const next = consumeSnack(pet);
+    assert.equal(next.sick, true);
+    assert.equal(next.wasSickToday, true);
+  });
+
+  it("stays set after medicine cures the pet", () => {
+    let pet = makePet({ sick: true, wasSickToday: true });
+    for (let i = 0; i < 3; i++) { pet = giveMedicine(pet); }
+    assert.equal(pet.sick, false);
+    assert.equal(pet.wasSickToday, true);
+  });
+
+  // ticksAlive 59 → 60 is an aging tick; dayTimer crosses into the next whole day.
+  const atBoundary = (over: Partial<PetState>) => {
+    const age = SENIOR_NATURAL_DEATH_AGE_DAYS + 10;
+    return makePet({ stage: "senior", ticksAlive: 59, ageDays: age, dayTimer: age + 0.99999,
+      discipline: 100, weight: 40, careScoreHappinessSum: 10000, careScoreTicks: 100, ...over });
+  };
+  const withRandom = <T>(value: number, fn: () => T): T => {
+    const original = Math.random;
+    Math.random = () => value;
+    try { return fn(); } finally { Math.random = original; }
+  };
+
+  it("a healthy senior is never killed at a day boundary, even with random = 0", () => {
+    const next = withRandom(0, () => tick(atBoundary({ wasSickToday: false }), false, false, NO_CALLS));
+    assert.equal(next.alive, true);
+  });
+
+  it("a senior that was sick earlier in the day can die at the boundary", () => {
+    const next = withRandom(0, () => tick(atBoundary({ wasSickToday: true }), false, false, NO_CALLS));
+    assert.equal(next.alive, false);
+    assert.ok(next.events.includes("died_of_old_age"));
+  });
+
+  it("resets to the current sick state at a day boundary", () => {
+    const healthy = withRandom(0.9999, () => tick(atBoundary({ wasSickToday: true, sick: false }), false, false, NO_CALLS));
+    assert.equal(healthy.alive, true);
+    assert.equal(healthy.wasSickToday, false);
+    const stillSick = withRandom(0.9999, () => tick(atBoundary({ wasSickToday: true, sick: true }), false, false, NO_CALLS));
+    assert.equal(stillSick.wasSickToday, true);
+  });
+
+  it("an old-age illness rolled at the boundary counts for the new day", () => {
+    // No death roll (flag false). Worst care at day 375 has base ≈ 0.0106, so the
+    // sickness chance is ≈ 0.032 and random = 0.02 makes the pet sick.
+    const pet = atBoundary({ wasSickToday: false, discipline: 0, weight: 1, careScoreHappinessSum: 0,
+      careScoreTicks: 1, lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE });
+    const next = withRandom(0.02, () => tick(pet, false, false, NO_CALLS));
+    assert.equal(next.alive, true);
+    assert.equal(next.sick, true);
+    assert.ok(next.events.includes("became_sick_old_age"));
+    assert.equal(next.wasSickToday, true);
+  });
+
+  it("an idle day boundary skips the rolls but still resets the flag", () => {
+    const next = withRandom(0, () => tick(atBoundary({ wasSickToday: true, sick: false }), true, false, NO_CALLS));
+    assert.equal(next.alive, true);
+    assert.equal(next.wasSickToday, false);
+  });
+
+  it("round-trips through save/load, and old saves default to the sick state", () => {
+    const pet = makePet({ wasSickToday: true, sick: false });
+    assert.equal(deserialiseState(serialiseState(pet)).wasSickToday, true);
+    const legacy = serialiseState(makePet({ sick: true }));
+    delete legacy["wasSickToday"];
+    assert.equal(deserialiseState(legacy).wasSickToday, true);
+    const legacyHealthy = serialiseState(makePet({ sick: false }));
+    delete legacyHealthy["wasSickToday"];
+    assert.equal(deserialiseState(legacyHealthy).wasSickToday, false);
   });
 });
 
@@ -3189,7 +3266,7 @@ describe("integration — old-age care score", () => {
   it("shows the existing rounded care score after death and save/load, not a risk score", () => {
     const senior = makePet({ stage: "senior", ageDays: 365, careScoreTicks: 10,
       careScoreHungerSum: 730, careScoreHappinessSum: 810, careScoreHealthSum: 920,
-      discipline: 67, poops: 1 });
+      discipline: 67, poops: 1, wasSickToday: true });
     assert.equal(oldAgeCareScore(senior), null);
     const dead = rollOldAgeDeath(senior, 0);
     assert.equal(oldAgeCareScore(dead), Math.round(computeCareScore(dead) * 100));
@@ -3201,7 +3278,7 @@ describe("integration — old-age care score", () => {
   it("has no score for other deaths or living pets, and uses the neutral fallback", () => {
     assert.equal(oldAgeCareScore(makePet({ alive: false, recentEventLog: ["died"] })), null);
     assert.equal(oldAgeCareScore(makePet({ recentEventLog: ["died_of_old_age"] })), null);
-    const dead = rollOldAgeDeath(makePet({ stage: "senior", ageDays: 365, careScoreTicks: 0 }), 0);
+    const dead = rollOldAgeDeath(makePet({ stage: "senior", ageDays: 365, careScoreTicks: 0, wasSickToday: true }), 0);
     assert.equal(oldAgeCareScore(dead), 50);
   });
 });

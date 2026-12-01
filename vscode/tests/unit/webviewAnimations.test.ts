@@ -76,7 +76,7 @@ describe("old-age care score display", () => {
       leaderboardSection: null, lbDeleteSection: null, btnViewLB: null,
       socialEnabled: false, formatAge: (age: number) => `${age} days` });
     vm.runInContext(sidebarSource.slice(start, end), context);
-    const senior = { ...createPet("Pixel", "codeling"), stage: "senior", ageDays: 365 };
+    const senior = { ...createPet("Pixel", "codeling"), stage: "senior", ageDays: 365, wasSickToday: true };
     const dead = rollOldAgeDeath(senior, 0);
     for (const pet of [dead, deserialiseState(serialiseState(dead))]) {
       context.pet = { ...pet, oldAgeCareScore: oldAgeCareScore(pet) };

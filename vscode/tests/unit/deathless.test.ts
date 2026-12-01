@@ -213,7 +213,7 @@ describe("hatch mode and the pet menu", () => {
     for (const stage of ["adult", "senior"]) {
       for (const ageDays of [364, 365, 730, 1825, 2000]) {
         for (const neglected of [false, true]) {
-          const pet = makePet({ stage, ageDays, happiness: neglected ? 0 : 100,
+          const pet = makePet({ stage, ageDays, wasSickToday: true, happiness: neglected ? 0 : 100,
             discipline: neglected ? 0 : 100, weight: neglected ? 99 : 40,
             lifetimeCareMistakes: neglected ? 20 : 0 });
           const deathless = markDeathless(pet);

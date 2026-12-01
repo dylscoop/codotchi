@@ -44,6 +44,12 @@ data class PetState(
     val consecutiveSnacks: Int,
     val hungerZeroTicks: Int,
     val medicineDosesGiven: Int,
+    /**
+     * True if the pet has been sick at any point in the current game day (from
+     * any cause, even if cured since). Reset to the current `sick` value at each
+     * day boundary. Old-age death is only rolled when this is true.
+     */
+    val wasSickToday: Boolean = false,
 
     /**
      * Monotonically-increasing fractional day counter.

@@ -58,7 +58,7 @@ function adultPet(overrides = {}) {
 
 describe("claude-desktop tools", () => {
   it("old-age death adds only the care score line, including on reload", () => {
-    const senior = adultPet({ stage: "senior", ageDays: 365 });
+    const senior = adultPet({ stage: "senior", ageDays: 365, wasSickToday: true });
     const dead = ge.rollOldAgeDeath(senior, 0);
     writeState(["vscode", "state.json"], dead);
     const out = tools.show(readConfig());

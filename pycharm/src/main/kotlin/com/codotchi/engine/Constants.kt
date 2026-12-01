@@ -230,6 +230,14 @@ const val OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE: Double = 0.10
  * chance for senior pets.  Seniors are 3× more likely to fall ill than to die.
  */
 const val OLD_AGE_SICK_CHANCE_MULTIPLIER: Int = 3
+/**
+ * A senior can only die of old age at a day boundary if it was sick at some
+ * point in the game day just ended (`wasSickToday`). That roll uses
+ * `min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state))`.
+ * Tuned so a perfect-care pet that only falls ill from the old-age sickness
+ * roll survives from day 365 to day 730 about 50% of the time (50.2%).
+ */
+const val OLD_AGE_SICK_DAY_DEATH_MULTIPLIER: Int = 10
 
 /** Ticks elapsed while awake before the day timer advances by 1.0 (1 game day = 5 real minutes awake). */
 const val TICKS_PER_GAME_DAY_AWAKE: Int = 5 * TICKS_PER_MINUTE
