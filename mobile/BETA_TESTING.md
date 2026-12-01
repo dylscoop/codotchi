@@ -42,7 +42,10 @@ Where the APK appears depends on one setup choice:
   updates whenever the app saves, so while the app is closed it shows the time
   of the last save.
 
-Not in the beta yet: linking with your IDE pet.
+- **IDE pets** (view-only): see your VS Code and PyCharm pets on the phone.
+  See [Linking your IDE pets](#linking-your-ide-pets) below.
+
+Not in the beta yet: playing with an IDE pet on the phone.
 There's no leaderboard, token cost or coding achievements on mobile by design.
 
 ## One-time setup
@@ -102,6 +105,28 @@ The tag ruleset blocks deleting tags, so the `mobile-beta` tag is permanent.
 After that, each build replaces the APK on the public prerelease, and you can
 delete the leftover draft.
 
+## Linking your IDE pets
+
+The phone can show your IDE pets. It only ever reads them, so nothing you do
+on the phone can change an IDE pet.
+
+1. In the IDE, turn on the link:
+   - **VS Code:** Settings → search `codotchi.phoneLink.enabled` → tick it,
+     and allow the GitHub sign-in it asks for.
+   - **PyCharm:** Settings → Tools → Codotchi → tick **(Beta) Show this pet in
+     the Codotchi phone app**, then enter the code it shows on GitHub.
+   The IDE then writes its pet to a **secret gist** on your GitHub account
+   ("Codotchi pet sync"), at most every 2 minutes and when the window loses
+   focus. Each IDE writes only its own file in it.
+2. On the phone: Menu → **IDE pets** → **Sign in with GitHub**. Copy the code,
+   tap **Open GitHub**, enter it, then come back to the app. Use the same
+   GitHub account as the IDE.
+3. Your IDE pets appear with their stats as last saved and "last seen" times.
+   **Refresh** reloads them; they also reload when you come back to the app.
+
+To stop: untick the setting in the IDE (no more writes), and **Sign out of
+GitHub** on the phone. The gist can be deleted on GitHub at any time.
+
 ## What to test
 
 - [ ] Hatch a pet, then feed, play a minigame, clean and put it to sleep.
@@ -121,6 +146,11 @@ delete the leftover draft.
 - [ ] Turn on Developer mode with passcode `1234` and check the pet ages faster.
 - [ ] Add the widget, tap **Feed**: the app opens and the pet is fed. Leave the
       app and check the widget's stats and time updated.
+- [ ] IDE pets: first try it with a throwaway IDE pet if you can. Turn the link
+      on in one IDE, sign in on the phone, and check the pet shows with the
+      right name and stats. Check on GitHub that the gist is **secret** and
+      only has the IDE's own file. Turn the link off and check the IDE pet is
+      unchanged.
 - [ ] Note anything that's hard to tap or doesn't fit the screen.
 
 ## Try it in a desktop browser instead

@@ -38,6 +38,11 @@ Plugin-specific behaviour lives behind config or options, not in forks:
   phone's offline rule (idle-rate decay, floor 20). `offlineLowStatTimes(state)`
   says when each stat will reach 30 under that rule, for the phone's
   notifications, and `lowStatNotification` / `checkInNotification` give their text.
+- `phoneLink.ts` (VS Code and mobile): linking IDE pets with the phone through
+  one secret gist. `buildSyncEntry` / `parseSyncEntry`, `publishSyncEntry`
+  (an IDE writes only its own file), `readSyncEntries` (the phone, GET only)
+  and the GitHub device flow (`requestDeviceCode` / `pollDeviceToken`).
+  PyCharm's port is `PhoneLink.kt`.
 - `buildContextualSpeech(..., { costStyle: "hourlyRate" })`: Claude Code's
   cost wording (🟢/🟡/🔴 lights and a `$X/hr` suffix). OpenCode uses the default
   `"lastHour"` wording.
