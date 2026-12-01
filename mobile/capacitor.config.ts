@@ -5,6 +5,8 @@ const config: CapacitorConfig = {
   appName: "Codotchi",
   webDir: "www",
   plugins: {
+    // Native fetch: GitHub's device-flow endpoints (github.com) have no CORS.
+    CapacitorHttp: { enabled: true },
     LocalNotifications: {
       // res/drawable/ic_stat_codotchi.xml: the egg as a white status-bar silhouette.
       smallIcon: "ic_stat_codotchi",

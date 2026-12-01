@@ -9,7 +9,7 @@
     "typecheck": "npm run sync-core && tsc --noEmit -p .",
     "build": "npm run sync-core && node scripts/build.mjs",
     "pretest": "npm run build",
-    "test": "node --test tests/build.test.mjs tests/host.test.mjs tests/settings.test.mjs tests/notifications.test.mjs",
+    "test": "node --test tests/build.test.mjs tests/host.test.mjs tests/settings.test.mjs tests/notifications.test.mjs tests/link.test.mjs",
     "serve": "node scripts/serve.mjs",
     "android": "npm run build && npx cap sync android"
   },

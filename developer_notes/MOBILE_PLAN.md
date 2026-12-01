@@ -132,13 +132,13 @@ file. The token only has the `gist` scope.
 
 PyCharm gets a small Kotlin port, as with the other Kotlin mirrors.
 
-#### Step 4a: read-only (in progress)
+#### Step 4a: read-only (built; needs a device check)
 
 The IDEs publish and the phone views. Nothing is ever read back into an IDE,
 so IDE pets can't change.
 
 1. **Core:** `phoneLink.ts` with unit tests (fake GitHub). **Done.**
-2. **VS Code:**
+2. **VS Code:** **Done** (`vscode/src/phoneLinkPublisher.ts`).
    - setting `codotchi.phoneLink.enabled`, default `false`
    - when it's turned on, ask for a GitHub session with the `gist` scope
      (`vscode.authentication`)
@@ -149,26 +149,29 @@ so IDE pets can't change.
    - failures are silent, apart from one "sign in again" notice on `auth`
    - it never blocks or changes a save
    - tests: throttling, and that a failure never touches the state
-3. **PyCharm (ide-parity):**
+3. **PyCharm (ide-parity):** **Done** (`PhoneLink.kt`, `PhoneLinkService.kt`).
    - the same setting in `CodotchiSettings` / `CodotchiConfigurable`
    - a device-flow sign-in with the `gist` scope, with the token kept in
      PasswordSafe, apart from the leaderboard token
-   - `PhoneLinkPublisher.kt` ports `publishSyncEntry` and the 2-minute
-     throttle, hooked after each persistence save
-4. **Phone:**
-   - Settings → **Link with your IDE** → "Sign in with GitHub" (device flow:
-     shows the code and opens github.com/login/device)
+   - `PhoneLink.kt` (pure) ports `publishSyncEntry` and the 2-minute
+     throttle; `PhoneLinkService.kt` holds the token and is hooked after
+     each persistence save and on focus loss
+4. **Phone:** **Done** (`mobile/src/link.ts`, `linkPanel.ts`).
+   - an **IDE pets** link under the Menu and the afterlife (next to
+     Settings) → "Sign in with GitHub" (device flow: shows the code and opens
+     github.com/login/device)
    - the token is kept in Preferences, with **Sign out** to forget it
    - `CapacitorHttp` is enabled so the github.com device-flow calls work
      (github.com has no CORS)
-   - an **IDE pets** screen lists each entry: name, stage, age and the four
-     stats, caught up to now with the IDE rule (`catchUp`), plus "last seen in
-     VS Code 5 min ago"
+   - the **IDE pets** screen lists each entry: name, stage, age and the four
+     stats **as the IDE last saved them**, plus "In VS Code, last seen 5 min
+     ago". No catch-up: the IDE closed-laptop rule takes its full loss within
+     minutes, so it would show an open IDE's pet far worse than it is
    - it's view-only: there are no buttons that act on the pet
    - it refreshes on open and on resume
    - tests: `mobile/tests/link.test.mjs` with a fake fetch (signed out,
      signed in with no gist yet, two pets, a revoked token)
-5. **Docs:**
+5. **Docs:** **Done.**
    - `BETA_TESTING.md`: how to link, and a test to try first with a
      throwaway IDE pet
    - the VS Code and PyCharm READMEs (pycharm-docs-parity), `CONTEXT.md`

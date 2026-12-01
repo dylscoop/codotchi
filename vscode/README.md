@@ -108,6 +108,18 @@ care for it, and you can unlock achievements and take on daily challenges.
 
 </details>
 
+<details>
+<summary><b>Show your pet on your phone (beta)</b></summary>
+
+A beta feature for the Codotchi phone app beta, off by default. Turn on
+the `codotchi.phoneLink.enabled` setting and sign in with GitHub to have your pet written to a
+secret gist on your GitHub account (at most every 2 minutes), where the phone
+app can show it. It's view-only: nothing is ever read back into the IDE, so the
+phone can't change this pet. Turn it off to stop, and delete the gist on
+GitHub at any time.
+
+</details>
+
 ---
 
 > "Grow your best pet by writing your best code."

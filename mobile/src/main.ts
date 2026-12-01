@@ -6,7 +6,7 @@
 import { App } from "@capacitor/app";
 import { Preferences } from "@capacitor/preferences";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { CommandMessage } from "./commandRouter.js";
 import type { PetState } from "./gameEngine.js";
 import { MobileHost, type KeyValueStore } from "./mobileHost.js";
@@ -14,6 +14,9 @@ import { type MobileSettings, parseSettings, displayAttributes, SETTINGS_KEY, SE
 import { SettingsPanel } from "./settingsPanel.js";
 import { buildWidgetSnapshot, widgetActionFromUrl } from "./widget.js";
 import { planNotifications, NOTIFICATION_IDS } from "./notifications.js";
+import { PhoneLink } from "./link.js";
+import { LinkPanel } from "./linkPanel.js";
+import type { FetchFn } from "./phoneLink.js";
 
 declare global {
   interface Window {
@@ -138,6 +141,16 @@ const panel = new SettingsPanel({
     askForNotifications();
   },
 });
+// "IDE pets" (link step 4a, view-only). fetch is native on a device
+// (CapacitorHttp in capacitor.config.ts), so github.com's device flow works.
+const linkPanel = new LinkPanel({
+  link: new PhoneLink({ fetch: window.fetch.bind(window) as unknown as FetchFn, store }),
+  // On a device, navigating to an outside URL opens the phone's browser.
+  openUrl: (url) => { if (Capacitor.isNativePlatform()) { window.location.href = url; } else { window.open(url, "_blank"); } },
+});
+// Added first, so each ends up after its Settings link.
+linkPanel.addEntryAfter(document.getElementById("btn-new-game"));
+linkPanel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 panel.addEntryAfter(document.getElementById("btn-new-game"));
 panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 
@@ -158,11 +171,13 @@ void App.addListener("appUrlOpen", ({ url }) => runWidgetAction(url));
 
 void App.addListener("appStateChange", ({ isActive }) => {
   void (isActive ? host.resume() : host.pause());
+  if (isActive) { void linkPanel.refresh(); }
 });
 
 // Android Back: close Settings, then let the webview close menus and panels;
 // from the main pet screen, send the app to the background rather than closing it.
 void App.addListener("backButton", () => {
   if (panel.isOpen) { panel.close(); return; }
+  if (linkPanel.isOpen) { linkPanel.close(); return; }
   if (window.__codotchiHandleBack?.() !== true) { void App.minimizeApp(); }
 });
