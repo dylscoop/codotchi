@@ -15,6 +15,15 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 
+// Seals what we write back to an IDE's state file, so the IDE doesn't read the
+// pet as "unverified" (off the leaderboard). Needs dist/leaderboardKey.js, which
+// only exists in builds made with the key; without it, write-backs stay unsealed.
+let sealSerialisedState = null;
+try {
+  const integrity = await import("../dist/integrity.js");
+  if (integrity.leaderboardKeyAvailable()) sealSerialisedState = integrity.sealSerialisedState;
+} catch { /* key-less build */ }
+
 function dataDir() {
   return (
     process.env.CLAUDE_PLUGIN_DATA ||
@@ -142,7 +151,9 @@ export function saveStateFile(obj) {
     if (isStaleAgainst(obj.state, currentState)) return;
 
     ensureDir(path.dirname(anchor.filePath));
-    writeAtomically(anchor.filePath, JSON.stringify({ state: obj.state, savedAt: Date.now() }, null, 2));
+    const shared = { state: obj.state, savedAt: Date.now() };
+    if (sealSerialisedState) shared.seal = sealSerialisedState(obj.state);
+    writeAtomically(anchor.filePath, JSON.stringify(shared, null, 2));
   } catch {
     // Best-effort write-back — swallow errors, matching persistence.ts / CodotchiPersistence.kt.
   }

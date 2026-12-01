@@ -26,9 +26,9 @@ const coreDir = path.join(root, "packages", "core", "src");
 const TARGETS = {
   "gameEngine.ts": ["vscode", "opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi"],
   "asciiArt.ts":   ["opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi"],
-  "integrity.ts":  ["vscode", "opencode-codotchi", "claude-desktop-codotchi"],
+  "integrity.ts":  ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi"],
   "safeStateFile.ts": ["vscode", "opencode-codotchi"],
-  "integrityFlags.ts": ["vscode", "opencode-codotchi", "claude-desktop-codotchi"],
+  "integrityFlags.ts": ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi"],
   "afterlife.ts":        ["vscode"],
   "cravingItem.ts":      ["vscode"],
   "giftItem.ts":         ["vscode"],

@@ -53,4 +53,6 @@ pycharm/src/main/resources/webview/
 # Leaderboard HMAC key — never commit (see developer_notes/leaderboard/ADMIN.md)
 .leaderboard-key
 **/src/leaderboardKey.ts
+# claude-codotchi commits dist/, but never the compiled key
+claude-codotchi/dist/leaderboardKey.*
 pycharm/src/main/kotlin/com/codotchi/generated/
