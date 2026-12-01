@@ -106,6 +106,9 @@ export function verifySeal(state: PetState, seal: unknown, key: string = LEADERB
   if (typeof seal !== "string" || seal.length === 0) {
     return state.leaderboardIneligible === "" ? { ...state, leaderboardIneligible: "unverified" } : state;
   }
+  // A build without the leaderboard key can't check a real seal: leave the pet
+  // as it is rather than stamping a genuine save "tampered" for good.
+  if (!leaderboardKeyAvailable(key)) { return state; }
   if (hexEquals(seal, sealState(state, key))) { return state; }
   return { ...state, leaderboardIneligible: "tampered" };
 }

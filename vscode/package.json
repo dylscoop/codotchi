@@ -115,7 +115,7 @@
         "properties": {
           "codotchi.leaderboardModeByDefault": {
             "type": "boolean",
-            "default": false,
+            "default": true,
             "scope": "application",
             "description": "Preselect Leaderboard mode for new pets. A pet hatched in this mode dies if its health reaches 0. Existing pets are unaffected; signing in and sharing scores are separate.",
             "order": 1

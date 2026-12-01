@@ -37,7 +37,15 @@ kotlin {
 // Only locals are captured by doLast so the task stays configuration-cache safe.
 val generateLeaderboardKey by tasks.registering {
     description = "Generates generated/LeaderboardKey.kt from CODOTCHI_LEADERBOARD_KEY or .leaderboard-key."
-    val leaderboardKeyFile = rootProject.file("../.leaderboard-key")
+    // In a git worktree the gitignored key only exists in the main checkout.
+    val leaderboardKeyFile = rootProject.file("../.leaderboard-key").takeIf { it.isFile } ?: run {
+        val common = try {
+            ProcessBuilder("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
+                .directory(rootProject.projectDir).redirectErrorStream(false).start()
+                .inputStream.bufferedReader().readText().trim()
+        } catch (_: Exception) { "" }
+        if (common.isEmpty()) rootProject.file("../.leaderboard-key") else File(File(common).parentFile, ".leaderboard-key")
+    }
     val generatedLeaderboardKey = file("src/main/kotlin/com/codotchi/generated/LeaderboardKey.kt")
     val envKey = providers.environmentVariable("CODOTCHI_LEADERBOARD_KEY").orElse("")
     inputs.property("envKey", envKey)

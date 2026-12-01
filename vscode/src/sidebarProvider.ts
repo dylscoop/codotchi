@@ -295,7 +295,7 @@ export class SidebarProvider
     // Also reload on stageHeight, petSize or reducedMotion changes.
     const configListener = vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("codotchi.leaderboardModeByDefault")) {
-        const enabled = vscode.workspace.getConfiguration("codotchi").get<boolean>("leaderboardModeByDefault", false);
+        const enabled = vscode.workspace.getConfiguration("codotchi").get<boolean>("leaderboardModeByDefault", true);
         host.postMessage({ type: "hatchDefaults", leaderboardModeByDefault: enabled });
       }
       if (
@@ -413,7 +413,7 @@ export class SidebarProvider
 
     const idleResetOnMouseMovement = cfg.get<boolean>("idleResetOnMouseMovement", true);
     html = html.replace("{{idleResetOnMouseMovement}}", idleResetOnMouseMovement ? "true" : "false");
-    html = html.replace("{{leaderboardModeByDefault}}", String(cfg.get<boolean>("leaderboardModeByDefault", false)));
+    html = html.replace("{{leaderboardModeByDefault}}", String(cfg.get<boolean>("leaderboardModeByDefault", true)));
 
     return html;
   }
