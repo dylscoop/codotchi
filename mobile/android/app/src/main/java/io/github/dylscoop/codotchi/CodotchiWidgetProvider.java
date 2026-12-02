@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.os.Bundle;
 import android.util.Base64;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -19,14 +21,17 @@ import org.json.JSONObject;
 import java.util.Calendar;
 
 /**
- * The Codotchi home-screen widget: the pet walking left and right over the
- * app's scenery. It never runs the game. The app saves a snapshot
+ * The Codotchi home-screen widget: the app's pet stage, with the pet walking
+ * left and right over its scenery. It never runs the game. The app saves a snapshot
  * (mobile/src/widget.ts) with a few small pictures of the pet ("poses"), the
  * scenery for each part of the day and a loop of frames; this plays the loop
  * in a ViewFlipper, which the launcher animates on its own. Each frame places
  * the pet by its row's weight sum, so the six pose bitmaps are sent once and
- * shared by every frame. The periodic update (codotchi_widget_info.xml) only
- * swaps the scenery as the day goes on. A tap opens the app.
+ * shared by every frame. Each widget is drawn for its own size: the whole
+ * stage is fitted to it (sky added above in a tall widget, trimmed off the top
+ * in a wide one), and the pet is the same size against the stage as in the
+ * app. The periodic update (codotchi_widget_info.xml) only swaps the scenery
+ * as the day goes on. A tap opens the app.
  */
 public class CodotchiWidgetProvider extends AppWidgetProvider {
 
@@ -35,26 +40,42 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
     /** The snapshot shape this widget understands (WidgetSnapshot.v). */
     static final int SNAPSHOT_VERSION = 3;
 
+    /** The most pixels a fitted scenery picture may have (keeps an update small). */
+    static final double SCENE_MAX_PIXELS = 150_000;
+    /** A 4 x 2 widget, for when the launcher doesn't say its size. */
+    static final double DEFAULT_WIDGET_ASPECT = 250.0 / 110.0;
+
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        RemoteViews views = render(context);
         for (int id : ids) {
-            manager.updateAppWidget(id, views);
+            manager.updateAppWidget(id, render(context, widgetAspect(manager, id)));
         }
+    }
+
+    /** Resized: redraw it for its new shape. */
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        manager.updateAppWidget(id, render(context, widgetAspect(manager, id)));
     }
 
     /** Redraw every Codotchi widget (after the app saves a new snapshot). */
     static void refreshAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, CodotchiWidgetProvider.class));
-        if (ids.length == 0) return;
-        RemoteViews views = render(context);
         for (int id : ids) {
-            manager.updateAppWidget(id, views);
+            manager.updateAppWidget(id, render(context, widgetAspect(manager, id)));
         }
     }
 
-    static RemoteViews render(Context context) {
+    /** The widget's width / height in portrait (the launcher's min width and max height, in dp). */
+    static double widgetAspect(AppWidgetManager manager, int id) {
+        Bundle o = manager.getAppWidgetOptions(id);
+        int w = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int h = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        return w > 0 && h > 0 ? (double) w / h : DEFAULT_WIDGET_ASPECT;
+    }
+
+    static RemoteViews render(Context context, double widgetAspect) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.codotchi_widget);
         views.setOnClickPendingIntent(R.id.widget_root, openApp(context));
         views.removeAllViews(R.id.widget_flipper);
@@ -73,10 +94,14 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
             return views;
         }
         views.setViewVisibility(R.id.widget_hint, View.GONE);
-        showBackground(views, snap);
-        double petHeight = snap.optDouble("petHeight", 0.6);
-        if (petHeight > 0.1 && petHeight <= 1) {
-            views.setFloat(R.id.widget_stage, "setWeightSum", (float) (1.0 / petHeight));
+        showBackground(views, snap, widgetAspect);
+        // The stage, fitted to the widget's width, is this share of its height
+        // (over 1 when the top is trimmed), so the pet's strip is its app height.
+        double stageAspect = snap.optDouble("stageAspect", 2.4);
+        double petHeight = snap.optDouble("petHeight", 0.45);
+        if (stageAspect > 0 && petHeight > 0) {
+            double strip = Math.max(0.05, Math.min(1.0, petHeight * widgetAspect / stageAspect));
+            views.setFloat(R.id.widget_stage, "setWeightSum", (float) (1.0 / strip));
         }
         views.setContentDescription(R.id.widget_root,
                 snap.optString("name", "Codotchi") + ": " + snap.optString("status"));
@@ -119,9 +144,10 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
      * What's behind the pet: the scenery for this hour, the dark panel, or
      * nothing (the pet on the wallpaper).
      */
-    private static void showBackground(RemoteViews views, JSONObject snap) {
+    private static void showBackground(RemoteViews views, JSONObject snap, double widgetAspect) {
         String background = snap.optString("background", "dark");
         Bitmap scene = "scene".equals(background) ? sceneForNow(snap) : null;
+        if (scene != null) scene = fitStage(scene, widgetAspect);
         if (scene != null) {
             views.setImageViewBitmap(R.id.widget_scene, scene);
             views.setViewVisibility(R.id.widget_scene, View.VISIBLE);
@@ -143,6 +169,27 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inPreferredConfig = Bitmap.Config.RGB_565;
         return decodeDataUrl(scenes.optString(index, ""), opts);
+    }
+
+    /**
+     * The whole stage at the widget's shape: its width fills the widget and
+     * its ground stays at the bottom. A taller widget gets more sky above (the
+     * top colour of the sky), a wider one loses some sky off the top. Drawn
+     * without smoothing, so the pixel art stays crisp.
+     */
+    static Bitmap fitStage(Bitmap scene, double widgetAspect) {
+        int w = scene.getWidth();
+        int h = scene.getHeight();
+        int fullH = (int) Math.round(w / widgetAspect);
+        if (w <= 0 || h <= 0 || fullH <= 0) return scene;
+        double shrink = Math.min(1.0, Math.sqrt(SCENE_MAX_PIXELS / ((double) w * fullH)));
+        Bitmap out = Bitmap.createBitmap(Math.max(1, (int) Math.round(w * shrink)),
+                Math.max(1, (int) Math.round(fullH * shrink)), Bitmap.Config.RGB_565);
+        Canvas canvas = new Canvas(out);
+        canvas.drawColor(scene.getPixel(w / 2, 0));
+        canvas.scale((float) shrink, (float) shrink);
+        canvas.drawBitmap(scene, 0, fullH - h, null);
+        return out;
     }
 
     /** Show one picture in the middle (or the app icon), with no walking. */

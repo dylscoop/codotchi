@@ -35,7 +35,8 @@ or a cable to test it. There's no public beta.
   Boss Battle previews, as in the IDEs.
 - A **home-screen widget**: long-press the home screen → **Widgets** →
   **Codotchi Beta**. It shows your pet walking left and right over the same
-  scenery as the app, which follows the time of day. Drag its edges to make
+  scenery as the app, which follows the time of day. It shows the app's whole
+  stage with the pet at the same size, like in the app. Drag its edges to make
   it small (2 × 2) or large (4 × 2 or more). Tap it to open the app. A
   sleeping pet stays still, and a sick or tired one walks slower. Change its
   background, pet size and walking in Settings → **Widget**.

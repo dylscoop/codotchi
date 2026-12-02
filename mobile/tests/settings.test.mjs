@@ -5,7 +5,7 @@ import {
   MobileHost, DEFAULT_SETTINGS, parseSettings, devModeOn, gameConfigFor, displayAttributes,
   bossAccessForSettings, buildWidgetSnapshot, widgetStatus, widgetRoams, widgetFrames,
   widgetLookKey, widgetPoseKey, POSE, POSE_COUNT, WIDGET_WALK_STEPS, WIDGET_PAUSE_FRAMES,
-  WIDGET_FLIP_MS, WIDGET_SLOW_FLIP_MS, WIDGET_PET_HEIGHT, SCENE_TIMES, sceneByHour, widgetOptionsFor,
+  WIDGET_FLIP_MS, WIDGET_SLOW_FLIP_MS, WIDGET_PET_SCALE, DEFAULT_STAGE_ASPECT, SCENE_TIMES, sceneByHour, widgetOptionsFor,
 } from "../build/mobileHost.mjs";
 
 describe("parseSettings", () => {
@@ -78,7 +78,7 @@ describe("widget", () => {
   const pet = { name: "Pip", spriteType: "cat", stage: "adult", weight: 40, alive: true, paused: false, sick: false, sleeping: false, poops: 0, hunger: 80.4, happiness: 70, energy: 60, health: 100, mood: "happy" };
   const poses = Array.from({ length: POSE_COUNT }, (_, i) => `data:image/png;base64,P${i}`);
   const scenes = SCENE_TIMES.map((_, i) => `data:image/png;base64,S${i}`);
-  const art = { sprite: "data:image/png;base64,STAGE", poses, scenes };
+  const art = { sprite: "data:image/png;base64,STAGE", poses, scenes, stageAspect: 2.5, petHeight: 0.4 };
 
   it("snapshots just the pet: poses, a walk loop and a status line", () => {
     const s = buildWidgetSnapshot(pet, 42, art);
@@ -142,8 +142,19 @@ describe("widget", () => {
     const flip = (speed) => buildWidgetSnapshot(pet, 0, art, { speed }).flipMs;
     assert.ok(flip("slow") > flip("normal") && flip("normal") > flip("fast"));
     assert.equal(flip("normal"), WIDGET_FLIP_MS);
-    assert.equal(buildWidgetSnapshot(pet, 0, art, { petSize: "large" }).petHeight, WIDGET_PET_HEIGHT.large);
-    assert.ok(WIDGET_PET_HEIGHT.small < WIDGET_PET_HEIGHT.medium && WIDGET_PET_HEIGHT.medium < WIDGET_PET_HEIGHT.large);
+    assert.equal(WIDGET_PET_SCALE.medium, 1, "medium is the pet's size in the app");
+    assert.equal(buildWidgetSnapshot(pet, 0, art, { petSize: "large" }).petHeight, 0.4 * WIDGET_PET_SCALE.large);
+    assert.ok(WIDGET_PET_SCALE.small < 1 && WIDGET_PET_SCALE.large > 1);
+    assert.equal(buildWidgetSnapshot(pet, 0, { ...art, petHeight: 0.9 }, { petSize: "large" }).petHeight, 1, "never taller than the stage");
+  });
+
+  it("keeps the app's stage: its shape and the pet's size in it", () => {
+    const s = buildWidgetSnapshot(pet, 0, art);
+    assert.equal(s.stageAspect, 2.5);
+    assert.equal(s.petHeight, 0.4);
+    const unknown = buildWidgetSnapshot(pet, 0, { ...art, stageAspect: 0, petHeight: 0 });
+    assert.equal(unknown.stageAspect, DEFAULT_STAGE_ASPECT);
+    assert.ok(unknown.petHeight > 0 && unknown.petHeight < 1);
   });
 
   it("shows the app's scenery for the hour, or a plain background", () => {

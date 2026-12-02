@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Codotchi home-screen widget: the pet walking over the app's scenery (drawn
-     by CodotchiWidgetProvider). The scenery fills the widget, cropped at the
-     sides; the flipper holds the walk loop, one codotchi_widget_frame per
-     frame, and the launcher flips it on its own. The stage's weight sum sets
-     how tall the pet's strip is (Settings → Widget → Pet size); the ground
-     spacer keeps its feet on the scenery's ground. RemoteViews only allows
-     simple views. -->
+<!-- Codotchi home-screen widget: the app's pet stage, with the pet walking over
+     its scenery (drawn by CodotchiWidgetProvider). The provider fits the whole
+     stage to the widget's shape (sky added above, or trimmed off the top), so
+     widget_scene is already the widget's shape. The flipper holds the walk
+     loop, one codotchi_widget_frame per frame, and the launcher flips it on its
+     own. The stage's weight sum makes the pet's strip the pet's height in the
+     app; each pose has the app's floor gap under its feet. RemoteViews only
+     allows simple views. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -18,7 +19,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
-        android:scaleType="centerCrop"
+        android:scaleType="fitXY"
         android:visibility="gone" />
 
     <LinearLayout
@@ -27,9 +28,7 @@
         android:layout_height="match_parent"
         android:gravity="bottom"
         android:orientation="vertical"
-        android:paddingLeft="8dp"
-        android:paddingRight="8dp"
-        android:weightSum="1.667">
+        android:weightSum="2.5">
 
         <ViewFlipper
             android:id="@+id/widget_flipper"
@@ -39,10 +38,6 @@
             android:autoStart="true"
             android:flipInterval="300" />
 
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="0.05" />
     </LinearLayout>
 
     <ImageView
