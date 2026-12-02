@@ -4,7 +4,7 @@
 > with a debug-only key and isn't on the Play Store. Expect rough edges, and
 > expect your save to be wiped at some point before the real release.
 
-Each beta is a **draft** release titled "Codotchi mobile beta <build> (draft)"
+Each beta is a **draft** release titled "Codotchi mobile beta <version> (draft)"
 at <https://github.com/dylscoop/codotchi/releases>. Only repo admins can see
 drafts, so **sign in to GitHub in your phone's browser** first. There are at
 most three; older APKs are archived off GitHub. You never need Android Studio
@@ -64,16 +64,18 @@ There's no leaderboard, token cost or coding achievements on mobile by design.
 
 1. On the phone, sign in at <https://github.com>, then open
    <https://github.com/dylscoop/codotchi/releases>.
-2. Find the newest **Codotchi mobile beta <build> (draft)**. Under **Assets**,
-   tap **`codotchi-beta-<build>.apk`** to download it. If the site shows the
+2. Find the newest **Codotchi mobile beta <version> (draft)**. Under **Assets**,
+   tap **`codotchi-beta-<version>.apk`** to download it. If the site shows the
    mobile layout without assets, tap **Desktop site** in the browser menu.
 3. Open the download (from the notification or your Downloads app) and tap
    **Install**. If it's an update, tap **Update**.
 4. Open **Codotchi Beta** from your app drawer.
 
 Updates install over the previous beta and keep your pet, because every beta
-APK is signed with the same key. The release notes show the build number. The
-app's version is `0.1.0-beta.<build>` (see **Settings → Apps → Codotchi Beta**).
+APK is signed with the same key. Each beta has a version like **1.1.25**: the
+last number is the build, and it only goes up. You'll find it in the release
+title and under **Settings → Apps → Codotchi Beta**. Builds up to 24 were
+numbered on their own (`0.1.0-beta.<build>`).
 
 ## What changed in each build
 
@@ -83,14 +85,13 @@ changed and where to get it.
 ## Make a new beta
 
 - **Ask Claude** for a mobile beta: the `mobile-beta-release` skill pushes the
-  branch, runs the build, and tidies the old releases.
+  branch, runs the build once, and tidies the old releases.
 - **By hand:** open **Actions → mobile-android → Run workflow** on GitHub and
-  pick the branch. Only a manual run makes a release.
+  pick the branch.
 
-Every push that changes the app (`mobile/`, `packages/core/`,
-`vscode/media/` or `scripts/sync-core.mjs`) still builds an APK and keeps it
-as a workflow artifact (`codotchi-beta-<build>`) for 90 days, without making a
-release. Artifacts download as a zip, so the release link is easier on a phone.
+Pushes don't build an APK; the build only runs when a beta is asked for, at
+the end of a piece of work, so there are few rebuilds. The mobile tests still
+run on every pull request (`tests.yml`).
 
 ## Why drafts
 

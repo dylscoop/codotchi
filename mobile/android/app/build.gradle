@@ -1,7 +1,9 @@
 apply plugin: 'com.android.application'
 
-// CI passes the run number so each beta installs as an update (1 for local builds).
+// CI passes the run number so each beta installs as an update (1 for local
+// builds), and the version name, MOBILE_VERSION.<run number> (e.g. 1.1.25).
 def betaBuild = Integer.parseInt(System.getenv("CODOTCHI_VERSION_CODE") ?: "1")
+def betaVersion = System.getenv("CODOTCHI_VERSION_NAME") ?: "1.1.${betaBuild}"
 
 android {
     namespace = "io.github.dylscoop.codotchi"
@@ -11,7 +13,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode betaBuild
-        versionName "0.1.0-beta.${betaBuild}"
+        versionName betaVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

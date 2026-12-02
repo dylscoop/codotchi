@@ -1,15 +1,18 @@
 # Codotchi mobile: beta changelog
 
 Every Android APK build, newest first. The build number is the
-`mobile-android` workflow run number, and the app's version is
-`0.1.0-beta.<build>` (Settings → Apps → Codotchi Beta).
+`mobile-android` workflow run number. From build 25 the version is
+**1.1.<build>** (e.g. 1.1.25), in the release title, the APK name and
+Settings → Apps → Codotchi Beta; builds up to 24 were `0.1.0-beta.<build>`.
+From build 25, only a requested beta builds an APK (pushes don't), so each
+new entry is a beta.
 
 - **Where to get a build:**
   - **Draft:** a draft release on GitHub, visible only to you. At most three
     are kept (see `BETA_TESTING.md`).
   - **Archived:** an older APK in the main checkout's `mobile/archive/apk/`.
   - **Artifact:** a workflow artifact (`codotchi-beta-<build>`), kept for 90
-    days.
+    days. Only builds up to 24 have these.
   - **Replaced:** published on the old single release, then overwritten by a
     later build.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
