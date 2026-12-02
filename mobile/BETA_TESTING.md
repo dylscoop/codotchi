@@ -110,6 +110,11 @@ newer build public, an admin publishes the draft, which creates the permanent
 The phone can show your IDE pets and bring a copy of one over. It only ever
 reads the IDE pets, so nothing you do on the phone can change an IDE pet.
 
+> **The IDE setting isn't in the Marketplace builds yet.** It comes with the
+> next IDE release. Until then, install the test builds made from this branch
+> (`codotchi-<version>.vsix` into VSCodium or VS Code, and the PyCharm plugin
+> zip). If you can't find the setting below, you're on a Marketplace build.
+
 1. In the IDE, turn on the link:
    - **VS Code:** Settings → search `codotchi.phoneLink.enabled` → tick it,
      and allow the GitHub sign-in it asks for.

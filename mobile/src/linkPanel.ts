@@ -77,8 +77,10 @@ export class LinkPanel {
       case "signed_out": this.showSignedOut(null); return;
       case "error": if (r.signedOut) { this.showSignedOut(r.message); } else { this.showSignedIn([el("p", "mobile-settings-hint", r.message)]); } return;
       case "no_gist": this.showSignedIn([el("p", "mobile-settings-hint",
-        "No IDE pet is linked yet. In VS Code or PyCharm, open the Codotchi settings and turn on " +
-        "\"Show this pet in the Codotchi phone app\", sign in with the same GitHub account, then refresh here.")]); return;
+        "No IDE pet is linked yet. This needs a Codotchi IDE build with the phone link (the beta test builds for now; " +
+        "it comes to the Marketplace with the next release). In VS Code: Settings → search \"codotchi phone\" → tick it. " +
+        "In PyCharm: Settings → Tools → Codotchi → \"(Beta) Show this pet in the Codotchi phone app\". " +
+        "Sign in there with the same GitHub account, then tap Refresh here.")]); return;
       case "pets": this.showSignedIn(r.pets.map((p) => this.petCard(p))); return;
     }
   }

@@ -43,6 +43,49 @@ Note: PyCharm keeps its own Kotlin engine (`pycharm/.../engine/*.kt`). Mobile is
 the second host running `gameEngine.ts`, after VS Code. The OpenCode, Claude
 Code and Claude Desktop plugins also run it, but without the webview.
 
+## Follow-ups (noted 2026-12-02)
+
+The next ideas for the app, in plain words. **To plan** means talk it through
+before building; **later** means it's parked.
+
+1. **One IDE pet per phone, with a pairing code** (to plan). Linking shares a
+   verification code between the IDE pet and the phone, so a phone syncs with
+   just one IDE pet instead of picking from a list. This shapes step 4c
+   (two-way). Note: the IDE's phone-link setting is only in test builds from
+   this branch until the next IDE release, so the Marketplace IDEs can't link
+   yet.
+2. **Fewer, simpler settings on the phone** (to plan). Keep only what a phone
+   player needs, use the IDE's settings when the phone is linked, and make the
+   wording much less technical.
+3. **Phone pacing** (to plan). On the phone the pet idles and ages slowly, and
+   only sends a nudge for attention very occasionally.
+4. **Button revamp** (later, a big project). Rethink how the action buttons
+   work.
+5. **Widget: just the pet** (to plan). The widget shows the pet roaming
+   around, with no action buttons, and can be resized between a small and a
+   large size. This replaces today's stats-and-buttons widget.
+6. **Notifications** (to plan). Goes with 3: rare, friendly attention nudges
+   rather than stat alerts.
+7. **Levels, then an in-game store** (later). Grow the levels system so it can
+   back an in-game store.
+8. **Better start menus and first-run friendliness** (reminder: plan this in
+   due course).
+9. **Leaderboard sign-in** (later). Keep the shared leaderboard on GitHub, but
+   make signing in easier, and later add Google sign-in and account creation.
+
+**Already planned elsewhere:**
+
+- Step 4c, two-way sync (§4 below).
+- iOS and the store release: Play and Apple accounts, a privacy policy, a
+  release signing key and a version-number scheme (§5, review item 5).
+- Custom sprites from pet photos (§Later).
+- High-score recording on the phone, and what a phone write means for a
+  leaderboard IDE pet (review items 2 and 3).
+- From `FEATURES_SEPTEMBER_2026.md`: several pets with a switcher, visiting
+  and browsing other players' live pets, language packs (en-SCO, en-AU, moo),
+  and importing sprites inside the IDE.
+- 3.0.0: the demo videos.
+
 ## What already ports cleanly
 
 | Asset | Why it's portable |
@@ -205,6 +248,8 @@ so IDE pets can't change.
 
 #### Step 4c: two-way (later, needs a go-ahead and its own review)
 
+See follow-up 1: pairing one IDE pet with the phone comes first.
+
 - A pet is owned by one device at a time, extending the tick lease. The device
   the user last acted on holds the lease; the others follow and apply catch-up.
 - Push on save (debounced), pull on resume or focus.
@@ -334,7 +379,7 @@ so IDE pets can't change.
   status-bar and gesture-bar icons are light on the always-dark app (the page
   draws under the bars with `viewport-fit=cover`), and `backgroundColor`
   `#1e1e1e` so the webview isn't white before the first paint.
-- **Widget while closed:** the snapshot carries a `timeline` (core
+- **Widget while closed** (the buttons are to be replaced, see follow-up 5): the snapshot carries a `timeline` (core
   `projectOffline` every 30 min for 24 h, `widgetTimeline` in
   `mobile/src/widget.ts`). `updatePeriodMillis` is 30 min and
   `CodotchiWidgetProvider` shows the last point reached, marked "est.".
