@@ -26,17 +26,19 @@ checkout.
    gh workflow run mobile-android.yml --ref <branch>
    ```
 
-3. Find the run (it can take a few seconds to appear) and wait for it:
+3. Find the run and wait for it. It appears within seconds; it's the newest
+   `workflow_dispatch` run on the branch. (`gh run list --event` doesn't
+   filter reliably here, so check the `event` field instead.)
 
    ```bash
-   gh run list --workflow mobile-android.yml --branch <branch> --event workflow_dispatch --limit 1 --json databaseId,number,status
+   gh run list --workflow mobile-android.yml --branch <branch> --limit 3 --json databaseId,number,event,status,headSha
    gh run watch <databaseId> --exit-status
    ```
 
    If it fails, read `gh run view <databaseId> --log-failed`, fix the cause and
    start again. Don't prune anything after a failed build.
 
-4. Check the draft exists, with its APK:
+4. Check the draft exists, with its APK (`<number>` is the run number):
 
    ```bash
    gh release view mobile-beta-<number> --json name,isDraft,assets
@@ -44,45 +46,47 @@ checkout.
 
 ## 2. Prune to at most 3, archiving the APKs
 
-**Beta releases** are the releases whose name starts with `Codotchi mobile beta`
-(older ones were `Codotchi mobile beta (draft)`, tag `mobile-beta-next`, and the
-public `Codotchi mobile beta`, tag `mobile-beta`). Never touch any other release.
-The IDE version releases (`vX.Y.Z - ...`) are not betas.
+**Beta releases** are the releases whose name starts with `Codotchi mobile beta`.
+Never touch any other release: the IDE version releases (`vX.Y.Z - ...`) are
+not betas. Each beta's tag is unique (`mobile-beta-<build>`; an older draft
+used `mobile-beta-next`), so work by tag.
 
-1. List them, newest first, by id (draft tags aren't unique, so always use ids):
+1. List them, newest first. Use `gh release list`: the REST
+   `/releases` endpoint doesn't return drafts for this token.
 
    ```bash
-   gh api "repos/dylscoop/codotchi/releases?per_page=100" --paginate \
-     --jq '.[] | select(.name | startswith("Codotchi mobile beta")) | [.id, .draft, .created_at, .tag_name, .name] | @tsv' \
-     | sort -t$'\t' -k3 -r
+   gh release list --limit 100 --json name,isDraft,tagName,createdAt \
+     --jq '[.[] | select(.name | startswith("Codotchi mobile beta"))] | sort_by(.createdAt) | reverse | .[] | [.tagName, .isDraft, .createdAt, .name] | @tsv'
    ```
 
 2. **Keep** the 3 newest drafts. **Remove** every other beta release: older
    drafts, and any beta that isn't a draft (public), whatever its age.
 
 3. For each release to remove, archive its APK first. The archive is the
-   **main checkout's** `mobile/archive/apk/` (the first path in
-   `git worktree list`), so it survives worktrees being deleted. It's
-   gitignored (`archive/`): never `git add` it.
+   **main checkout's** `mobile/archive/apk/` (the first worktree), so it
+   survives worktrees being deleted. It's gitignored (`archive/`): never
+   `git add` it.
 
    ```bash
-   ARCHIVE="$(git worktree list | head -1 | awk '{print $1}')/mobile/archive/apk"
+   ARCHIVE="$(git worktree list --porcelain | head -1 | sed 's/^worktree //')/mobile/archive/apk"
    mkdir -p "$ARCHIVE"
-   gh api "repos/dylscoop/codotchi/releases/<id>" --jq '.assets[] | [.id, .name] | @tsv'
-   gh api -H "Accept: application/octet-stream" "repos/dylscoop/codotchi/releases/assets/<asset id>" > "$ARCHIVE/<file>"
+   T="$(mktemp -d)"
+   gh release download <tag> -D "$T"
+   gh release view <tag> --json body --jq .body   # "Beta build N from ..."
+   mv "$T/<asset>" "$ARCHIVE/codotchi-beta-<build>.apk"
    ```
 
-   Name the file `codotchi-beta-<build>.apk`. The build number is in the
-   release body ("Beta build N from ..."); for the old fixed-name asset
-   `codotchi-beta.apk`, rename it with that number. Check the download is a
-   real APK (over 1 MB, starts with `PK`) before going on. If it isn't, stop
-   and tell the user; don't delete that release.
+   Name the file `codotchi-beta-<build>.apk`, taking the build from the
+   release body (the old fixed-name asset `codotchi-beta.apk` needs the
+   rename). Check it's a real APK (over 1 MB, starts with `PK`:
+   `head -c 2`) before going on. If it isn't, stop and tell the user; don't
+   delete that release.
 
-4. Then delete the release by id. This doesn't delete any tag, and the
-   `mobile-beta` tag of the old public release stays, as the tag ruleset wants:
+4. Then delete the release. Without `--cleanup-tag` no tag is touched (the
+   old public release's `mobile-beta` tag stays, as the tag ruleset wants):
 
    ```bash
-   gh api -X DELETE "repos/dylscoop/codotchi/releases/<id>"
+   gh release delete <tag> --yes
    ```
 
 5. List the beta releases again and confirm: at most 3, all drafts.
