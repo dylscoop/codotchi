@@ -11,6 +11,7 @@ Project agent skills, one folder per skill with a `SKILL.md`. This is the only p
 - `doc-sync/` — update the relevant markdown docs (BUGFIXES, FEATURES, VERSIONS) whenever a bug is fixed or a feature added.
 - `release-checklist/` — pre-commit checklist: rebuild artifacts with the right version, update docs, keep README prose in sync with constants.
 - `release-management/` — archive old artifacts, copy current ones to `releases/`, keep three versions; artifacts never committed.
+- `mobile-beta-release/` — cut a mobile beta: trigger the `mobile-android` build, which publishes a private draft release, then archive old beta APKs to the main checkout's `mobile/archive/apk/` and delete those releases (at most 3, all drafts).
 - `release-ai-usage-codotchi/` — release the OpenCode and Claude Code plugins to the `ai_usage_codotchi` repo with zips and a GitHub release.
 - `install-claude-codotchi/` — rebuild and reinstall the claude-codotchi plugin after changes under its `src/`, `scripts/` or `.claude-plugin/`.
 - `git-workflow/` — never push or merge to `main` directly; ask for a branch name first; commit after each todo.

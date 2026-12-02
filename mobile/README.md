@@ -25,7 +25,8 @@ npx cap run android
 ```
 
 Without it, push to GitHub: `.github/workflows/mobile-android.yml` builds the
-APK and publishes it as the `mobile-beta` prerelease.
+APK. A manual run publishes it as a private draft release (see
+`BETA_TESTING.md` and the `mobile-beta-release` skill).
 
 ## How it fits together
 
