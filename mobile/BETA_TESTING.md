@@ -36,11 +36,9 @@ Android Studio or a cable to test it.
   `1234` for faster ageing (the multiplier), a health floor, and the Friends and
   Boss Battle previews, as in the IDEs.
 - A **home-screen widget**: long-press the home screen → **Widgets** →
-  **Codotchi Beta**. It shows the pet stage, the four stats and what the pet
-  needs. **Feed**, **Pat** and **Clean** open the app and do that action. It
-  updates whenever the app saves. While the app is closed, it shows an
-  estimate of the stats (the same drop the app applies when you reopen it),
-  redrawn every 30 minutes and marked "est.".
+  **Codotchi Beta**. It shows just your pet, walking left and right. Drag its
+  edges to make it small (2 × 2) or large (4 × 2 or more). Tap it to open the
+  app. A sleeping pet stays still, and a sick or tired one walks slower.
 - **IDE pets**: see your VS Code and PyCharm pets on the phone, and **bring a
   copy** of one to the phone. See [Linking your IDE pets](#linking-your-ide-pets)
   below.
@@ -158,9 +156,10 @@ GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub 
 - [ ] Change display settings (text size, pet size, background), tap **Done**:
       the screen redraws with your pet intact.
 - [ ] Turn on Developer mode with passcode `1234` and check the pet ages faster.
-- [ ] Add the widget, tap **Feed**: the app opens and the pet is fed. Leave the
-      app and check the widget's stats and time updated. Leave the app closed
-      for an hour or two and check the widget's bars drop and say "est.".
+- [ ] Add the widget and check the pet walks across and back. Resize it to
+      small and to large: the pet still walks and isn't cut off. Tap it: the
+      app opens. Put the pet to sleep in the app, leave, and check the widget
+      pet stands still and looks asleep.
 - [ ] With your phone in **light** mode, check the status bar icons (clock,
       battery) are still readable at the top of the app.
 - [ ] IDE pets: first try it with a throwaway IDE pet if you can. Turn the link
