@@ -263,6 +263,32 @@ export declare const DEFAULT_GAME_CONFIG: GameConfig;
  * ?? DEFAULT_GAME_CONFIG` — the pet living in Claude's own chat is immortal.
  */
 export declare const LOCAL_PET_GAME_CONFIG: GameConfig;
+/**
+ * Config for the standalone mobile app. Mobile differences belong here, not in
+ * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
+ * covers, so the foreground ticker always passes isIdle = false.
+ */
+export declare const MOBILE_GAME_CONFIG: GameConfig;
+/** The developer passcode (the `developerPasscode` setting). */
+export declare const DEVELOPER_PASSCODE = "1234";
+/** Developer mode is on only when it's enabled *and* the passcode is right. */
+export declare function isDevModeActive(enabled: boolean, passcode: string): boolean;
+/** How often attention calls spawn: the `attentionCallRate` setting. */
+export type AttentionCallRate = "fast" | "medium" | "slow";
+/** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */
+export declare const ATTENTION_CALL_RATE_DIVISORS: Readonly<Record<AttentionCallRate, number>>;
+/** The user settings a host reads to build a GameConfig. */
+export interface GameSettings {
+    attentionCalls: boolean;
+    attentionCallRate: string;
+    /** True only when developer mode is on *and* the passcode is right. */
+    devMode: boolean;
+    devModeAgingMultiplier: number;
+    devModeHealthFloor: number;
+    socialEnabled: boolean;
+}
+/** Build a GameConfig from host settings, clamping out-of-range values. */
+export declare function buildGameConfig(s: GameSettings): GameConfig;
 /** All valid pet type identifiers. */
 export declare const VALID_PET_TYPES: readonly string[];
 /** Life-stage names in order. */
@@ -998,6 +1024,43 @@ export declare function resume(state: PetState): PetState;
  * @returns A new PetState after offline decay is applied.
  */
 export declare function applyOfflineDecay(state: PetState, elapsedSeconds: number): PetState;
+/**
+ * Apply offline decay for the time since `savedAtMs`. Every host does this on
+ * load or resume. A missing or future timestamp (a clock change) means no time
+ * has passed.
+ */
+export declare function catchUp(state: PetState, savedAtMs: number, nowMs?: number): PetState;
+/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 10. */
+export declare const OFFLINE_IDLE_POINTS_PER_HOUR: number;
+/** A stat at or below this is "getting low"; the phone notifies when it gets there. */
+export declare const LOW_STAT_THRESHOLD: number;
+export declare const OFFLINE_STATS: readonly ["hunger", "happiness", "energy"];
+export type OfflineStat = (typeof OFFLINE_STATS)[number];
+/** One stat's value after `seconds` with the phone app closed. */
+export declare function offlineStatAt(state: PetState, stat: OfflineStat, seconds: number): number;
+/**
+ * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
+ * A dead or paused pet, or no elapsed time, is returned unchanged.
+ */
+export declare function projectOffline(state: PetState, elapsedSeconds: number): PetState;
+/** `projectOffline` for the time since `savedAtMs` (the phone's version of `catchUp`). */
+export declare function catchUpOffline(state: PetState, savedAtMs: number, nowMs?: number): PetState;
+/**
+ * Seconds from now until each stat drops to LOW_STAT_THRESHOLD with the app
+ * closed. A stat already at or below it, or one that never gets there, is left
+ * out. Empty for a dead or paused pet.
+ */
+export declare function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat, number>>;
+/** Phone notification text for a stat that has got low. */
+export declare function lowStatNotification(name: string, stat: OfflineStat): {
+    title: string;
+    body: string;
+};
+/** Phone notification text after a day without opening the app. */
+export declare function checkInNotification(name: string): {
+    title: string;
+    body: string;
+};
 /** How long a friend's visit lasts, in ticks (3 min). Counts down even while idle. */
 export declare const VISIT_TICKS: number;
 /** Active ticks after a visit starts before another can start (~1 h). */

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon for notifications: the Codotchi egg as a white silhouette
+     (Android tints it), with the eyes and mouth cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M5,11 a7,8.5 0 1,0 14,0 a7,8.5 0 1,0 -14,0 Z M8,9.5 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z M13,9.5 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 Z M10.5,13.5 h3 v1.5 h-3 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8,20 h3 v2 h-3 Z M13,20 h3 v2 h-3 Z" />
+</vector>

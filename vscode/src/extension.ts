@@ -20,6 +20,8 @@ import {
   HighScore,
   GameConfig,
   applyOfflineDecay,
+  buildGameConfig,
+  isDevModeActive,
   isDeathlessPet,
   progressionMessage,
   tick,
@@ -54,6 +56,9 @@ import {
   readStateFileStamp,
   WRITER_ID,
 } from "./persistence";
+import { serialiseState } from "./gameEngine";
+import { PhoneLinkPublisher } from "./phoneLinkPublisher";
+import { PHONE_LINK_SCOPE, type FetchFn } from "./phoneLink";
 
 const TICK_INTERVAL_MS: number = TICK_INTERVAL_SECONDS * 1_000;
 
@@ -159,6 +164,47 @@ export function activate(context: vscode.ExtensionContext): void {
   migrateStateFolder();
 
   statusBar = new StatusBarManager();
+
+  // "Link with the phone app" (off by default): after each save, write the pet
+  // to this IDE's file in the user's secret sync gist. Write-only; see
+  // phoneLinkPublisher.ts. The GitHub session needs only the gist scope.
+  const phoneLinkEnabled = (): boolean =>
+    vscode.workspace.getConfiguration("codotchi").get<boolean>("phoneLink.enabled", false);
+  const gistSession = (createIfNone: boolean): Thenable<vscode.AuthenticationSession | undefined> =>
+    vscode.authentication.getSession("github", [PHONE_LINK_SCOPE], createIfNone ? { createIfNone: true } : { silent: true });
+  const phoneLink = new PhoneLinkPublisher({
+    host: "vscode",
+    fetch: fetch as unknown as FetchFn,
+    getToken: async () => {
+      try { return (await gistSession(false))?.accessToken; } catch { return undefined; }
+    },
+    loadGistId: () => context.globalState.get<string>("phoneLinkGistId") ?? null,
+    saveGistId: (id) => { void context.globalState.update("phoneLinkGistId", id); },
+    onAuthFailure: () => {
+      void vscode.window.showWarningMessage("Codotchi: the phone link's GitHub sign-in has expired.", "Sign in").then((choice) => {
+        if (choice !== "Sign in") { return; }
+        void vscode.authentication.getSession("github", [PHONE_LINK_SCOPE], { forceNewSession: true })
+          .then(() => phoneLinkPublishNow(), () => undefined);
+      });
+    },
+    userAgent: "Codotchi-VSCode",
+  });
+  const phoneLinkSaved = (state: PetState): void => {
+    if (phoneLinkEnabled()) { phoneLink.onSaved(serialiseState(state) as Record<string, unknown>, Date.now()); }
+  };
+  const phoneLinkPublishNow = (): void => {
+    if (phoneLinkEnabled() && currentState !== null) { phoneLinkSaved(currentState); void phoneLink.flush(); }
+  };
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration("codotchi.phoneLink.enabled")) { return; }
+      if (!phoneLinkEnabled()) { phoneLink.stop(); return; }
+      // Turned on: sign in (gist scope only), then send the pet once.
+      void gistSession(true).then(() => phoneLinkPublishNow(), () => {
+        void vscode.window.showInformationMessage("Codotchi: linking with the phone app needs a GitHub sign-in. Nothing is sent until you sign in.");
+      });
+    })
+  );
 
   /**
    * Fan out a state update to the sidebar, status bar, and persistence layer.
@@ -330,6 +376,7 @@ export function activate(context: vscode.ExtensionContext): void {
       reloadAndRefreshUI();
       return;
     }
+    phoneLinkSaved(state);
     sidebar?.postState(state, currentHighScore, devModeActive, getUnlockedCharacter(), getDefaultPetName());
     statusBar?.update(state);
     void vscode.commands.executeCommand("setContext", "codotchi:paused", state.paused);
@@ -424,7 +471,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (currentState !== null) {
           // Save immediately on focus loss so that offline decay calculations
           // use an accurate timestamp when VS Code is reopened.
-          saveState(context, currentState);
+          if (saveState(context, currentState)) { phoneLinkSaved(currentState); void phoneLink.flush(); }
         }
         const c = vscode.workspace.getConfiguration("codotchi");
         if (!c.get<boolean>("aiMode", false)) {
@@ -472,21 +519,16 @@ export function activate(context: vscode.ExtensionContext): void {
       Date.now() - lastDeepIdleTickMs < DEEP_IDLE_REENTRY_GRACE_MS;
     const deepIdle = rawDeepIdle || inGracePeriod;
 
-    // Map the attentionCallRate setting to a rate divisor.
-    const rateMap: Record<string, number> = { fast: 3.0, medium: 4.5, slow: 6.0 };
-    const rateKey = cfg.get<string>("attentionCallRate", "fast");
-    const attentionCallRateDivisor = rateMap[rateKey] ?? 3.0;
-
-    const gameConfig: GameConfig = {
-      attentionCallsEnabled:    cfg.get<boolean>("enableAttentionCalls", true),
-      attentionCallRateDivisor,
-      devMode:                  cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234",
-      devModeAgingMultiplier:   Math.max(1, cfg.get<number>("devModeAgingMultiplier", 10)),
-      devModeHealthFloor:       Math.max(0, Math.min(100, cfg.get<number>("devModeHealthFloor", 1))),
+    const devModeOn = isDevModeActive(cfg.get<boolean>("devModeEnabled", false), cfg.get<string>("developerPasscode", ""));
+    const gameConfig: GameConfig = buildGameConfig({
+      attentionCalls:         cfg.get<boolean>("enableAttentionCalls", true),
+      attentionCallRate:      cfg.get<string>("attentionCallRate", "fast"),
+      devMode:                devModeOn,
+      devModeAgingMultiplier: cfg.get<number>("devModeAgingMultiplier", 10),
+      devModeHealthFloor:     cfg.get<number>("devModeHealthFloor", 1),
       // Dev-mode preview until release (like codotchi.devModeBossBattle).
-      socialEnabled:            cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234"
-                                && cfg.get<boolean>("devModeSocial", false),
-    };
+      socialEnabled:          devModeOn && cfg.get<boolean>("devModeSocial", false),
+    });
     const next = tick(currentState, idle, deepIdle, gameConfig);
     handleStateUpdate(next, idle);
   }

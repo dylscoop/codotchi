@@ -23,19 +23,23 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const coreDir = path.join(root, "packages", "core", "src");
 
 /** core file -> plugin src/ folders that get a copy */
+// mobile/ runs in a browser page: never give it integrity.ts (Node crypto and
+// the leaderboard key) or safeStateFile.ts (fs).
 const TARGETS = {
-  "gameEngine.ts": ["vscode", "opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi"],
+  "gameEngine.ts": ["vscode", "opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi", "mobile"],
   "asciiArt.ts":   ["opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi"],
   "integrity.ts":  ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi"],
   "safeStateFile.ts": ["vscode", "opencode-codotchi"],
-  "integrityFlags.ts": ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi"],
-  "afterlife.ts":        ["vscode"],
-  "cravingItem.ts":      ["vscode"],
-  "giftItem.ts":         ["vscode"],
-  "customCharacters.ts": ["vscode"],
+  "integrityFlags.ts": ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi", "mobile"],
+  "afterlife.ts":        ["vscode", "mobile"],
+  "cravingItem.ts":      ["vscode", "mobile"],
+  "giftItem.ts":         ["vscode", "mobile"],
+  "customCharacters.ts": ["vscode", "mobile"],
   "attentionNotification.ts": ["vscode"],
-  "commandRouter.ts": ["vscode"],
-  "stateView.ts":     ["vscode"],
+  "commandRouter.ts": ["vscode", "mobile"],
+  "stateView.ts":     ["vscode", "mobile"],
+  "stageHeight.ts":   ["vscode", "mobile"],
+  "phoneLink.ts":     ["vscode", "mobile"],
 };
 
 /** Plugins that seal the shared state file and so need the leaderboard key. */

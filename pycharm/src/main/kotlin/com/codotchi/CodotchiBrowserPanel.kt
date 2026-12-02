@@ -25,11 +25,11 @@ import javax.swing.JPanel
  *
  * Build process:
  *  1. [buildHtml] reads `/webview/sidebar.html` from the classpath,
- *     strips VS Code-specific placeholders, inlines CSS and the
- *     acquireVsCodeApi shim + JS.
+ *     strips VS Code-specific placeholders, inlines CSS, the shared
+ *     `hostShim.js` (acquireVsCodeApi outside VS Code) and the JS.
  *  2. A [JBCefJSQuery] is installed on load-end, injected as
- *     `window.__vscodeSendMessage`, which sidebar.js calls via its
- *     `acquireVsCodeApi().postMessage` shim.
+ *     `window.__vscodeSendMessage` and attached to the shim as
+ *     `window.__codotchiSend`, which flushes any messages queued before load-end.
  *  3. [postState] sends a full state snapshot to the webview by calling
  *     `window.dispatchEvent(new MessageEvent('message', {data: <json>}))`.
  *
@@ -72,6 +72,10 @@ class CodotchiBrowserPanel(
                     (function() {
                         window.__vscodeSendMessage = function(jsonStr) {
                             ${jsQuery.inject("jsonStr")}
+                        };
+                        // hostShim.js routes acquireVsCodeApi().postMessage here.
+                        window.__codotchiSend = function(msg) {
+                            window.__vscodeSendMessage(JSON.stringify(msg));
                         };
                     })();
                 """.trimIndent()
@@ -177,6 +181,7 @@ class CodotchiBrowserPanel(
         val minigameArtText          = loadResource("/webview/minigameArt.js")
         val bossArtText              = loadResource("/webview/bossArt.js")
         val backgroundArtText        = loadResource("/webview/backgroundArt.js")
+        val hostShimText        = loadResource("/webview/hostShim.js")
         val jsText              = loadResource("/webview/sidebar.js")
         var html        = loadResource("/webview/sidebar.html")
 
@@ -210,24 +215,9 @@ class CodotchiBrowserPanel(
             "<style>\n$cssText\n$colorOverride\n</style>"
         )
 
-        // Build the acquireVsCodeApi shim + sidebar.js as a single inline script block.
-        // The shim maps vscode.postMessage(msg) → window.__vscodeSendMessage(JSON.stringify(msg)).
-        val shimAndJs = """
-            (function() {
-                window.acquireVsCodeApi = function() {
-                    return {
-                        postMessage: function(msg) {
-                            if (window.__vscodeSendMessage) {
-                                window.__vscodeSendMessage(JSON.stringify(msg));
-                            }
-                        },
-                        getState:    function() { return {}; },
-                        setState:    function() {}
-                    };
-                };
-            })();
-            $jsText
-        """.trimIndent()
+        // The shared shim (vscode/media/hostShim.js) supplies acquireVsCodeApi and
+        // queues messages until the load-end bridge sets window.__codotchiSend.
+        val shimAndJs = "$hostShimText\n$jsText"
 
         // Replace <script src="{{spriteConstantsUri}}"></script>, <script src="{{spritesGeneratedUri}}"></script>,
         // <script src="{{spritesUri}}"></script>,

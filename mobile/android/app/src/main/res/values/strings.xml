@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Codotchi Beta</string>
+    <string name="title_activity_main">Codotchi Beta</string>
+    <string name="package_name">io.github.dylscoop.codotchi</string>
+    <string name="custom_url_scheme">io.github.dylscoop.codotchi</string>
+    <string name="widget_description">See your pet and its stats, with Feed, Pat and Clean buttons.</string>
+</resources>

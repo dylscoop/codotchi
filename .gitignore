@@ -54,5 +54,5 @@ pycharm/src/main/resources/webview/
 .leaderboard-key
 **/src/leaderboardKey.ts
 # claude-codotchi commits dist/, but never the compiled key
-claude-codotchi/dist/leaderboardKey.*
+**/dist/leaderboardKey.*
 pycharm/src/main/kotlin/com/codotchi/generated/

@@ -43,6 +43,49 @@ Note: PyCharm keeps its own Kotlin engine (`pycharm/.../engine/*.kt`). Mobile is
 the second host running `gameEngine.ts`, after VS Code. The OpenCode, Claude
 Code and Claude Desktop plugins also run it, but without the webview.
 
+## Follow-ups (noted 2026-12-02)
+
+The next ideas for the app, in plain words. **To plan** means talk it through
+before building; **later** means it's parked.
+
+1. **One IDE pet per phone, with a pairing code** (to plan). Linking shares a
+   verification code between the IDE pet and the phone, so a phone syncs with
+   just one IDE pet instead of picking from a list. This shapes step 4c
+   (two-way). Note: the IDE's phone-link setting is only in test builds from
+   this branch until the next IDE release, so the Marketplace IDEs can't link
+   yet.
+2. **Fewer, simpler settings on the phone** (to plan). Keep only what a phone
+   player needs, use the IDE's settings when the phone is linked, and make the
+   wording much less technical.
+3. **Phone pacing** (to plan). On the phone the pet idles and ages slowly, and
+   only sends a nudge for attention very occasionally.
+4. **Button revamp** (later, a big project). Rethink how the action buttons
+   work.
+5. **Widget: just the pet** (to plan). The widget shows the pet roaming
+   around, with no action buttons, and can be resized between a small and a
+   large size. This replaces today's stats-and-buttons widget.
+6. **Notifications** (to plan). Goes with 3: rare, friendly attention nudges
+   rather than stat alerts.
+7. **Levels, then an in-game store** (later). Grow the levels system so it can
+   back an in-game store.
+8. **Better start menus and first-run friendliness** (reminder: plan this in
+   due course).
+9. **Leaderboard sign-in** (later). Keep the shared leaderboard on GitHub, but
+   make signing in easier, and later add Google sign-in and account creation.
+
+**Already planned elsewhere:**
+
+- Step 4c, two-way sync (§4 below).
+- iOS and the store release: Play and Apple accounts, a privacy policy, a
+  release signing key and a version-number scheme (§5, review item 5).
+- Custom sprites from pet photos (§Later): the uploader needs real work, or a source of good no-background images.
+- High-score recording on the phone, and what a phone write means for a
+  leaderboard IDE pet (review items 2 and 3).
+- From `FEATURES_SEPTEMBER_2026.md`: several pets with a switcher, visiting
+  and browsing other players' live pets, language packs (en-SCO, en-AU, moo),
+  and importing sprites inside the IDE.
+- 3.0.0: the demo videos.
+
 ## What already ports cleanly
 
 | Asset | Why it's portable |
@@ -109,16 +152,114 @@ existing hosts.
 - **Android:** a Glance widget that reads the snapshot. Buttons are deep links.
 - Limits: no animation, and iOS refresh is budgeted (about 40–70 a day).
 
-### 4. Link with the IDE (about 2 weeks)
+### 4. Link with the IDE
 
-- A private GitHub Gist, using the OAuth device flow on mobile. GitHub auth
-  already exists in `githubAuth.ts` and `GitHubAuth.kt`.
-- Conflicts: extend the tick-lease idea. The device the user last acted on holds
-  the lease, and the others follow plus apply catch-up decay. Push on save
-  (debounced), pull on resume or focus.
+**Ground rule: linking must never harm an existing IDE pet.** It is opt-in on
+every device, it ships in steps, and each step can be turned off without
+changing any pet. The app stays fully usable without ever linking.
+
+**Transport:** one **secret** GitHub Gist on the user's own account, found by
+its description (`SYNC_GIST_DESCRIPTION`). Each IDE writes **only its own
+file** (`codotchi-vscode.json`, `codotchi-pycharm.json`), so two IDEs can't
+overwrite each other. A file holds a `SyncEntry`: `{ schema, host, savedAt,
+pet }`, where `pet` is the same serialised `PetState` JSON as the IDE's state
+file. The token only has the `gist` scope.
+
+**Shared code:** `packages/core/src/phoneLink.ts` (synced to `vscode` and
+`mobile`) is a fetch-injected, browser-safe client:
+- `buildSyncEntry` / `parseSyncEntry`
+- `findSyncGist`, `publishSyncEntry` (PATCH its own file, else find, else
+  create a secret gist), `readSyncEntries` (GET only)
+- the device flow: `requestDeviceCode` / `pollDeviceToken`, using the existing
+  OAuth app (`CODOTCHI_GITHUB_CLIENT_ID`, the one PyCharm's sign-in uses)
+
+PyCharm gets a small Kotlin port, as with the other Kotlin mirrors.
+
+#### Step 4a: read-only (built; needs a device check)
+
+The IDEs publish and the phone views. Nothing is ever read back into an IDE,
+so IDE pets can't change.
+
+1. **Core:** `phoneLink.ts` with unit tests (fake GitHub). **Done.**
+2. **VS Code:** **Done** (`vscode/src/phoneLinkPublisher.ts`).
+   - setting `codotchi.phoneLink.enabled`, default `false`
+   - when it's turned on, ask for a GitHub session with the `gist` scope
+     (`vscode.authentication`)
+   - `vscode/src/phoneLinkPublisher.ts`: after a successful `saveState`,
+     publish at most every `SYNC_PUBLISH_INTERVAL_MS` (2 min), with a trailing
+     publish so the last change is sent, and once when the window loses focus
+   - remember the gist id in `globalState`
+   - failures are silent, apart from one "sign in again" notice on `auth`
+   - it never blocks or changes a save
+   - tests: throttling, and that a failure never touches the state
+3. **PyCharm (ide-parity):** **Done** (`PhoneLink.kt`, `PhoneLinkService.kt`).
+   - the same setting in `CodotchiSettings` / `CodotchiConfigurable`
+   - a device-flow sign-in with the `gist` scope, with the token kept in
+     PasswordSafe, apart from the leaderboard token
+   - `PhoneLink.kt` (pure) ports `publishSyncEntry` and the 2-minute
+     throttle; `PhoneLinkService.kt` holds the token and is hooked after
+     each persistence save and on focus loss
+4. **Phone:** **Done** (`mobile/src/link.ts`, `linkPanel.ts`).
+   - an **IDE pets** link under the Menu and the afterlife (next to
+     Settings) → "Sign in with GitHub" (device flow: shows the code and opens
+     github.com/login/device)
+   - the token is kept in Preferences, with **Sign out** to forget it
+   - `CapacitorHttp` is enabled so the github.com device-flow calls work
+     (github.com has no CORS)
+   - the **IDE pets** screen lists each entry: name, stage, age and the four
+     stats **as the IDE last saved them**, plus "In VS Code, last seen 5 min
+     ago". No catch-up: the IDE closed-laptop rule takes its full loss within
+     minutes, so it would show an open IDE's pet far worse than it is
+   - it's view-only: there are no buttons that act on the pet
+   - it refreshes on open and on resume
+   - tests: `mobile/tests/link.test.mjs` with a fake fetch (signed out,
+     signed in with no gist yet, two pets, a revoked token)
+5. **Docs:** **Done.**
+   - `BETA_TESTING.md`: how to link, and a test to try first with a
+     throwaway IDE pet
+   - the VS Code and PyCharm READMEs (pycharm-docs-parity), `CONTEXT.md`
+     files, and this plan
+6. **Verify:**
+   - core, vscode, mobile and PyCharm tests
+   - the vsix in VSCodium with a test GitHub account or a throwaway pet:
+     turn it on, check that the gist appears as secret and holds only
+     `codotchi-vscode.json`
+   - the phone beta shows the pet
+   - turn it off: no more writes, and the pet is unchanged
+
+#### Step 4b: adopt an IDE pet on the phone (built 2026-12-02; needs a device check)
+
+- **"Bring to phone"** (a button on each live IDE pet card, then a confirm
+  screen) copies an IDE pet into the phone as the phone pet:
+  `MobileHost.adoptPet`. The phone save is **backed up first**
+  (`codotchi.save.backup.<time>`, listed in `codotchi.save.backups`, newest
+  `MAX_BACKUPS` = 3 kept; older ones are emptied, as the store has no
+  delete). The replaced pet is not sent to the afterlife. The copy gets
+  `markDeathless` (every phone pet is deathless) and is caught up with the
+  phone offline rule from the IDE's `savedAt`. The IDE pet is untouched.
+- While signed in, the phone publishes its own file, `codotchi-phone.json`
+  (core `SyncHost` `"phone"`), the same way: `PhonePublisher` in
+  `mobile/src/link.ts` sends at most every `SYNC_PUBLISH_INTERVAL_MS` after
+  saves, with a trailing send, and at once on pause. The IDE pets screen
+  lists only `IDE_SYNC_HOSTS`. The IDEs still never read the gist.
+- Tests: `mobile/tests/link.test.mjs` (only the phone file is written, a
+  secret gist is created when missing, the throttle, backups, deathless copy,
+  refusing a dead or unreadable pet).
+
+#### Step 4c: two-way (later, needs a go-ahead and its own review)
+
+See follow-up 1: pairing one IDE pet with the phone comes first.
+
+- A pet is owned by one device at a time, extending the tick lease. The device
+  the user last acted on holds the lease; the others follow and apply catch-up.
+- Push on save (debounced), pull on resume or focus.
+- `isStaleAgainst` and the lease move to browser-safe core (review item 3).
+- **Before any IDE file is overwritten:** a backup next to its state file, and
+  a confirm dialog the first time.
+- Leaderboard (sealed, mortal) pets stay **view-only** on the phone, because
+  the phone can't seal and an unsealed write would mark them unverified.
 - The phone ignores fields it doesn't use. The `deserialise*` defaults already
   tolerate this.
-- The app is fully usable without ever linking.
 
 ### 5. Store release
 
@@ -135,6 +276,9 @@ existing hosts.
   the pet. Add a preview screen with sliders for colour count and crop.
 - **Risk:** small grids from real photos may look muddy, so prototype this first.
   The fallback is a larger grid or the "high-detail" `colors` mode.
+- **Note (2026-12-02):** the uploader needs a lot of work to give good
+  results. Either make it really good at cutting out the subject, or find a
+  way to host or use a good image that already has no background.
 
 ## Key risks
 
@@ -168,5 +312,171 @@ existing hosts.
    the shared shim and runs the core router in the page, with persistence and
    catch-up decay on resume. iOS goes through CI once the shell works.
 3. Record the spike's findings here, then refine the milestones.
+
+## Spike findings (2026-11-30, branch `feat/mobile-spike`)
+
+**Status:**
+
+- Phase 0 is done: P1–P4 in #8090, and N1 (`vscode/media/hostShim.js`) and N3
+  (`buildGameConfig`, `MOBILE_GAME_CONFIG`, `catchUp`) on this branch.
+- N2 (notification text in core) moves into phase 2.
+
+**What worked:**
+
+- **Webview:** it ran unchanged. `mobile/scripts/build.mjs` fills
+  `sidebar.html` the way PyCharm does, and the only CSS added is a
+  `body.mobile-host` block (safe area, no double-tap zoom).
+- **The 390 px layout** already works: two-column action buttons, full-width
+  stage.
+- **Host adapter:** `mobile/src/mobileHost.ts` is about 200 lines, with no game
+  logic. Everything else comes from core through `sync-core.mjs`.
+- **The browser check** (headless Chrome at 390×844):
+  - hatch, feed, reload and save all worked
+  - a faked 3 h gap caught up (hunger 90 → 65)
+  - the leaderboard and token cost were hidden
+  - there were no console errors
+- **Bundle:** `www/host.js` is about 160 KB, and the build fails on any Node
+  built-in. No leaderboard key ships.
+
+**Decisions made during the spike:**
+
+- **Beta:** no local Android SDK. GitHub Actions builds a debug APK, signed with
+  a committed debug-only key, and publishes it as the `mobile-beta`
+  prerelease. See `mobile/BETA_TESTING.md`.
+- **Deathless:** every mobile pet is deathless (`new_game` hatches deathless
+  without the leaderboard opt-in), so the high score never updates on mobile.
+  Revisit this if mobile gets its own best-run record.
+- **Defaults:** settings use the VS Code defaults for now. There's no settings
+  screen yet.
+
+**Done since the spike:**
+
+- the egg app icon and splash
+- the Android Back button (closes the open screen, minimises from the pet
+  screen)
+- a **Settings** screen that mirrors the IDE `codotchi.*` settings, including a
+  Developer section (passcode 1234)
+- 48 px touch targets
+- the **Android home-screen widget** (phase 3, Android half). It's a
+  snapshot-only widget, as planned: stage picture, stats and status.
+  **Feed**, **Pat** and **Clean** deep-link into the app.
+- **Phase 2, notifications** (decided 2026-11-30: idle-speed decay; notify on
+  low stats and a daily check-in):
+  - **The phone offline rule** is core `projectOffline` / `catchUpOffline`.
+    While closed, hunger, happiness and energy fall at the IDE idle rate
+    (`OFFLINE_IDLE_POINTS_PER_HOUR`, 10 an hour before pet-type multipliers),
+    never below `IDLE_STAT_FLOOR` (20). There is no ageing and no poop. A
+    sleeping pet finishes its sleep, and a break nap stays frozen. The IDEs
+    keep `applyOfflineDecay`.
+  - **Notifications:** core `offlineLowStatTimes` gives when each stat reaches
+    `LOW_STAT_THRESHOLD` (30), from the same curve as catch-up, and core has
+    the text (`lowStatNotification`, `checkInNotification`). `mobile/src/notifications.ts`
+    plans one per stat plus a check-in 24 h after leaving. `main.ts` schedules
+    them with `@capacitor/local-notifications` on pause (`MobileHost`
+    `onBackground`) and cancels them on resume (`onForeground`). Both can be
+    turned off in Settings → Notifications.
+
+**Done 2026-12-02:**
+
+- **Status bar:** `SystemBars` style `DARK` in `capacitor.config.ts`, so the
+  status-bar and gesture-bar icons are light on the always-dark app (the page
+  draws under the bars with `viewport-fit=cover`), and `backgroundColor`
+  `#1e1e1e` so the webview isn't white before the first paint.
+- **Widget while closed** (the buttons are to be replaced, see follow-up 5): the snapshot carries a `timeline` (core
+  `projectOffline` every 30 min for 24 h, `widgetTimeline` in
+  `mobile/src/widget.ts`). `updatePeriodMillis` is 30 min and
+  `CodotchiWidgetProvider` shows the last point reached, marked "est.".
+  This is also the forward-projected timeline iOS needs (review item 1).
+
+**Gaps for the next milestones:**
+
+- iOS widgets need a Mac CI.
+- notifications are inexact on Android 12+ without the exact-alarm
+  permission. That's fine for "getting low"; leave it unless testers complain.
+
+**Revised estimates:** the shell took far less than the two weeks estimated,
+because the webview needed almost no changes. Phase 1 is done. Phase 3
+(widgets) is done for Android; iOS waits for the store-release CI. Phase 2
+(notifications) is done for Android. Next is phase 4 (linking). Linking will be opt-in and read-only first, with backups before any
+overwrite. Leaderboard and mortal pets stay view-only on the phone.
+
+## Architecture (as built)
+
+```text
+  vscode/media/ (webview: sidebar.html/js/css, sprites, art) ──copy──┐
+                                                                     ▼
+  WebView page   hostShim.js ─▶ sidebar.js ─▶ acquireVsCodeApi().postMessage
+                                    ▲                    │
+                     window.postMessage(stateUpdate)     ▼ window.__codotchiSend
+                                    │            main.ts (Capacitor glue: Preferences,
+                                    │             appStateChange, backButton)
+                                    │                    │
+                                    └──── MobileHost (one operation queue) ◀──┘
+                                           routeCommand · buildStateUpdate · tick
+                                           catchUp · MOBILE_GAME_CONFIG
+                                                 ▲ synced copies (sync-core.mjs)
+                                           packages/core/src
+```
+
+- **One engine, one UI.** `mobile/src` holds only `mobileHost.ts` (storage,
+  timers, transport) and `main.ts` (Capacitor glue). Everything else is a
+  synced copy of core, or the copied webview.
+- **Storage:** one `SaveFile` document (`schema`, `savedAt`, `writerId`, pet,
+  trainer, afterlife, high score). It's read once at cold start, and written
+  after every action, on pause, and every 30 s while ticking.
+- **Lifecycle:** every operation goes through one promise queue. Resume catches
+  up in memory from the pause save, and never reloads from storage.
+- **CI:** `mobile-android.yml` tests, builds and signs with the beta key. It
+  publishes from `main`, `feat/mobile-*` or a manual run.
+
+## Architecture review (2026-11-30)
+
+An independent review of the spike. These items were **fixed straight away**:
+
+- **Resume reloaded storage over the in-memory pet.** A tap during the reload
+  could be lost. It's now in-memory catch-up behind one operation queue.
+- **Four keys written every 3 s.** It's now one versioned `SaveFile`, saved
+  on actions, on pause and every 30 s. It has a `writerId` for sync.
+- **CI published from any branch,** and builds could race each other. It's now
+  limited to `main`, `feat/mobile-*` and manual runs, with one build at a
+  time.
+- **Smaller fixes:**
+  - catch-up events such as `auto_woke_up` are now shown
+  - `reset_high_score` no longer replays the pet's events
+  - the viewport and body class are now covered by a test
+
+**Open: decide before phase 2:**
+
+1. **Offline rules for a phone. (Done:** idle-speed decay, core
+   `projectOffline`. See "Done since the spike".**)** `applyOfflineDecay` is the IDE's
+   closed-laptop model:
+   - loss is capped at 60%
+   - stats never drop below 20
+   - no poop, no attention calls
+   - no ageing
+
+   On a phone the app is closed most of the time, so the pet would barely
+   change. It would also give notifications nothing to fire on. Decide the
+   mobile offline rules, then add a deterministic
+   `projectOffline(state, fromMs, toMs, config)` to core. It would return the
+   end state plus a timeline of threshold crossings. `catchUp`, notification
+   scheduling and the iOS widget timeline would all use it, so they can't
+   disagree.
+2. **Move to core:**
+   - notification text (N2, `attentionMessage`)
+   - the pure part of `vscode/src/criticalStatNotifier.ts`
+   - high-score recording (`extension.ts` `handleStateUpdate`). A pet synced
+     from the IDE can be mortal.
+3. **Sync format and seals.**
+   - Move `isStaleAgainst` (Node-only `safeStateFile.ts`) and the tick lease
+     (`vscode/src/tickLease.ts`) into browser-safe core.
+   - Decide what an unsealed phone write does to an IDE pet's leaderboard
+     eligibility. Today `verifySeal` marks it unverified.
+4. **Platform hooks.** Add optional `onSaved(snapshot)` /
+   `scheduleNotifications(timeline)` deps to `MobileHost` for widgets and
+   notifications. iOS App Group storage probably needs a small custom plugin.
+5. **Release versioning.** `versionCode` comes from the CI run number, which is
+   fine for the beta. Play Store releases need their own scheme and a release
+   key from CI secrets.
 
 No CHANGELOG entries until it's published.

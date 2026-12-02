@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [vscode, opencode-codotchi, claude-codotchi, claude-desktop-codotchi]
+        package: [vscode, opencode-codotchi, claude-codotchi, claude-desktop-codotchi, mobile]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
