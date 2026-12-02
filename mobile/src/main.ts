@@ -10,7 +10,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { CommandMessage } from "./commandRouter.js";
 import { type PetState, serialiseState } from "./gameEngine.js";
 import { MobileHost, type KeyValueStore } from "./mobileHost.js";
-import { type MobileSettings, parseSettings, displayAttributes, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
+import { type MobileSettings, parseSettings, displayAttributes, widgetOptionsFor, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
 import { SettingsPanel } from "./settingsPanel.js";
 import { buildWidgetSnapshot, widgetLookKey } from "./widget.js";
 import { WidgetArtist } from "./widgetArt.js";
@@ -66,7 +66,7 @@ async function loadSettings(): Promise<void> {
 const widgetArtist = new WidgetArtist();
 let lastWidgetLook = "";
 function updateWidget(pet: PetState | null, savedAt: number): void {
-  const snapshot = buildWidgetSnapshot(pet, savedAt, widgetArtist.art(pet, settings.petSize), settings.reducedMotion);
+  const snapshot = buildWidgetSnapshot(pet, savedAt, widgetArtist.art(pet, settings), widgetOptionsFor(settings));
   // A push re-sends every pose, so only push when the widget would look different.
   const look = widgetLookKey(snapshot);
   if (look === lastWidgetLook) { return; }
@@ -140,8 +140,11 @@ const panel = new SettingsPanel({
     writeMirror(next);
     void store.set(SETTINGS_KEY, JSON.stringify(next));
     void host.refresh();
+    updateWidget(host.pet, Date.now()); // the Widget settings show at once
     askForNotifications();
   },
+  ideLinked: () => phoneLink.isSignedIn(),
+  openIdeLink: () => linkPanel.open(),
 });
 // "IDE pets": view the IDE pets (step 4a) and bring a copy to the phone (step 4b).
 const linkPanel = new LinkPanel({

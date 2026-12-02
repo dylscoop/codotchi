@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Just the pet, walking about. Resize it from small (2 x 2) to large (4 x 2
-     and up). Nothing changes while the app is closed (the offline rule has no
-     ageing), so there's no periodic update: the app pushes a new snapshot when
-     the pet looks different, and the launcher flips the walk loop itself. -->
+<!-- The pet walking about over the app's scenery. Resize it from small (2 x 2)
+     to large (4 x 2 and up). The app pushes a new snapshot when the pet looks
+     different, and the launcher flips the walk loop itself. The half-hourly
+     update (Android's shortest) only moves the scenery on to the right part
+     of the day: the snapshot holds a picture for each. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/codotchi_widget"
@@ -14,5 +15,5 @@
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

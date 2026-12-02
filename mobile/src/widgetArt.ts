@@ -1,11 +1,13 @@
 /**
  * widgetArt.ts: draws the widget's pictures in the page. The poses use the
- * same sprite renderer as the pet stage (sprites.js `renderSpriteGrid`), so
- * the widget pet looks exactly like the app's. Browser only (needs a canvas).
+ * same sprite renderer as the pet stage (sprites.js `renderSpriteGrid`) and
+ * the scenery the same background painter (backgroundArt.js), so the widget
+ * looks exactly like the app. Browser only (needs a canvas).
  */
 
 import type { PetState } from "./gameEngine.js";
-import { POSE_COUNT, widgetPoseKey, type WidgetArt } from "./widget.js";
+import type { MobileSettings } from "./settings.js";
+import { POSE_COUNT, SCENE_TIMES, widgetPoseKey, type WidgetArt } from "./widget.js";
 
 /** The sprite globals sprites.js and spriteConstants.js put on window. */
 interface SpriteGlobals {
@@ -16,6 +18,69 @@ interface SpriteGlobals {
   spriteGetPalette?: (type: string, stage: string) => unknown;
   spriteHeightRatio?: (type: string) => number;
   spriteQuadBellySag?: (w: number) => number;
+  backgroundArt?: {
+    drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, mode: string, date: Date, opts: object): void;
+    drawLegacyBackground(ctx: CanvasRenderingContext2D, w: number, h: number, mode: string, date: Date, backdrop: string): void;
+  };
+}
+
+/**
+ * The scenery picture. Wider than most widgets, so the launcher crops the
+ * sides (centre crop) and keeps the ground at the bottom.
+ */
+export const SCENE_W = 390;
+export const SCENE_H = 150;
+
+/** The scenery settings the widget follows: the app's Background options. */
+type SceneSettings = Pick<MobileSettings, "background" | "backgroundStyle" | "backgroundOpacity" | "widgetBackground">;
+
+/** The pet palette's backdrop colour (the stage fill under the scenery). */
+function backdropFor(g: SpriteGlobals, pet: PetState | null): string {
+  if (!pet || !g.spriteGetPalette) { return "#1a1a1a"; }
+  const palette = g.spriteGetPalette(pet.spriteType, pet.stage) as { background?: unknown } | null;
+  return typeof palette?.background === "string" ? palette.background : "#1a1a1a";
+}
+
+/**
+ * The scenery for each part of the day (SCENE_TIMES), today, as the app draws
+ * it: still (no weather or critters), with the cat tree for a cat. [] if it
+ * can't be drawn.
+ */
+export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date): string[] {
+  const g = window as unknown as SpriteGlobals;
+  const art = g.backgroundArt;
+  if (!art) { return []; }
+  try {
+    const backdrop = backdropFor(g, pet);
+    const catTree = !!pet && pet.spriteType === "cat" && pet.stage !== "egg" && s.backgroundStyle !== "legacy";
+    const c = document.createElement("canvas");
+    c.width = SCENE_W;
+    c.height = SCENE_H;
+    const ctx = c.getContext("2d");
+    if (!ctx) { return []; }
+    ctx.imageSmoothingEnabled = false;
+    return SCENE_TIMES.map(({ at }) => {
+      const date = new Date(today);
+      date.setHours(Math.floor(at), Math.round((at % 1) * 60), 0, 0);
+      ctx.clearRect(0, 0, SCENE_W, SCENE_H);
+      ctx.fillStyle = backdrop;
+      ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+      if (s.backgroundStyle === "legacy") {
+        art.drawLegacyBackground(ctx, SCENE_W, SCENE_H, s.background, date, backdrop);
+      } else {
+        art.drawBackground(ctx, SCENE_W, SCENE_H, s.background, date,
+          { opacity: s.backgroundOpacity, backdrop, animate: false, catTree });
+      }
+      return c.toDataURL("image/png");
+    });
+  } catch { return []; }
+}
+
+/** Redraw the scenery when any of these change (the date: the season and the sun). */
+export function sceneKey(pet: PetState | null, s: SceneSettings, today: Date): string {
+  if (s.widgetBackground !== "scene") { return "none"; }
+  const look = pet ? [pet.spriteType, pet.stage === "egg" ? "egg" : pet.stage] : ["", ""];
+  return [s.background, s.backgroundStyle, s.backgroundOpacity, ...look, today.toDateString()].join("|");
 }
 
 /** The longest side of a pose, in pixels. Keeps the six poses well under Android's widget update limit. */
@@ -105,21 +170,28 @@ export function drawPoses(pet: PetState): string[] {
   } catch { return []; }
 }
 
-/** Draws the widget art, reusing the last poses while the pet looks the same. */
+/** Draws the widget art, reusing the last poses and scenery while they'd look the same. */
 export class WidgetArtist {
   private poseKey = "";
   private poses: string[] = [];
   private picture = "";
+  private sceneKey = "";
+  private scenes: string[] = [];
 
-  art(pet: PetState | null, petSize: string): WidgetArt {
+  art(pet: PetState | null, s: SceneSettings & Pick<MobileSettings, "petSize">, now = new Date()): WidgetArt {
     // The canvas may not show the new state yet; the picture refreshes on the next save.
     this.picture = stagePicture() || this.picture;
-    if (pet === null) { return { sprite: this.picture, poses: [] }; }
-    const key = widgetPoseKey(pet, petSize);
+    const sk = sceneKey(pet, s, now);
+    if (sk !== this.sceneKey || (sk !== "none" && this.scenes.length !== SCENE_TIMES.length)) {
+      this.scenes = sk === "none" ? [] : drawScenes(pet, s, now);
+      this.sceneKey = sk;
+    }
+    if (pet === null) { return { sprite: this.picture, poses: [], scenes: this.scenes }; }
+    const key = widgetPoseKey(pet, s.petSize);
     if (key !== this.poseKey || this.poses.length !== POSE_COUNT) {
       this.poses = drawPoses(pet);
       this.poseKey = key;
     }
-    return { sprite: this.picture, poses: this.poses };
+    return { sprite: this.picture, poses: this.poses, scenes: this.scenes };
   }
 }

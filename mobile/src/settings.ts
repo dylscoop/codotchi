@@ -14,6 +14,7 @@ import {
 } from "./gameEngine.js";
 import { getCustomCharacterByPasscode } from "./customCharacters.js";
 import { stageHeightPx } from "./stageHeight.js";
+import type { WidgetOptions } from "./widget.js";
 
 export interface MobileSettings {
   // Display (applied by reloading the page: sidebar.js reads them at load)
@@ -34,6 +35,11 @@ export interface MobileSettings {
   // Notifications (phone only)
   notifyLowStats: boolean;
   notifyCheckIn: boolean;
+  // Widget (phone only; applied by pushing a new widget snapshot)
+  widgetBackground: "scene" | "dark" | "none";
+  widgetPetSize: "small" | "medium" | "large";
+  widgetWalk: boolean;
+  widgetSpeed: "slow" | "normal" | "fast";
   // Developer (only active with devModeEnabled and the right passcode)
   devModeEnabled: boolean;
   developerPasscode: string;
@@ -65,6 +71,10 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   afterlifeName: "Afterlife",
   notifyLowStats: true,
   notifyCheckIn: true,
+  widgetBackground: "scene",
+  widgetPetSize: "medium",
+  widgetWalk: true,
+  widgetSpeed: "normal",
   devModeEnabled: false,
   developerPasscode: "",
   devModeAgingMultiplier: 10,
@@ -83,6 +93,9 @@ export const SETTING_CHOICES: { [K in keyof MobileSettings]?: readonly string[] 
   backgroundStyle: ["scenic", "legacy"],
   backgroundOpacity: ["subtle", "medium", "vivid"],
   attentionCallRate: ["fast", "medium", "slow"],
+  widgetBackground: ["scene", "dark", "none"],
+  widgetPetSize: ["small", "medium", "large"],
+  widgetSpeed: ["slow", "normal", "fast"],
 };
 
 /** Settings that sidebar.js only reads at page load: changing one reloads the page. */
@@ -134,6 +147,17 @@ export function bossAccessForSettings(s: MobileSettings): BossAccess {
 export function unlockedCharacterFor(s: MobileSettings): { spriteType: string | null; defaultName: string } {
   const cc = getCustomCharacterByPasscode(s.characterPasscode);
   return { spriteType: cc?.spriteType ?? null, defaultName: cc?.defaultName ?? "Codotchi" };
+}
+
+/** The widget's options for these settings (widget.ts buildWidgetSnapshot). */
+export function widgetOptionsFor(s: MobileSettings): WidgetOptions {
+  return {
+    background: s.widgetBackground,
+    petSize: s.widgetPetSize,
+    walk: s.widgetWalk,
+    speed: s.widgetSpeed,
+    reducedMotion: s.reducedMotion,
+  };
 }
 
 /** The <body> data attributes and canvas height sidebar.js reads at load. */

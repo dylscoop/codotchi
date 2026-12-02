@@ -403,10 +403,19 @@ See follow-up 1: pairing one IDE pet with the phone comes first.
   - A sleeping, paused or unhatched pet stands still, as does any pet with
     Reduced motion on. A sick or tired pet walks slower. An egg or a dead
     pet shows the stage picture.
-  - It resizes from 2 × 2 (small) to 4 × 2 and up (large); the pet takes the
-    bottom 70% of the height. There's no periodic update, because the
-    offline rule doesn't change how the pet looks, and the app only pushes
-    when the look changes.
+  - It resizes from 2 × 2 (small) to 4 × 2 and up (large). The app only
+    pushes when the look changes.
+  - **Scenery and Widget settings** (2026-12-02, snapshot v3). The pet walks
+    over the app's own scenery (`backgroundArt.js`, the app's Background,
+    style and strength settings), drawn still for each part of the day
+    (`SCENE_TIMES`: sunrise, morning, afternoon, sunset, dusk, night). The
+    snapshot maps each hour to a picture, and a half-hourly widget update
+    (Android's shortest) swaps it as the day goes on; it's the only reason
+    for the periodic update. The scenery is wider than most widgets and
+    centre-cropped, so the ground stays at the bottom, and it's decoded as
+    RGB_565 to halve its size. Settings → **Widget**: Background (Scenery,
+    Dark, See-through), Pet size (the strip's share of the height, set by
+    the stage's `weightSum`), Walk about, Walking speed.
   - iOS: WidgetKit can't flip frames like this. It will need a static pose,
     or a timeline of poses (review item 1).
 

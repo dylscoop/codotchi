@@ -16,20 +16,24 @@ import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.Calendar;
+
 /**
- * The Codotchi home-screen widget: just the pet, walking left and right. It
- * never runs the game. The app saves a snapshot (mobile/src/widget.ts) with a
- * few small pictures of the pet ("poses") and a loop of frames; this plays the
- * loop in a ViewFlipper, which the launcher animates on its own. Each frame
- * places the pet by its row's weight sum, so the six pose bitmaps are sent
- * once and shared by every frame. A tap opens the app.
+ * The Codotchi home-screen widget: the pet walking left and right over the
+ * app's scenery. It never runs the game. The app saves a snapshot
+ * (mobile/src/widget.ts) with a few small pictures of the pet ("poses"), the
+ * scenery for each part of the day and a loop of frames; this plays the loop
+ * in a ViewFlipper, which the launcher animates on its own. Each frame places
+ * the pet by its row's weight sum, so the six pose bitmaps are sent once and
+ * shared by every frame. The periodic update (codotchi_widget_info.xml) only
+ * swaps the scenery as the day goes on. A tap opens the app.
  */
 public class CodotchiWidgetProvider extends AppWidgetProvider {
 
     static final String PREFS = "codotchi_widget";
     static final String KEY_SNAPSHOT = "snapshot";
     /** The snapshot shape this widget understands (WidgetSnapshot.v). */
-    static final int SNAPSHOT_VERSION = 2;
+    static final int SNAPSHOT_VERSION = 3;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -69,6 +73,11 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
             return views;
         }
         views.setViewVisibility(R.id.widget_hint, View.GONE);
+        showBackground(views, snap);
+        double petHeight = snap.optDouble("petHeight", 0.6);
+        if (petHeight > 0.1 && petHeight <= 1) {
+            views.setFloat(R.id.widget_stage, "setWeightSum", (float) (1.0 / petHeight));
+        }
         views.setContentDescription(R.id.widget_root,
                 snap.optString("name", "Codotchi") + ": " + snap.optString("status"));
 
@@ -106,6 +115,36 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
         return frame;
     }
 
+    /**
+     * What's behind the pet: the scenery for this hour, the dark panel, or
+     * nothing (the pet on the wallpaper).
+     */
+    private static void showBackground(RemoteViews views, JSONObject snap) {
+        String background = snap.optString("background", "dark");
+        Bitmap scene = "scene".equals(background) ? sceneForNow(snap) : null;
+        if (scene != null) {
+            views.setImageViewBitmap(R.id.widget_scene, scene);
+            views.setViewVisibility(R.id.widget_scene, View.VISIBLE);
+        } else {
+            views.setViewVisibility(R.id.widget_scene, View.GONE);
+        }
+        if ("none".equals(background)) {
+            views.setInt(R.id.widget_root, "setBackgroundResource", 0);
+        }
+    }
+
+    /** The scenery picture for the current hour, or null. Opaque, so RGB_565 halves its size. */
+    private static Bitmap sceneForNow(JSONObject snap) {
+        JSONArray scenes = snap.optJSONArray("scenes");
+        JSONArray byHour = snap.optJSONArray("sceneByHour");
+        if (scenes == null || byHour == null || byHour.length() != 24) return null;
+        int index = byHour.optInt(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1);
+        if (index < 0 || index >= scenes.length()) return null;
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inPreferredConfig = Bitmap.Config.RGB_565;
+        return decodeDataUrl(scenes.optString(index, ""), opts);
+    }
+
     /** Show one picture in the middle (or the app icon), with no walking. */
     private static void showStill(RemoteViews views, Bitmap picture) {
         views.setViewVisibility(R.id.widget_flipper, View.GONE);
@@ -137,11 +176,15 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
     }
 
     private static Bitmap decodeDataUrl(String dataUrl) {
+        return decodeDataUrl(dataUrl, null);
+    }
+
+    private static Bitmap decodeDataUrl(String dataUrl, BitmapFactory.Options opts) {
         int comma = dataUrl.indexOf(',');
         if (!dataUrl.startsWith("data:image/") || comma < 0) return null;
         try {
             byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
         } catch (IllegalArgumentException e) {
             return null;
         }

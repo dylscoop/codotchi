@@ -5,7 +5,7 @@ import {
   MobileHost, DEFAULT_SETTINGS, parseSettings, devModeOn, gameConfigFor, displayAttributes,
   bossAccessForSettings, buildWidgetSnapshot, widgetStatus, widgetRoams, widgetFrames,
   widgetLookKey, widgetPoseKey, POSE, POSE_COUNT, WIDGET_WALK_STEPS, WIDGET_PAUSE_FRAMES,
-  WIDGET_FLIP_MS, WIDGET_SLOW_FLIP_MS,
+  WIDGET_FLIP_MS, WIDGET_SLOW_FLIP_MS, WIDGET_PET_HEIGHT, SCENE_TIMES, sceneByHour, widgetOptionsFor,
 } from "../build/mobileHost.mjs";
 
 describe("parseSettings", () => {
@@ -77,11 +77,12 @@ describe("displayAttributes", () => {
 describe("widget", () => {
   const pet = { name: "Pip", spriteType: "cat", stage: "adult", weight: 40, alive: true, paused: false, sick: false, sleeping: false, poops: 0, hunger: 80.4, happiness: 70, energy: 60, health: 100, mood: "happy" };
   const poses = Array.from({ length: POSE_COUNT }, (_, i) => `data:image/png;base64,P${i}`);
-  const art = { sprite: "data:image/png;base64,STAGE", poses };
+  const scenes = SCENE_TIMES.map((_, i) => `data:image/png;base64,S${i}`);
+  const art = { sprite: "data:image/png;base64,STAGE", poses, scenes };
 
   it("snapshots just the pet: poses, a walk loop and a status line", () => {
     const s = buildWidgetSnapshot(pet, 42, art);
-    assert.equal(s.v, 2);
+    assert.equal(s.v, 3);
     assert.equal(s.hasPet, true);
     assert.equal(s.status, "Happy");
     assert.equal(s.savedAt, 42);
@@ -97,7 +98,7 @@ describe("widget", () => {
     for (const s of [
       buildWidgetSnapshot({ ...pet, stage: "egg" }, 0, art),
       buildWidgetSnapshot({ ...pet, alive: false }, 0, art),
-      buildWidgetSnapshot(pet, 0, { sprite: art.sprite, poses: [] }),
+      buildWidgetSnapshot(pet, 0, { sprite: art.sprite, poses: [], scenes }),
     ]) {
       assert.deepEqual(s.poses, []);
       assert.deepEqual(s.frames, []);
@@ -125,14 +126,53 @@ describe("widget", () => {
     assert.equal(widgetRoams({ ...pet, sleeping: true }), false);
     assert.equal(widgetRoams({ ...pet, paused: true }), false);
     assert.equal(widgetRoams({ ...pet, stage: "egg" }), false);
-    assert.equal(widgetRoams(pet, true), false);
+    assert.equal(widgetRoams(pet, { reducedMotion: true }), false);
+    assert.equal(widgetRoams(pet, { walk: false }), false);
     assert.equal(buildWidgetSnapshot({ ...pet, sleeping: true }, 0, art).frames.length, 1);
-    assert.equal(buildWidgetSnapshot(pet, 0, art, true).frames.length, 1);
+    assert.equal(buildWidgetSnapshot(pet, 0, art, { reducedMotion: true }).frames.length, 1);
+    assert.equal(buildWidgetSnapshot(pet, 0, art, { walk: false }).frames.length, 1);
   });
 
   it("walks slower when sick or tired", () => {
     assert.equal(buildWidgetSnapshot({ ...pet, sick: true }, 0, art).flipMs, WIDGET_SLOW_FLIP_MS);
     assert.equal(buildWidgetSnapshot({ ...pet, energy: 10 }, 0, art).flipMs, WIDGET_SLOW_FLIP_MS);
+  });
+
+  it("follows the Walking speed and Pet size settings", () => {
+    const flip = (speed) => buildWidgetSnapshot(pet, 0, art, { speed }).flipMs;
+    assert.ok(flip("slow") > flip("normal") && flip("normal") > flip("fast"));
+    assert.equal(flip("normal"), WIDGET_FLIP_MS);
+    assert.equal(buildWidgetSnapshot(pet, 0, art, { petSize: "large" }).petHeight, WIDGET_PET_HEIGHT.large);
+    assert.ok(WIDGET_PET_HEIGHT.small < WIDGET_PET_HEIGHT.medium && WIDGET_PET_HEIGHT.medium < WIDGET_PET_HEIGHT.large);
+  });
+
+  it("shows the app's scenery for the hour, or a plain background", () => {
+    const s = buildWidgetSnapshot(pet, 0, art);
+    assert.equal(s.background, "scene");
+    assert.deepEqual(s.scenes, scenes);
+    assert.equal(s.sceneByHour.length, 24);
+    assert.ok(s.sceneByHour.every((i) => i >= 0 && i < scenes.length));
+    // Night covers 22:00 to 07:00; each part of the day starts at its hour.
+    const byHour = sceneByHour();
+    const night = SCENE_TIMES.findIndex((t) => t.from === 22);
+    for (const h of [22, 23, 0, 3, 6]) { assert.equal(byHour[h], night, `hour ${h}`); }
+    SCENE_TIMES.forEach((t, i) => assert.equal(byHour[t.from], i));
+    for (const background of ["dark", "none"]) {
+      const plain = buildWidgetSnapshot(pet, 0, art, { background });
+      assert.equal(plain.background, background);
+      assert.deepEqual(plain.scenes, [], "no scenery pictures to send");
+    }
+    // Scenery that couldn't be drawn falls back to the dark panel.
+    assert.equal(buildWidgetSnapshot(pet, 0, { ...art, scenes: [] }).background, "dark");
+    assert.equal(buildWidgetSnapshot(null, 0, art).background, "scene", "an empty widget has scenery too");
+  });
+
+  it("takes its options from the Widget settings", () => {
+    const o = widgetOptionsFor({ ...DEFAULT_SETTINGS, widgetBackground: "none", widgetPetSize: "small", widgetWalk: false, widgetSpeed: "fast", reducedMotion: true });
+    assert.deepEqual(o, { background: "none", petSize: "small", walk: false, speed: "fast", reducedMotion: true });
+    assert.equal(DEFAULT_SETTINGS.widgetBackground, "scene");
+    assert.equal(parseSettings({ widgetBackground: "neon", widgetSpeed: "fast" }).widgetBackground, "scene");
+    assert.equal(parseSettings({ widgetSpeed: "fast" }).widgetSpeed, "fast");
   });
 
   it("only changes its look key when the widget would look different", () => {
