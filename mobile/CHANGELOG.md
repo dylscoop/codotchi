@@ -18,6 +18,27 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.1.27: the widget shows the app's stage
+- 2026-12-02 · `feat/mobile-pacing` · `da9639e` · **Draft**
+- **Widget:** shows the app's whole stage instead of a zoomed-in crop, with
+  your pet the same size as in the app, standing on the ground. A taller
+  widget shows more sky; it redraws when you resize it.
+- **Widget pet size:** Smaller, As in the app, or Bigger.
+- **Up to date with IDE 2.42.0:** click to evolve, evolution waits while your
+  pet is unwell, and the secret egg animal.
+- **Version numbers:** betas are now 1.1.<build>, and an APK is only built
+  when a beta is asked for.
+
+## Build 26: `main` after IDE 2.42.0
+- 2026-12-02 · `main` · `d51bb63` · **Draft** (`codotchi-beta.apk`)
+- Built by `main`'s old workflow, which still builds on every push until
+  this branch is merged. It has the IDE 2.42.0 changes but none of the
+  phone pacing or widget changes since build 17.
+
+## Build 25: same as build 24
+- 2026-12-02 · `feat/mobile-pacing` · `c46d20f` · artifact only
+- Only this changelog changed.
+
 ## Build 24: the widget's scenery is back, with Widget settings
 - 2026-12-02 · `feat/mobile-pacing` · `93f7799` · **Draft**
 - **Widget scenery:** your pet walks over the same scenery as the app again
@@ -41,7 +62,7 @@ new entry is a beta.
 - An IDE branch whose webview change triggered the workflow. Not a beta.
 
 ## Build 20: private draft releases
-- 2026-12-02 · `feat/mobile-pacing` · `87b21be` · **Draft**
+- 2026-12-02 · `feat/mobile-pacing` · `87b21be` · **Archived** (`codotchi-beta-20.apk`)
 - **The app is the same as build 18.**
 - From now on, each beta is a private draft release, made only when asked
   for. At most three are kept; older APKs are archived.
@@ -51,7 +72,7 @@ new entry is a beta.
 - The automatic push build of build 20's commit.
 
 ## Build 18: phone pacing and friendly nudges
-- 2026-12-02 · `feat/mobile-pacing` · `5b2ebe0` · **Draft**
+- 2026-12-02 · `feat/mobile-pacing` · `5b2ebe0` · **Archived** (`codotchi-beta-18.apk`)
 - **Slower while closed:** hunger, happiness and energy fall half as fast
   while the app is closed.
 - **Ageing while closed:** a phone-only pet now grows up slowly while the app
