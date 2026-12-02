@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.net.Uri;
 import android.util.Base64;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -17,23 +16,26 @@ import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.text.DateFormat;
-import java.util.Date;
-
 /**
- * The Codotchi home-screen widget. It never runs the game: it draws the
- * snapshot the app saves (mobile/src/widget.ts) and its buttons open the app
- * with an action URL, which the app runs through the shared command router.
+ * The Codotchi home-screen widget: just the pet, walking left and right. It
+ * never runs the game. The app saves a snapshot (mobile/src/widget.ts) with a
+ * few small pictures of the pet ("poses") and a loop of frames; this plays the
+ * loop in a ViewFlipper, which the launcher animates on its own. Each frame
+ * places the pet by its row's weight sum, so the six pose bitmaps are sent
+ * once and shared by every frame. A tap opens the app.
  */
 public class CodotchiWidgetProvider extends AppWidgetProvider {
 
     static final String PREFS = "codotchi_widget";
     static final String KEY_SNAPSHOT = "snapshot";
+    /** The snapshot shape this widget understands (WidgetSnapshot.v). */
+    static final int SNAPSHOT_VERSION = 2;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+        RemoteViews views = render(context);
         for (int id : ids) {
-            manager.updateAppWidget(id, render(context));
+            manager.updateAppWidget(id, views);
         }
     }
 
@@ -50,10 +52,8 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews render(Context context) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.codotchi_widget);
-        views.setOnClickPendingIntent(R.id.widget_root, openApp(context, null, 0));
-        views.setOnClickPendingIntent(R.id.widget_feed, openApp(context, "feed", 1));
-        views.setOnClickPendingIntent(R.id.widget_pat, openApp(context, "pat", 2));
-        views.setOnClickPendingIntent(R.id.widget_clean, openApp(context, "clean", 3));
+        views.setOnClickPendingIntent(R.id.widget_root, openApp(context));
+        views.removeAllViews(R.id.widget_flipper);
 
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         JSONObject snap = null;
@@ -62,61 +62,77 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
             if (raw != null) snap = new JSONObject(raw);
         } catch (Exception ignored) { /* treat as no snapshot */ }
 
-        if (snap == null || snap.optInt("v") != 1 || !snap.optBoolean("hasPet")) {
-            views.setTextViewText(R.id.widget_name, "Codotchi");
-            views.setTextViewText(R.id.widget_status, "Tap to hatch your pet");
-            views.setViewVisibility(R.id.widget_stats, View.GONE);
-            views.setViewVisibility(R.id.widget_buttons, View.GONE);
-            views.setImageViewResource(R.id.widget_sprite, R.drawable.ic_codotchi_foreground);
+        if (snap == null || snap.optInt("v") != SNAPSHOT_VERSION || !snap.optBoolean("hasPet")) {
+            showStill(views, null);
+            views.setViewVisibility(R.id.widget_hint, View.VISIBLE);
+            views.setContentDescription(R.id.widget_root, "Codotchi: tap to hatch your pet");
+            return views;
+        }
+        views.setViewVisibility(R.id.widget_hint, View.GONE);
+        views.setContentDescription(R.id.widget_root,
+                snap.optString("name", "Codotchi") + ": " + snap.optString("status"));
+
+        Bitmap[] poses = decodePoses(snap.optJSONArray("poses"));
+        JSONArray frames = snap.optJSONArray("frames");
+        if (poses == null || frames == null || frames.length() == 0) {
+            // An egg, a dead pet, or no poses: the stage picture, standing still.
+            showStill(views, decodeDataUrl(snap.optString("sprite", "")));
             return views;
         }
 
-        boolean alive = snap.optBoolean("alive", true);
-        // While the app is closed, show the latest projected point already reached.
-        JSONObject shown = currentPoint(snap, System.currentTimeMillis());
-        String when = shown == snap
-                ? DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(snap.optLong("savedAt")))
-                : "est. " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(shown.optLong("at")));
-        views.setTextViewText(R.id.widget_name, snap.optString("name", "Codotchi"));
-        views.setTextViewText(R.id.widget_status, shown.optString("status") + " · " + when);
-        views.setViewVisibility(R.id.widget_stats, View.VISIBLE);
-        views.setViewVisibility(R.id.widget_buttons, alive ? View.VISIBLE : View.GONE);
-        views.setProgressBar(R.id.widget_hunger, 100, shown.optInt("hunger"), false);
-        views.setProgressBar(R.id.widget_happiness, 100, shown.optInt("happiness"), false);
-        views.setProgressBar(R.id.widget_energy, 100, shown.optInt("energy"), false);
-        views.setProgressBar(R.id.widget_health, 100, shown.optInt("health"), false);
-
-        Bitmap sprite = decodeDataUrl(snap.optString("sprite", ""));
-        if (sprite != null) {
-            views.setImageViewBitmap(R.id.widget_sprite, sprite);
-        } else {
-            views.setImageViewResource(R.id.widget_sprite, R.drawable.ic_codotchi_foreground);
+        views.setViewVisibility(R.id.widget_still, View.GONE);
+        views.setViewVisibility(R.id.widget_flipper, View.VISIBLE);
+        views.setInt(R.id.widget_flipper, "setFlipInterval", Math.max(100, snap.optInt("flipMs", 300)));
+        for (int i = 0; i < frames.length(); i++) {
+            JSONObject frame = frames.optJSONObject(i);
+            if (frame == null) continue;
+            int pose = frame.optInt("pose", 0);
+            if (pose < 0 || pose >= poses.length) continue;
+            views.addView(R.id.widget_flipper, frameView(context, poses[pose], frame.optDouble("x", 0.5)));
         }
         return views;
     }
 
-    /** The last timeline point at or before {@code now}, or the snapshot itself (the saved stats). */
-    static JSONObject currentPoint(JSONObject snap, long now) {
-        JSONArray timeline = snap.optJSONArray("timeline");
-        JSONObject best = snap;
-        if (timeline == null) return best;
-        for (int i = 0; i < timeline.length(); i++) {
-            JSONObject point = timeline.optJSONObject(i);
-            if (point == null || point.optLong("at", Long.MAX_VALUE) > now) break;
-            best = point;
-        }
-        return best;
+    /**
+     * One frame: a spacer (weight 1) and the pet. The row's weight sum decides
+     * how much of the free width the spacer takes, so the pet stands at
+     * {@code x} of the way across (0 = left edge, 1 = right edge).
+     */
+    private static RemoteViews frameView(Context context, Bitmap pose, double x) {
+        RemoteViews frame = new RemoteViews(context.getPackageName(), R.layout.codotchi_widget_frame);
+        frame.setImageViewBitmap(R.id.widget_frame_pet, pose);
+        float f = (float) Math.max(0.0, Math.min(1.0, x));
+        frame.setFloat(R.id.widget_frame_row, "setWeightSum", f <= 0.001f ? 1_000_000f : 1f / f);
+        return frame;
     }
 
-    /** Open the app, optionally with a widget action (io.github.dylscoop.codotchi://widget/<action>). */
-    private static PendingIntent openApp(Context context, String action, int requestCode) {
-        Intent intent = new Intent(context, MainActivity.class);
-        if (action != null) {
-            intent.setAction(Intent.ACTION_VIEW);
-            intent.setData(Uri.parse(context.getString(R.string.custom_url_scheme) + "://widget/" + action));
+    /** Show one picture in the middle (or the app icon), with no walking. */
+    private static void showStill(RemoteViews views, Bitmap picture) {
+        views.setViewVisibility(R.id.widget_flipper, View.GONE);
+        views.setViewVisibility(R.id.widget_still, View.VISIBLE);
+        if (picture != null) {
+            views.setImageViewBitmap(R.id.widget_still, picture);
+        } else {
+            views.setImageViewResource(R.id.widget_still, R.drawable.ic_codotchi_foreground);
         }
+    }
+
+    /** All the pose bitmaps, or null if any is missing (the frames index into them). */
+    private static Bitmap[] decodePoses(JSONArray urls) {
+        if (urls == null || urls.length() == 0) return null;
+        Bitmap[] out = new Bitmap[urls.length()];
+        for (int i = 0; i < urls.length(); i++) {
+            out[i] = decodeDataUrl(urls.optString(i, ""));
+            if (out[i] == null) return null;
+        }
+        return out;
+    }
+
+    /** Open the app. */
+    private static PendingIntent openApp(Context context) {
+        Intent intent = new Intent(context, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(context, requestCode, intent,
+        return PendingIntent.getActivity(context, 0, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
