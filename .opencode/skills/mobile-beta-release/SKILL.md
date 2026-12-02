@@ -60,6 +60,19 @@ checkout.
    line (`Android only. Install codotchi-beta-<number>.apk on your phone: see
    mobile/BETA_TESTING.md.`). Check the release is still a draft afterwards.
 
+6. **Add the build to `mobile/CHANGELOG.md`**, the full history of every APK
+   build. Put the new entry at the top, in the same layout: `## Build N:
+   <short title>`, then a line with the date, branch, short sha and where to
+   get it (**Draft**), then the player-facing bullets (the same summary as the
+   notes). Also add entries for any builds since the last one: automatic push
+   builds (artifact only), failed builds and builds from other branches, each
+   in a line or two. Get them from `gh run list --workflow mobile-android.yml
+   --limit 30 --json number,headSha,headBranch,event,conclusion,createdAt`.
+   Keep it plain, as for players: no tuning values or internal names.
+   Commit it on the feature branch (`docs(mobile): changelog for beta build N`)
+   and push. That push touches `mobile/`, so CI also builds an artifact-only
+   APK; that's expected, and it goes in the next changelog entry.
+
 ## 2. Prune to at most 3, archiving the APKs
 
 **Beta releases** are the releases whose name starts with `Codotchi mobile beta`.
@@ -106,6 +119,10 @@ used `mobile-beta-next`), so work by tag.
    ```
 
 5. List the beta releases again and confirm: at most 3, all drafts.
+
+6. In `mobile/CHANGELOG.md`, change each removed build's **Draft** to
+   **Archived** (`codotchi-beta-<build>.apk`), and commit that with the step 1.6
+   entry.
 
 ## 3. Tell the user
 

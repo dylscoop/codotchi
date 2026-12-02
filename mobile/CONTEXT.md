@@ -24,6 +24,7 @@ host**: the game engine, router and `stateUpdate` builder come from
 - `tests/build.test.mjs`, `tests/host.test.mjs`, `tests/settings.test.mjs`, `tests/notifications.test.mjs`, `tests/link.test.mjs` — `npm test` (builds first): checks the built HTML and bundle, and runs `MobileHost` with a fake store and clock.
 - `capacitor.config.ts` — appId `io.github.dylscoop.codotchi`, `webDir: www`, `SystemBars` style `DARK` (light bar icons on the always-dark app); `CapacitorHttp` is enabled so `fetch` is native (github.com's device-flow endpoints have no CORS).
 - `BETA_TESTING.md` — how to install the CI-built beta APK on an Android phone.
+- `CHANGELOG.md` — every APK build (the `mobile-android` run number), newest first: what changed for players and where to get it. The `mobile-beta-release` skill adds each new beta.
 - `README.md` — developer quick start.
 
 ## Subdirectories

@@ -1,0 +1,142 @@
+# Codotchi mobile: beta changelog
+
+Every Android APK build, newest first. The build number is the
+`mobile-android` workflow run number, and the app's version is
+`0.1.0-beta.<build>` (Settings → Apps → Codotchi Beta).
+
+- **Where to get a build:**
+  - **Draft:** a draft release on GitHub, visible only to you. At most three
+    are kept (see `BETA_TESTING.md`).
+  - **Archived:** an older APK in the main checkout's `mobile/archive/apk/`.
+  - **Artifact:** a workflow artifact (`codotchi-beta-<build>`), kept for 90
+    days.
+  - **Replaced:** published on the old single release, then overwritten by a
+    later build.
+- Failed builds made no APK. They're listed so the numbers have no gaps.
+- The `mobile-beta-release` skill adds an entry here for each new beta.
+
+## Build 21: not a mobile build
+- 2026-12-02 · `feat/evolution-reveal` · `9b9d699` · artifact only
+- An IDE branch whose webview change triggered the workflow. Not a beta.
+
+## Build 20: private draft releases
+- 2026-12-02 · `feat/mobile-pacing` · `87b21be` · **Draft**
+- **The app is the same as build 18.**
+- From now on, each beta is a private draft release, made only when asked
+  for. At most three are kept; older APKs are archived.
+
+## Build 19: same as build 20
+- 2026-12-02 · `feat/mobile-pacing` · `87b21be` · artifact only
+- The automatic push build of build 20's commit.
+
+## Build 18: phone pacing and friendly nudges
+- 2026-12-02 · `feat/mobile-pacing` · `5b2ebe0` · **Draft**
+- **Slower while closed:** hunger, happiness and energy fall half as fast
+  while the app is closed.
+- **Ageing while closed:** a phone-only pet now grows up slowly while the app
+  is closed. A pet on a phone signed in to the IDE link doesn't age while
+  closed (the IDE owns its age). While you play, it ages as fast as before.
+- **Notifications:** gentler and rarer. You get a friendly nudge from your pet
+  when it wants something, and one alert if it gets very hungry, bored or
+  tired. There are check-ins after the first few days away, never more than
+  two notifications a day. The old "getting low" alert for each stat is gone.
+- **Settings:** the Notifications options are reworded to match.
+- Includes build 17's widget.
+
+## Build 17: the widget is just the pet
+- 2026-12-02 · `feat/mobile-spike` · `ad3f281` · Replaced
+- **Widget:** the home-screen widget now shows only your pet, walking left
+  and right. Tap it to open the app. Resize it from small to large. A
+  sleeping, paused or unhatched pet stands still, and a sick or tired one
+  walks slower.
+- **Removed:** the widget's stats, its Feed/Pat/Clean buttons and its "est."
+  estimates.
+
+## Build 16: same as build 15
+- 2026-12-02 · `mobile-beta-2` · `7e08cdb` · artifact only
+- A push of build 15's commit under another ref.
+
+## Build 15: merged to main
+- 2026-12-02 · `main` · `7e08cdb` (#8349) · Replaced
+- **The app is the same as build 14.** This is the mobile spike merged into
+  `main`.
+
+## Build 14: up to date with IDE 2.41.1
+- 2026-12-02 · `feat/mobile-spike` · `bfa7e7d` · Replaced
+- Rebuilt on top of IDE release 2.41.1. Nothing changes on the phone (the
+  leaderboard is off there).
+
+## Build 13: up to date with IDE 2.41.0
+- 2026-12-02 · `feat/mobile-spike` · `5415cdc` · Replaced
+- Rebuilt on top of IDE release 2.41.0. **Game rule:** a senior pet can only
+  die of old age after a day on which it was sick.
+
+## Build 12: Bring to phone, and a cleaner look
+- 2026-12-02 · `feat/mobile-spike` · `d0fc421` · Replaced
+- **Bring to phone:** copy one of your IDE pets onto the phone. Your phone pet
+  is backed up first, and the IDE pet is never changed. While signed in, the
+  phone shares its own pet in the sync gist.
+- **Widget:** while the app is closed, it shows estimated stats, marked
+  "est.". (Replaced in build 17.)
+- **Look:** the status-bar and gesture-bar icons stay light on the dark app,
+  and there's no white flash at start-up.
+
+## Build 11: betas move to a draft release
+- 2026-12-02 · `feat/mobile-spike` · `05b97de` · Replaced
+- **The app is the same as build 8.** New builds go to a draft release; the
+  public release stays on build 8.
+
+## Build 10: failed
+- 2026-12-02 · `feat/mobile-spike` · `53eedc8`
+- A docs-only change. Its publish step failed, because the public release
+  could no longer be changed.
+
+## Build 9: same as build 8
+- 2026-12-01 · tag `mobile-beta` · `01b77a6` · artifact only
+- Built when the public `mobile-beta` release was made.
+
+## Build 8: IDE pets
+- 2026-12-01 · `feat/mobile-spike` · `01b77a6` · **Archived** (`codotchi-beta-8.apk`)
+- This was the public beta until 2026-12-02.
+- **IDE pets:** sign in with GitHub and see your VS Code and PyCharm pets on
+  the phone, with their stats and when they were last seen. It's view-only.
+  It needs the IDE's new phone-link setting.
+
+## Build 7: notifications
+- 2026-11-30 · `feat/mobile-spike` · `42a1ac7` · Replaced
+- **While closed:** hunger, happiness and energy keep falling while the app is
+  closed (never to zero), and a sleeping pet finishes its sleep.
+- **Notifications:** when a stat gets low, and a check-in after a day away.
+  Both can be turned off in Settings.
+
+## Build 6: widget text fix
+- 2026-11-30 · `feat/mobile-spike` · `2f5fc2e` · Replaced
+- Fixes build 5's failure (a bad character in the widget's description).
+
+## Build 5: failed
+- 2026-11-30 · `feat/mobile-spike` · `cb0184e`
+- **Settings:** a Settings screen with display and gameplay options,
+  Developer mode, and bigger buttons.
+- **Widget:** the first home-screen widget, with stats and Feed, Pat and
+  Clean buttons.
+- First shipped in build 6.
+
+## Build 4: Back button, icon, safer saves
+- 2026-11-30 · `feat/mobile-spike` · `bd98073` · Replaced
+- **Back button:** Android Back closes the open screen before leaving the app.
+- **Icon:** a Codotchi egg launcher icon and splash screen.
+- **Saves:** safer. One save file, and reopening the app no longer reloads
+  from storage.
+
+## Build 3: first installable beta
+- 2026-11-30 · `feat/mobile-spike` · `8f9c1be` · Replaced
+- **The full game** from the IDE sidebar on Android: hatch, feed, play the
+  minigames, sleep, clean, medicine, items and the afterlife. The pet is
+  saved on the phone.
+
+## Builds 1 and 2: failed
+- 2026-11-30 · `feat/mobile-spike` · `689facf`, `efe8e35`
+- **Build 1:** the Android build failed (the version code was computed too
+  late). Build 2 fixed that.
+- **Build 2:** it built, but the repo's tag rules stopped CI from making the
+  release. From build 3, CI uploads to a release an admin made.
