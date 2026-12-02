@@ -95,6 +95,12 @@ export interface MobileHostDeps {
   onBackground?: (pet: PetState | null, savedAt: number) => void;
   /** The app is open again (cold start or resume): cancel those notifications. */
   onForeground?: () => void;
+  /**
+   * Whether the phone is linked to an IDE (signed in). A linked pet doesn't age
+   * while the app is closed, since the IDE owns its age; a phone-only pet ages
+   * slowly (core PHONE_OFFLINE_GAME_DAYS_PER_DAY). Default: not linked.
+   */
+  isLinked?: () => Promise<boolean>;
 }
 
 
@@ -299,7 +305,8 @@ export class MobileHost {
   private async catchUpAndShow(): Promise<void> {
     if (this.state !== null) {
       // Events from catch-up (e.g. auto_woke_up) are fresh, so they're shown.
-      this.state = catchUpOffline(this.state, this.lastSavedAt, this.now());
+      const linked = await (this.deps.isLinked?.() ?? Promise.resolve(false)).catch(() => false);
+      this.state = catchUpOffline(this.state, this.lastSavedAt, this.now(), { ages: !linked });
       await this.save();
     }
     this.broadcast();

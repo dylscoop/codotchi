@@ -14,7 +14,7 @@ import { type MobileSettings, parseSettings, displayAttributes, SETTINGS_KEY, SE
 import { SettingsPanel } from "./settingsPanel.js";
 import { buildWidgetSnapshot, widgetLookKey } from "./widget.js";
 import { WidgetArtist } from "./widgetArt.js";
-import { planNotifications, NOTIFICATION_IDS } from "./notifications.js";
+import { planNotifications, ALL_NOTIFICATION_IDS } from "./notifications.js";
 import { PhoneLink, PhonePublisher } from "./link.js";
 import { LinkPanel } from "./linkPanel.js";
 import type { FetchFn } from "./phoneLink.js";
@@ -76,16 +76,16 @@ function updateWidget(pet: PetState | null, savedAt: number): void {
 
 // ── Notifications: planned on the way to the background, cancelled on the way back.
 
-const ALL_NOTIFICATION_IDS = Object.values(NOTIFICATION_IDS).map((id) => ({ id }));
+const CANCEL_ALL = ALL_NOTIFICATION_IDS.map((id) => ({ id }));
 
 function cancelNotifications(): void {
-  LocalNotifications.cancel({ notifications: ALL_NOTIFICATION_IDS }).catch(() => { /* browser */ });
+  LocalNotifications.cancel({ notifications: CANCEL_ALL }).catch(() => { /* browser */ });
 }
 
 async function scheduleNotifications(pet: PetState | null, savedAt: number): Promise<void> {
   const plan = planNotifications(pet, savedAt, settings);
   try {
-    await LocalNotifications.cancel({ notifications: ALL_NOTIFICATION_IDS });
+    await LocalNotifications.cancel({ notifications: CANCEL_ALL });
     if (plan.length === 0 || (await LocalNotifications.checkPermissions()).display !== "granted") { return; }
     await LocalNotifications.schedule({
       notifications: plan.map((n) => ({
@@ -129,6 +129,8 @@ const host = new MobileHost({
     void publisher.flush();
   },
   onForeground: cancelNotifications,
+  // Signed in to the IDE link: the IDE owns the pet's age while the app is closed.
+  isLinked: () => phoneLink.isSignedIn(),
 });
 
 const panel = new SettingsPanel({

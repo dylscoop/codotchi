@@ -3116,16 +3116,37 @@ export function catchUp(state: PetState, savedAtMs: number, nowMs: number = Date
 // A phone app is closed most of the time, so the IDE's closed-laptop rule
 // (applyOfflineDecay: at most 60% loss, then frozen) would leave the pet almost
 // unchanged. On the phone, hunger, happiness and energy keep falling while the
-// app is closed, at the IDE's idle rate, and never below IDLE_STAT_FLOOR. There
-// is still no ageing and no poop. A sleeping pet finishes its sleep, and a
-// break nap keeps the stats frozen for its remaining time.
+// app is closed, at half the IDE's idle rate, and never below IDLE_STAT_FLOOR.
+// There is no poop. A sleeping pet finishes its sleep, and a break nap keeps
+// the stats frozen for its remaining time.
+//
+// Ageing while closed: a phone-only pet ages slowly
+// (PHONE_OFFLINE_GAME_DAYS_PER_DAY); a pet linked to an IDE doesn't age, since
+// the IDE owns its age. Either way this replaces the calendar-day bump
+// (applyDailyAgeBump), so a day away isn't counted twice. Day boundaries
+// crossed while closed don't roll sickness or death, like idle ones in the IDE.
 //
 // Catch-up and the notification schedule both come from `offlineStatAt`, so a
 // notification fires exactly when the pet the user then opens has that stat.
 
-/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 10. */
+/** The phone's closed-app decay as a share of the IDE's idle rate. */
+export const PHONE_OFFLINE_RATE_FACTOR: number = 0.5;
+
+/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 5. */
 export const OFFLINE_IDLE_POINTS_PER_HOUR: number =
-  (3_600 / TICK_INTERVAL_SECONDS) / (DECAY_TICK_INTERVAL * IDLE_DECAY_TICK_DIVISOR);
+  (3_600 / TICK_INTERVAL_SECONDS) / (DECAY_TICK_INTERVAL * IDLE_DECAY_TICK_DIVISOR) * PHONE_OFFLINE_RATE_FACTOR;
+
+/** Game days a phone-only pet ages per real day while the phone app is closed (before the pet type's ageing multiplier). */
+export const PHONE_OFFLINE_GAME_DAYS_PER_DAY: number = 2;
+
+/** A stat at or below this means the pet wants something; the phone sends a friendly nudge. */
+export const WANT_STAT_THRESHOLD: number = 50;
+
+/** How the phone's offline rule treats the pet. */
+export interface OfflineOptions {
+  /** Age the pet while closed (a phone-only pet). False for a pet linked to an IDE. */
+  ages?: boolean;
+}
 
 /** A stat at or below this is "getting low"; the phone notifies when it gets there. */
 export const LOW_STAT_THRESHOLD: number = 30;
@@ -3185,11 +3206,12 @@ export function offlineStatAt(state: PetState, stat: OfflineStat, seconds: numbe
  * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
  * A dead or paused pet, or no elapsed time, is returned unchanged.
  */
-export function projectOffline(state: PetState, elapsedSeconds: number): PetState {
+export function projectOffline(state: PetState, elapsedSeconds: number, options: OfflineOptions = {}): PetState {
   if (!(elapsedSeconds > 0) || !Number.isFinite(elapsedSeconds) || !state.alive || state.paused) {
     return state;
   }
   const c = offlineCurve(state);
+  const aged = options.ages ? offlineAgeing(state, elapsedSeconds) : {};
   const napTicksUsed = Math.min(state.breakNapTicksRemaining, Math.floor(elapsedSeconds / TICK_INTERVAL_SECONDS));
   const breakNapTicksRemaining = state.breakNapTicksRemaining - napTicksUsed;
   const napEnded = state.breakNapTicksRemaining > 0 && breakNapTicksRemaining === 0;
@@ -3206,12 +3228,37 @@ export function projectOffline(state: PetState, elapsedSeconds: number): PetStat
     mealsGivenThisCycle: sleepEnded ? 0 : state.mealsGivenThisCycle,
     snacksGivenThisCycle: sleepEnded ? 0 : state.snacksGivenThisCycle,
     events: sleepEnded ? ["auto_woke_up"] : [],
+    ...aged,
   });
 }
 
-/** `projectOffline` for the time since `savedAtMs` (the phone's version of `catchUp`). */
-export function catchUpOffline(state: PetState, savedAtMs: number, nowMs: number = Date.now()): PetState {
-  return projectOffline(state, (nowMs - savedAtMs) / 1_000);
+/**
+ * The age a phone-only pet gains in `elapsedSeconds` with the app closed. A
+ * day boundary crossed on the way restarts the day's sickness flag and
+ * forgives care mistakes, as an idle boundary does, but rolls nothing. The pet
+ * evolves, if it's due, on the next tick.
+ */
+function offlineAgeing(state: PetState, elapsedSeconds: number): Pick<PetState, "dayTimer" | "ageDays" | "careMistakes" | "wasSickToday"> {
+  const m = PET_TYPE_MODIFIERS[state.petType] ?? PET_TYPE_MODIFIERS.codeling;
+  const dayTimer = state.dayTimer + (elapsedSeconds / 86_400) * PHONE_OFFLINE_GAME_DAYS_PER_DAY * m.agingMultiplier;
+  const forgiven = Math.floor(dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS) - Math.floor(state.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS);
+  const newDay = Math.floor(dayTimer) > Math.floor(state.dayTimer);
+  return {
+    dayTimer,
+    ageDays: Math.floor(dayTimer),
+    careMistakes: Math.max(0, state.careMistakes - forgiven),
+    wasSickToday: newDay ? state.sick : state.wasSickToday,
+  };
+}
+
+/**
+ * `projectOffline` for the time since `savedAtMs` (the phone's version of
+ * `catchUp`). It also marks today's calendar-day bump as done, because the
+ * phone's own rule has already decided the closed-app ageing.
+ */
+export function catchUpOffline(state: PetState, savedAtMs: number, nowMs: number = Date.now(), options: OfflineOptions = {}): PetState {
+  const caught = projectOffline(state, (nowMs - savedAtMs) / 1_000, options);
+  return caught.alive && !caught.paused ? { ...caught, lastAgeBumpDate: localDateKey(nowMs) } : caught;
 }
 
 /**
@@ -3220,6 +3267,15 @@ export function catchUpOffline(state: PetState, savedAtMs: number, nowMs: number
  * out. Empty for a dead or paused pet.
  */
 export function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat, number>> {
+  return offlineTimesToReach(state, LOW_STAT_THRESHOLD);
+}
+
+/**
+ * Seconds from now until each stat drops to `level` with the app closed. A
+ * stat already at or below it, or one that never gets there (`level` under
+ * the idle floor), is left out. Empty for a dead or paused pet.
+ */
+export function offlineTimesToReach(state: PetState, level: number): Partial<Record<OfflineStat, number>> {
   if (!state.alive || state.paused) { return {}; }
   const c = offlineCurve(state);
   const out: Partial<Record<OfflineStat, number>> = {};
@@ -3228,8 +3284,8 @@ export function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat
     const start = sleeping ? STAT_MAX : state[stat];
     const from = sleeping ? c.sleepEndSeconds! : c.frozenSeconds;
     const rate = c.ratePerSecond[stat];
-    if (start > LOW_STAT_THRESHOLD && rate > 0 && IDLE_STAT_FLOOR <= LOW_STAT_THRESHOLD) {
-      out[stat] = from + (start - LOW_STAT_THRESHOLD) / rate;
+    if (start > level && rate > 0 && IDLE_STAT_FLOOR <= level) {
+      out[stat] = from + (start - level) / rate;
     }
   }
   return out;
@@ -3244,9 +3300,18 @@ export function lowStatNotification(name: string, stat: OfflineStat): { title: s
   }
 }
 
-/** Phone notification text after a day without opening the app. */
-export function checkInNotification(name: string): { title: string; body: string } {
-  return { title: `${name} misses you`, body: "You haven't checked in for a day." };
+/** Phone notification text after a day or more without opening the app. */
+export function checkInNotification(name: string, days: number = 1): { title: string; body: string } {
+  return { title: `${name} misses you`, body: days > 1 ? `You haven't checked in for ${days} days.` : "You haven't checked in for a day." };
+}
+
+/** A friendly phone nudge, in the pet's voice, for the thing it wants most. */
+export function wantNotification(name: string, stat: OfflineStat): { title: string; body: string } {
+  switch (stat) {
+    case "hunger": return { title: name, body: "My tummy's rumbling. Got a snack for me?" };
+    case "happiness": return { title: name, body: "I'm a bit bored. Come and play?" };
+    case "energy": return { title: name, body: "I'm getting sleepy. Tuck me in?" };
+  }
 }
 
 // ---------------------------------------------------------------------------

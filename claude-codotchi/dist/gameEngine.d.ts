@@ -1030,8 +1030,19 @@ export declare function applyOfflineDecay(state: PetState, elapsedSeconds: numbe
  * has passed.
  */
 export declare function catchUp(state: PetState, savedAtMs: number, nowMs?: number): PetState;
-/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 10. */
+/** The phone's closed-app decay as a share of the IDE's idle rate. */
+export declare const PHONE_OFFLINE_RATE_FACTOR: number;
+/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 5. */
 export declare const OFFLINE_IDLE_POINTS_PER_HOUR: number;
+/** Game days a phone-only pet ages per real day while the phone app is closed (before the pet type's ageing multiplier). */
+export declare const PHONE_OFFLINE_GAME_DAYS_PER_DAY: number;
+/** A stat at or below this means the pet wants something; the phone sends a friendly nudge. */
+export declare const WANT_STAT_THRESHOLD: number;
+/** How the phone's offline rule treats the pet. */
+export interface OfflineOptions {
+    /** Age the pet while closed (a phone-only pet). False for a pet linked to an IDE. */
+    ages?: boolean;
+}
 /** A stat at or below this is "getting low"; the phone notifies when it gets there. */
 export declare const LOW_STAT_THRESHOLD: number;
 export declare const OFFLINE_STATS: readonly ["hunger", "happiness", "energy"];
@@ -1042,22 +1053,37 @@ export declare function offlineStatAt(state: PetState, stat: OfflineStat, second
  * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
  * A dead or paused pet, or no elapsed time, is returned unchanged.
  */
-export declare function projectOffline(state: PetState, elapsedSeconds: number): PetState;
-/** `projectOffline` for the time since `savedAtMs` (the phone's version of `catchUp`). */
-export declare function catchUpOffline(state: PetState, savedAtMs: number, nowMs?: number): PetState;
+export declare function projectOffline(state: PetState, elapsedSeconds: number, options?: OfflineOptions): PetState;
+/**
+ * `projectOffline` for the time since `savedAtMs` (the phone's version of
+ * `catchUp`). It also marks today's calendar-day bump as done, because the
+ * phone's own rule has already decided the closed-app ageing.
+ */
+export declare function catchUpOffline(state: PetState, savedAtMs: number, nowMs?: number, options?: OfflineOptions): PetState;
 /**
  * Seconds from now until each stat drops to LOW_STAT_THRESHOLD with the app
  * closed. A stat already at or below it, or one that never gets there, is left
  * out. Empty for a dead or paused pet.
  */
 export declare function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat, number>>;
+/**
+ * Seconds from now until each stat drops to `level` with the app closed. A
+ * stat already at or below it, or one that never gets there (`level` under
+ * the idle floor), is left out. Empty for a dead or paused pet.
+ */
+export declare function offlineTimesToReach(state: PetState, level: number): Partial<Record<OfflineStat, number>>;
 /** Phone notification text for a stat that has got low. */
 export declare function lowStatNotification(name: string, stat: OfflineStat): {
     title: string;
     body: string;
 };
-/** Phone notification text after a day without opening the app. */
-export declare function checkInNotification(name: string): {
+/** Phone notification text after a day or more without opening the app. */
+export declare function checkInNotification(name: string, days?: number): {
+    title: string;
+    body: string;
+};
+/** A friendly phone nudge, in the pet's voice, for the thing it wants most. */
+export declare function wantNotification(name: string, stat: OfflineStat): {
     title: string;
     body: string;
 };

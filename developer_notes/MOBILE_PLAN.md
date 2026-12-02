@@ -57,16 +57,19 @@ before building; **later** means it's parked.
 2. **Fewer, simpler settings on the phone** (to plan). Keep only what a phone
    player needs, use the IDE's settings when the phone is linked, and make the
    wording much less technical.
-3. **Phone pacing** (to plan). On the phone the pet idles and ages slowly, and
-   only sends a nudge for attention very occasionally.
+3. **Phone pacing** (done 2026-12-02, see below). On the phone the pet idles
+   and ages slowly, and only sends a nudge for attention very occasionally.
+   **To chat about:** ageing a *linked* pet while the phone app is open. The
+   decision so far: yes, at IDE pace and never faster, but the IDE then has to
+   get the update, which needs two-way sync (step 4c) and follow-up 1.
 4. **Button revamp** (later, a big project). Rethink how the action buttons
    work.
 5. **Widget: just the pet** (done 2026-12-02 on Android, see below). The
    widget shows the pet roaming around, with no action buttons, and can be
    resized between a small and a large size. This replaces the
    stats-and-buttons widget.
-6. **Notifications** (to plan). Goes with 3: rare, friendly attention nudges
-   rather than stat alerts.
+6. **Notifications** (done 2026-12-02, see below). Goes with 3: rare,
+   friendly attention nudges rather than stat alerts.
 7. **Levels, then an in-game store** (later). Grow the levels system so it can
    back an in-game store.
 8. **Better start menus and first-run friendliness** (reminder: plan this in
@@ -366,7 +369,9 @@ See follow-up 1: pairing one IDE pet with the phone comes first.
   - **The phone offline rule** is core `projectOffline` / `catchUpOffline`.
     While closed, hunger, happiness and energy fall at the IDE idle rate
     (`OFFLINE_IDLE_POINTS_PER_HOUR`, 10 an hour before pet-type multipliers),
-    never below `IDLE_STAT_FLOOR` (20). There is no ageing and no poop. A
+    never below `IDLE_STAT_FLOOR` (20). There is no ageing and no poop.
+    (Superseded 2026-12-02 by phone pacing, below: half that rate, and slow
+    ageing for a phone-only pet.) A
     sleeping pet finishes its sleep, and a break nap stays frozen. The IDEs
     keep `applyOfflineDecay`.
   - **Notifications:** core `offlineLowStatTimes` gives when each stat reaches
@@ -404,6 +409,29 @@ See follow-up 1: pairing one IDE pet with the phone comes first.
     when the look changes.
   - iOS: WidgetKit can't flip frames like this. It will need a static pose,
     or a timeline of poses (review item 1).
+
+- **Phone pacing and nudges** (follow-ups 3 and 6; decided 2026-12-02):
+  - While closed, stats fall at **half** the IDE idle rate
+    (`PHONE_OFFLINE_RATE_FACTOR`, so `OFFLINE_IDLE_POINTS_PER_HOUR` is 5),
+    still never below 20.
+  - **Ageing while closed:** a phone-only pet ages
+    `PHONE_OFFLINE_GAME_DAYS_PER_DAY` (2) game days per real day, times its
+    pet type's ageing multiplier (`projectOffline(..., { ages: true })`). A
+    pet on a phone signed in to the IDE link doesn't age while closed, since
+    the IDE owns its age (`MobileHost` `isLinked`, which is
+    `PhoneLink.isSignedIn` for now; follow-up 1 will make "linked" mean
+    paired with one IDE pet). Day boundaries crossed while closed restart
+    `wasSickToday` and forgive care mistakes but roll nothing, like idle
+    ones; the pet evolves, if due, on the next tick. `catchUpOffline` marks
+    the calendar-day bump (`applyDailyAgeBump`) as done, so a day away isn't
+    counted twice. While the app is open, it ages at IDE speed, as before.
+  - **Nudges** (`mobile/src/notifications.ts`): one friendly nudge in the
+    pet's voice (core `wantNotification`) when a stat first reaches
+    `WANT_STAT_THRESHOLD` (50), not in the first hour; one plain alert when a
+    stat reaches the floor (`lowStatNotification`); check-ins after 1, 2 and 3
+    days. `capPerDay` keeps the earliest, at most two in any 24 hours. The
+    old per-stat alerts at 30 are gone (their ids are still cancelled), and a
+    paused pet gets nothing.
 
 **Gaps for the next milestones:**
 

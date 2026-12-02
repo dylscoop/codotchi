@@ -34,10 +34,12 @@ Plugin-specific behaviour lives behind config or options, not in forks:
   host settings into a `GameConfig`, and `catchUp(state, savedAtMs)` applies the
   offline decay every host runs on load. `isDevModeActive(enabled, passcode)`
   is the one developer-mode check.
-- `projectOffline(state, seconds)` / `catchUpOffline(state, savedAtMs)`: the
-  phone's offline rule (idle-rate decay, floor 20). `offlineLowStatTimes(state)`
-  says when each stat will reach 30 under that rule, for the phone's
-  notifications, and `lowStatNotification` / `checkInNotification` give their text.
+- `projectOffline(state, seconds, { ages })` / `catchUpOffline(state, savedAtMs, now, { ages })`:
+  the phone's offline rule (half the idle rate, floor 20; with `ages`, a
+  phone-only pet ages `PHONE_OFFLINE_GAME_DAYS_PER_DAY` (2) game days a day).
+  `offlineTimesToReach(state, level)` says when each stat will reach a level
+  under that rule, for the phone's notifications, and `wantNotification` /
+  `lowStatNotification` / `checkInNotification` give their text.
 - `phoneLink.ts` (VS Code and mobile): linking IDE pets with the phone through
   one secret gist. `buildSyncEntry` / `parseSyncEntry`, `publishSyncEntry`
   (an IDE writes only its own file), `readSyncEntries` (the phone, GET only)

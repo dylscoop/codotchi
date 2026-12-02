@@ -45,8 +45,8 @@ const SECTIONS: { title: string; fields: Field[] }[] = [
   {
     title: "Notifications",
     fields: [
-      { key: "notifyLowStats", label: "When a stat gets low", hint: "Hungry, lonely or tired, while the app is closed." },
-      { key: "notifyCheckIn", label: "Daily check-in", hint: "If you haven’t opened the app for a day." },
+      { key: "notifyLowStats", label: "When your pet wants something", hint: "A friendly nudge, and an alert if it gets very hungry, bored or tired. Never more than two a day." },
+      { key: "notifyCheckIn", label: "Check-ins", hint: "If you haven’t opened the app for a day or more." },
     ],
   },
   {
