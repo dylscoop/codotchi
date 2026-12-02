@@ -21,14 +21,17 @@ Android Studio or a cable to test it.
   the minigames, sleep, clean, medicine, praise and scold, items, and the
   afterlife.
 - Your pet is saved on the phone, and it keeps going while the app is closed:
-  hunger, happiness and energy drop by about 10 points an hour (the IDE's idle
-  rate), never below 20. It doesn't age or poop while closed, and a sleeping
-  pet finishes its sleep. (The IDEs keep their own closed-laptop rule.)
-- **Notifications** while the app is closed: when hunger, happiness or energy
-  drops to 30, and a check-in if you haven't opened the app for a day. Android
-  13+ asks for permission the first time. Turn either off in Settings →
-  Notifications. They're worked out when you leave the app, so they can be a
-  few minutes late if the phone is saving battery.
+  hunger, happiness and energy drop by about 5 points an hour, never below 20.
+  It ages slowly (2 game days a day), and faster while you play. If you're
+  signed in to the IDE link, it doesn't age while closed at all. It doesn't
+  poop while closed, and a sleeping pet finishes its sleep. (The IDEs keep
+  their own closed-laptop rule.)
+- **Notifications** while the app is closed, never more than two a day: a
+  friendly nudge from your pet when it wants something, one alert if it gets
+  very hungry, bored or tired, and a check-in after each of the first three
+  days away. Android 13+ asks for permission the first time. Turn them off in
+  Settings → Notifications. They're worked out when you leave the app, so they
+  can be a few minutes late if the phone is saving battery.
 - Every pet is **deathless**: it can get sick or die of old age, but not from
   neglect.
 - **Settings** (the Settings link under Menu): display, gameplay, the character
@@ -144,11 +147,14 @@ GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub 
 - [ ] Hatch a pet, then feed, play a minigame, clean and put it to sleep.
 - [ ] Swipe the app away (close it fully), reopen it, and check the pet is still
       there.
-- [ ] Close the app for an hour or more, reopen it, and check hunger,
-      happiness and energy have dropped by about 10 an hour (never below 20).
+- [ ] Close the app for a few hours, reopen it, and check hunger, happiness
+      and energy have dropped by about 5 an hour (never below 20).
+- [ ] Note the pet's age, leave the app closed overnight, and check it's about
+      2 days older (not signed in to the IDE link) or the same (signed in).
 - [ ] Allow notifications, feed the pet to full, leave the app, and check a
-      "getting low" notification arrives after a few hours. Tapping it opens
-      the app, and reopening the app clears any that are still due.
+      friendly nudge arrives after several hours, and never more than two in
+      a day. Tapping one opens the app, and reopening the app clears any that
+      are still due.
 - [ ] Rotate the phone, try the afterlife, and check nothing overlaps the notch
       or the gesture bar.
 - [ ] Press the Android back button in a minigame, the menu or Settings: it

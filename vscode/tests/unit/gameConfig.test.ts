@@ -3,7 +3,8 @@ import * as assert from "node:assert/strict";
 import {
   buildGameConfig, catchUp, applyOfflineDecay, createPet, DEFAULT_GAME_CONFIG, MOBILE_GAME_CONFIG,
   TICK_INTERVAL_SECONDS, type GameSettings, projectOffline, catchUpOffline, offlineStatAt, offlineLowStatTimes,
-  lowStatNotification, checkInNotification, OFFLINE_IDLE_POINTS_PER_HOUR, OFFLINE_STATS, LOW_STAT_THRESHOLD, IDLE_STAT_FLOOR,
+  lowStatNotification, checkInNotification, wantNotification, offlineTimesToReach, localDateKey,
+  PHONE_OFFLINE_GAME_DAYS_PER_DAY, WANT_STAT_THRESHOLD, CARE_MISTAKE_FORGIVENESS_DAYS, OFFLINE_IDLE_POINTS_PER_HOUR, OFFLINE_STATS, LOW_STAT_THRESHOLD, IDLE_STAT_FLOOR,
 } from "../../src/gameEngine";
 
 const settings: GameSettings = {
@@ -68,9 +69,9 @@ describe("projectOffline (the phone's offline rule)", () => {
   const HOUR = 3_600;
   const pet = { ...createPet("Pip", "codeling"), hunger: 90, happiness: 80, energy: 70, sleeping: false, breakNapTicksRemaining: 0 };
 
-  it("loses about 10 points an hour, never below the idle floor", () => {
-    assert.equal(OFFLINE_IDLE_POINTS_PER_HOUR, 10);
-    const later = projectOffline(pet, 2 * HOUR);
+  it("loses about 5 points an hour (half the IDE idle rate), never below the idle floor", () => {
+    assert.equal(OFFLINE_IDLE_POINTS_PER_HOUR, 5);
+    const later = projectOffline(pet, 4 * HOUR);
     assert.ok(later.hunger < 90 && later.hunger > 60);
     assert.ok(Math.abs(later.energy - 50) < 1e-9);
     const overnight = projectOffline(pet, 48 * HOUR);
@@ -112,9 +113,40 @@ describe("projectOffline (the phone's offline rule)", () => {
     assert.equal(projectOffline(pet, Number.NaN), pet);
   });
 
-  it("catchUpOffline uses the time since the save", () => {
+  it("catchUpOffline uses the time since the save, and marks today's age bump done", () => {
     const now = 1_000_000_000;
-    assert.deepEqual(catchUpOffline(pet, now - HOUR * 1_000, now), projectOffline(pet, HOUR));
+    assert.deepEqual(catchUpOffline(pet, now - HOUR * 1_000, now), { ...projectOffline(pet, HOUR), lastAgeBumpDate: localDateKey(now) });
+    assert.deepEqual(catchUpOffline(pet, now - HOUR * 1_000, now, { ages: true }), { ...projectOffline(pet, HOUR, { ages: true }), lastAgeBumpDate: localDateKey(now) });
+  });
+});
+
+describe("projectOffline ageing (a phone-only pet)", () => {
+  const DAY = 86_400;
+  const pet = { ...createPet("Pip", "codeling"), stage: "child", dayTimer: 10.25, ageDays: 10, hunger: 90, happiness: 80, energy: 70, sleeping: false, breakNapTicksRemaining: 0 };
+
+  it("ages ${PHONE_OFFLINE_GAME_DAYS_PER_DAY} game days per real day, only when asked", () => {
+    assert.equal(PHONE_OFFLINE_GAME_DAYS_PER_DAY, 2);
+    const aged = projectOffline(pet, DAY, { ages: true });
+    assert.ok(Math.abs(aged.dayTimer - 12.25) < 1e-9);
+    assert.equal(aged.ageDays, 12);
+    assert.ok(Math.abs(projectOffline(pet, DAY / 4, { ages: true }).dayTimer - 10.75) < 1e-9);
+    assert.equal(projectOffline(pet, DAY).dayTimer, 10.25, "a linked pet doesn't age");
+    assert.equal(projectOffline({ ...pet, paused: true }, DAY, { ages: true }).dayTimer, 10.25);
+  });
+
+  it("uses the pet type's ageing multiplier", () => {
+    const bug = { ...createPet("Bug", "bytebug"), stage: "child", dayTimer: 0, sleeping: false, breakNapTicksRemaining: 0 };
+    assert.ok(Math.abs(projectOffline(bug, DAY, { ages: true }).dayTimer - 3) < 1e-9, "bytebug ages 1.5x");
+  });
+
+  it("restarts the sickness flag at a new day and forgives care mistakes, without rolling", () => {
+    const sickYesterday = { ...pet, wasSickToday: true, sick: false, careMistakes: 3 };
+    const aged = projectOffline(sickYesterday, 2 * DAY, { ages: true });
+    assert.equal(aged.wasSickToday, false);
+    assert.equal(aged.alive, true);
+    const crossed = Math.floor(aged.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS) - Math.floor(pet.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS);
+    assert.equal(aged.careMistakes, Math.max(0, 3 - crossed));
+    assert.equal(projectOffline(sickYesterday, DAY / 10, { ages: true }).wasSickToday, true, "same day: unchanged");
   });
 });
 
@@ -129,13 +161,13 @@ describe("offlineLowStatTimes", () => {
       assert.ok(Math.abs(offlineStatAt(pet, s, t) - LOW_STAT_THRESHOLD) < 1e-6, s);
       assert.ok(offlineStatAt(pet, s, t - 60) > LOW_STAT_THRESHOLD, s);
     }
-    assert.ok(Math.abs(times.energy! - 4 * 3_600) < 1e-6);
+    assert.ok(Math.abs(times.energy! - 8 * 3_600) < 1e-6);
   });
 
   it("counts a sleep from when the pet wakes", () => {
     const asleep = { ...pet, sleeping: true, energy: 40 };
     const t = offlineLowStatTimes(asleep).energy!;
-    assert.ok(t > 7 * 3_600);
+    assert.ok(t > 9 * 3_600);
     assert.ok(Math.abs(offlineStatAt(asleep, "energy", t) - LOW_STAT_THRESHOLD) < 1e-6);
   });
 
@@ -144,9 +176,20 @@ describe("offlineLowStatTimes", () => {
     assert.deepEqual(offlineLowStatTimes({ ...pet, alive: false }), {});
   });
 
+  it("offlineTimesToReach works for any level at or above the floor", () => {
+    const t = offlineTimesToReach(pet, WANT_STAT_THRESHOLD);
+    assert.ok(Math.abs(offlineStatAt(pet, "hunger", t.hunger!) - WANT_STAT_THRESHOLD) < 1e-6);
+    assert.equal(t.happiness, undefined);
+    assert.deepEqual(offlineTimesToReach(pet, IDLE_STAT_FLOOR - 1), {});
+  });
+
   it("has text for each stat", () => {
-    for (const s of OFFLINE_STATS) { assert.match(lowStatNotification("Pip", s).title, /^Pip /); }
+    for (const s of OFFLINE_STATS) {
+      assert.match(lowStatNotification("Pip", s).title, /^Pip /);
+      assert.equal(wantNotification("Pip", s).title, "Pip");
+    }
     assert.match(checkInNotification("Pip").title, /Pip/);
+    assert.match(checkInNotification("Pip", 3).body, /3 days/);
   });
 });
 
