@@ -69,6 +69,7 @@ import {
   VALID_PET_TYPES,
   STAGE_ORDER,
   DEFAULT_GAME_CONFIG,
+  evolutionBlocked,
   ATTENTION_ANSWER_COOLDOWN_TICKS,
   ATTENTION_EXPIRY_COOLDOWN_TICKS,
   ATTENTION_CALL_EXPIRY_TICKS,
@@ -1244,6 +1245,71 @@ describe("tick — stage progression", () => {
     const pet = makePet({ stage: "teen", ticksAlive: 7199, dayTimer: 95.987 });
     const next = tick(pet);
     assert.equal(next.stage, "adult");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// tick — evolution held while sick or a stat is at 0
+// ---------------------------------------------------------------------------
+
+describe("tick — evolution held while unwell", () => {
+  // A baby past its threshold (5.988) on an ordinary active tick.
+  const ready = (overrides: Partial<PetState> = {}): PetState =>
+    makePet({ stage: "baby", ticksAlive: 100, dayTimer: 6.5, ...overrides });
+
+  it("evolutionBlocked: sick or any of hunger, happiness, energy, health at 0", () => {
+    const well = { stage: "baby", sick: false, hunger: 50, happiness: 50, energy: 50, health: 50 };
+    assert.equal(evolutionBlocked(well), false);
+    assert.equal(evolutionBlocked({ ...well, sick: true }), true);
+    for (const stat of ["hunger", "happiness", "energy", "health"] as const) {
+      assert.equal(evolutionBlocked({ ...well, [stat]: 0 }), true, stat);
+    }
+  });
+
+  it("evolutionBlocked: the egg always hatches", () => {
+    assert.equal(evolutionBlocked({ stage: "egg", sick: true, hunger: 0, happiness: 0, energy: 0, health: 0 }), false);
+  });
+
+  it("a sick pet does not evolve and is held until the next whole day", () => {
+    const next = tick(ready({ sick: true }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 7);
+    assert.ok(next.events.includes("evolution_held"));
+    assert.ok(!next.events.some((e) => e.startsWith("evolved_to_")));
+  });
+
+  it("a starving pet does not evolve", () => {
+    const next = tick(ready({ hunger: 0 }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 7);
+  });
+
+  it("recovering the same day is not enough: it waits for the next day", () => {
+    const next = tick(ready({ dayTimer: 6.6, evolutionHeldUntilDay: 7 }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 7);
+    assert.ok(!next.events.includes("evolution_held"));
+  });
+
+  it("evolves at the next day once well, and clears the hold", () => {
+    const next = tick(ready({ dayTimer: 7, evolutionHeldUntilDay: 7 }), false, false, NO_CALLS);
+    assert.equal(next.stage, "child");
+    assert.equal(next.evolutionHeldUntilDay, null);
+    assert.ok(next.events.includes("evolved_to_child"));
+  });
+
+  it("still unwell at the next day: held one more day", () => {
+    const next = tick(ready({ dayTimer: 7, evolutionHeldUntilDay: 7, sick: true }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 8);
+  });
+
+  it("the hold survives a save and old saves load with none", () => {
+    const held = { ...ready(), evolutionHeldUntilDay: 7 };
+    assert.equal(deserialiseState(serialiseState(held)).evolutionHeldUntilDay, 7);
+    const old = { ...serialiseState(ready()) };
+    delete old["evolutionHeldUntilDay"];
+    assert.equal(deserialiseState(old).evolutionHeldUntilDay, null);
   });
 });
 

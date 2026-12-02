@@ -895,7 +895,30 @@ private fun checkStageProgression(state: PetState): PetState {
     val effectiveThreshold = baseThreshold + min(rawDelay, CARE_MISTAKE_DELAY_MAX_DAYS)
     if (state.dayTimer < effectiveThreshold) return withDerivedFields(state)
     val nextStage = NEXT_STAGE_MAP[state.stage] ?: return withDerivedFields(state)
+    // A held evolution waits for the day boundary it was pushed to.
+    val held = state.evolutionHeldUntilDay
+    if (held != null && state.dayTimer < held) return withDerivedFields(state)
+    // Sick or a stat at 0: no evolving today. Try again at the next day boundary.
+    if (evolutionBlocked(state)) {
+        return withDerivedFields(state.copy(
+            evolutionHeldUntilDay = floor(state.dayTimer) + 1.0,
+            events = state.events + "evolution_held",
+        ))
+    }
     return evolveTo(state, nextStage)
+}
+
+/**
+ * True when a pet that has reached its evolution threshold must not evolve
+ * yet: it is sick, or hunger, happiness, energy or health is at 0. The egg
+ * has no needs, so it always hatches on time. Mirrors evolutionBlocked in
+ * packages/core/src/gameEngine.ts.
+ */
+fun evolutionBlocked(state: PetState): Boolean {
+    if (state.stage == "egg") return false
+    return state.sick ||
+        state.hunger == STAT_MIN || state.happiness == STAT_MIN ||
+        state.energy == STAT_MIN || state.health == STAT_MIN
 }
 
 private fun evolveTo(state: PetState, nextStage: String): PetState {
@@ -914,6 +937,7 @@ private fun evolveTo(state: PetState, nextStage: String): PetState {
             careScoreHealthSum    = 0L,
             careScoreTicks        = 0L,
             careMistakes          = 0.0,
+            evolutionHeldUntilDay = null,
             // lifetimeCareMistakes intentionally preserved
             events             = state.events + "evolved_to_$nextStage",
         )
@@ -1435,6 +1459,7 @@ fun promoteToSenior(state: PetState): PetState {
             careScoreHealthSum    = 0L,
             careScoreTicks        = 0L,
             careMistakes          = 0.0,
+            evolutionHeldUntilDay = null,
             // lifetimeCareMistakes intentionally preserved
             events                = listOf("evolved_to_senior"),
         )

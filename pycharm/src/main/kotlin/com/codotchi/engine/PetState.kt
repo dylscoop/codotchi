@@ -50,6 +50,13 @@ data class PetState(
      * day boundary. Old-age death is only rolled when this is true.
      */
     val wasSickToday: Boolean = false,
+    /**
+     * Whole game day the pet must reach before it may evolve, or null when
+     * nothing is held. Set when the pet reaches its evolution threshold while
+     * sick or with a stat at 0 (see evolutionBlocked), so evolution waits for
+     * the next day boundary instead of firing the moment the pet recovers.
+     */
+    val evolutionHeldUntilDay: Double? = null,
 
     /**
      * Monotonically-increasing fractional day counter.
