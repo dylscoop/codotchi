@@ -49,7 +49,9 @@ export interface WidgetSnapshot {
   scenes: string[];
   /** For each hour 0–23, the index into `scenes`. */
   sceneByHour: number[];
-  /** How much of the widget's height the pet's walking strip takes (0–1). */
+  /** The app's pet stage, width / height. The widget fits this whole stage, as in the app. */
+  stageAspect: number;
+  /** The pose pictures' height as a share of the stage height (0–1), so the pet is its app size. */
   petHeight: number;
 }
 
@@ -78,8 +80,11 @@ export const WIDGET_FLIP_MS = 300;
 export const WIDGET_SLOW_FLIP_MS = 550;
 /** The Walking speed setting, as a multiplier on the flip time. */
 export const WIDGET_SPEED_FACTOR: Record<WidgetOptions["speed"], number> = { slow: 1.6, normal: 1, fast: 0.65 };
-/** The Pet size setting: the share of the widget's height the pet's strip takes. */
-export const WIDGET_PET_HEIGHT: Record<WidgetOptions["petSize"], number> = { small: 0.45, medium: 0.6, large: 0.8 };
+/** The Pet size setting, relative to the pet's size in the app (medium = the same). */
+export const WIDGET_PET_SCALE: Record<WidgetOptions["petSize"], number> = { small: 0.8, medium: 1, large: 1.25 };
+/** A stage when the app couldn't measure one (the app's normal stage shape). */
+export const DEFAULT_STAGE_ASPECT = 2.4;
+export const DEFAULT_PET_HEIGHT = 0.45;
 
 /**
  * The parts of the day the scenery is drawn for: `from` is the first hour, `at`
@@ -153,6 +158,10 @@ export interface WidgetArt {
   poses: string[];
   /** One scenery picture per SCENE_TIMES entry, or [] when it can't be drawn. */
   scenes: string[];
+  /** The app's stage, width / height (0 when unknown). */
+  stageAspect: number;
+  /** The poses' height (feet to ground included) as a share of the stage height (0 when unknown). */
+  petHeight: number;
 }
 
 export function buildWidgetSnapshot(pet: PetState | null, savedAt: number, art: WidgetArt, options: Partial<WidgetOptions> = {}): WidgetSnapshot {
@@ -163,7 +172,8 @@ export function buildWidgetSnapshot(pet: PetState | null, savedAt: number, art: 
     background: o.background === "scene" && scenes.length === 0 ? "dark" as const : o.background,
     scenes,
     sceneByHour: scenes.length ? sceneByHour() : [],
-    petHeight: WIDGET_PET_HEIGHT[o.petSize],
+    stageAspect: art.stageAspect > 0 ? Math.round(art.stageAspect * 1000) / 1000 : DEFAULT_STAGE_ASPECT,
+    petHeight: Math.min(1, Math.round((art.petHeight > 0 ? art.petHeight : DEFAULT_PET_HEIGHT) * WIDGET_PET_SCALE[o.petSize] * 1000) / 1000),
   };
   if (pet === null) {
     return { v: 3, hasPet: false, name: "Codotchi", status: "Tap to hatch your pet", alive: false, savedAt, sprite: "", poses: [], frames: [], flipMs: WIDGET_FLIP_MS, ...look };

@@ -25,11 +25,23 @@ interface SpriteGlobals {
 }
 
 /**
- * The scenery picture. Wider than most widgets, so the launcher crops the
- * sides (centre crop) and keeps the ground at the bottom.
+ * The app's pet stage, in canvas pixels: the widget shows this whole stage at
+ * the same shape, with the pet the same size in it. Falls back to the app's
+ * normal stage when the canvas isn't there yet.
  */
-export const SCENE_W = 390;
-export const SCENE_H = 150;
+export const FALLBACK_STAGE = { w: 360, h: 150 };
+/** The widest scenery picture sent (narrower stages are drawn at their own size). */
+export const SCENE_MAX_W = 420;
+/** The app stands the pet this many canvas pixels above the stage's bottom (sidebar.js floorY). */
+export const STAGE_FLOOR_PX = 12;
+
+export function stageSize(): { w: number; h: number } {
+  const canvas = document.getElementById("sprite-canvas");
+  if (canvas instanceof HTMLCanvasElement && canvas.width > 0 && canvas.height > 0) {
+    return { w: canvas.width, h: canvas.height };
+  }
+  return FALLBACK_STAGE;
+}
 
 /** The scenery settings the widget follows: the app's Background options. */
 type SceneSettings = Pick<MobileSettings, "background" | "backgroundStyle" | "backgroundOpacity" | "widgetBackground">;
@@ -46,13 +58,16 @@ function backdropFor(g: SpriteGlobals, pet: PetState | null): string {
  * it: still (no weather or critters), with the cat tree for a cat. [] if it
  * can't be drawn.
  */
-export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date): string[] {
+export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date, stage = stageSize()): string[] {
   const g = window as unknown as SpriteGlobals;
   const art = g.backgroundArt;
   if (!art) { return []; }
   try {
     const backdrop = backdropFor(g, pet);
     const catTree = !!pet && pet.spriteType === "cat" && pet.stage !== "egg" && s.backgroundStyle !== "legacy";
+    // The stage's shape; a wide stage is drawn smaller (the art scales with its height).
+    const SCENE_W = Math.min(stage.w, SCENE_MAX_W);
+    const SCENE_H = Math.max(1, Math.round(stage.h * (SCENE_W / stage.w)));
     const c = document.createElement("canvas");
     c.width = SCENE_W;
     c.height = SCENE_H;
@@ -77,10 +92,10 @@ export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date):
 }
 
 /** Redraw the scenery when any of these change (the date: the season and the sun). */
-export function sceneKey(pet: PetState | null, s: SceneSettings, today: Date): string {
+export function sceneKey(pet: PetState | null, s: SceneSettings, today: Date, stage = stageSize()): string {
   if (s.widgetBackground !== "scene") { return "none"; }
   const look = pet ? [pet.spriteType, pet.stage === "egg" ? "egg" : pet.stage] : ["", ""];
-  return [s.background, s.backgroundStyle, s.backgroundOpacity, ...look, today.toDateString()].join("|");
+  return [s.background, s.backgroundStyle, s.backgroundOpacity, ...look, today.toDateString(), stage.w, stage.h].join("|");
 }
 
 /** The longest side of a pose, in pixels. Keeps the six poses well under Android's widget update limit. */
@@ -115,11 +130,17 @@ function legFrames(g: SpriteGlobals, type: string): { a: unknown; b: unknown; st
   return { a: 0, b: 1, stand: 0 };
 }
 
-/** The six POSE pictures of the pet on a transparent background, or [] if it can't be drawn. */
-export function drawPoses(pet: PetState): string[] {
+/**
+ * The six POSE pictures of the pet on a transparent background, each with the
+ * app's gap under its feet (STAGE_FLOOR_PX), and their height in stage canvas
+ * pixels (the sprite renderer draws at the stage's own scale). Empty if the
+ * pet can't be drawn.
+ */
+export function drawPoses(pet: PetState): { poses: string[]; height: number } {
+  const none = { poses: [], height: 0 };
   const g = window as unknown as SpriteGlobals;
   if (typeof g.renderSpriteGrid !== "function" || !g.spriteGetPalette || !g.spriteWeightWidthMult
-    || !g.spriteHeightRatio || !g.spriteQuadBellySag) { return []; }
+    || !g.spriteHeightRatio || !g.spriteQuadBellySag) { return none; }
   try {
     const legs = legFrames(g, pet.spriteType);
     const draw: Array<[boolean, unknown]> = [
@@ -152,22 +173,25 @@ export function drawPoses(pet: PetState): string[] {
         }
       }
     }
-    if (right < left || bottom < top) { return []; }
+    if (right < left || bottom < top) { return none; }
     const w = right - left + 1;
     const h = bottom - top + 1;
+    const fullH = h + STAGE_FLOOR_PX; // the pet, then the floor gap under its feet
     // Whole-number scaling keeps the pixel art crisp; shrink only if it's too big.
-    const scale = Math.max(w, h) > POSE_MAX_PX ? POSE_MAX_PX / Math.max(w, h) : Math.max(1, Math.floor(POSE_MAX_PX / Math.max(w, h)));
+    const big = Math.max(w, fullH);
+    const scale = big > POSE_MAX_PX ? POSE_MAX_PX / big : Math.max(1, Math.floor(POSE_MAX_PX / big));
     const out = document.createElement("canvas");
     out.width = Math.max(1, Math.round(w * scale));
-    out.height = Math.max(1, Math.round(h * scale));
+    out.height = Math.max(1, Math.round(fullH * scale));
     const octx = out.getContext("2d")!;
     octx.imageSmoothingEnabled = false;
-    return canvases.map((c) => {
+    const poses = canvases.map((c) => {
       octx.clearRect(0, 0, out.width, out.height);
-      octx.drawImage(c, left, top, w, h, 0, 0, out.width, out.height);
+      octx.drawImage(c, left, top, w, h, 0, 0, out.width, Math.round(h * scale));
       return out.toDataURL("image/png");
     });
-  } catch { return []; }
+    return { poses, height: fullH };
+  } catch { return none; }
 }
 
 /** Draws the widget art, reusing the last poses and scenery while they'd look the same. */
@@ -177,21 +201,27 @@ export class WidgetArtist {
   private picture = "";
   private sceneKey = "";
   private scenes: string[] = [];
+  private poseHeight = 0;
 
   art(pet: PetState | null, s: SceneSettings & Pick<MobileSettings, "petSize">, now = new Date()): WidgetArt {
     // The canvas may not show the new state yet; the picture refreshes on the next save.
     this.picture = stagePicture() || this.picture;
-    const sk = sceneKey(pet, s, now);
+    const stage = stageSize();
+    const stageAspect = stage.w / stage.h;
+    const sk = sceneKey(pet, s, now, stage);
     if (sk !== this.sceneKey || (sk !== "none" && this.scenes.length !== SCENE_TIMES.length)) {
-      this.scenes = sk === "none" ? [] : drawScenes(pet, s, now);
+      this.scenes = sk === "none" ? [] : drawScenes(pet, s, now, stage);
       this.sceneKey = sk;
     }
-    if (pet === null) { return { sprite: this.picture, poses: [], scenes: this.scenes }; }
+    if (pet === null) { return { sprite: this.picture, poses: [], scenes: this.scenes, stageAspect, petHeight: 0 }; }
     const key = widgetPoseKey(pet, s.petSize);
     if (key !== this.poseKey || this.poses.length !== POSE_COUNT) {
-      this.poses = drawPoses(pet);
+      const drawn = drawPoses(pet);
+      this.poses = drawn.poses;
+      this.poseHeight = drawn.height;
       this.poseKey = key;
     }
-    return { sprite: this.picture, poses: this.poses, scenes: this.scenes };
+    const petHeight = this.poseHeight > 0 ? this.poseHeight / stage.h : 0;
+    return { sprite: this.picture, poses: this.poses, scenes: this.scenes, stageAspect, petHeight };
   }
 }

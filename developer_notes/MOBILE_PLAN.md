@@ -411,11 +411,19 @@ See follow-up 1: pairing one IDE pet with the phone comes first.
     (`SCENE_TIMES`: sunrise, morning, afternoon, sunset, dusk, night). The
     snapshot maps each hour to a picture, and a half-hourly widget update
     (Android's shortest) swaps it as the day goes on; it's the only reason
-    for the periodic update. The scenery is wider than most widgets and
-    centre-cropped, so the ground stays at the bottom, and it's decoded as
-    RGB_565 to halve its size. Settings → **Widget**: Background (Scenery,
-    Dark, See-through), Pet size (the strip's share of the height, set by
-    the stage's `weightSum`), Walk about, Walking speed.
+    for the periodic update.
+  - **The app's stage, not a zoomed crop.** The scenery is drawn at the app
+    stage's own shape (`#sprite-canvas`), and the snapshot carries
+    `stageAspect` and `petHeight` (the poses' height, with the app's 12 px
+    floor gap under the feet, over the stage height). The provider renders
+    each widget for its own size (`OPTION_APPWIDGET_MIN_WIDTH`/`MAX_HEIGHT`,
+    redrawn on resize): `fitStage` fits the whole stage to the widget's width
+    with the ground at the bottom, adding sky above in a tall widget or
+    trimming it in a wide one (RGB_565, at most 150k pixels, no smoothing),
+    and the walking strip's `weightSum` makes the pet the same size against
+    the stage as in the app. Settings → **Widget**: Background (Scenery,
+    Dark, See-through), Pet size (Smaller, As in the app, Bigger), Walk
+    about, Walking speed.
   - iOS: WidgetKit can't flip frames like this. It will need a static pose,
     or a timeline of poses (review item 1).
 

@@ -54,7 +54,7 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
     title: "Widget",
     fields: [
       { key: "widgetBackground", label: "Background", names: { scene: "Scenery", dark: "Dark", none: "See-through" }, hint: "Scenery is the same sky and season as the app." },
-      { key: "widgetPetSize", label: "Pet size" },
+      { key: "widgetPetSize", label: "Pet size", names: { small: "Smaller", medium: "As in the app", large: "Bigger" } },
       { key: "widgetWalk", label: "Walk about", hint: "Off: your pet stands still in the middle." },
       { key: "widgetSpeed", label: "Walking speed" },
     ],
