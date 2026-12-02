@@ -369,6 +369,14 @@
     <button id="btn-restart" class="action-btn primary">New Game</button>
   </section>
 
+  <!-- Evolution reveal: covers every control until the user clicks to watch the pet evolve -->
+  <div id="evolution-overlay" class="evolution-overlay hidden">
+    <button id="btn-evolve" class="evolution-prompt" type="button">
+      <span id="evolution-prompt-title" class="evolution-prompt-title">✨ Your pet is evolving!</span>
+      <span class="evolution-prompt-hint">Click to evolve</span>
+    </button>
+  </div>
+
   <script src="{{spriteConstantsUri}}"></script>
   <script src="{{spritesGeneratedUri}}"></script>
   <script src="{{spritesUri}}"></script>
