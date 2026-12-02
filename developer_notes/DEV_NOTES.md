@@ -155,6 +155,14 @@ in game days. The real-world clock time depends on `agingMultiplier`:
 | Adult  | 95.988 → 287.988       | ~192d                | ~288d          |
 | Senior | 287.988 → ∞            | Indefinite           | Natural death ≥ 365d |
 
+**Evolution needs a well pet.** If the pet reaches a threshold (any stage after
+the egg) while sick or with hunger, happiness, energy or health at 0, it does
+not evolve. `evolutionHeldUntilDay` is set to `floor(dayTimer) + 1` and an
+`evolution_held` event fires. From that day boundary it evolves on the first
+active tick where it is well; if it is still unwell it is held another day.
+See `evolutionBlocked` / `checkStageProgression` in
+`packages/core/src/gameEngine.ts` (mirrored in the PyCharm `GameEngine.kt`).
+
 #### Consolidated stage duration table — all pet types (active awake time)
 
 | Stage | dayTimer span | Codeling (1×) | Bytebug (1.5×) | Pixelpup (1.25×) | Shellscript (0.75×) |
