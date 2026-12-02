@@ -15,6 +15,24 @@ Every Android APK build, newest first. The build number is the
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## Build 24: the widget's scenery is back, with Widget settings
+- 2026-12-02 · `feat/mobile-pacing` · `93f7799` · **Draft**
+- **Widget scenery:** your pet walks over the same scenery as the app again
+  (sky, trees, ground and season), and the sky follows the time of day.
+- **Widget settings:** Settings → Widget: background (Scenery, Dark or
+  See-through), pet size, walk about on or off, and walking speed. Changes
+  show on the widget straight away.
+- **IDE link in Settings:** says whether the phone is linked, with a button
+  to the IDE pets screen to sign in.
+
+## Build 23: same as build 24
+- 2026-12-02 · `feat/mobile-pacing` · `93f7799` · artifact only
+- The automatic push build of build 24's commit.
+
+## Build 22: same as build 20
+- 2026-12-02 · `feat/mobile-pacing` · `7e9a751` · artifact only
+- Only this changelog was added. The app is the same as build 20.
+
 ## Build 21: not a mobile build
 - 2026-12-02 · `feat/evolution-reveal` · `9b9d699` · artifact only
 - An IDE branch whose webview change triggered the workflow. Not a beta.
