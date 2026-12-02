@@ -78,7 +78,7 @@ before building; **later** means it's parked.
 - Step 4c, two-way sync (§4 below).
 - iOS and the store release: Play and Apple accounts, a privacy policy, a
   release signing key and a version-number scheme (§5, review item 5).
-- Custom sprites from pet photos (§Later).
+- Custom sprites from pet photos (§Later): the uploader needs real work, or a source of good no-background images.
 - High-score recording on the phone, and what a phone write means for a
   leaderboard IDE pet (review items 2 and 3).
 - From `FEATURES_SEPTEMBER_2026.md`: several pets with a switcher, visiting
@@ -276,6 +276,9 @@ See follow-up 1: pairing one IDE pet with the phone comes first.
   the pet. Add a preview screen with sliders for colour count and crop.
 - **Risk:** small grids from real photos may look muddy, so prototype this first.
   The fallback is a larger grid or the "high-detail" `colors` mode.
+- **Note (2026-12-02):** the uploader needs a lot of work to give good
+  results. Either make it really good at cutting out the subject, or find a
+  way to host or use a good image that already has no background.
 
 ## Key risks
 
