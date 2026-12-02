@@ -693,6 +693,8 @@
   /**
    * Where the cat's cat tree stands: in place of the edge tree (the rightmost,
    * or the only one when narrow), right-aligned to it and half the stage tall.
+   * In winter the Christmas tree stays, so the cat tree stands mid-stage
+   * instead, clear of the Christmas tree and the snowman.
    * {x, y, w, h, p} with y the top of the perch platform, or null where the
    * scene has no trees ("plain").
    */
@@ -705,7 +707,8 @@
     var p = L.p;
     var h = Math.round(L.gTop * 0.5 / p) * p;
     var w = Math.max(12 * p, Math.round(h * 0.75 / p) * p);   // wide enough for the cat to sit on
-    return { x: tree.x + tree.w - w, y: L.gTop - h, w: w, h: h, p: p };
+    var x = season === "winter" ? Math.round((W - w) / 2 / p) * p : tree.x + tree.w - w;
+    return { x: x, y: L.gTop - h, w: w, h: h, p: p };
   }
 
   /** Base, roped post, a lower platform toward the stage and the perch on top. */
@@ -1063,9 +1066,10 @@
     drawClouds(ctx, W, L, t, d, wx.raining);
 
     var lit = lightsOn(date);
-    // A cat gets a cat tree in place of the edge tree (the only tree when narrow)
+    // A cat gets a cat tree in place of the edge tree (the only tree when narrow),
+    // except in winter: the Christmas tree stays and the cat tree stands mid-stage
     var catTree = opts && opts.catTree ? catTreeBox(mode, date, W, H) : null;
-    var trees = catTree ? L.trees.slice(0, -1) : L.trees;
+    var trees = catTree && season !== "winter" ? L.trees.slice(0, -1) : L.trees;
     for (var i = 0; i < trees.length; i++) { drawTree(ctx, trees[i], L.tp, d, t, lit); }
     if (catTree) { drawCatTree(ctx, catTree, d); }
     if (L.snowman) {
@@ -1091,7 +1095,7 @@
     }
 
     if (!animate) { return; }
-    var leafL = catTree ? Object.assign({}, L, { trees: trees }) : L;   // no petals off the cat tree
+    var leafL = trees !== L.trees ? Object.assign({}, L, { trees: trees }) : L;   // no petals off the cat tree
     if (season === "spring") { drawFalling(ctx, leafL, t, d, ["#fde2ec", "#f2b6cb"], 7000, 2); }
     if (season === "autumn") { drawFalling(ctx, leafL, t, d, AUTUMN_LEAVES, wx.thunderstorm ? 5000 : 9000, wx.thunderstorm ? 5 : 3, wx.thunderstorm ? 1 : 0); }
     if (wx.snowing) { drawSnow(ctx, W, L, t); }

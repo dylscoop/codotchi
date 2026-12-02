@@ -3470,8 +3470,9 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
 
   /**
    * The companion's small cat tree: just left of the rightmost background tree
-   * (the left edge when the scene has none), a perch wide enough for the
-   * companion and about twice its height. {x, y, w, h, p}, y = top of the perch.
+   * (the left edge when the scene has none), or mid-stage in winter so it stays
+   * clear of the snowman; a perch wide enough for the companion and about twice
+   * its height. {x, y, w, h, p}, y = top of the perch.
    */
   function companionTreeBox(catW, catH) {
     var p = 3;
@@ -3484,7 +3485,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       if (season !== "plain") {
         var trees = bg.layout(season, spriteCanvas.width, spriteCanvas.height).trees || [];
         var edge = trees[trees.length - 1];
-        if (edge) { x = Math.max(4, Math.round(edge.x - w - 2 * p)); }
+        if (season === "winter") { x = Math.round((spriteCanvas.width - w) / 2); }
+        else if (edge) { x = Math.max(4, Math.round(edge.x - w - 2 * p)); }
       }
     }
     return { x: x, y: spriteCanvas.height - 12 - h, w: w, h: h, p: p };
