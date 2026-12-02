@@ -138,6 +138,9 @@ object Integrity {
         if (seal.isNullOrEmpty()) {
             return if (state.leaderboardIneligible == "") state.copy(leaderboardIneligible = "unverified") else state
         }
+        // A build without the leaderboard key can't check a real seal: leave the pet
+        // as it is rather than stamping a genuine save "tampered" for good.
+        if (!leaderboardKeyAvailable(key)) return state
         if (hexEquals(seal, sealState(state, key))) return state
         return state.copy(leaderboardIneligible = "tampered")
     }

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.codotchi"
-version = "2.41.0"
+version = "2.41.1"
 
 repositories {
     mavenCentral()
@@ -37,7 +37,15 @@ kotlin {
 // Only locals are captured by doLast so the task stays configuration-cache safe.
 val generateLeaderboardKey by tasks.registering {
     description = "Generates generated/LeaderboardKey.kt from CODOTCHI_LEADERBOARD_KEY or .leaderboard-key."
-    val leaderboardKeyFile = rootProject.file("../.leaderboard-key")
+    // In a git worktree the gitignored key only exists in the main checkout.
+    val leaderboardKeyFile = rootProject.file("../.leaderboard-key").takeIf { it.isFile } ?: run {
+        val common = try {
+            ProcessBuilder("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
+                .directory(rootProject.projectDir).redirectErrorStream(false).start()
+                .inputStream.bufferedReader().readText().trim()
+        } catch (_: Exception) { "" }
+        if (common.isEmpty()) rootProject.file("../.leaderboard-key") else File(File(common).parentFile, ".leaderboard-key")
+    }
     val generatedLeaderboardKey = file("src/main/kotlin/com/codotchi/generated/LeaderboardKey.kt")
     val envKey = providers.environmentVariable("CODOTCHI_LEADERBOARD_KEY").orElse("")
     inputs.property("envKey", envKey)
@@ -73,6 +81,19 @@ val generateLeaderboardKey by tasks.registering {
 }
 
 tasks {
+    // Never package a build that can't submit to the leaderboard (or would
+    // check seals with the wrong key). Tests don't package, so they stay key-less.
+    buildPlugin {
+        val keyFile = file("src/main/kotlin/com/codotchi/generated/LeaderboardKey.kt")
+        val allowKeyless = providers.environmentVariable("CODOTCHI_ALLOW_KEYLESS_BUILD").orElse("")
+        doFirst {
+            if (allowKeyless.get() != "1" && keyFile.readText().contains("VALUE: String = \"\"")) {
+                throw GradleException("No leaderboard key: put it in the main checkout's .leaderboard-key " +
+                    "(or set CODOTCHI_LEADERBOARD_KEY) and rebuild. Set CODOTCHI_ALLOW_KEYLESS_BUILD=1 only for a build that must not reach players.")
+            }
+        }
+    }
+
     compileKotlin {
         dependsOn(generateLeaderboardKey)
     }

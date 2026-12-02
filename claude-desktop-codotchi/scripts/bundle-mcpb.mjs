@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import AdmZip from "adm-zip";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -27,6 +28,10 @@ for (const rel of required) {
     process.exit(1);
   }
 }
+
+// Never package a build that can't submit to the leaderboard.
+execFileSync(process.execPath, [path.join(root, "..", "scripts", "require-leaderboard-key.mjs"),
+  path.join(root, "src", "leaderboardKey.ts"), path.join(root, "dist", "server.mjs")], { stdio: "inherit" });
 
 if (fs.existsSync(out)) { fs.rmSync(out); }
 

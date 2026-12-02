@@ -52,7 +52,7 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
 
     /** Plain bean-style class required by IntelliJ's XmlSerializer. */
     class State {
-        var leaderboardModeByDefault: Boolean = false
+        var leaderboardModeByDefault: Boolean = true
         var afterlifeName: String = "Afterlife"
         var fontSize:  String  = "normal"    // "small" | "normal" | "large"
         var textColor: String  = "#cccccc"   // any CSS hex colour

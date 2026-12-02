@@ -2,7 +2,7 @@
   "name": "codotchi",
   "displayName": "Codotchi",
   "description": "Raise a virtual pet while you code",
-  "version": "2.41.0",
+  "version": "2.41.1",
   "publisher": "dylscoop",
   "license": "MIT",
   "repository": {
@@ -115,7 +115,7 @@
         "properties": {
           "codotchi.leaderboardModeByDefault": {
             "type": "boolean",
-            "default": false,
+            "default": true,
             "scope": "application",
             "description": "Preselect Leaderboard mode for new pets. A pet hatched in this mode dies if its health reaches 0. Existing pets are unaffected; signing in and sharing scores are separate.",
             "order": 1
@@ -386,7 +386,7 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile && node ../scripts/require-leaderboard-key.mjs src/leaderboardKey.ts out/leaderboardKey.js",
     "precompile": "node ../scripts/sync-core.mjs",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",

@@ -46,6 +46,21 @@ describe("saveStateFile write-back protection", () => {
     assert.equal(fs.existsSync(`${ideFile}.tmp`), false);
   }));
 
+  it("seals the write-back so the IDE keeps the pet leaderboard-eligible", async () => {
+    const integrity = await import("../../dist/integrity.js");
+    const { deserialiseState } = await import("../../dist/gameEngine.js");
+    if (!integrity.leaderboardKeyAvailable()) { return; } // key-less build: write-back stays unsealed
+    await new Promise((done) => withTmp((dir) => {
+      const ideFile = path.join(dir, "state.json");
+      fs.writeFileSync(ideFile, JSON.stringify({ state: pet(10), savedAt: Date.now() }));
+      saveStateFile({ state: pet(11), _anchor: { ide: "pycharm", filePath: ideFile } });
+      const written = JSON.parse(fs.readFileSync(ideFile, "utf8"));
+      assert.equal(typeof written.seal, "string");
+      assert.equal(integrity.verifySeal(deserialiseState(written.state), written.seal).leaderboardIneligible, "");
+      done();
+    }));
+  });
+
   it("treats a different pet as not stale", () => {
     assert.equal(isStaleAgainst(pet(0, SPAWNED + 1), pet(122)), false);
   });

@@ -119,6 +119,12 @@ class IntegrityTest {
     }
 
     @Test
+    fun `a build without the key never marks a real save tampered`() {
+        val p = pet()
+        assertEquals("", Integrity.verifySeal(p, Integrity.sealState(p, key), "").leaderboardIneligible)
+    }
+
+    @Test
     fun `missing seal is unverified`() {
         assertEquals("unverified", Integrity.verifySeal(pet(), null, key).leaderboardIneligible)
         assertEquals("unverified", Integrity.verifySeal(pet(), "", key).leaderboardIneligible)

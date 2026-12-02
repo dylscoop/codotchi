@@ -228,12 +228,12 @@ describe("hatch mode and the pet menu", () => {
     }
   });
 
-  it("offers an opt-in hatch default at the top of both IDEs' settings", () => {
+  it("defaults new pets to Leaderboard mode at the top of both IDEs' settings", () => {
     const pkg = JSON.parse(read("package.json"));
     const general = pkg.contributes.configuration.find((section: { title: string }) => section.title === "General");
     assert.equal(Object.keys(general.properties)[0], "codotchi.leaderboardModeByDefault");
-    assert.equal(general.properties["codotchi.leaderboardModeByDefault"].default, false);
-    assert.match(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiSettings.kt"), /var leaderboardModeByDefault: Boolean = false/);
+    assert.equal(general.properties["codotchi.leaderboardModeByDefault"].default, true);
+    assert.match(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiSettings.kt"), /var leaderboardModeByDefault: Boolean = true/);
     assert.match(read("../pycharm/src/main/kotlin/com/codotchi/CodotchiConfigurable.kt"), /addFull\(panel, leaderboardDefaultCheckbox\)\s+addLabeled\(panel, "Afterlife name:/);
   });
 
