@@ -8,11 +8,12 @@ Every push that changes the app (`mobile/`, `packages/core/`, `vscode/media/`)
 makes GitHub build a fresh APK and attach it to a release. You never need
 Android Studio or a cable to test it.
 
-The APK is on the public `mobile-beta` prerelease, which anyone can download
-without signing in:
-
-- Release: <https://github.com/dylscoop/codotchi/releases/tag/mobile-beta>
-- Direct APK: <https://github.com/dylscoop/codotchi/releases/download/mobile-beta/codotchi-beta.apk>
+- **Latest build:** a **draft** release titled "Codotchi mobile beta (draft)"
+  at <https://github.com/dylscoop/codotchi/releases>. Only repo admins can see
+  drafts, so **sign in to GitHub in your phone's browser** first.
+- **Public snapshot:** the `mobile-beta` prerelease holds **build 8** (IDE pets
+  and notifications) and never changes. Anyone can download it without
+  signing in: <https://github.com/dylscoop/codotchi/releases/download/mobile-beta/codotchi-beta.apk>
 
 ## What's in the beta
 
@@ -59,12 +60,12 @@ There's no leaderboard, token cost or coding achievements on mobile by design.
 
 ## Install or update the beta
 
-1. On the phone, open
-   <https://github.com/dylscoop/codotchi/releases/tag/mobile-beta> (no
-   sign-in needed).
-2. Under **Assets**, tap **`codotchi-beta.apk`** to download it, or open the
-   direct APK link above. If the site shows the mobile layout without assets,
-   tap **Desktop site** in the browser menu.
+1. On the phone, sign in at <https://github.com>, then open
+   <https://github.com/dylscoop/codotchi/releases>.
+2. Find **Codotchi mobile beta (draft)**. Under **Assets**, tap
+   **`codotchi-beta.apk`** to download it. If the site shows the mobile layout
+   without assets, tap **Desktop site** in the browser menu. (For build 8
+   without signing in, use the public snapshot link above.)
 3. Open the download (from the notification or your Downloads app) and tap
    **Install**. If it's an update, tap **Update**.
 4. Open **Codotchi Beta** from your app drawer.
@@ -91,18 +92,14 @@ Note: the release always holds the **most recent** published build.
 ## Public beta link
 
 The repo's tag ruleset doesn't let the Actions bot create tags, and a release
-needs a tag to be public, so an admin published the `mobile-beta` prerelease
-once (on 2026-12-01, from beta build 8). Each build now replaces its APK and
-release notes. The tag ruleset blocks deleting tags, so the `mobile-beta` tag
-is permanent.
+needs a tag to be public. The repo also has **immutable releases** on: once a
+release is published, its APK can never be replaced and its tag is permanent.
 
-If the prerelease is ever removed, builds fall back to a draft release titled
-"Codotchi mobile beta (draft)", which only repo admins can see. To make it
-public again:
-
-```bash
-gh release create mobile-beta --prerelease --target main --title "Codotchi mobile beta" --notes "Android beta"
-```
+So the public `mobile-beta` prerelease (published 2026-12-01) is a fixed
+snapshot of build 8, and CI puts every newer build on the draft. To make a
+newer build public, an admin publishes the draft, which creates the permanent
+`mobile-beta-next` tag. After that, rename the draft's tag in the workflow
+(for example `mobile-beta-2`), or the next build will fail.
 
 ## Linking your IDE pets
 
