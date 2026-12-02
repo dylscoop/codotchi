@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app pushes a new snapshot after every save. While it's closed, Android
-     redraws every 30 minutes (the shortest period it allows), and the widget
-     shows the next point of the snapshot's projected timeline. -->
+<!-- Just the pet, walking about. Resize it from small (2 x 2) to large (4 x 2
+     and up). Nothing changes while the app is closed (the offline rule has no
+     ageing), so there's no periodic update: the app pushes a new snapshot when
+     the pet looks different, and the launcher flips the walk loop itself. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/codotchi_widget"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:minResizeWidth="180dp"
+    android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"
     android:previewImage="@mipmap/ic_launcher"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="1800000"
+    android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

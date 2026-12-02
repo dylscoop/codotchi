@@ -61,9 +61,10 @@ before building; **later** means it's parked.
    only sends a nudge for attention very occasionally.
 4. **Button revamp** (later, a big project). Rethink how the action buttons
    work.
-5. **Widget: just the pet** (to plan). The widget shows the pet roaming
-   around, with no action buttons, and can be resized between a small and a
-   large size. This replaces today's stats-and-buttons widget.
+5. **Widget: just the pet** (done 2026-12-02 on Android, see below). The
+   widget shows the pet roaming around, with no action buttons, and can be
+   resized between a small and a large size. This replaces the
+   stats-and-buttons widget.
 6. **Notifications** (to plan). Goes with 3: rare, friendly attention nudges
    rather than stat alerts.
 7. **Levels, then an in-game store** (later). Grow the levels system so it can
@@ -382,11 +383,27 @@ See follow-up 1: pairing one IDE pet with the phone comes first.
   status-bar and gesture-bar icons are light on the always-dark app (the page
   draws under the bars with `viewport-fit=cover`), and `backgroundColor`
   `#1e1e1e` so the webview isn't white before the first paint.
-- **Widget while closed** (the buttons are to be replaced, see follow-up 5): the snapshot carries a `timeline` (core
-  `projectOffline` every 30 min for 24 h, `widgetTimeline` in
-  `mobile/src/widget.ts`). `updatePeriodMillis` is 30 min and
-  `CodotchiWidgetProvider` shows the last point reached, marked "est.".
-  This is also the forward-projected timeline iOS needs (review item 1).
+- **Widget: just the pet** (follow-up 5). It replaces the stats-and-buttons
+  widget, its 30-minute "est." timeline and the `widget/feed|pat|clean`
+  action URLs.
+  - The app draws six small poses with the stage's own renderer
+    (`mobile/src/widgetArt.ts`): walking right and left on two leg frames,
+    and standing right and left. It sends them with a walk loop
+    (`widgetFrames` in `widget.ts`): across, pause, back, pause.
+  - `CodotchiWidgetProvider` plays the loop in a `ViewFlipper`, so the
+    launcher animates it with no app code running. Each frame places the
+    pet by setting its row's `weightSum`, and every frame shares the six
+    bitmaps. That keeps an update far below Android's ~1 MB widget limit,
+    which full pre-drawn frames would break.
+  - A sleeping, paused or unhatched pet stands still, as does any pet with
+    Reduced motion on. A sick or tired pet walks slower. An egg or a dead
+    pet shows the stage picture.
+  - It resizes from 2 × 2 (small) to 4 × 2 and up (large); the pet takes the
+    bottom 70% of the height. There's no periodic update, because the
+    offline rule doesn't change how the pet looks, and the app only pushes
+    when the look changes.
+  - iOS: WidgetKit can't flip frames like this. It will need a static pose,
+    or a timeline of poses (review item 1).
 
 **Gaps for the next milestones:**
 

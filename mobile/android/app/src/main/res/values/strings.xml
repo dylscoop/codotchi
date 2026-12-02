@@ -4,5 +4,6 @@
     <string name="title_activity_main">Codotchi Beta</string>
     <string name="package_name">io.github.dylscoop.codotchi</string>
     <string name="custom_url_scheme">io.github.dylscoop.codotchi</string>
-    <string name="widget_description">See your pet and its stats, with Feed, Pat and Clean buttons.</string>
+    <string name="widget_description">Your pet, walking about on your home screen. Tap it to open the app.</string>
+    <string name="widget_hint">Tap to hatch your pet</string>
 </resources>

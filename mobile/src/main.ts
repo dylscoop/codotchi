@@ -12,7 +12,8 @@ import { type PetState, serialiseState } from "./gameEngine.js";
 import { MobileHost, type KeyValueStore } from "./mobileHost.js";
 import { type MobileSettings, parseSettings, displayAttributes, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
 import { SettingsPanel } from "./settingsPanel.js";
-import { buildWidgetSnapshot, widgetActionFromUrl } from "./widget.js";
+import { buildWidgetSnapshot, widgetLookKey } from "./widget.js";
+import { WidgetArtist } from "./widgetArt.js";
 import { planNotifications, NOTIFICATION_IDS } from "./notifications.js";
 import { PhoneLink, PhonePublisher } from "./link.js";
 import { LinkPanel } from "./linkPanel.js";
@@ -60,29 +61,16 @@ async function loadSettings(): Promise<void> {
   }
 }
 
-// ── Widget snapshot: the pet stage picture, scaled down for the widget.
+// ── Widget: just the pet, walking about (widget.ts, widgetArt.ts).
 
-function stagePicture(): string {
-  const canvas = document.getElementById("sprite-canvas");
-  if (!(canvas instanceof HTMLCanvasElement) || canvas.width === 0 || canvas.offsetParent === null) { return ""; }
-  try {
-    const width = Math.min(240, canvas.width);
-    const small = document.createElement("canvas");
-    small.width = width;
-    small.height = Math.round(canvas.height * (width / canvas.width));
-    const ctx = small.getContext("2d");
-    if (!ctx) { return ""; }
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(canvas, 0, 0, small.width, small.height);
-    return small.toDataURL("image/png");
-  } catch { return ""; }
-}
-
-let lastPicture = "";
+const widgetArtist = new WidgetArtist();
+let lastWidgetLook = "";
 function updateWidget(pet: PetState | null, savedAt: number): void {
-  // The canvas may not show the new state yet; the picture refreshes on the next save.
-  lastPicture = stagePicture() || lastPicture;
-  const snapshot = buildWidgetSnapshot(pet, savedAt, lastPicture);
+  const snapshot = buildWidgetSnapshot(pet, savedAt, widgetArtist.art(pet, settings.petSize), settings.reducedMotion);
+  // A push re-sends every pose, so only push when the widget would look different.
+  const look = widgetLookKey(snapshot);
+  if (look === lastWidgetLook) { return; }
+  lastWidgetLook = look;
   CodotchiWidget.update({ snapshot: JSON.stringify(snapshot) }).catch(() => { /* no widget support (browser) */ });
 }
 
@@ -172,15 +160,6 @@ panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 void loadSettings().then(() => { askForNotifications(); return host.start(); });
 window.__codotchiSend = (msg) => { void host.handleMessage(msg as CommandMessage); };
 host.startTicker();
-
-// ── Widget buttons open the app with an action URL.
-
-function runWidgetAction(url: string | undefined): void {
-  const action = widgetActionFromUrl(url);
-  if (action !== null) { void host.handleMessage(action); }
-}
-void App.getLaunchUrl().then((launch) => runWidgetAction(launch?.url)).catch(() => { /* browser */ });
-void App.addListener("appUrlOpen", ({ url }) => runWidgetAction(url));
 
 void App.addListener("appStateChange", ({ isActive }) => {
   void (isActive ? host.resume() : host.pause());
