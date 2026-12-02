@@ -73,6 +73,11 @@ Updates install over the previous beta and keep your pet, because every beta
 APK is signed with the same key. The release notes show the build number. The
 app's version is `0.1.0-beta.<build>` (see **Settings → Apps → Codotchi Beta**).
 
+## What changed in each build
+
+See [CHANGELOG.md](CHANGELOG.md): every APK build, newest first, with what
+changed and where to get it.
+
 ## Make a new beta
 
 - **Ask Claude** for a mobile beta: the `mobile-beta-release` skill pushes the
