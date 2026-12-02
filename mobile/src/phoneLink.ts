@@ -12,6 +12,10 @@
  *  - the phone signs in with GitHub (device flow) and reads those files to show
  *    the IDE pets, view-only.
  *
+ * Step 2 ("bring to phone"): the phone can copy an IDE pet into itself as a
+ * new local pet (the IDE pet is untouched), and it writes its own pet to its
+ * own file, `codotchi-phone.json`, the same way. The IDEs still never read.
+ *
  * Browser-safe: no Node imports, fetch is injected. The phone needs native
  * HTTP for the device-flow endpoints (github.com has no CORS); api.github.com
  * is fine from anywhere.
@@ -28,16 +32,21 @@ export const SYNC_GIST_DESCRIPTION = "Codotchi pet sync (written by the Codotchi
 
 export const SYNC_SCHEMA = 1;
 
-export type SyncHost = "vscode" | "pycharm";
+export type SyncHost = "vscode" | "pycharm" | "phone";
 
+/** Each host writes only its own file, so no two can overwrite each other. */
 export const SYNC_FILES: Record<SyncHost, string> = {
   vscode: "codotchi-vscode.json",
   pycharm: "codotchi-pycharm.json",
+  phone: "codotchi-phone.json",
 };
 
-export const SYNC_HOST_NAMES: Record<SyncHost, string> = { vscode: "VS Code", pycharm: "PyCharm" };
+export const SYNC_HOST_NAMES: Record<SyncHost, string> = { vscode: "VS Code", pycharm: "PyCharm", phone: "the phone app" };
 
-/** An IDE writes at most this often (plus once when the window loses focus). */
+/** The hosts whose pets the phone lists as "IDE pets". */
+export const IDE_SYNC_HOSTS: readonly SyncHost[] = ["vscode", "pycharm"];
+
+/** A host writes at most this often (plus once when the window loses focus or the app closes). */
 export const SYNC_PUBLISH_INTERVAL_MS = 2 * 60_000;
 
 /** One IDE's pet, as written to its gist file. */
@@ -62,7 +71,7 @@ export function parseSyncEntry(text: string | null | undefined): SyncEntry | nul
   if (typeof d !== "object" || d === null) { return null; }
   const e = d as Partial<SyncEntry>;
   if (e.schema !== SYNC_SCHEMA) { return null; }
-  if (e.host !== "vscode" && e.host !== "pycharm") { return null; }
+  if (typeof e.host !== "string" || !Object.prototype.hasOwnProperty.call(SYNC_FILES, e.host)) { return null; }
   if (typeof e.savedAt !== "number" || !Number.isFinite(e.savedAt)) { return null; }
   if (typeof e.pet !== "object" || e.pet === null) { return null; }
   return { schema: SYNC_SCHEMA, host: e.host, savedAt: e.savedAt, pet: e.pet };
@@ -151,7 +160,7 @@ export async function publishSyncEntry(api: GistApi, entry: SyncEntry, knownGist
   return typeof id === "string" ? { ok: true, gistId: id } : { ok: false, reason: "api" };
 }
 
-/** Read every IDE entry from the sync gist. `gistId: null` means the IDEs haven't written one yet. */
+/** Read every entry (IDEs and phone) from the sync gist. `gistId: null` means nothing has written one yet. */
 export async function readSyncEntries(api: GistApi, knownGistId: string | null):
   Promise<LinkResult<{ gistId: string | null; entries: SyncEntry[] }>> {
   let gistId = knownGistId;
