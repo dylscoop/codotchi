@@ -44,6 +44,22 @@ checkout.
    gh release view mobile-beta-<number> --json name,isDraft,assets
    ```
 
+5. **Summarise what changed since the previous beta** in the draft's notes.
+   The previous beta is the newest other `Codotchi mobile beta` release; its
+   commit is in its notes ("Beta build N from <branch> (<sha>)"). Read
+   `git log <prev sha>..<new sha>` and the diff of `mobile/`, `packages/core/`
+   and `vscode/media/`, then write a short, plain-English list of what a tester
+   will notice (no internal names). If the app code is unchanged, say so.
+
+   ```bash
+   gh release edit mobile-beta-<number> --notes-file <notes.md>
+   ```
+
+   Notes layout: the first line stays `Beta build <number> from <branch>
+   (<sha>).`, then `## Since build <prev>` with the bullets, then the install
+   line (`Android only. Install codotchi-beta-<number>.apk on your phone: see
+   mobile/BETA_TESTING.md.`). Check the release is still a draft afterwards.
+
 ## 2. Prune to at most 3, archiving the APKs
 
 **Beta releases** are the releases whose name starts with `Codotchi mobile beta`.
@@ -93,7 +109,7 @@ used `mobile-beta-next`), so work by tag.
 
 ## 3. Tell the user
 
-- the new build number, branch and commit;
+- the new build number, branch and commit, and the "since build N" summary;
 - how to install: on the phone, signed in to github.com, open
   <https://github.com/dylscoop/codotchi/releases>, find
   **Codotchi mobile beta <build> (draft)** and tap `codotchi-beta-<build>.apk`
