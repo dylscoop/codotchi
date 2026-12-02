@@ -1,28 +1,26 @@
-# Builds the Codotchi mobile app for Android. A push keeps the APK as a
-# workflow artifact; a manual run ("Run workflow", or the mobile-beta-release
-# skill) also publishes it as a new draft release, "Codotchi mobile beta <build>
-# (draft)", which only repo admins can see. The skill keeps at most 3 of them.
-# See mobile/BETA_TESTING.md.
+# Builds the Codotchi mobile app for Android and publishes it as a new draft
+# release, "Codotchi mobile beta <version> (draft)", which only repo admins can
+# see. It runs only by hand ("Run workflow", or the mobile-beta-release skill),
+# once at the end of a piece of work: pushes don't build, so there are few
+# rebuilds. The mobile tests still run on pull requests (tests.yml). The version
+# is MOBILE_VERSION.<run number> (e.g. 1.1.25). The skill keeps at most 3
+# drafts. See mobile/BETA_TESTING.md.
 name: mobile-android
 
 on:
-  push:
-    paths:
-      - "mobile/**"
-      - "packages/core/**"
-      - "vscode/media/**"
-      - "scripts/sync-core.mjs"
-      - ".github/workflows/mobile-android.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+env:
+  # Major.minor of the mobile beta; the patch is the run number.
+  MOBILE_VERSION: "1.1"
+
 concurrency:
-  # A newer push cancels an older push build on the same branch; a manual
-  # (publishing) run is never cancelled.
-  group: mobile-android-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # One beta build per branch at a time; a running build is never cancelled.
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -53,6 +51,7 @@ jobs:
         working-directory: mobile/android
         env:
           CODOTCHI_VERSION_CODE: ${{ github.run_number }}
+          CODOTCHI_VERSION_NAME: ${{ env.MOBILE_VERSION }}.${{ github.run_number }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
@@ -60,7 +59,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: codotchi-beta-${{ github.run_number }}
+          name: codotchi-beta-${{ env.MOBILE_VERSION }}.${{ github.run_number }}
           path: codotchi-beta.apk
 
       # The repo's tag ruleset blocks the Actions bot from creating tags, and
@@ -70,14 +69,13 @@ jobs:
       # which it never should be. Old drafts are archived and deleted by the
       # mobile-beta-release skill, not here, so their APKs are kept.
       - name: Publish the APK as a draft release
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD: ${{ github.run_number }}
+          VERSION: ${{ env.MOBILE_VERSION }}.${{ github.run_number }}
         run: |
-          cp codotchi-beta.apk "codotchi-beta-$BUILD.apk"
-          notes="Beta build $BUILD from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+          cp codotchi-beta.apk "codotchi-beta-$VERSION.apk"
+          notes="Beta $VERSION from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
 
-          Android only. Install codotchi-beta-$BUILD.apk on your phone: see mobile/BETA_TESTING.md."
-          gh release create "mobile-beta-$BUILD" --draft --prerelease --target "$GITHUB_SHA" --title "Codotchi mobile beta $BUILD (draft)" --notes "$notes" "codotchi-beta-$BUILD.apk"
-          echo "::notice::Draft release: Codotchi mobile beta $BUILD (https://github.com/$GITHUB_REPOSITORY/releases)"
+          Android only. Install codotchi-beta-$VERSION.apk on your phone: see mobile/BETA_TESTING.md."
+          gh release create "mobile-beta-$VERSION" --draft --prerelease --target "$GITHUB_SHA" --title "Codotchi mobile beta $VERSION (draft)" --notes "$notes" "codotchi-beta-$VERSION.apk"
+          echo "::notice::Draft release: Codotchi mobile beta $VERSION (https://github.com/$GITHUB_REPOSITORY/releases)"

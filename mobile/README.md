@@ -24,9 +24,10 @@ npm run android    # build + npx cap sync android
 npx cap run android
 ```
 
-Without it, push to GitHub: `.github/workflows/mobile-android.yml` builds the
-APK. A manual run publishes it as a private draft release (see
-`BETA_TESTING.md` and the `mobile-beta-release` skill).
+Without it, run `.github/workflows/mobile-android.yml` on GitHub (manual only;
+pushes don't build). It builds the APK and publishes it as a private draft
+release, version `1.1.<build>` (see `BETA_TESTING.md` and the
+`mobile-beta-release` skill).
 
 ## How it fits together
 
