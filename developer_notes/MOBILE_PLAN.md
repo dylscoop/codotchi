@@ -184,12 +184,24 @@ so IDE pets can't change.
    - the phone beta shows the pet
    - turn it off: no more writes, and the pet is unchanged
 
-#### Step 4b: adopt an IDE pet on the phone (later, needs a go-ahead)
+#### Step 4b: adopt an IDE pet on the phone (built 2026-12-02; needs a device check)
 
-- **"Bring to phone"** copies an IDE pet into the phone as a new local pet.
-  The phone save is **backed up first** (`codotchi.save.backup.<time>`), and
-  the IDE pet is untouched.
-- The phone then publishes its own file, `codotchi-phone.json`, the same way.
+- **"Bring to phone"** (a button on each live IDE pet card, then a confirm
+  screen) copies an IDE pet into the phone as the phone pet:
+  `MobileHost.adoptPet`. The phone save is **backed up first**
+  (`codotchi.save.backup.<time>`, listed in `codotchi.save.backups`, newest
+  `MAX_BACKUPS` = 3 kept; older ones are emptied, as the store has no
+  delete). The replaced pet is not sent to the afterlife. The copy gets
+  `markDeathless` (every phone pet is deathless) and is caught up with the
+  phone offline rule from the IDE's `savedAt`. The IDE pet is untouched.
+- While signed in, the phone publishes its own file, `codotchi-phone.json`
+  (core `SyncHost` `"phone"`), the same way: `PhonePublisher` in
+  `mobile/src/link.ts` sends at most every `SYNC_PUBLISH_INTERVAL_MS` after
+  saves, with a trailing send, and at once on pause. The IDE pets screen
+  lists only `IDE_SYNC_HOSTS`. The IDEs still never read the gist.
+- Tests: `mobile/tests/link.test.mjs` (only the phone file is written, a
+  secret gist is created when missing, the throttle, backups, deathless copy,
+  refusing a dead or unreadable pet).
 
 #### Step 4c: two-way (later, needs a go-ahead and its own review)
 
@@ -316,15 +328,21 @@ so IDE pets can't change.
     `onBackground`) and cancels them on resume (`onForeground`). Both can be
     turned off in Settings → Notifications.
 
+**Done 2026-12-02:**
+
+- **Status bar:** `SystemBars` style `DARK` in `capacitor.config.ts`, so the
+  status-bar and gesture-bar icons are light on the always-dark app (the page
+  draws under the bars with `viewport-fit=cover`), and `backgroundColor`
+  `#1e1e1e` so the webview isn't white before the first paint.
+- **Widget while closed:** the snapshot carries a `timeline` (core
+  `projectOffline` every 30 min for 24 h, `widgetTimeline` in
+  `mobile/src/widget.ts`). `updatePeriodMillis` is 30 min and
+  `CodotchiWidgetProvider` shows the last point reached, marked "est.".
+  This is also the forward-projected timeline iOS needs (review item 1).
+
 **Gaps for the next milestones:**
 
-- the status-bar colour
-- the widget only refreshes when the app saves, so a closed app's widget shows
-  stats as of its last save. iOS needs the forward-projected timeline
-  (review item 1) and a Mac CI.
-- the widget still shows the last save while the app is closed. It could now
-  show `projectOffline` values, but Android only redraws it on a schedule
-  (`updatePeriodMillis`, at least 30 min) or from the app.
+- iOS widgets need a Mac CI.
 - notifications are inexact on Android 12+ without the exact-alarm
   permission. That's fine for "getting low"; leave it unless testers complain.
 

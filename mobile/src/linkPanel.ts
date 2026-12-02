@@ -1,7 +1,9 @@
 /**
  * linkPanel.ts: the "IDE pets" screen (host-owned UI, like Settings; reuses the
  * webview's styles). Signed out: explains the link and offers a GitHub sign-in.
- * Signing in: shows the device code. Signed in: the IDE pets, view-only.
+ * Signing in: shows the device code. Signed in: the IDE pets, each with
+ * "Bring to phone" (a copy replaces the phone pet after a backup; the IDE pet
+ * is untouched).
  */
 
 import { type PhoneLink, type IdePetView, timeAgo } from "./link.js";
@@ -11,6 +13,10 @@ export interface LinkPanelOptions {
   link: PhoneLink;
   /** Open a URL in the phone's browser. */
   openUrl(url: string): void;
+  /** The phone pet's name, or null when there is none (for the confirm text). */
+  phonePetName(): string | null;
+  /** Copy this IDE pet into the phone (MobileHost.adoptPet). */
+  adopt(pet: IdePetView): Promise<boolean>;
   now?: () => number;
 }
 
@@ -95,8 +101,9 @@ export class LinkPanel {
     if (message) { body.push(el("p", "mobile-settings-hint", message)); }
     body.push(
       el("p", "mobile-settings-note",
-        "See your VS Code and PyCharm pets here. Each IDE writes its pet to a secret gist on your GitHub account; " +
-        "the phone only reads it. Your IDE pets can't be changed from here, and your phone pet stays separate."),
+        "See your VS Code and PyCharm pets here, and bring a copy of one to the phone. Each IDE writes its pet to a " +
+        "secret gist on your GitHub account, and the phone writes its own pet to its own file there. " +
+        "Nothing on the phone ever changes an IDE pet."),
       el("p", "mobile-settings-hint", "The sign-in asks for the gist scope only."),
       this.button("Sign in with GitHub", () => { void this.signIn(); }, true),
     );
@@ -133,6 +140,29 @@ export class LinkPanel {
     this.show(body, [refresh, signOut]);
   }
 
+  private confirmAdopt(p: IdePetView): void {
+    const current = this.opts.phonePetName();
+    const go = this.button(`Bring ${p.name} to the phone`, () => { void this.adopt(p); }, true);
+    const cancel = this.button("Cancel", () => { void this.refresh(); });
+    this.show([
+      el("p", "mobile-settings-note",
+        `A copy of ${p.name} from ${p.hostName} becomes your phone pet. ${p.name} stays as it is in ${p.hostName}, ` +
+        "and the two copies go their own ways from here."),
+      el("p", "mobile-settings-hint", current === null
+        ? "You don't have a phone pet yet."
+        : `This replaces ${current} on the phone. ${current} is backed up on the phone first, not sent to the afterlife.`),
+      el("p", "mobile-settings-hint", "Like every phone pet, the copy is deathless: it can't die from neglect."),
+      go, cancel,
+    ]);
+  }
+
+  private async adopt(p: IdePetView): Promise<void> {
+    this.show([el("p", "mobile-settings-note", `Bringing ${p.name} over…`)]);
+    const ok = await this.opts.adopt(p);
+    if (ok) { this.close(); return; }
+    this.showSignedIn([el("p", "mobile-settings-hint", `${p.name} couldn't be copied. Tap Refresh and try again.`)]);
+  }
+
   private petCard(p: IdePetView): HTMLElement {
     const card = el("div", "mobile-settings-field");
     card.appendChild(el("h2", "mobile-settings-section", p.name));
@@ -153,6 +183,7 @@ export class LinkPanel {
       stats.appendChild(row);
     }
     card.appendChild(stats);
+    if (p.alive) { card.appendChild(this.button("Bring to phone", () => this.confirmAdopt(p))); }
     return card;
   }
 }

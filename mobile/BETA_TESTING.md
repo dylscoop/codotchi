@@ -38,13 +38,17 @@ Android Studio or a cable to test it.
 - A **home-screen widget**: long-press the home screen → **Widgets** →
   **Codotchi Beta**. It shows the pet stage, the four stats and what the pet
   needs. **Feed**, **Pat** and **Clean** open the app and do that action. It
-  updates whenever the app saves, so while the app is closed it shows the time
-  of the last save.
+  updates whenever the app saves. While the app is closed, it shows an
+  estimate of the stats (the same drop the app applies when you reopen it),
+  redrawn every 30 minutes and marked "est.".
+- **IDE pets**: see your VS Code and PyCharm pets on the phone, and **bring a
+  copy** of one to the phone. See [Linking your IDE pets](#linking-your-ide-pets)
+  below.
+- The status bar and gesture bar icons stay light on the dark app, whatever
+  your phone's theme.
 
-- **IDE pets** (view-only): see your VS Code and PyCharm pets on the phone.
-  See [Linking your IDE pets](#linking-your-ide-pets) below.
-
-Not in the beta yet: playing with an IDE pet on the phone.
+Not in the beta yet: playing with the *same* pet on the IDE and the phone (a
+copy brought to the phone goes its own way).
 There's no leaderboard, token cost or coding achievements on mobile by design.
 
 ## One-time setup
@@ -103,8 +107,8 @@ newer build public, an admin publishes the draft, which creates the permanent
 
 ## Linking your IDE pets
 
-The phone can show your IDE pets. It only ever reads them, so nothing you do
-on the phone can change an IDE pet.
+The phone can show your IDE pets and bring a copy of one over. It only ever
+reads the IDE pets, so nothing you do on the phone can change an IDE pet.
 
 1. In the IDE, turn on the link:
    - **VS Code:** Settings → search `codotchi.phoneLink.enabled` → tick it,
@@ -119,9 +123,18 @@ on the phone can change an IDE pet.
    GitHub account as the IDE.
 3. Your IDE pets appear with their stats as last saved and "last seen" times.
    **Refresh** reloads them; they also reload when you come back to the app.
+4. **Bring to phone** (optional) under a pet copies it to the phone as your
+   phone pet. Your current phone pet is **backed up on the phone first** (the
+   last 3 backups are kept) and isn't sent to the afterlife. The copy is
+   deathless like every phone pet, and it catches up from when the IDE last
+   saved it. The IDE pet stays exactly as it is.
+
+While signed in, the phone also writes its own pet to its own file in the gist
+(`codotchi-phone.json`), at most every 2 minutes and when you leave the app.
+The IDEs never read it.
 
 To stop: untick the setting in the IDE (no more writes), and **Sign out of
-GitHub** on the phone. The gist can be deleted on GitHub at any time.
+GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub at any time.
 
 ## What to test
 
@@ -141,12 +154,19 @@ GitHub** on the phone. The gist can be deleted on GitHub at any time.
       the screen redraws with your pet intact.
 - [ ] Turn on Developer mode with passcode `1234` and check the pet ages faster.
 - [ ] Add the widget, tap **Feed**: the app opens and the pet is fed. Leave the
-      app and check the widget's stats and time updated.
+      app and check the widget's stats and time updated. Leave the app closed
+      for an hour or two and check the widget's bars drop and say "est.".
+- [ ] With your phone in **light** mode, check the status bar icons (clock,
+      battery) are still readable at the top of the app.
 - [ ] IDE pets: first try it with a throwaway IDE pet if you can. Turn the link
       on in one IDE, sign in on the phone, and check the pet shows with the
       right name and stats. Check on GitHub that the gist is **secret** and
       only has the IDE's own file. Turn the link off and check the IDE pet is
       unchanged.
+- [ ] Bring to phone: tap **Bring to phone** on an IDE pet and confirm. The
+      app shows that pet; the IDE pet is unchanged. Leave the app and check
+      the gist now also has `codotchi-phone.json`, and that the IDE files
+      weren't changed by the phone (their history on GitHub).
 - [ ] Note anything that's hard to tap or doesn't fit the screen.
 
 ## Try it in a desktop browser instead

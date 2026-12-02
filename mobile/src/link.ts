@@ -1,10 +1,13 @@
 /**
- * link.ts: "Link with your IDE", step 4a (read-only). The phone signs in with
- * GitHub (device flow, gist scope only) and shows the IDE pets that VS Code
- * and PyCharm write to the user's secret sync gist (core phoneLink.ts).
+ * link.ts: "Link with your IDE". The phone signs in with GitHub (device flow,
+ * gist scope only) and shows the IDE pets that VS Code and PyCharm write to
+ * the user's secret sync gist (core phoneLink.ts).
  *
- * View-only by design: this file only ever GETs from GitHub, never writes a
- * gist, and never touches the phone's own pet or save.
+ * Step 4a, view-only: the IDE files are only ever read (GET), never written.
+ * Step 4b: "Bring to phone" copies an IDE pet into the phone (MobileHost
+ * adoptPet, after a backup), and while signed in the phone writes its own pet
+ * to its own file, `codotchi-phone.json` (PhonePublisher). Nothing here ever
+ * writes an IDE's file.
  *
  * No DOM and no Capacitor, so the Node tests run it with a fake fetch.
  */
@@ -14,10 +17,14 @@ import {
   type DeviceCode,
   type SyncHost,
   readSyncEntries,
+  publishSyncEntry,
+  buildSyncEntry,
   requestDeviceCode,
   pollDeviceToken,
   describeDeviceFlowError,
   SYNC_HOST_NAMES,
+  IDE_SYNC_HOSTS,
+  SYNC_PUBLISH_INTERVAL_MS,
 } from "./phoneLink.js";
 import { deserialiseState } from "./gameEngine.js";
 import type { KeyValueStore } from "./mobileHost.js";
@@ -52,6 +59,8 @@ export interface IdePetView {
   health: number;
   /** When the IDE last wrote it. */
   savedAt: number;
+  /** The serialised pet as the IDE wrote it, for "Bring to phone". */
+  pet: Record<string, unknown>;
 }
 
 /**
@@ -62,6 +71,7 @@ export interface IdePetView {
 export function idePetViews(entries: { host: SyncHost; savedAt: number; pet: Record<string, unknown> }[]): IdePetView[] {
   const out: IdePetView[] = [];
   for (const e of entries) {
+    if (!IDE_SYNC_HOSTS.includes(e.host)) { continue; } // the phone's own file
     let pet;
     try { pet = deserialiseState(e.pet); } catch { continue; }
     out.push({
@@ -78,6 +88,7 @@ export function idePetViews(entries: { host: SyncHost; savedAt: number; pet: Rec
       energy: Math.round(pet.energy),
       health: Math.round(pet.health),
       savedAt: e.savedAt,
+      pet: e.pet,
     });
   }
   return out;
@@ -175,7 +186,85 @@ export class PhoneLink {
     if (r.gistId !== link.gistId) {
       await this.deps.store.set(LINK_KEY, JSON.stringify({ token: link.token, gistId: r.gistId } satisfies LinkStore));
     }
-    if (r.gistId === null || r.entries.length === 0) { return { kind: "no_gist" }; }
-    return { kind: "pets", pets: idePetViews(r.entries) };
+    const pets = idePetViews(r.entries);
+    if (pets.length === 0) { return { kind: "no_gist" }; }
+    return { kind: "pets", pets };
+  }
+
+  /**
+   * Write the phone's pet to `codotchi-phone.json` (only that file; creates the
+   * secret gist if there isn't one). Does nothing when signed out. A revoked
+   * token signs the phone out; any other failure is left for the next try.
+   */
+  async publishPhonePet(pet: Record<string, unknown>, savedAt: number): Promise<"published" | "signed_out" | "failed"> {
+    const link = parseLinkStore(await this.deps.store.get(LINK_KEY));
+    if (link === null) { return "signed_out"; }
+    const r = await publishSyncEntry(
+      { fetch: this.deps.fetch, token: link.token, userAgent: "Codotchi-Mobile" },
+      buildSyncEntry("phone", pet, savedAt),
+      link.gistId,
+    );
+    if (!r.ok) {
+      if (r.reason === "auth") { await this.deps.store.set(LINK_KEY, ""); return "signed_out"; }
+      return "failed";
+    }
+    if (r.gistId !== link.gistId) {
+      // Re-read: a sign-out while this was in flight must stay signed out.
+      const now = parseLinkStore(await this.deps.store.get(LINK_KEY));
+      if (now !== null && now.token === link.token) {
+        await this.deps.store.set(LINK_KEY, JSON.stringify({ token: link.token, gistId: r.gistId } satisfies LinkStore));
+      }
+    }
+    return "published";
+  }
+}
+
+export interface PhonePublisherDeps {
+  publish(pet: Record<string, unknown>, savedAt: number): Promise<unknown>;
+  now?: () => number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
+}
+
+/**
+ * Sends the phone's pet to the gist at most every SYNC_PUBLISH_INTERVAL_MS
+ * after saves, with a trailing send so the last change goes out, and at once
+ * when the app goes to the background (`flush`). One send at a time.
+ */
+export class PhonePublisher {
+  private pending: { pet: Record<string, unknown>; savedAt: number } | null = null;
+  private lastSentAt = -Infinity;
+  private timer: unknown = null;
+  private inFlight: Promise<void> = Promise.resolve();
+  private readonly now: () => number;
+  private readonly setTimer: (fn: () => void, ms: number) => unknown;
+  private readonly clearTimer: (handle: unknown) => void;
+
+  constructor(private readonly deps: PhonePublisherDeps) {
+    this.now = deps.now ?? Date.now;
+    this.setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+    this.clearTimer = deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  }
+
+  /** The app saved this pet (serialised). */
+  saved(pet: Record<string, unknown> | null, savedAt: number): void {
+    if (pet === null) { return; }
+    this.pending = { pet, savedAt };
+    const wait = this.lastSentAt + SYNC_PUBLISH_INTERVAL_MS - this.now();
+    if (wait <= 0) { void this.flush(); return; }
+    if (this.timer === null) {
+      this.timer = this.setTimer(() => { this.timer = null; void this.flush(); }, wait);
+    }
+  }
+
+  /** Send what's waiting now (on pause, or when the interval is up). */
+  flush(): Promise<void> {
+    if (this.timer !== null) { this.clearTimer(this.timer); this.timer = null; }
+    const next = this.pending;
+    if (next === null) { return this.inFlight; }
+    this.pending = null;
+    this.lastSentAt = this.now();
+    this.inFlight = this.inFlight.then(() => this.deps.publish(next.pet, next.savedAt)).then(() => undefined, () => undefined);
+    return this.inFlight;
   }
 }

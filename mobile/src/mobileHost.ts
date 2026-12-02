@@ -19,6 +19,7 @@ import {
   type TrainerProgress,
   tick,
   catchUpOffline,
+  markDeathless,
   serialiseState,
   deserialiseState,
   deserialiseTrainer,
@@ -62,6 +63,13 @@ export interface SaveFile {
   afterlife: Afterlife;
   highScore: HighScore | null;
 }
+
+/** Before "Bring to phone" replaces the pet, the save is copied to this prefix + the time (ms). */
+export const BACKUP_KEY_PREFIX = "codotchi.save.backup.";
+/** The list of backup keys, oldest first. */
+export const BACKUP_INDEX_KEY = "codotchi.save.backups";
+/** How many backups are kept. */
+export const MAX_BACKUPS = 3;
 
 /** While the app is open, save at least this often (plus after every action and on pause). */
 export const TICK_SAVE_INTERVAL_MS = 30_000;
@@ -244,6 +252,47 @@ export class MobileHost {
           return;
       }
     });
+  }
+
+  /**
+   * "Bring to phone" (link step 4b): replace the phone pet with a copy of an
+   * IDE pet. The current save is backed up first (BACKUP_KEY_PREFIX + time, the
+   * newest MAX_BACKUPS kept). The copy is deathless, like every phone pet, and
+   * caught up with the phone offline rule from when the IDE saved it. The IDE
+   * pet itself is never touched. Resolves false if the pet can't be read.
+   */
+  adoptPet(serialisedPet: Record<string, unknown>, ideSavedAt: number): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (typeof serialisedPet !== "object" || serialisedPet === null) { return false; }
+      let pet: PetState;
+      try { pet = deserialiseState(serialisedPet); } catch { return false; }
+      if (!pet.alive) { return false; }
+      await this.backUp();
+      this.state = { ...markDeathless(pet), events: [] };
+      this.lastSavedAt = Math.min(Number.isFinite(ideSavedAt) ? ideSavedAt : this.now(), this.now());
+      await this.catchUpAndShow();
+      return true;
+    });
+  }
+
+  /** The keys of the saved backups, oldest first. */
+  async backupKeys(): Promise<string[]> {
+    try {
+      const keys = JSON.parse((await this.deps.store.get(BACKUP_INDEX_KEY)) ?? "[]") as unknown;
+      return Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : [];
+    } catch { return []; }
+  }
+
+  private async backUp(): Promise<void> {
+    if (this.started) { await this.save(); }
+    const raw = await this.deps.store.get(SAVE_KEY);
+    if (raw === null || raw === "") { return; }
+    const key = `${BACKUP_KEY_PREFIX}${this.now()}`;
+    await this.deps.store.set(key, raw);
+    const keys = [...(await this.backupKeys()).filter((k) => k !== key), key];
+    // KeyValueStore has no delete: old backups are emptied.
+    for (const old of keys.splice(0, Math.max(0, keys.length - MAX_BACKUPS))) { await this.deps.store.set(old, ""); }
+    await this.deps.store.set(BACKUP_INDEX_KEY, JSON.stringify(keys));
   }
 
   /** Apply the phone offline rule (core projectOffline) since the last save, save, and show the result. */

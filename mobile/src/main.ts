@@ -8,13 +8,13 @@ import { Preferences } from "@capacitor/preferences";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { CommandMessage } from "./commandRouter.js";
-import type { PetState } from "./gameEngine.js";
+import { type PetState, serialiseState } from "./gameEngine.js";
 import { MobileHost, type KeyValueStore } from "./mobileHost.js";
 import { type MobileSettings, parseSettings, displayAttributes, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
 import { SettingsPanel } from "./settingsPanel.js";
 import { buildWidgetSnapshot, widgetActionFromUrl } from "./widget.js";
 import { planNotifications, NOTIFICATION_IDS } from "./notifications.js";
-import { PhoneLink } from "./link.js";
+import { PhoneLink, PhonePublisher } from "./link.js";
 import { LinkPanel } from "./linkPanel.js";
 import type { FetchFn } from "./phoneLink.js";
 
@@ -122,12 +122,24 @@ function askForNotifications(): void {
 
 // ── The host
 
+// The link with the IDEs. fetch is native on a device (CapacitorHttp in
+// capacitor.config.ts), so github.com's device flow works.
+const phoneLink = new PhoneLink({ fetch: window.fetch.bind(window) as unknown as FetchFn, store });
+// While signed in, the phone pet goes to codotchi-phone.json in the sync gist (link step 4b).
+const publisher = new PhonePublisher({ publish: (pet, savedAt) => phoneLink.publishPhonePet(pet, savedAt) });
+
 const host = new MobileHost({
   store,
   post: (message) => window.postMessage(message, "*"),
   settings: () => settings,
-  onSaved: updateWidget,
-  onBackground: (pet, savedAt) => { void scheduleNotifications(pet, savedAt); },
+  onSaved: (pet, savedAt) => {
+    updateWidget(pet, savedAt);
+    publisher.saved(pet === null ? null : serialiseState(pet), savedAt);
+  },
+  onBackground: (pet, savedAt) => {
+    void scheduleNotifications(pet, savedAt);
+    void publisher.flush();
+  },
   onForeground: cancelNotifications,
 });
 
@@ -141,12 +153,13 @@ const panel = new SettingsPanel({
     askForNotifications();
   },
 });
-// "IDE pets" (link step 4a, view-only). fetch is native on a device
-// (CapacitorHttp in capacitor.config.ts), so github.com's device flow works.
+// "IDE pets": view the IDE pets (step 4a) and bring a copy to the phone (step 4b).
 const linkPanel = new LinkPanel({
-  link: new PhoneLink({ fetch: window.fetch.bind(window) as unknown as FetchFn, store }),
+  link: phoneLink,
   // On a device, navigating to an outside URL opens the phone's browser.
   openUrl: (url) => { if (Capacitor.isNativePlatform()) { window.location.href = url; } else { window.open(url, "_blank"); } },
+  phonePetName: () => (host.pet?.alive ? host.pet.name : null),
+  adopt: (p) => host.adoptPet(p.pet, p.savedAt),
 });
 // Added first, so each ends up after its Settings link.
 linkPanel.addEntryAfter(document.getElementById("btn-new-game"));
