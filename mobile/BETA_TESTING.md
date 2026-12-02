@@ -4,16 +4,11 @@
 > with a debug-only key and isn't on the Play Store. Expect rough edges, and
 > expect your save to be wiped at some point before the real release.
 
-Every push that changes the app (`mobile/`, `packages/core/`, `vscode/media/`)
-makes GitHub build a fresh APK and attach it to a release. You never need
-Android Studio or a cable to test it.
-
-- **Latest build:** a **draft** release titled "Codotchi mobile beta (draft)"
-  at <https://github.com/dylscoop/codotchi/releases>. Only repo admins can see
-  drafts, so **sign in to GitHub in your phone's browser** first.
-- **Public snapshot:** the `mobile-beta` prerelease holds **build 8** (IDE pets
-  and notifications) and never changes. Anyone can download it without
-  signing in: <https://github.com/dylscoop/codotchi/releases/download/mobile-beta/codotchi-beta.apk>
+Each beta is a **draft** release titled "Codotchi mobile beta <build> (draft)"
+at <https://github.com/dylscoop/codotchi/releases>. Only repo admins can see
+drafts, so **sign in to GitHub in your phone's browser** first. There are at
+most three; older APKs are archived off GitHub. You never need Android Studio
+or a cable to test it. There's no public beta.
 
 ## What's in the beta
 
@@ -67,10 +62,9 @@ There's no leaderboard, token cost or coding achievements on mobile by design.
 
 1. On the phone, sign in at <https://github.com>, then open
    <https://github.com/dylscoop/codotchi/releases>.
-2. Find **Codotchi mobile beta (draft)**. Under **Assets**, tap
-   **`codotchi-beta.apk`** to download it. If the site shows the mobile layout
-   without assets, tap **Desktop site** in the browser menu. (For build 8
-   without signing in, use the public snapshot link above.)
+2. Find the newest **Codotchi mobile beta <build> (draft)**. Under **Assets**,
+   tap **`codotchi-beta-<build>.apk`** to download it. If the site shows the
+   mobile layout without assets, tap **Desktop site** in the browser menu.
 3. Open the download (from the notification or your Downloads app) and tap
    **Install**. If it's an update, tap **Update**.
 4. Open **Codotchi Beta** from your app drawer.
@@ -79,32 +73,25 @@ Updates install over the previous beta and keep your pet, because every beta
 APK is signed with the same key. The release notes show the build number. The
 app's version is `0.1.0-beta.<build>` (see **Settings → Apps → Codotchi Beta**).
 
-## Trigger a new build yourself
+## Make a new beta
 
-- **Automatic:** push a commit that touches `mobile/`, `packages/core/`,
-  `vscode/media/` or `scripts/sync-core.mjs` to `main` or a `feat/mobile-*`
-  branch. Other branches build too, but only keep the APK as a workflow
-  artifact.
-- **By hand:** open **Actions → mobile-android → Run workflow** on GitHub, and
-  pick the branch.
+- **Ask Claude** for a mobile beta: the `mobile-beta-release` skill pushes the
+  branch, runs the build, and tidies the old releases.
+- **By hand:** open **Actions → mobile-android → Run workflow** on GitHub and
+  pick the branch. Only a manual run makes a release.
 
-Each run also keeps the APK as a workflow artifact (`codotchi-beta-<build>`) for
-90 days. That's handy for going back to an older build. Artifacts download as a
-zip, so the release link is easier on a phone.
+Every push that changes the app (`mobile/`, `packages/core/`,
+`vscode/media/` or `scripts/sync-core.mjs`) still builds an APK and keeps it
+as a workflow artifact (`codotchi-beta-<build>`) for 90 days, without making a
+release. Artifacts download as a zip, so the release link is easier on a phone.
 
-Note: the release always holds the **most recent** published build.
+## Why drafts
 
-## Public beta link
-
-The repo's tag ruleset doesn't let the Actions bot create tags, and a release
-needs a tag to be public. The repo also has **immutable releases** on: once a
-release is published, its APK can never be replaced and its tag is permanent.
-
-So the public `mobile-beta` prerelease (published 2026-12-01) is a fixed
-snapshot of build 8, and CI puts every newer build on the draft. To make a
-newer build public, an admin publishes the draft, which creates the permanent
-`mobile-beta-next` tag. After that, rename the draft's tag in the workflow
-(for example `mobile-beta-2`), or the next build will fail.
+The repo's tag ruleset doesn't let the Actions bot create tags, a release needs
+a tag to be public, and **immutable releases** would lock a published APK for
+good. A draft avoids all three, and only you can see it. The old public
+`mobile-beta` prerelease (build 8) was removed on 2026-12-02; its APK is in the
+archive.
 
 ## Linking your IDE pets
 

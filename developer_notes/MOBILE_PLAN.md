@@ -345,7 +345,7 @@ See follow-up 1: pairing one IDE pet with the phone comes first.
 **Decisions made during the spike:**
 
 - **Beta:** no local Android SDK. GitHub Actions builds a debug APK, signed with
-  a committed debug-only key, and publishes it as the `mobile-beta`
+  a committed debug-only key, and (originally) published it as the `mobile-beta`
   prerelease. See `mobile/BETA_TESTING.md`.
 - **Deathless:** every mobile pet is deathless (`new_game` hatches deathless
   without the leaderboard opt-in), so the high score never updates on mobile.
