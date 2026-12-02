@@ -34,4 +34,4 @@ host**: the game engine, router and `stateUpdate` builder come from
 
 - Never add game logic here. If the adapter needs something that isn't host-specific, put it in `packages/core/src/` and add `"mobile"` to its `TARGETS` entry.
 - A new file in `vscode/media/` that the app needs must be added to `MEDIA_FILES` in `scripts/build.mjs` (and to PyCharm's include list).
-- CI: `.github/workflows/mobile-android.yml` builds the APK on every matching push and publishes it (from `main`, `feat/mobile-*` or a manual run) to the `mobile-beta` prerelease if an admin made one, else to a draft release; `tests.yml` runs `npm test` here.
+- CI: `.github/workflows/mobile-android.yml` builds the APK on every matching push and publishes it (from `main`, `feat/mobile-*` or a manual run) to the public `mobile-beta` prerelease (published 2026-12-01; if it's ever removed, it falls back to a draft release); `tests.yml` runs `npm test` here.
