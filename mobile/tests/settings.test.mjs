@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   MobileHost, DEFAULT_SETTINGS, parseSettings, devModeOn, gameConfigFor, displayAttributes,
   bossAccessForSettings, buildWidgetSnapshot, widgetActionFromUrl, widgetStatus,
+  widgetTimeline, WIDGET_STEP_MS,
 } from "../build/mobileHost.mjs";
 
 describe("parseSettings", () => {
@@ -90,6 +91,23 @@ describe("widget", () => {
     assert.equal(widgetStatus({ ...pet, poops: 1, hunger: 5 }), "Needs cleaning");
     assert.equal(widgetStatus({ ...pet, hunger: 5 }), "Hungry");
     assert.equal(widgetStatus({ ...pet, alive: false }), "Has passed on");
+  });
+
+  it("projects the closed-app stats every 30 minutes for a day", async () => {
+    const map = new Map();
+    const host = new MobileHost({ store: { get: async (k) => map.get(k) ?? null, set: async (k, v) => { map.set(k, v); } }, post: () => {}, now: () => 0 });
+    await host.start();
+    await host.handleMessage({ command: "new_game", name: "Pip" });
+    const real = { ...host.pet, hunger: 90, happiness: 90, energy: 90, sleeping: false, breakNapTicksRemaining: 0 };
+    const s = buildWidgetSnapshot(real, 1_000, "");
+    assert.equal(s.timeline.length, 48);
+    assert.equal(s.timeline[0].at, 1_000 + WIDGET_STEP_MS);
+    assert.equal(s.timeline.at(-1).at, 1_000 + 24 * 3_600_000);
+    assert.ok(s.timeline[0].hunger < 90, "it drops while closed");
+    assert.ok(s.timeline.every((p, i) => i === 0 || p.hunger <= s.timeline[i - 1].hunger));
+    assert.ok(s.timeline.at(-1).hunger >= 20, "never below the idle floor");
+    assert.deepEqual(widgetTimeline({ ...real, alive: false }, 0), []);
+    assert.deepEqual(widgetTimeline({ ...real, paused: true }, 0), []);
   });
 
   it("turns widget button URLs into router commands", () => {

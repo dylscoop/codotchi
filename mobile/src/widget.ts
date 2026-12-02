@@ -6,7 +6,7 @@
  * runs through the shared router like a button press.
  */
 
-import type { PetState } from "./gameEngine.js";
+import { type PetState, projectOffline } from "./gameEngine.js";
 import type { CommandMessage } from "./commandRouter.js";
 
 export interface WidgetSnapshot {
@@ -24,7 +24,31 @@ export interface WidgetSnapshot {
   savedAt: number;
   /** A PNG data URL of the pet stage, or "" if none was available. */
   sprite: string;
+  /**
+   * Where the stats will be while the app stays closed (core projectOffline,
+   * the rule the app itself applies on resume). Android redraws the widget
+   * every 30 minutes and it shows the last point reached. Optional, so an
+   * older snapshot still draws.
+   */
+  timeline?: WidgetPoint[];
 }
+
+/** One projected moment: what the widget shows from `at` on. */
+export interface WidgetPoint {
+  at: number;
+  status: string;
+  hunger: number;
+  happiness: number;
+  energy: number;
+  health: number;
+}
+
+/** Android redraws a widget on its own at most every 30 minutes. */
+export const WIDGET_STEP_MS = 30 * 60_000;
+/** How far ahead to project: a day, when the check-in notification takes over. */
+export const WIDGET_HORIZON_MS = 24 * 60 * 60_000;
+
+const pct = (n: number): number => Math.max(0, Math.min(100, Math.round(n)));
 
 const capitalise = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
 
@@ -45,7 +69,6 @@ export function buildWidgetSnapshot(pet: PetState | null, savedAt: number, sprit
   if (pet === null) {
     return { v: 1, hasPet: false, name: "Codotchi", status: "Tap to hatch your pet", hunger: 0, happiness: 0, energy: 0, health: 0, alive: false, savedAt, sprite: "" };
   }
-  const pct = (n: number): number => Math.max(0, Math.min(100, Math.round(n)));
   return {
     v: 1,
     hasPet: true,
@@ -58,7 +81,19 @@ export function buildWidgetSnapshot(pet: PetState | null, savedAt: number, sprit
     alive: pet.alive,
     savedAt,
     sprite,
+    timeline: widgetTimeline(pet, savedAt),
   };
+}
+
+/** A projected point every WIDGET_STEP_MS after `savedAt`, up to WIDGET_HORIZON_MS. Empty for a dead or paused pet. */
+export function widgetTimeline(pet: PetState, savedAt: number): WidgetPoint[] {
+  if (!pet.alive || pet.paused) { return []; }
+  const out: WidgetPoint[] = [];
+  for (let ms = WIDGET_STEP_MS; ms <= WIDGET_HORIZON_MS; ms += WIDGET_STEP_MS) {
+    const p = projectOffline(pet, ms / 1_000);
+    out.push({ at: savedAt + ms, status: widgetStatus(p), hunger: pct(p.hunger), happiness: pct(p.happiness), energy: pct(p.energy), health: pct(p.health) });
+  }
+  return out;
 }
 
 /** Widget button actions → the webview command they stand for. */

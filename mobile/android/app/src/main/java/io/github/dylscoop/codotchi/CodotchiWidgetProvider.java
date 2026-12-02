@@ -14,6 +14,7 @@ import android.util.Base64;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.DateFormat;
@@ -71,15 +72,19 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
         }
 
         boolean alive = snap.optBoolean("alive", true);
-        String updated = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(snap.optLong("savedAt")));
+        // While the app is closed, show the latest projected point already reached.
+        JSONObject shown = currentPoint(snap, System.currentTimeMillis());
+        String when = shown == snap
+                ? DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(snap.optLong("savedAt")))
+                : "est. " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(shown.optLong("at")));
         views.setTextViewText(R.id.widget_name, snap.optString("name", "Codotchi"));
-        views.setTextViewText(R.id.widget_status, snap.optString("status") + " · " + updated);
+        views.setTextViewText(R.id.widget_status, shown.optString("status") + " · " + when);
         views.setViewVisibility(R.id.widget_stats, View.VISIBLE);
         views.setViewVisibility(R.id.widget_buttons, alive ? View.VISIBLE : View.GONE);
-        views.setProgressBar(R.id.widget_hunger, 100, snap.optInt("hunger"), false);
-        views.setProgressBar(R.id.widget_happiness, 100, snap.optInt("happiness"), false);
-        views.setProgressBar(R.id.widget_energy, 100, snap.optInt("energy"), false);
-        views.setProgressBar(R.id.widget_health, 100, snap.optInt("health"), false);
+        views.setProgressBar(R.id.widget_hunger, 100, shown.optInt("hunger"), false);
+        views.setProgressBar(R.id.widget_happiness, 100, shown.optInt("happiness"), false);
+        views.setProgressBar(R.id.widget_energy, 100, shown.optInt("energy"), false);
+        views.setProgressBar(R.id.widget_health, 100, shown.optInt("health"), false);
 
         Bitmap sprite = decodeDataUrl(snap.optString("sprite", ""));
         if (sprite != null) {
@@ -88,6 +93,19 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
             views.setImageViewResource(R.id.widget_sprite, R.drawable.ic_codotchi_foreground);
         }
         return views;
+    }
+
+    /** The last timeline point at or before {@code now}, or the snapshot itself (the saved stats). */
+    static JSONObject currentPoint(JSONObject snap, long now) {
+        JSONArray timeline = snap.optJSONArray("timeline");
+        JSONObject best = snap;
+        if (timeline == null) return best;
+        for (int i = 0; i < timeline.length(); i++) {
+            JSONObject point = timeline.optJSONObject(i);
+            if (point == null || point.optLong("at", Long.MAX_VALUE) > now) break;
+            best = point;
+        }
+        return best;
     }
 
     /** Open the app, optionally with a widget action (io.github.dylscoop.codotchi://widget/<action>). */
