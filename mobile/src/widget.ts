@@ -1,17 +1,34 @@
 /**
- * widget.ts: the home-screen widget's data. The widget shows just the pet,
- * roaming left and right. It can't run the engine or draw sprites, so after a
- * save the app hands it a snapshot: a few small pictures of the pet (poses)
+ * widget.ts: the home-screen widget's data. The widget shows the pet walking
+ * left and right over the same scenery as the app's pet stage. It can't run
+ * the engine or draw sprites, so after a save the app hands it a snapshot: a
+ * few small pictures of the pet (poses), the scenery for each part of the day,
  * and a looping walk that says which pose to show where. The native side
- * (Android: CodotchiWidgetProvider) plays the loop in a ViewFlipper. A tap
- * opens the app; there are no buttons.
+ * (Android: CodotchiWidgetProvider) plays the loop in a ViewFlipper and picks
+ * the scenery for the hour. A tap opens the app; there are no buttons.
  */
 
 import type { PetState } from "./gameEngine.js";
 
+/** The widget's own settings (Settings → Widget). */
+export interface WidgetOptions {
+  /** The app's scenery, a dark panel, or nothing (the pet on the wallpaper). */
+  background: "scene" | "dark" | "none";
+  petSize: "small" | "medium" | "large";
+  /** Walk about, or stand still in the middle. */
+  walk: boolean;
+  speed: "slow" | "normal" | "fast";
+  /** The app's Reduce motion: the pet stands still. */
+  reducedMotion: boolean;
+}
+
+export const DEFAULT_WIDGET_OPTIONS: WidgetOptions = {
+  background: "scene", petSize: "medium", walk: true, speed: "normal", reducedMotion: false,
+};
+
 export interface WidgetSnapshot {
   /** Bump when the shape changes; the native side ignores unknown versions. */
-  v: 2;
+  v: 3;
   hasPet: boolean;
   name: string;
   /** One short line: what the pet needs most, or how it feels (the widget's accessibility text). */
@@ -26,6 +43,14 @@ export interface WidgetSnapshot {
   frames: WidgetFrame[];
   /** How long each frame shows. */
   flipMs: number;
+  /** What's behind the pet. */
+  background: WidgetOptions["background"];
+  /** PNG data URLs of the scenery, one per part of the day. Empty unless the background is "scene". */
+  scenes: string[];
+  /** For each hour 0–23, the index into `scenes`. */
+  sceneByHour: number[];
+  /** How much of the widget's height the pet's walking strip takes (0–1). */
+  petHeight: number;
 }
 
 /** One frame of the loop: which pose, and where (0 = left edge, 1 = right edge). */
@@ -51,6 +76,33 @@ export const WIDGET_PAUSE_FRAMES = 4;
 /** A normal walk, and a slower one when the pet is sick or tired. */
 export const WIDGET_FLIP_MS = 300;
 export const WIDGET_SLOW_FLIP_MS = 550;
+/** The Walking speed setting, as a multiplier on the flip time. */
+export const WIDGET_SPEED_FACTOR: Record<WidgetOptions["speed"], number> = { slow: 1.6, normal: 1, fast: 0.65 };
+/** The Pet size setting: the share of the widget's height the pet's strip takes. */
+export const WIDGET_PET_HEIGHT: Record<WidgetOptions["petSize"], number> = { small: 0.45, medium: 0.6, large: 0.8 };
+
+/**
+ * The parts of the day the scenery is drawn for: `from` is the first hour, `at`
+ * the hour it's drawn at. They follow the app's sky (backgroundArt.js): night
+ * 22–7, sunrise 7–10, morning, afternoon, sunset 16–19, dusk 19–22.
+ */
+export const SCENE_TIMES: readonly { from: number; at: number }[] = [
+  { from: 7, at: 8.5 },
+  { from: 10, at: 11.5 },
+  { from: 13, at: 14.5 },
+  { from: 16, at: 17.5 },
+  { from: 19, at: 20.5 },
+  { from: 22, at: 23.5 },
+];
+
+/** For each hour 0–23, the SCENE_TIMES index that covers it (hours before 7 are night). */
+export function sceneByHour(): number[] {
+  return Array.from({ length: 24 }, (_, h) => {
+    let index = SCENE_TIMES.length - 1;
+    for (let i = 0; i < SCENE_TIMES.length; i++) { if (h >= SCENE_TIMES[i].from) { index = i; } }
+    return index;
+  });
+}
 
 const capitalise = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
 
@@ -68,8 +120,9 @@ export function widgetStatus(pet: PetState): string {
 }
 
 /** Whether the pet walks about on the widget. A sleeping, paused or unhatched pet stays put. */
-export function widgetRoams(pet: PetState, reducedMotion = false): boolean {
-  return pet.alive && !pet.paused && !pet.sleeping && pet.stage !== "egg" && !reducedMotion;
+export function widgetRoams(pet: PetState, options: Partial<WidgetOptions> = {}): boolean {
+  const o = { ...DEFAULT_WIDGET_OPTIONS, ...options };
+  return pet.alive && !pet.paused && !pet.sleeping && pet.stage !== "egg" && o.walk && !o.reducedMotion;
 }
 
 /**
@@ -92,22 +145,33 @@ export function widgetFrames(roams: boolean): WidgetFrame[] {
   return frames;
 }
 
-/** The pictures the app drew for the widget (main.ts widgetArt). */
+/** The pictures the app drew for the widget (widgetArt.ts). */
 export interface WidgetArt {
   /** The pet stage picture (fallback). */
   sprite: string;
   /** POSE_COUNT pictures, or [] when the pet can't be drawn on its own. */
   poses: string[];
+  /** One scenery picture per SCENE_TIMES entry, or [] when it can't be drawn. */
+  scenes: string[];
 }
 
-export function buildWidgetSnapshot(pet: PetState | null, savedAt: number, art: WidgetArt, reducedMotion = false): WidgetSnapshot {
+export function buildWidgetSnapshot(pet: PetState | null, savedAt: number, art: WidgetArt, options: Partial<WidgetOptions> = {}): WidgetSnapshot {
+  const o = { ...DEFAULT_WIDGET_OPTIONS, ...options };
+  const scenes = o.background === "scene" && art.scenes.length === SCENE_TIMES.length ? art.scenes : [];
+  const look = {
+    // No scenery to show (yet): fall back to the dark panel rather than nothing.
+    background: o.background === "scene" && scenes.length === 0 ? "dark" as const : o.background,
+    scenes,
+    sceneByHour: scenes.length ? sceneByHour() : [],
+    petHeight: WIDGET_PET_HEIGHT[o.petSize],
+  };
   if (pet === null) {
-    return { v: 2, hasPet: false, name: "Codotchi", status: "Tap to hatch your pet", alive: false, savedAt, sprite: "", poses: [], frames: [], flipMs: WIDGET_FLIP_MS };
+    return { v: 3, hasPet: false, name: "Codotchi", status: "Tap to hatch your pet", alive: false, savedAt, sprite: "", poses: [], frames: [], flipMs: WIDGET_FLIP_MS, ...look };
   }
   const poses = art.poses.length === POSE_COUNT && pet.alive && pet.stage !== "egg" ? art.poses : [];
   const slow = pet.sick || pet.energy < 20;
   return {
-    v: 2,
+    v: 3,
     hasPet: true,
     name: pet.name,
     status: widgetStatus(pet),
@@ -115,14 +179,15 @@ export function buildWidgetSnapshot(pet: PetState | null, savedAt: number, art: 
     savedAt,
     sprite: poses.length ? "" : art.sprite, // the fallback only, so a busy stage doesn't force a push
     poses,
-    frames: poses.length ? widgetFrames(widgetRoams(pet, reducedMotion)) : [],
-    flipMs: slow ? WIDGET_SLOW_FLIP_MS : WIDGET_FLIP_MS,
+    frames: poses.length ? widgetFrames(widgetRoams(pet, o)) : [],
+    flipMs: Math.round((slow ? WIDGET_SLOW_FLIP_MS : WIDGET_FLIP_MS) * WIDGET_SPEED_FACTOR[o.speed]),
+    ...look,
   };
 }
 
 /**
  * What the widget would draw, without the save time: the app only pushes a
- * snapshot to the widget when this changes, since a push re-sends every pose.
+ * snapshot to the widget when this changes, since a push re-sends every picture.
  */
 export function widgetLookKey(snapshot: WidgetSnapshot): string {
   return JSON.stringify({ ...snapshot, savedAt: 0 });

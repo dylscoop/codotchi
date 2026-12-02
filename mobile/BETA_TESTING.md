@@ -34,9 +34,11 @@ or a cable to test it. There's no public beta.
   `1234` for faster ageing (the multiplier), a health floor, and the Friends and
   Boss Battle previews, as in the IDEs.
 - A **home-screen widget**: long-press the home screen → **Widgets** →
-  **Codotchi Beta**. It shows just your pet, walking left and right. Drag its
-  edges to make it small (2 × 2) or large (4 × 2 or more). Tap it to open the
-  app. A sleeping pet stays still, and a sick or tired one walks slower.
+  **Codotchi Beta**. It shows your pet walking left and right over the same
+  scenery as the app, which follows the time of day. Drag its edges to make
+  it small (2 × 2) or large (4 × 2 or more). Tap it to open the app. A
+  sleeping pet stays still, and a sick or tired one walks slower. Change its
+  background, pet size and walking in Settings → **Widget**.
 - **IDE pets**: see your VS Code and PyCharm pets on the phone, and **bring a
   copy** of one to the phone. See [Linking your IDE pets](#linking-your-ide-pets)
   below.
@@ -158,6 +160,10 @@ GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub 
       small and to large: the pet still walks and isn't cut off. Tap it: the
       app opens. Put the pet to sleep in the app, leave, and check the widget
       pet stands still and looks asleep.
+- [ ] In Settings → **Widget**, try each background (Scenery, Dark,
+      See-through), pet size and speed, and turn Walk about off: the widget
+      changes straight away. Check the scenery's sky matches the time of day
+      an hour or so later.
 - [ ] With your phone in **light** mode, check the status bar icons (clock,
       battery) are still readable at the top of the app.
 - [ ] IDE pets: first try it with a throwaway IDE pet if you can. Turn the link

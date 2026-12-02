@@ -18,7 +18,8 @@ interface Field {
   devOnly?: boolean;
 }
 
-const SECTIONS: { title: string; fields: Field[] }[] = [
+/** `link`: the IDE link section (a status line and a button), not settings fields. */
+const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
   {
     title: "Display",
     fields: [
@@ -50,6 +51,20 @@ const SECTIONS: { title: string; fields: Field[] }[] = [
     ],
   },
   {
+    title: "Widget",
+    fields: [
+      { key: "widgetBackground", label: "Background", names: { scene: "Scenery", dark: "Dark", none: "See-through" }, hint: "Scenery is the same sky and season as the app." },
+      { key: "widgetPetSize", label: "Pet size" },
+      { key: "widgetWalk", label: "Walk about", hint: "Off: your pet stands still in the middle." },
+      { key: "widgetSpeed", label: "Walking speed" },
+    ],
+  },
+  {
+    title: "IDE link",
+    fields: [],
+    link: true,
+  },
+  {
     title: "Developer",
     fields: [
       { key: "devModeEnabled", label: "Developer mode", hint: "Needs the developer passcode too." },
@@ -69,6 +84,10 @@ export interface SettingsPanelOptions {
   get(): MobileSettings;
   /** Persist a change. Display changes reload the page when Settings closes. */
   set(next: MobileSettings): void;
+  /** Whether the phone is signed in to the IDE link (for the IDE link section). */
+  ideLinked?(): Promise<boolean>;
+  /** Open the IDE pets screen, where you sign in and bring a pet over. */
+  openIdeLink?(): void;
 }
 
 export class SettingsPanel {
@@ -126,6 +145,7 @@ export class SettingsPanel {
       h.className = "mobile-settings-section";
       h.textContent = section.title;
       this.root.appendChild(h);
+      if (section.link) { this.root.appendChild(this.renderIdeLink()); }
       for (const field of section.fields) {
         if (field.devOnly && !s.devModeEnabled) { continue; }
         this.root.appendChild(this.renderField(field, s));
@@ -142,6 +162,26 @@ export class SettingsPanel {
     done.textContent = "Done";
     done.addEventListener("click", () => this.close());
     this.root.appendChild(done);
+  }
+
+  /** The IDE link: whether it's on, and a button to the IDE pets screen. */
+  private renderIdeLink(): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "mobile-settings-field";
+    const status = document.createElement("p");
+    status.className = "mobile-settings-hint";
+    status.textContent = "Sign in with GitHub to see your IDE pets here and bring one to the phone. "
+      + "In the IDE, turn on the Phone link setting too.";
+    wrap.appendChild(status);
+    void this.opts.ideLinked?.().then((on) => {
+      if (on) { status.textContent = "Linked: your IDE pets show under IDE pets. While linked, your pet doesn't age while the app is closed."; }
+    }).catch(() => { /* leave the sign-in text */ });
+    const open = document.createElement("button");
+    open.className = "action-btn";
+    open.textContent = "IDE pets";
+    open.addEventListener("click", () => { this.close(); this.opts.openIdeLink?.(); });
+    wrap.appendChild(open);
+    return wrap;
   }
 
   private renderField(field: Field, s: MobileSettings): HTMLElement {
