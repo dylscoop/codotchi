@@ -794,3 +794,63 @@ body.mobile-host .mobile-settings.hidden {
   font-size: 0.85em;
   opacity: 0.65;
 }
+
+/* ── Evolution reveal ──
+   Sits over the whole sidebar so no button can be used until the user clicks
+   to evolve. The dim is light so the glowing pet stays visible underneath. */
+.evolution-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.evolution-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: 25vh;
+  padding: 12px 16px;
+  border: 2px solid #FFD600;
+  border-radius: 6px;
+  background: var(--vscode-editor-background, #1e1e1e);
+  color: var(--vscode-foreground, #cccccc);
+  font: inherit;
+  cursor: pointer;
+  animation: evolution-pulse 1.2s ease-in-out infinite;
+}
+
+.evolution-prompt:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: 2px;
+}
+
+.evolution-prompt-title {
+  font-weight: bold;
+}
+
+.evolution-prompt-hint {
+  opacity: 0.8;
+}
+
+@keyframes evolution-pulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(255, 214, 0, 0.4); }
+  50%      { box-shadow: 0 0 14px rgba(255, 214, 0, 0.9); }
+}
+
+body[data-reduced-motion="true"] .evolution-prompt {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evolution-prompt { animation: none; }
+}

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.codotchi"
-version = "2.41.1"
+version = "2.42.0"
 
 repositories {
     mavenCentral()

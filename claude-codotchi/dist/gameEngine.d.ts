@@ -352,6 +352,13 @@ export interface PetState {
      */
     readonly wasSickToday: boolean;
     /**
+     * Whole game day the pet must reach before it may evolve, or null when
+     * nothing is held. Set when the pet reaches its evolution threshold while
+     * sick or with a stat at 0 (see evolutionBlocked), so evolution waits for
+     * the next day boundary instead of firing the moment the pet recovers.
+     */
+    readonly evolutionHeldUntilDay: number | null;
+    /**
      * Monotonically-increasing fractional day counter.
      * `ageDays` is derived as `Math.floor(dayTimer)` each tick.
      * Advances by `1 / TICKS_PER_GAME_DAY_SLEEPING` per tick while sleeping,
@@ -714,6 +721,12 @@ export declare function applyDailyAgeBump(state: PetState, nowMs?: number): PetS
  * @returns A new PetState after one tick.
  */
 export declare function tick(state: PetState, isIdle?: boolean, isDeepIdle?: boolean, config?: GameConfig, nowMs?: number): PetState;
+/**
+ * True when a pet that has reached its evolution threshold must not evolve
+ * yet: it is sick, or hunger, happiness, energy or health is at 0. The egg
+ * has no needs, so it always hatches on time.
+ */
+export declare function evolutionBlocked(state: Pick<PetState, "stage" | "sick" | "hunger" | "happiness" | "energy" | "health">): boolean;
 /**
  * Give the pet a meal.
  *

@@ -68,16 +68,17 @@ describe("cravingItemFor", () => {
 
 describe("character label (info line and status bar tooltip)", () => {
   it("Tim and Stu are shown as Timagotchi and Stugotchi, not their sprite keys", () => {
-    assert.ok(formatStatusBar(makePet("tim")).tooltip.includes("Sprite: Timagotchi"));
-    assert.ok(formatStatusBar(makePet("stu")).tooltip.includes("Sprite: Stugotchi"));
+    // Hatched: an egg keeps its animal a secret
+    assert.ok(formatStatusBar(makePet("tim", { stage: "baby" })).tooltip.includes("Sprite: Timagotchi"));
+    assert.ok(formatStatusBar(makePet("stu", { stage: "baby" })).tooltip.includes("Sprite: Stugotchi"));
   });
 
   it("other sprites keep the capitalised sprite key", () => {
-    assert.ok(formatStatusBar(makePet("cat")).tooltip.includes("Sprite: Cat"));
+    assert.ok(formatStatusBar(makePet("cat", { stage: "baby" })).tooltip.includes("Sprite: Cat"));
   });
 
   it("the webview info line uses characterLabel, and every registry has it", () => {
-    assert.match(read("vscode/media/sidebar.js"), /const spriteLabel = \(_infoCC && _infoCC\.characterLabel\) \? _infoCC\.characterLabel/);
+    assert.match(read("vscode/media/sidebar.js"), /const spriteLabel = isEgg \? "" : \(_infoCC && _infoCC\.characterLabel\) \? _infoCC\.characterLabel/);
     for (const label of ["Timagotchi", "Stugotchi"]) {
       assert.match(read("vscode/media/customCharacters.js"), new RegExp(`characterLabel: "${label}"`));
       assert.match(read("pycharm/src/main/kotlin/com/codotchi/CustomCharacters.kt"), new RegExp(`characterLabel = "${label}"`));

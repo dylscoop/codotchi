@@ -758,6 +758,13 @@ export interface PetState {
    * day boundary. Old-age death is only rolled when this is true.
    */
   readonly wasSickToday: boolean;
+  /**
+   * Whole game day the pet must reach before it may evolve, or null when
+   * nothing is held. Set when the pet reaches its evolution threshold while
+   * sick or with a stat at 0 (see evolutionBlocked), so evolution waits for
+   * the next day boundary instead of firing the moment the pet recovers.
+   */
+  readonly evolutionHeldUntilDay: number | null;
 
   /**
    * Monotonically-increasing fractional day counter.
@@ -1390,6 +1397,7 @@ export function createPet(
     hungerZeroTicks: 0,
     medicineDosesGiven: 0,
     wasSickToday: false,
+    evolutionHeldUntilDay: null,
     careScoreHungerSum: 0,
     careScoreHappinessSum: 0,
     careScoreHealthSum: 0,
@@ -2171,7 +2179,35 @@ function checkStageProgression(
   if (nextStage === undefined) {
     return withDerivedFields(partial);
   }
+
+  // A held evolution waits for the day boundary it was pushed to.
+  const held = partial.evolutionHeldUntilDay;
+  if (held !== null && partial.dayTimer < held) {
+    return withDerivedFields(partial);
+  }
+  // Sick or a stat at 0: no evolving today. Try again at the next day boundary.
+  if (evolutionBlocked(partial)) {
+    return withDerivedFields({
+      ...partial,
+      evolutionHeldUntilDay: Math.floor(partial.dayTimer) + 1,
+      events: [...(partial.events as string[]), "evolution_held"],
+    });
+  }
   return evolveTo(partial, nextStage);
+}
+
+/**
+ * True when a pet that has reached its evolution threshold must not evolve
+ * yet: it is sick, or hunger, happiness, energy or health is at 0. The egg
+ * has no needs, so it always hatches on time.
+ */
+export function evolutionBlocked(
+  state: Pick<PetState, "stage" | "sick" | "hunger" | "happiness" | "energy" | "health">
+): boolean {
+  if (state.stage === "egg") { return false; }
+  return state.sick ||
+    state.hunger === STAT_MIN || state.happiness === STAT_MIN ||
+    state.energy === STAT_MIN || state.health === STAT_MIN;
 }
 
 /**
@@ -2208,6 +2244,7 @@ function evolveTo(
     careScoreHealthSum: 0,
     careScoreTicks: 0,
     careMistakes: 0,                              // reset for new stage
+    evolutionHeldUntilDay: null,
     // lifetimeCareMistakes intentionally preserved (already in ...partial)
     events: [...(partial.events as string[]), `evolved_to_${nextStage}`],
   };
@@ -4669,6 +4706,7 @@ export function serialiseState(state: PetState): Record<string, unknown> {
     hungerZeroTicks: state.hungerZeroTicks,
     medicineDosesGiven: state.medicineDosesGiven,
     wasSickToday: state.wasSickToday,
+    evolutionHeldUntilDay: state.evolutionHeldUntilDay,
     careScoreHungerSum: state.careScoreHungerSum,
     careScoreHappinessSum: state.careScoreHappinessSum,
     careScoreHealthSum: state.careScoreHealthSum,
@@ -4790,6 +4828,8 @@ export function deserialiseState(data: Record<string, unknown>): PetState {
     medicineDosesGiven: getNumber("medicineDosesGiven", 0),
     // Back-compat: old saves count a currently sick pet as sick today.
     wasSickToday: getBool("wasSickToday", getBool("sick", false)),
+    // Back-compat: old saves have no held evolution.
+    evolutionHeldUntilDay: typeof data["evolutionHeldUntilDay"] === "number" ? data["evolutionHeldUntilDay"] : null,
     careScoreHungerSum: getNumber("careScoreHungerSum", 0),
     careScoreHappinessSum: getNumber("careScoreHappinessSum", 0),
     careScoreHealthSum: getNumber("careScoreHealthSum", 0),

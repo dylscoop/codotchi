@@ -1592,3 +1592,80 @@ describe("Play together runs a minigame against the friend (sidebar.js)", () => 
     assert.ok(sidebarSource.includes('vscode.postMessage({ command: "friend_play_start" })'));
   });
 });
+
+describe("evolution reveal", () => {
+  // Runs the reveal block from sidebar.js with stub DOM and render hooks.
+  const start = sidebarSource.indexOf("  // ── Evolution reveal");
+  const end = sidebarSource.indexOf("  // ── Speech bubble", start);
+
+  function setup(lastState: object | null) {
+    const el = () => ({ classList: { hidden: true, toggle(_: string, on: boolean) { this.hidden = on; } },
+      textContent: "", inert: false, focus() {}, addEventListener(_: string, fn: () => void) { this.onclick = fn; },
+      onclick: null as null | (() => void) });
+    const els: Record<string, ReturnType<typeof el>> = {
+      "evolution-overlay": el(), "evolution-prompt-title": el(), "btn-evolve": el(), "game-screen": el() };
+    const rendered: Array<Record<string, unknown>> = [];
+    const context = vm.createContext({
+      document: { getElementById: (id: string) => els[id] },
+      currentScreen: "game", lastState, latestHighScore: null,
+      renderState: (s: Record<string, unknown>) => { rendered.push(s); },
+    });
+    vm.runInContext(sidebarSource.slice(start, end) + "\nthis.hold = holdForEvolutionReveal;", context);
+    return { context, els, rendered, hold: context.hold as (s: object, m: number) => Record<string, unknown> };
+  }
+
+  const child = { alive: true, name: "Pixel", stage: "child", character: "c1", sprite: "child_happy", spawnedAt: 1 };
+  const teen = { ...child, stage: "teen", character: "t1", sprite: "teen_happy", events: ["evolved_to_teen", "pooped"] };
+
+  it("holds a stage change: old look, no evolved event, overlay up and the game screen inert", () => {
+    assert.ok(start >= 0 && end > start);
+    const { els, hold } = setup(child);
+    const shown = hold(teen, 0);
+    assert.equal(shown.stage, "child");
+    assert.equal(shown.character, "c1");
+    assert.equal(JSON.stringify(shown.events), "[\"pooped\"]");
+    assert.equal(els["evolution-overlay"].classList.hidden, false);
+    assert.equal(els["game-screen"].inert, true);
+    assert.equal(els["evolution-prompt-title"].textContent, "✨ Pixel is evolving!");
+    // Later ticks keep the old look until the click
+    assert.equal(hold({ ...teen, events: [] }, 0).stage, "child");
+  });
+
+  it("clicking plays the evolution on the latest state and frees the buttons", () => {
+    const { els, hold, rendered } = setup(child);
+    hold(teen, 0);
+    hold({ ...teen, events: [], hunger: 42 }, 2);
+    els["evolution-overlay"].onclick!();
+    assert.equal(rendered.length, 1);
+    assert.equal(rendered[0].stage, "teen");
+    assert.equal(rendered[0].hunger, 42);
+    assert.equal(JSON.stringify(rendered[0].events), "[\"evolved_to_teen\"]");
+    assert.equal(els["evolution-overlay"].classList.hidden, true);
+    assert.equal(els["game-screen"].inert, false);
+  });
+
+  it("never holds the egg hatching", () => {
+    const { els, hold } = setup({ ...child, stage: "egg" });
+    const shown = hold({ ...child, stage: "baby", events: ["evolved_to_baby"] }, 0);
+    assert.equal(shown.stage, "baby");
+    assert.deepEqual(shown.events, ["evolved_to_baby"]);
+    assert.equal(els["evolution-overlay"].classList.hidden, true);
+  });
+
+  it("a death or a new pet drops the waiting reveal", () => {
+    const { els, hold } = setup(child);
+    hold(teen, 0);
+    hold({ ...teen, alive: false, events: [] }, 0);
+    assert.equal(els["evolution-overlay"].classList.hidden, true);
+    const again = setup(child);
+    again.hold(teen, 0);
+    const egg = { alive: true, name: "Nova", stage: "egg", spawnedAt: 2, events: [] };
+    assert.equal(again.hold(egg, 0).stage, "egg");
+    assert.equal(again.els["evolution-overlay"].classList.hidden, true);
+  });
+
+  it("hides the pet type and animal from the info line while it is an egg", () => {
+    assert.ok(sidebarSource.includes('const spriteLabel = isEgg ? "" :'));
+    assert.ok(sidebarSource.includes('(isEgg ? "???" : typeLabelCap)'));
+  });
+});

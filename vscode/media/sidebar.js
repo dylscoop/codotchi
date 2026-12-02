@@ -2215,6 +2215,80 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     boostAnim(nowMs + dur);
   }
 
+  // ── Evolution reveal ──────────────────────────────────────────────────────
+  // When the pet grows into its next stage (every step except the egg
+  // hatching), the sidebar keeps showing the old form, glowing, and covers
+  // every control until the user clicks, so they get to watch it evolve.
+  // The engine has already evolved the pet; only the display waits.
+
+  var evolutionOverlay = document.getElementById("evolution-overlay");
+  var evolutionPromptTitle = document.getElementById("evolution-prompt-title");
+  var btnEvolve = document.getElementById("btn-evolve");
+  var gameScreenEl = document.getElementById("game-screen");
+  /** @type {{ look: object, to: string, state: object, mealsGiven: number } | null} */
+  var evolutionReveal = null;
+
+  /** Stage named by the first evolved_to_* event, or null. */
+  function evolvedToStage(events) {
+    for (var i = 0; i < events.length; i++) {
+      if (events[i].indexOf("evolved_to_") === 0) { return events[i].slice("evolved_to_".length); }
+    }
+    return null;
+  }
+
+  function setEvolutionOverlay(show, name) {
+    if (!evolutionOverlay) { return; }
+    evolutionOverlay.classList.toggle("hidden", !show);
+    if (gameScreenEl) { gameScreenEl.inert = show; }
+    if (show) {
+      if (evolutionPromptTitle) { evolutionPromptTitle.textContent = "✨ " + (name || "Your pet") + " is evolving!"; }
+      if (btnEvolve) { btnEvolve.focus(); }
+    }
+  }
+
+  /**
+   * Hold an evolution for the reveal. Returns the state to render: while the
+   * reveal waits, the new state wearing the old stage's look, minus the
+   * evolved_to_* event (it plays when the user clicks).
+   */
+  function holdForEvolutionReveal(state, mealsGiven) {
+    // A death or a different pet (new game) drops any waiting reveal
+    if (!state || !state.alive ||
+        (evolutionReveal && evolutionReveal.state.spawnedAt !== state.spawnedAt)) {
+      if (evolutionReveal) { evolutionReveal = null; setEvolutionOverlay(false); }
+      if (!state || !state.alive) { return state; }
+    }
+    var events = state.events || [];
+    var to = evolvedToStage(events);
+    if (!evolutionReveal && to && to !== "baby" && currentScreen === "game" &&
+        lastState && lastState.alive && lastState.stage !== to) {
+      evolutionReveal = {
+        look: { stage: lastState.stage, character: lastState.character, sprite: lastState.sprite },
+        to: to, state: state, mealsGiven: mealsGiven,
+      };
+      setEvolutionOverlay(true, state.name);
+    }
+    if (!evolutionReveal) { return state; }
+    evolutionReveal.state = state;
+    evolutionReveal.mealsGiven = mealsGiven;
+    return Object.assign({}, state, evolutionReveal.look, {
+      events: events.filter(function (e) { return e.indexOf("evolved_to_") !== 0; }),
+    });
+  }
+
+  /** The user clicked: drop the old look and play the evolution. */
+  function confirmEvolutionReveal() {
+    if (!evolutionReveal) { return; }
+    var r = evolutionReveal;
+    evolutionReveal = null;
+    setEvolutionOverlay(false);
+    renderState(Object.assign({}, r.state, { events: ["evolved_to_" + r.to] }), r.mealsGiven, latestHighScore);
+  }
+
+  if (evolutionOverlay) {
+    evolutionOverlay.addEventListener("click", confirmEvolutionReveal);
+  }
+
   // ── Speech bubble ─────────────────────────────────────────────────────────
 
   /**
@@ -3087,6 +3161,15 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       var lying = drawState.resting && window.spriteHasLyingPose(drawState);
       drawBodyWithReaction(drawState, Math.round(petX), Math.round(petY) + walkBob, petFacingLeft, legFrame, activeReaction, nowMs,
                            lying ? 1 : window.spriteMood.scaleY(mood, moodFrame), walking);
+    }
+    if (evolutionReveal) {
+      // About to evolve: the old form glows gold until the user clicks
+      boostAnim();
+      spriteCtx.save();
+      spriteCtx.globalAlpha = REDUCED_MOTION ? 0.25 : 0.15 + 0.15 * Math.sin(nowMs / 250);
+      spriteCtx.fillStyle = "#FFD600";
+      spriteCtx.fillRect(Math.round(petX), Math.round(petY) + walkBob, bWidth, bHeight);
+      spriteCtx.restore();
     }
     var guestBox = drawGuest(lastState, petX + bWidth / 2, nowMs, bWidth);
     drawCompanion(lastState, petX + bWidth / 2, guestBox, nowMs, bWidth);
@@ -3962,10 +4045,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       if (_hungerTrackEl) { _hungerTrackEl.setAttribute("aria-label", _hungerLabelText); }
     }
 
+    // The egg keeps its pet type and animal a secret until it hatches
+    const isEgg = state.stage === "egg";
     const typeLabel = (state.petType || "codeling");
     const _infoCC = (customCharBySpriteType) ? customCharBySpriteType(state.spriteType) : null;
     const typeLabelCap = typeLabel.charAt(0).toUpperCase() + typeLabel.slice(1);
-    const spriteLabel = (_infoCC && _infoCC.characterLabel) ? _infoCC.characterLabel
+    const spriteLabel = isEgg ? "" : (_infoCC && _infoCC.characterLabel) ? _infoCC.characterLabel
       : (state.spriteType && state.spriteType !== "classic")
       ? state.spriteType.charAt(0).toUpperCase() + state.spriteType.slice(1)
       : "";
@@ -3974,7 +4059,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       "Age: " + formatAge(state.ageDays) + "  |  " +
       state.stage            + "  |  " +
       (spriteLabel ? spriteLabel + "  |  " : "") +
-      typeLabelCap;
+      (isEgg ? "???" : typeLabelCap);
 
     renderSocial(state);
     renderCompanion(state);
@@ -4672,6 +4757,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       "code_activity_rewarded":  [n + " watches you type and tries not to judge.", n + " sees you saving again... another bug?", n + " noticed. Didn't say it was good.", n + " is not saying anything. Just watching.", n + " has no idea what you're building.", n + " sees you putting in the work.", n + " respects the grind, barely."],
       "commit_activity_rewarded": [n + " has seen better commits. Still, well done.", n + " is cautiously optimistic.", n + " is legally required to say 'great job'.", n + " approves this commit with two paws up!", n + " is proud of the progress you're making!"],
       "evolved_to_senior":       n + " reached their senior years!",
+      "evolution_held":          n + " is ready to grow up, but has to be well first. Try again tomorrow.",
       "died_of_old_age":         n + " passed away of unforeseen natural causes due to old age.",
       "became_sick_old_age":     n + " came down with an age-related illness.",
       "went_idle":               "IDE idle — decay and aging slowed.",
@@ -6223,6 +6309,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
 
     if (state && state.needs_new_game) {
       hasActiveGame = false;
+      holdForEvolutionReveal(null, 0);   // no pet: drop a waiting evolution reveal
       showScreen("setup");
       renderDeathlessAction(null);
       return;
@@ -6246,7 +6333,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
 
       pendingNewGame = false;
-      renderState(state, message.mealsGivenThisCycle || 0, latestHighScore);
+      var mealsGiven = message.mealsGivenThisCycle || 0;
+      renderState(holdForEvolutionReveal(state, mealsGiven), mealsGiven, latestHighScore);
     }
   });
 

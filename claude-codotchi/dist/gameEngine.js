@@ -814,6 +814,7 @@ export function createPet(name, petType, unlockedCharacter = null, trainer = nul
         hungerZeroTicks: 0,
         medicineDosesGiven: 0,
         wasSickToday: false,
+        evolutionHeldUntilDay: null,
         careScoreHungerSum: 0,
         careScoreHappinessSum: 0,
         careScoreHealthSum: 0,
@@ -1618,7 +1619,33 @@ function checkStageProgression(partial) {
     if (nextStage === undefined) {
         return withDerivedFields(partial);
     }
+    // A held evolution waits for the day boundary it was pushed to.
+    const held = partial.evolutionHeldUntilDay;
+    if (held !== null && partial.dayTimer < held) {
+        return withDerivedFields(partial);
+    }
+    // Sick or a stat at 0: no evolving today. Try again at the next day boundary.
+    if (evolutionBlocked(partial)) {
+        return withDerivedFields({
+            ...partial,
+            evolutionHeldUntilDay: Math.floor(partial.dayTimer) + 1,
+            events: [...partial.events, "evolution_held"],
+        });
+    }
     return evolveTo(partial, nextStage);
+}
+/**
+ * True when a pet that has reached its evolution threshold must not evolve
+ * yet: it is sick, or hunger, happiness, energy or health is at 0. The egg
+ * has no needs, so it always hatches on time.
+ */
+export function evolutionBlocked(state) {
+    if (state.stage === "egg") {
+        return false;
+    }
+    return state.sick ||
+        state.hunger === STAT_MIN || state.happiness === STAT_MIN ||
+        state.energy === STAT_MIN || state.health === STAT_MIN;
 }
 /**
  * Transition a pet to nextStage, assign a character, and reset per-stage accumulators.
@@ -1649,6 +1676,7 @@ function evolveTo(partial, nextStage) {
         careScoreHealthSum: 0,
         careScoreTicks: 0,
         careMistakes: 0, // reset for new stage
+        evolutionHeldUntilDay: null,
         // lifetimeCareMistakes intentionally preserved (already in ...partial)
         events: [...partial.events, `evolved_to_${nextStage}`],
     };
@@ -3997,6 +4025,7 @@ export function serialiseState(state) {
         hungerZeroTicks: state.hungerZeroTicks,
         medicineDosesGiven: state.medicineDosesGiven,
         wasSickToday: state.wasSickToday,
+        evolutionHeldUntilDay: state.evolutionHeldUntilDay,
         careScoreHungerSum: state.careScoreHungerSum,
         careScoreHappinessSum: state.careScoreHappinessSum,
         careScoreHealthSum: state.careScoreHealthSum,
@@ -4108,6 +4137,8 @@ export function deserialiseState(data) {
         medicineDosesGiven: getNumber("medicineDosesGiven", 0),
         // Back-compat: old saves count a currently sick pet as sick today.
         wasSickToday: getBool("wasSickToday", getBool("sick", false)),
+        // Back-compat: old saves have no held evolution.
+        evolutionHeldUntilDay: typeof data["evolutionHeldUntilDay"] === "number" ? data["evolutionHeldUntilDay"] : null,
         careScoreHungerSum: getNumber("careScoreHungerSum", 0),
         careScoreHappinessSum: getNumber("careScoreHappinessSum", 0),
         careScoreHealthSum: getNumber("careScoreHealthSum", 0),
