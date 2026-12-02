@@ -424,6 +424,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         val hungerZeroTicks: Int?,
         val medicineDosesGiven: Int?,
         val wasSickToday: Boolean?,         // absent in older saves
+        val evolutionHeldUntilDay: Double? = null, // absent in older saves
         val dayTimer: Double?,             // absent in saves before v1.1.0
         val careScoreHungerSum: Long?,
         val careScoreHappinessSum: Long?,
@@ -516,6 +517,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             medicineDosesGiven    = r.medicineDosesGiven    ?: 0,
             // Back-compat: old saves count a currently sick pet as sick today.
             wasSickToday          = r.wasSickToday          ?: (r.sick ?: false),
+            evolutionHeldUntilDay = r.evolutionHeldUntilDay,
             // Back-compat: old saves lack dayTimer; seed from ageDays integer
             dayTimer              = r.dayTimer              ?: (r.ageDays ?: 0).toDouble(),
             careScoreHungerSum    = r.careScoreHungerSum    ?: 0L,
@@ -611,6 +613,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         hungerZeroTicks       = s.hungerZeroTicks,
         medicineDosesGiven    = s.medicineDosesGiven,
         wasSickToday          = s.wasSickToday,
+        evolutionHeldUntilDay = s.evolutionHeldUntilDay,
         dayTimer              = s.dayTimer,
         careScoreHungerSum    = s.careScoreHungerSum,
         careScoreHappinessSum = s.careScoreHappinessSum,

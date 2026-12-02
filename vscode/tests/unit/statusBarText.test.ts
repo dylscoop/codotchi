@@ -39,6 +39,11 @@ describe("formatStatusBar", () => {
     assert.ok(text.includes("✝"));
     assert.ok(!text.startsWith("⚠"));
   });
+
+  it("keeps the animal a secret until the egg hatches", () => {
+    assert.ok(!formatStatusBar(makePet({ stage: "egg", spriteType: "dragon" })).tooltip.includes("Dragon"));
+    assert.ok(formatStatusBar(makePet({ stage: "baby", spriteType: "dragon" })).tooltip.includes("Sprite: Dragon"));
+  });
 });
 
 describe("PyCharm status bar widgets", () => {

@@ -1,6 +1,14 @@
 # Version History
 
-## v2.40.2 — current (unreleased)
+## v2.42.0 — current (unreleased)
+
+| Files | What changed |
+|-------|--------------|
+| `packages/core/src/gameEngine.ts`, PyCharm `GameEngine.kt`, `PetState.kt`, `CodotchiPersistence.kt` | A pet that reaches its evolution threshold while sick or with hunger, happiness, energy or health at 0 waits for the next game day (new saved field `evolutionHeldUntilDay`, event `evolution_held`). The egg always hatches on time. |
+| `vscode/media/sidebar.js`, `sidebar.html`, `sidebar.css` | Click to evolve: every evolution after hatching keeps the old form glowing and blocks every control until the user clicks, then plays the evolution. |
+| `vscode/media/sidebar.js`, `vscode/src/statusBarText.ts` | The egg keeps its animal and pet type secret (`???` in the info line, no sprite in the status bar tooltip). |
+
+## v2.40.2 — unreleased
 
 | Files | What changed |
 |-------|--------------|
