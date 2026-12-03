@@ -292,6 +292,7 @@ class CodotchiPlugin : Disposable {
                         lastActivityTime = System.currentTimeMillis()
                     }
                     startTicker()
+                    PhoneLinkService.autoSync(SYNC_PULL_MIN_GAP_MS)
                 }
                 override fun applicationDeactivated(ideFrame: IdeFrame) {
                     // Save immediately on focus loss so no progress is lost
@@ -377,6 +378,9 @@ class CodotchiPlugin : Disposable {
 
         // Initial broadcast so UI reflects restored state immediately
         broadcastState()
+
+        // Auto-sync with the phone now and while PyCharm is in front (quiet; acts only on a newer phone copy)
+        PhoneLinkService.startAutoSync()
     }
 
     // ── Tick ───────────────────────────────────────────────────────────────
