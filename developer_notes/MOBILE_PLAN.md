@@ -51,7 +51,9 @@ before building; **later** means it's parked.
 1. **One IDE pet per phone, with a pairing code** (to plan). Linking shares a
    verification code between the IDE pet and the phone, so a phone syncs with
    just one IDE pet instead of picking from a list. This shapes step 4c
-   (two-way). Note: the IDE's phone-link setting is only in test builds from
+   (two-way). **Update 2026-12-03:** Sync shipped with "pick the IDE pet
+   once, then remember it" (Link this pet) standing in for the code; the
+   pairing code is still to plan. Note: the IDE's phone-link setting is only in test builds from
    this branch until the next IDE release, so the Marketplace IDEs can't link
    yet.
 2. **Fewer, simpler settings on the phone** (to plan). Keep only what a phone
@@ -62,6 +64,8 @@ before building; **later** means it's parked.
    **To chat about:** ageing a *linked* pet while the phone app is open. The
    decision so far: yes, at IDE pace and never faster, but the IDE then has to
    get the update, which needs two-way sync (step 4c) and follow-up 1.
+   **Update 2026-12-03:** the Sync button (step 4c) now exists, so this is
+   unblocked: the linked pet should age at IDE pace while the app is open.
 4. **Button revamp** (later, a big project). Rethink how the action buttons
    work.
 5. **Widget: just the pet** (done 2026-12-02 on Android, see below). The
@@ -76,10 +80,34 @@ before building; **later** means it's parked.
    due course).
 9. **Leaderboard sign-in** (later). Keep the shared leaderboard on GitHub, but
    make signing in easier, and later add Google sign-in and account creation.
+10. **Manage leaderboard pets from both the phone and the IDE** (to plan; the
+    user wants it next after Sync). Today a leaderboard (not deathless) IDE pet
+    is view-only on the phone: Sync never lets the IDE take the phone's copy,
+    so phone changes stay on the phone. Needs a rule for what a phone action
+    means for a leaderboard pet's score and eligibility (ties into review
+    items 2 and 3).
+11. **Device check for Sync and the widget** (to do). Beta 1.1.28, the branch
+    VSIX (in VSCodium) and the PyCharm zip are built but untried on a real
+    phone and IDE: link a pet, feed on the phone, Sync on both sides; check
+    the take/send/different/leaderboard messages, the first-time confirm and
+    the `.before-phone-sync` backup. Check the widget at 2×2, 4×2 and 4×1
+    with each background, size, walk and speed setting.
+12. **Widget: winter icicles float in tall widgets** (small fix). The stage is
+    fitted to the widget by padding the sky above the scene, so the winter
+    scene's icicles (drawn from the top edge) end up mid-sky on tall widgets.
+    Draw them at the padded top, or pad with the scene's top rows instead.
+13. **PyCharm: Sync button lags the setting** (small fix). After turning the
+    phone-link setting on, **Sync with phone** shows only on the next game
+    tick; push a state update when the setting changes (VS Code already does).
+14. **Stray `mobile-beta-next` draft** (tidy-up). `main` still has the old
+    workflow that builds on push into a `mobile-beta-next` draft (build 26).
+    Once this branch's manual-only workflow merges, archive and delete it with
+    the mobile-beta-release skill.
 
 **Already planned elsewhere:**
 
-- Step 4c, two-way sync (§4 below).
+- Step 4c, two-way sync (§4 below): built as the Sync button on 2026-12-03;
+  what's left is in follow-ups 1, 3 and 10.
 - iOS and the store release: Play and Apple accounts, a privacy policy, a
   release signing key and a version-number scheme (§5, review item 5).
 - Custom sprites from pet photos (§Later): the uploader needs real work, or a source of good no-background images.
