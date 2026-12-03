@@ -96,7 +96,7 @@ before building; **later** means it's parked.
     fitted to the widget by padding the sky above the scene, so the winter
     scene's icicles (drawn from the top edge) end up mid-sky on tall widgets.
     Draw them at the padded top, or pad with the scene's top rows instead.
-13. **PyCharm: Sync button lags the setting** (small fix). After turning the
+13. **PyCharm: Sync button lags the setting** (done 2026-12-03 with auto-sync). After turning the
     phone-link setting on, **Sync with phone** shows only on the next game
     tick; push a state update when the setting changes (VS Code already does).
 14. **Stray `mobile-beta-next` draft** (tidy-up). `main` still has the old
@@ -302,6 +302,16 @@ pick the IDE pet once, leaderboard pets view-only for now):
   IDE's offline decay from the phone's `savedAt`, replace through the normal
   save path, then publish. Otherwise publish now. A leaderboard (not
   deathless) IDE pet never takes the phone's copy.
+- **Auto-sync (built 2026-12-03):** the Gist is the hub, the local saves a
+  cache. Each side runs the same Sync quietly: the IDEs at start-up, on
+  window focus (at most every `SYNC_PULL_MIN_GAP_MS`, 15 s) and every
+  `SYNC_PULL_INTERVAL_MS` (2 min) while in front; the phone after the cold
+  start, on resume and every 2 min while open. It acts only on `take`, never
+  asks about a different pet, and the IDE's first take asks with a non-modal
+  prompt (once per phone copy) instead of a modal. Settings:
+  `codotchi.phoneLink.autoSync`, PyCharm `phoneLinkAutoSync`, phone
+  `autoSync`, all on by default. PyCharm now pushes a state update when the
+  phone-link setting changes (follow-up 13).
 - Still to do: ageing a linked pet at IDE pace while the phone app is open,
   managing leaderboard pets from both sides (the user wants this later), and
   the pairing code (follow-up 1), which Sync's "pick once" stands in for.
