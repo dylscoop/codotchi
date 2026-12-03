@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   PhoneLink, PhonePublisher, MobileHost, LINK_KEY, parseLinkStore, idePetViews, timeAgo,
-  SAVE_KEY, BACKUP_INDEX_KEY, MAX_BACKUPS,
+  SAVE_KEY, BACKUP_INDEX_KEY, MAX_BACKUPS, runPhoneSync,
 } from "../build/mobileHost.mjs";
 
 const DESC = "Codotchi pet sync (written by the Codotchi IDE plugins; safe to delete)";
@@ -60,7 +60,7 @@ describe("PhoneLink", () => {
     assert.deepEqual(r, { ok: true });
     assert.equal(shown, "ABCD-1234");
     assert.deepEqual(waits, [5_000, 5_000]);
-    assert.deepEqual(parseLinkStore(store.map.get(LINK_KEY)), { token: "tok", gistId: null });
+    assert.deepEqual(parseLinkStore(store.map.get(LINK_KEY)), { token: "tok", gistId: null, linkedHost: null });
     assert.equal(store.map.get(SAVE_KEY), "phone pet", "the phone pet is untouched");
 
     await link.signOut();
@@ -235,5 +235,89 @@ describe("Bring to phone (MobileHost.adoptPet)", () => {
     assert.equal(await host.adoptPet({ ...ide, alive: false }, now.t), false);
     assert.equal(await host.adoptPet("nonsense", now.t), false);
     assert.equal((await host.backupKeys()).length, MAX_BACKUPS, "no backup for a refused copy");
+  });
+});
+
+describe("Sync with the linked IDE pet (step 3)", () => {
+  const pet = { ...idePet, spriteType: "cat", spawnedAt: 1000, leaderboardIneligible: "deathless" };
+  const gist = (files) => ({ id: "g1", description: DESC, files });
+  const ideEntry = (playedAt, other = {}) => JSON.stringify({ schema: 1, host: "vscode", savedAt: NOW - 60_000, pet: { ...pet, ...other }, playedAt });
+  /** A linked, signed-in phone; records what the sync did. */
+  async function setup(files, { local = { pet, savedAt: NOW, playedAt: NOW - 30_000 }, confirm = true, linked = "vscode" } = {}) {
+    const store = memoryStore({ [LINK_KEY]: JSON.stringify({ token: "tok", gistId: "g1", linkedHost: linked }) });
+    const gh = fakeGitHub({ gists: [gist(files)] });
+    const link = new PhoneLink({ fetch: gh.fetch, store, now: () => NOW });
+    const did = { adopted: null, sent: 0, asked: 0 };
+    const result = await runPhoneSync({
+      link,
+      local: () => local,
+      phonePetName: () => "Byte",
+      adopt: async (p, savedAt, playedAt) => { did.adopted = { p, savedAt, playedAt }; return true; },
+      sendNow: async () => { did.sent++; },
+      confirmReplace: async () => { did.asked++; return confirm; },
+    });
+    return { result, did, gh };
+  }
+
+  it("takes the IDE's copy when it was played with later", async () => {
+    const { result, did, gh } = await setup({ "codotchi-vscode.json": ideEntry(NOW - 10_000) });
+    assert.equal(result.kind, "done");
+    assert.equal(result.changed, true);
+    assert.equal(did.adopted.playedAt, NOW - 10_000, "the copy keeps the IDE's played-at");
+    assert.equal(did.sent, 0);
+    assert.ok(gh.calls.every((c) => c.method === "GET"), "the IDE's file is never written");
+  });
+
+  it("sends the phone's copy when it's newer, and says to sync in the IDE", async () => {
+    const { result, did } = await setup({ "codotchi-vscode.json": ideEntry(NOW - 90_000) });
+    assert.equal(did.adopted, null);
+    assert.equal(did.sent, 1);
+    assert.match(result.message, /Press Sync in VS Code/);
+  });
+
+  it("keeps a newer phone copy on the phone for a leaderboard IDE pet", async () => {
+    const { result, did } = await setup({ "codotchi-vscode.json": ideEntry(NOW - 90_000, { leaderboardIneligible: null }) });
+    assert.equal(did.sent, 1);
+    assert.match(result.message, /leaderboard pet/);
+  });
+
+  it("asks before bringing over a different pet", async () => {
+    const other = { "codotchi-vscode.json": ideEntry(NOW - 90_000, { spawnedAt: 2000 }) };
+    const no = await setup(other, { confirm: false });
+    assert.equal(no.did.asked, 1);
+    assert.equal(no.did.adopted, null);
+    const yes = await setup(other);
+    assert.equal(yes.did.adopted.p.spawnedAt, 2000);
+  });
+
+  it("needs a linked IDE pet, and says when that IDE hasn't shared one", async () => {
+    assert.equal((await setup({}, { linked: null })).result.kind, "not_linked");
+    const none = await setup({ "codotchi-pycharm.json": ideEntry(NOW) });
+    assert.match(none.result.message, /VS Code hasn't shared its pet yet/);
+    assert.equal(none.did.sent, 0);
+  });
+
+  it("remembers the linked IDE pet across gist id updates", async () => {
+    const store = memoryStore({ [LINK_KEY]: JSON.stringify({ token: "tok", gistId: null, linkedHost: null }) });
+    const gh = fakeGitHub({ gists: [gist({ "codotchi-vscode.json": ideEntry(NOW) })] });
+    const link = new PhoneLink({ fetch: gh.fetch, store, now: () => NOW });
+    await link.setLinkedHost("pycharm");
+    await link.loadPets();
+    assert.deepEqual(parseLinkStore(store.map.get(LINK_KEY)), { token: "tok", gistId: "g1", linkedHost: "pycharm" });
+    assert.equal(await link.linkedHost(), "pycharm");
+  });
+
+  it("records when the phone pet was played with, and keeps the IDE's on a copy", async () => {
+    const now = { t: NOW };
+    const store = memoryStore();
+    const host = new MobileHost({ store, post: () => undefined, now: () => now.t, newId: () => "w" });
+    await host.start();
+    await host.handleMessage({ command: "new_game", petType: "codeling", name: "Pip" });
+    now.t += 5_000;
+    await host.handleMessage({ command: "feed", foodType: "meal" });
+    assert.equal(host.lastPlayedAt, now.t);
+    assert.equal(JSON.parse(store.map.get(SAVE_KEY)).playedAt, now.t, "saved with the pet");
+    await host.adoptPet({ ...pet, alive: true }, NOW - 60_000, NOW - 50_000);
+    assert.equal(host.lastPlayedAt, NOW - 50_000);
   });
 });

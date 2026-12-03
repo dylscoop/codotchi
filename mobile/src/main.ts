@@ -15,9 +15,9 @@ import { SettingsPanel } from "./settingsPanel.js";
 import { buildWidgetSnapshot, widgetLookKey } from "./widget.js";
 import { WidgetArtist } from "./widgetArt.js";
 import { planNotifications, ALL_NOTIFICATION_IDS } from "./notifications.js";
-import { PhoneLink, PhonePublisher } from "./link.js";
+import { PhoneLink, PhonePublisher, runPhoneSync } from "./link.js";
 import { LinkPanel } from "./linkPanel.js";
-import type { FetchFn } from "./phoneLink.js";
+import { type FetchFn, SYNC_HOST_NAMES, syncPlayedAt } from "./phoneLink.js";
 
 declare global {
   interface Window {
@@ -114,7 +114,59 @@ function askForNotifications(): void {
 // capacitor.config.ts), so github.com's device flow works.
 const phoneLink = new PhoneLink({ fetch: window.fetch.bind(window) as unknown as FetchFn, store });
 // While signed in, the phone pet goes to codotchi-phone.json in the sync gist (link step 4b).
-const publisher = new PhonePublisher({ publish: (pet, savedAt) => phoneLink.publishPhonePet(pet, savedAt) });
+const publisher = new PhonePublisher({ publish: (pet, savedAt, playedAt) => phoneLink.publishPhonePet(pet, savedAt, playedAt) });
+/** The phone's "played with last" for Sync; a save from before Sync falls back to its save time. */
+const phonePlayedAt = (): number | undefined => host.lastPlayedAt || undefined;
+
+// ── Sync with the linked IDE pet (link.ts runPhoneSync): the copy played with last wins.
+
+let syncLabel = "";
+/** Show "Sync with VS Code" (or PyCharm) under the pet while an IDE pet is linked. */
+async function refreshSyncLabel(): Promise<void> {
+  const linked = await phoneLink.linkedHost().catch(() => null);
+  const next = linked === null ? "" : `Sync with ${SYNC_HOST_NAMES[linked]}`;
+  if (next !== syncLabel) { syncLabel = next; void host.refresh(); }
+}
+
+/** A short message over the app, gone after a few seconds. */
+function toast(text: string): void {
+  const t = document.createElement("div");
+  t.className = "mobile-toast";
+  t.setAttribute("role", "status");
+  t.textContent = text;
+  t.style.cssText = "position:fixed;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:1000;" +
+    "padding:12px 14px;border-radius:10px;background:#2b2b2b;color:#eee;font:inherit;box-shadow:0 4px 16px rgba(0,0,0,.5)";
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 6000);
+}
+
+let syncing = false;
+async function syncNow(): Promise<void> {
+  if (syncing) { return; }
+  syncing = true;
+  toast("Syncing…");
+  try {
+    const r = await runPhoneSync({
+      link: phoneLink,
+      local: () => ({ pet: host.pet === null ? null : serialiseState(host.pet), savedAt: host.savedAt, playedAt: phonePlayedAt() }),
+      phonePetName: () => (host.pet?.alive ? host.pet.name : null),
+      adopt: (pet, savedAt, playedAt) => host.adoptPet(pet, savedAt, playedAt),
+      sendNow: () => {
+        if (host.pet !== null) { publisher.saved(serialiseState(host.pet), host.savedAt, phonePlayedAt()); }
+        return publisher.flush();
+      },
+      confirmReplace: async (ide) => window.confirm(
+        `Your phone pet isn't ${ide.name} from ${ide.hostName}. Bring ${ide.name} to the phone instead? ` +
+        "Your phone pet is backed up first."),
+    });
+    document.querySelectorAll(".mobile-toast").forEach((t) => t.remove());
+    if (r.kind === "not_linked") { toast("Pick the IDE pet to sync with on the IDE pets screen."); linkPanel.open(); return; }
+    toast(r.message);
+    if (r.kind === "error" && r.signedOut) { await refreshSyncLabel(); }
+  } finally {
+    syncing = false;
+  }
+}
 
 const host = new MobileHost({
   store,
@@ -122,7 +174,7 @@ const host = new MobileHost({
   settings: () => settings,
   onSaved: (pet, savedAt) => {
     updateWidget(pet, savedAt);
-    publisher.saved(pet === null ? null : serialiseState(pet), savedAt);
+    publisher.saved(pet === null ? null : serialiseState(pet), savedAt, phonePlayedAt());
   },
   onBackground: (pet, savedAt) => {
     void scheduleNotifications(pet, savedAt);
@@ -131,6 +183,8 @@ const host = new MobileHost({
   onForeground: cancelNotifications,
   // Signed in to the IDE link: the IDE owns the pet's age while the app is closed.
   isLinked: () => phoneLink.isSignedIn(),
+  syncLabel: () => syncLabel,
+  onSyncLink: () => { void syncNow(); },
 });
 
 const panel = new SettingsPanel({
@@ -152,7 +206,9 @@ const linkPanel = new LinkPanel({
   // On a device, navigating to an outside URL opens the phone's browser.
   openUrl: (url) => { if (Capacitor.isNativePlatform()) { window.location.href = url; } else { window.open(url, "_blank"); } },
   phonePetName: () => (host.pet?.alive ? host.pet.name : null),
-  adopt: (p) => host.adoptPet(p.pet, p.savedAt),
+  adopt: (p) => host.adoptPet(p.pet, p.savedAt, syncPlayedAt(p)),
+  sync: () => syncNow(),
+  onLinkChanged: () => { void refreshSyncLabel(); },
 });
 // Added first, so each ends up after its Settings link.
 linkPanel.addEntryAfter(document.getElementById("btn-new-game"));
@@ -162,7 +218,7 @@ panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 
 // MobileHost queues every operation, so messages sent while the save is still
 // loading simply run after it. hostShim.js flushes anything posted before this.
-void loadSettings().then(() => { askForNotifications(); return host.start(); });
+void loadSettings().then(() => { askForNotifications(); return host.start(); }).then(() => refreshSyncLabel());
 window.__codotchiSend = (msg) => { void host.handleMessage(msg as CommandMessage); };
 host.startTicker();
 

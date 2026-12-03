@@ -8,6 +8,10 @@
  * adoptPet, after a backup), and while signed in the phone writes its own pet
  * to its own file, `codotchi-phone.json` (PhonePublisher). Nothing here ever
  * writes an IDE's file.
+ * Step 3, Sync: the phone links one IDE pet (picked once; "Bring to phone"
+ * links it too), and `runPhoneSync` keeps the copy played with last (core
+ * decideSync): it takes the IDE's copy, or sends the phone's so the IDE takes
+ * it when its Sync is pressed. A leaderboard IDE pet never takes the phone's.
  *
  * No DOM and no Capacitor, so the Node tests run it with a fake fetch.
  */
@@ -25,6 +29,12 @@ import {
   SYNC_HOST_NAMES,
   IDE_SYNC_HOSTS,
   SYNC_PUBLISH_INTERVAL_MS,
+  type SyncEntry,
+  type SyncSide,
+  decideSync,
+  isLeaderboardSyncPet,
+  syncPlayedAt,
+  syncResultText,
 } from "./phoneLink.js";
 import { deserialiseState } from "./gameEngine.js";
 import type { KeyValueStore } from "./mobileHost.js";
@@ -32,14 +42,16 @@ import type { KeyValueStore } from "./mobileHost.js";
 /** Preferences key for the GitHub token and the gist id. Separate from the pet save. */
 export const LINK_KEY = "codotchi.link";
 
-export interface LinkStore { token: string; gistId: string | null }
+/** `linkedHost`: the IDE whose pet Sync uses (picked once on the IDE pets screen). */
+export interface LinkStore { token: string; gistId: string | null; linkedHost: SyncHost | null }
 
 export function parseLinkStore(raw: string | null): LinkStore | null {
   if (raw === null) { return null; }
   try {
     const d = JSON.parse(raw) as Partial<LinkStore>;
     if (typeof d.token !== "string" || !d.token) { return null; }
-    return { token: d.token, gistId: typeof d.gistId === "string" ? d.gistId : null };
+    const linked = typeof d.linkedHost === "string" && IDE_SYNC_HOSTS.includes(d.linkedHost) ? d.linkedHost : null;
+    return { token: d.token, gistId: typeof d.gistId === "string" ? d.gistId : null, linkedHost: linked };
   } catch { return null; }
 }
 
@@ -59,6 +71,8 @@ export interface IdePetView {
   health: number;
   /** When the IDE last wrote it. */
   savedAt: number;
+  /** When it was last played with in the IDE (missing from older IDE builds). */
+  playedAt?: number;
   /** The serialised pet as the IDE wrote it, for "Bring to phone". */
   pet: Record<string, unknown>;
 }
@@ -68,7 +82,7 @@ export interface IdePetView {
  * Not caught up: the IDE closed-laptop rule takes its full loss within minutes,
  * so it would show an open IDE's pet far worse than it is.
  */
-export function idePetViews(entries: { host: SyncHost; savedAt: number; pet: Record<string, unknown> }[]): IdePetView[] {
+export function idePetViews(entries: { host: SyncHost; savedAt: number; pet: Record<string, unknown>; playedAt?: number }[]): IdePetView[] {
   const out: IdePetView[] = [];
   for (const e of entries) {
     if (!IDE_SYNC_HOSTS.includes(e.host)) { continue; } // the phone's own file
@@ -88,6 +102,7 @@ export function idePetViews(entries: { host: SyncHost; savedAt: number; pet: Rec
       energy: Math.round(pet.energy),
       health: Math.round(pet.health),
       savedAt: e.savedAt,
+      ...(e.playedAt !== undefined ? { playedAt: e.playedAt } : {}),
       pet: e.pet,
     });
   }
@@ -161,7 +176,7 @@ export class PhoneLink {
       if (run !== this.signInRun) { return { ok: false, message: null }; }
       switch (poll.status) {
         case "token":
-          await this.deps.store.set(LINK_KEY, JSON.stringify({ token: poll.token, gistId: null } satisfies LinkStore));
+          await this.deps.store.set(LINK_KEY, JSON.stringify({ token: poll.token, gistId: null, linkedHost: null } satisfies LinkStore));
           return { ok: true };
         case "pending": break;
         case "slow_down": interval = poll.interval; break;
@@ -171,21 +186,45 @@ export class PhoneLink {
     return { ok: false, message: describeDeviceFlowError("expired_token") };
   }
 
-  /** Read the IDE pets from the sync gist (GET only). */
-  async loadPets(): Promise<PetsResult> {
+  /** The IDE whose pet Sync uses, or null (signed out, or none picked yet). */
+  async linkedHost(): Promise<SyncHost | null> {
+    return parseLinkStore(await this.deps.store.get(LINK_KEY))?.linkedHost ?? null;
+  }
+
+  /** Pick the IDE pet Sync uses (on the IDE pets screen, or by "Bring to phone"). */
+  async setLinkedHost(host: SyncHost | null): Promise<void> {
     const link = parseLinkStore(await this.deps.store.get(LINK_KEY));
-    if (link === null) { return { kind: "signed_out" }; }
+    if (link === null) { return; }
+    await this.deps.store.set(LINK_KEY, JSON.stringify({ ...link, linkedHost: host } satisfies LinkStore));
+  }
+
+  /** Every entry in the sync gist (GET only), remembering the gist id. */
+  async readEntries(): Promise<{ ok: true; gistId: string | null; entries: SyncEntry[] } | { ok: false; signedOut: boolean; message: string }> {
+    const link = parseLinkStore(await this.deps.store.get(LINK_KEY));
+    if (link === null) { return { ok: false, signedOut: true, message: "Sign in with GitHub on the IDE pets screen first." }; }
     const r = await readSyncEntries({ fetch: this.deps.fetch, token: link.token, userAgent: "Codotchi-Mobile" }, link.gistId);
     if (!r.ok) {
       if (r.reason === "auth") {
         await this.deps.store.set(LINK_KEY, "");
-        return { kind: "error", message: "Your GitHub sign-in has expired. Sign in again.", signedOut: true };
+        return { ok: false, message: "Your GitHub sign-in has expired. Sign in again.", signedOut: true };
       }
-      return { kind: "error", message: r.reason === "network" ? "Couldn't reach GitHub. Check your connection." : "GitHub didn't answer properly. Try again later.", signedOut: false };
+      return { ok: false, message: r.reason === "network" ? "Couldn't reach GitHub. Check your connection." : "GitHub didn't answer properly. Try again later.", signedOut: false };
     }
     if (r.gistId !== link.gistId) {
-      await this.deps.store.set(LINK_KEY, JSON.stringify({ token: link.token, gistId: r.gistId } satisfies LinkStore));
+      // Re-read, so a linked IDE picked meanwhile isn't lost.
+      const now = parseLinkStore(await this.deps.store.get(LINK_KEY));
+      if (now !== null && now.token === link.token) {
+        await this.deps.store.set(LINK_KEY, JSON.stringify({ ...now, gistId: r.gistId } satisfies LinkStore));
+      }
     }
+    return { ok: true, gistId: r.gistId, entries: r.entries };
+  }
+
+  /** Read the IDE pets from the sync gist (GET only). */
+  async loadPets(): Promise<PetsResult> {
+    if (!(await this.isSignedIn())) { return { kind: "signed_out" }; }
+    const r = await this.readEntries();
+    if (!r.ok) { return { kind: "error", message: r.message, signedOut: r.signedOut }; }
     const pets = idePetViews(r.entries);
     if (pets.length === 0) { return { kind: "no_gist" }; }
     return { kind: "pets", pets };
@@ -196,12 +235,12 @@ export class PhoneLink {
    * secret gist if there isn't one). Does nothing when signed out. A revoked
    * token signs the phone out; any other failure is left for the next try.
    */
-  async publishPhonePet(pet: Record<string, unknown>, savedAt: number): Promise<"published" | "signed_out" | "failed"> {
+  async publishPhonePet(pet: Record<string, unknown>, savedAt: number, playedAt?: number): Promise<"published" | "signed_out" | "failed"> {
     const link = parseLinkStore(await this.deps.store.get(LINK_KEY));
     if (link === null) { return "signed_out"; }
     const r = await publishSyncEntry(
       { fetch: this.deps.fetch, token: link.token, userAgent: "Codotchi-Mobile" },
-      buildSyncEntry("phone", pet, savedAt),
+      buildSyncEntry("phone", pet, savedAt, playedAt),
       link.gistId,
     );
     if (!r.ok) {
@@ -212,7 +251,7 @@ export class PhoneLink {
       // Re-read: a sign-out while this was in flight must stay signed out.
       const now = parseLinkStore(await this.deps.store.get(LINK_KEY));
       if (now !== null && now.token === link.token) {
-        await this.deps.store.set(LINK_KEY, JSON.stringify({ token: link.token, gistId: r.gistId } satisfies LinkStore));
+        await this.deps.store.set(LINK_KEY, JSON.stringify({ ...now, gistId: r.gistId } satisfies LinkStore));
       }
     }
     return "published";
@@ -220,7 +259,7 @@ export class PhoneLink {
 }
 
 export interface PhonePublisherDeps {
-  publish(pet: Record<string, unknown>, savedAt: number): Promise<unknown>;
+  publish(pet: Record<string, unknown>, savedAt: number, playedAt?: number): Promise<unknown>;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
@@ -232,7 +271,7 @@ export interface PhonePublisherDeps {
  * when the app goes to the background (`flush`). One send at a time.
  */
 export class PhonePublisher {
-  private pending: { pet: Record<string, unknown>; savedAt: number } | null = null;
+  private pending: { pet: Record<string, unknown>; savedAt: number; playedAt?: number } | null = null;
   private lastSentAt = -Infinity;
   private timer: unknown = null;
   private inFlight: Promise<void> = Promise.resolve();
@@ -247,9 +286,9 @@ export class PhonePublisher {
   }
 
   /** The app saved this pet (serialised). */
-  saved(pet: Record<string, unknown> | null, savedAt: number): void {
+  saved(pet: Record<string, unknown> | null, savedAt: number, playedAt?: number): void {
     if (pet === null) { return; }
-    this.pending = { pet, savedAt };
+    this.pending = { pet, savedAt, playedAt };
     const wait = this.lastSentAt + SYNC_PUBLISH_INTERVAL_MS - this.now();
     if (wait <= 0) { void this.flush(); return; }
     if (this.timer === null) {
@@ -264,7 +303,68 @@ export class PhonePublisher {
     if (next === null) { return this.inFlight; }
     this.pending = null;
     this.lastSentAt = this.now();
-    this.inFlight = this.inFlight.then(() => this.deps.publish(next.pet, next.savedAt)).then(() => undefined, () => undefined);
+    this.inFlight = this.inFlight.then(() => this.deps.publish(next.pet, next.savedAt, next.playedAt)).then(() => undefined, () => undefined);
     return this.inFlight;
+  }
+}
+
+export interface PhoneSyncDeps {
+  link: PhoneLink;
+  /** The phone's pet (serialised), when it was saved and last played with. */
+  local(): SyncSide;
+  /** The phone pet's name, or null when there is none. */
+  phonePetName(): string | null;
+  /** Replace the phone pet with this IDE copy (MobileHost.adoptPet: backup first). */
+  adopt(pet: Record<string, unknown>, savedAt: number, playedAt: number): Promise<boolean>;
+  /** Send the phone's pet to its gist file now. */
+  sendNow(): Promise<void>;
+  /** The linked IDE pet is a different pet: ask before bringing it over. */
+  confirmReplace(ide: IdePetView): Promise<boolean>;
+}
+
+export type PhoneSyncResult =
+  | { kind: "not_linked" }
+  | { kind: "error"; message: string; signedOut: boolean }
+  | { kind: "done"; message: string; changed: boolean };
+
+/**
+ * The phone's Sync: compare the phone pet with the linked IDE pet and keep the
+ * copy played with last. Taking the IDE's copy backs up the phone pet first;
+ * a different pet is only brought over after a confirm. A leaderboard IDE pet
+ * is never replaced from the phone, so a newer phone copy stays here.
+ */
+export async function runPhoneSync(deps: PhoneSyncDeps): Promise<PhoneSyncResult> {
+  const host = await deps.link.linkedHost();
+  if (host === null) { return { kind: "not_linked" }; }
+  const other = SYNC_HOST_NAMES[host];
+  const r = await deps.link.readEntries();
+  if (!r.ok) { return { kind: "error", message: r.message, signedOut: r.signedOut }; }
+  const remote = r.entries.find((e) => e.host === host) ?? null;
+  const local = deps.local();
+  const name = deps.phonePetName() ?? "Your pet";
+  if (remote === null) {
+    return { kind: "done", changed: false, message: `${other} hasn't shared its pet yet. Turn on the phone link in ${other}, then sync again.` };
+  }
+  let decision = decideSync(local, remote, true);
+  // The phone's copy is newer, but a leaderboard IDE pet never takes it.
+  if (decision === "send" && isLeaderboardSyncPet(remote.pet)) { decision = "view_only"; }
+  switch (decision) {
+    case "different": {
+      const view = idePetViews([remote])[0];
+      if (!view || !view.alive) { return { kind: "done", changed: false, message: `The ${other} pet can't be brought over.` }; }
+      if (!(await deps.confirmReplace(view))) { return { kind: "done", changed: false, message: "Nothing changed." }; }
+      const ok = await deps.adopt(remote.pet, remote.savedAt, syncPlayedAt(remote));
+      return ok
+        ? { kind: "done", changed: true, message: `${view.name} is now on the phone, up to date with ${other}.` }
+        : { kind: "error", message: `${view.name} couldn't be copied. Try again.`, signedOut: false };
+    }
+    case "take": {
+      const ok = await deps.adopt(remote.pet, remote.savedAt, syncPlayedAt(remote));
+      if (!ok) { return { kind: "error", message: "The IDE's copy couldn't be read. Nothing changed.", signedOut: false }; }
+      return { kind: "done", changed: true, message: syncResultText("take", deps.phonePetName() ?? name, other, "phone") };
+    }
+    default:
+      await deps.sendNow();
+      return { kind: "done", changed: false, message: syncResultText(decision, name, other, "phone") };
   }
 }

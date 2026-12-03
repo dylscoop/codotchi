@@ -62,6 +62,8 @@ export interface SaveFile {
   trainer: unknown;
   afterlife: Afterlife;
   highScore: HighScore | null;
+  /** When the user last did something with the pet here (ms): Sync's "played with last". 0 if never. */
+  playedAt: number;
 }
 
 /** Before "Bring to phone" replaces the pet, the save is copied to this prefix + the time (ms). */
@@ -101,6 +103,10 @@ export interface MobileHostDeps {
    * slowly (core PHONE_OFFLINE_GAME_DAYS_PER_DAY). Default: not linked.
    */
   isLinked?: () => Promise<boolean>;
+  /** The Sync button's label ("Sync with VS Code"), or "" to hide it (not linked). */
+  syncLabel?: () => string;
+  /** The Sync button was pressed (main.ts runs runPhoneSync). */
+  onSyncLink?: () => void;
 }
 
 
@@ -124,6 +130,7 @@ export function parseSaveFile(raw: string | null): SaveFile | null {
     trainer: d.trainer ?? null,
     afterlife: parseAfterlife(d.afterlife),
     highScore: d.highScore ?? null,
+    playedAt: typeof d.playedAt === "number" && Number.isFinite(d.playedAt) ? d.playedAt : 0,
   };
 }
 
@@ -134,6 +141,7 @@ export class MobileHost {
   private trainer: TrainerProgress | null = null;
   private writerId = "";
   private lastSavedAt = 0;
+  private playedAt = 0;
   private started = false;
   private timer: ReturnType<typeof setInterval> | undefined;
   private queue: Promise<unknown> = Promise.resolve();
@@ -145,6 +153,10 @@ export class MobileHost {
 
   /** The current pet (for tests and the widget snapshot). */
   get pet(): PetState | null { return this.state; }
+  /** When the save was last written (ms). */
+  get savedAt(): number { return this.lastSavedAt; }
+  /** When the user last did something with the pet here (ms), 0 if never. */
+  get lastPlayedAt(): number { return this.playedAt; }
 
   private get settings(): MobileSettings {
     return this.deps.settings?.() ?? DEFAULT_SETTINGS;
@@ -175,6 +187,7 @@ export class MobileHost {
       this.trainer = save?.trainer ? deserialiseTrainer(save.trainer) : null;
       this.state = save?.pet ? deserialiseState(save.pet) : null;
       this.lastSavedAt = save?.savedAt ?? 0;
+      this.playedAt = save?.playedAt ?? 0;
       this.started = true;
       this.deps.onForeground?.();
       await this.catchUpAndShow();
@@ -243,12 +256,14 @@ export class MobileHost {
           return;
         case "state":
           this.state = result.next;
+          this.playedAt = this.now();
           await this.save();
           this.broadcast();
           return;
         case "host":
           // Only the high score lives with this host. Leaderboard and token-cost
           // commands don't exist on mobile (their buttons are hidden), so they're ignored.
+          if (message.command === "sync_link") { this.deps.onSyncLink?.(); return; }
           if (message.command === "reset_high_score") {
             this.highScore = null;
             if (this.state !== null) { this.state = { ...this.state, events: [] }; }
@@ -267,7 +282,7 @@ export class MobileHost {
    * caught up with the phone offline rule from when the IDE saved it. The IDE
    * pet itself is never touched. Resolves false if the pet can't be read.
    */
-  adoptPet(serialisedPet: Record<string, unknown>, ideSavedAt: number): Promise<boolean> {
+  adoptPet(serialisedPet: Record<string, unknown>, ideSavedAt: number, idePlayedAt?: number): Promise<boolean> {
     return this.enqueue(async () => {
       if (typeof serialisedPet !== "object" || serialisedPet === null) { return false; }
       let pet: PetState;
@@ -276,6 +291,8 @@ export class MobileHost {
       await this.backUp();
       this.state = { ...markDeathless(pet), events: [] };
       this.lastSavedAt = Math.min(Number.isFinite(ideSavedAt) ? ideSavedAt : this.now(), this.now());
+      // The copy was last played with in the IDE, not here: a Sync right after keeps it.
+      this.playedAt = typeof idePlayedAt === "number" && Number.isFinite(idePlayedAt) ? idePlayedAt : this.lastSavedAt;
       await this.catchUpAndShow();
       return true;
     });
@@ -323,6 +340,7 @@ export class MobileHost {
       trainer: this.trainer,
       afterlife: this.afterlife,
       highScore: this.highScore,
+      playedAt: this.playedAt,
     };
     await this.deps.store.set(SAVE_KEY, JSON.stringify(file));
     this.lastSavedAt = savedAt;
@@ -351,6 +369,7 @@ export class MobileHost {
       levelsEnabled: s.enableLevels,
       bossAccess: bossAccessForSettings(s),
       socialEnabled: devModeOn(s) && s.devModeSocial,
+      syncLabel: this.deps.syncLabel?.() ?? "",
       afterlife: this.afterlife,
       afterlifeName: s.afterlifeName,
       hostFeatures: MOBILE_HOST_FEATURES,

@@ -56,9 +56,10 @@ import {
   readStateFileStamp,
   WRITER_ID,
 } from "./persistence";
-import { serialiseState } from "./gameEngine";
+import { serialiseState, deserialiseState } from "./gameEngine";
 import { PhoneLinkPublisher } from "./phoneLinkPublisher";
-import { PHONE_LINK_SCOPE, type FetchFn } from "./phoneLink";
+import { PHONE_LINK_SCOPE, syncPlayedAt, syncResultText, type FetchFn } from "./phoneLink";
+import { checkPhoneSync, phoneSyncErrorText } from "./phoneSync";
 
 const TICK_INTERVAL_MS: number = TICK_INTERVAL_SECONDS * 1_000;
 
@@ -189,8 +190,11 @@ export function activate(context: vscode.ExtensionContext): void {
     },
     userAgent: "Codotchi-VSCode",
   });
+  // When the user last acted on the pet in this IDE (the Sync button's "played with last").
+  const PLAYED_KEY = "phoneLinkPlayedAt";
+  const playedAt = (): number | undefined => context.globalState.get<number>(PLAYED_KEY);
   const phoneLinkSaved = (state: PetState): void => {
-    if (phoneLinkEnabled()) { phoneLink.onSaved(serialiseState(state) as Record<string, unknown>, Date.now()); }
+    if (phoneLinkEnabled()) { phoneLink.onSaved(serialiseState(state) as Record<string, unknown>, Date.now(), playedAt()); }
   };
   const phoneLinkPublishNow = (): void => {
     if (phoneLinkEnabled() && currentState !== null) { phoneLinkSaved(currentState); void phoneLink.flush(); }
@@ -198,6 +202,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (!e.affectsConfiguration("codotchi.phoneLink.enabled")) { return; }
+      reloadAndRefreshUI(); // show or hide the Sync button
       if (!phoneLinkEnabled()) { phoneLink.stop(); return; }
       // Turned on: sign in (gist scope only), then send the pet once.
       void gistSession(true).then(() => phoneLinkPublishNow(), () => {
@@ -415,6 +420,73 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Sidebar provider
   sidebar = new SidebarProvider(context, statusBar, handleStateUpdate, () => currentState, () => currentHighScore, markActivity, onResetHighScore, markDeepIdle);
+  // "Sync with phone" (phoneSync.ts): the copy played with last wins.
+  sidebar.syncLabel = () => (phoneLinkEnabled() ? "Sync with phone" : "");
+  sidebar.onPlayed = () => { void context.globalState.update(PLAYED_KEY, Date.now()); };
+  sidebar.onSyncLink = () => { void syncWithPhone(); };
+
+  /**
+   * The Sync button: compare this pet with the phone's copy. If the phone's
+   * was played with later, take it (confirmed the first time, after a backup
+   * of the state file), caught up with this IDE's offline rule from when the
+   * phone saved it. Otherwise send this pet so the phone can take it. A
+   * leaderboard pet never takes the phone's copy.
+   */
+  async function syncWithPhone(): Promise<void> {
+    const state = currentState;
+    if (state === null || !state.alive) {
+      void vscode.window.showInformationMessage("Codotchi: there's no pet to sync. On the phone, open IDE pets to bring a pet there.");
+      return;
+    }
+    const session = await gistSession(true).then((s) => s, () => undefined);
+    if (session === undefined) {
+      void vscode.window.showInformationMessage("Codotchi: " + phoneSyncErrorText("no_session"));
+      return;
+    }
+    const local = { pet: serialiseState(state) as Record<string, unknown>, savedAt: Date.now(), playedAt: playedAt() };
+    const check = await checkPhoneSync({
+      fetch: fetch as unknown as FetchFn,
+      getToken: async () => session.accessToken,
+      loadGistId: () => context.globalState.get<string>("phoneLinkGistId") ?? null,
+      saveGistId: (id) => { void context.globalState.update("phoneLinkGistId", id); },
+      userAgent: "Codotchi-VSCode",
+    }, local, isDeathlessPet(state));
+    if (!check.ok) {
+      void vscode.window.showWarningMessage("Codotchi: " + phoneSyncErrorText(check.reason));
+      return;
+    }
+    if (check.decision === "take" && check.phone !== null) {
+      const phone = check.phone;
+      if (!context.globalState.get<boolean>("phoneSyncConfirmed", false)) {
+        const yes = "Use the phone's copy";
+        const pick = await vscode.window.showInformationMessage(
+          `Replace ${state.name} in VS Code with the phone's copy? It was played with more recently. A backup of your save is kept.`,
+          { modal: true }, yes);
+        if (pick !== yes) { return; }
+        void context.globalState.update("phoneSyncConfirmed", true);
+      }
+      let taken: PetState;
+      try { taken = deserialiseState(phone.pet); } catch {
+        void vscode.window.showWarningMessage("Codotchi: the phone's copy couldn't be read. Nothing changed.");
+        return;
+      }
+      if (currentState !== state) {
+        void vscode.window.showInformationMessage("Codotchi: the pet changed while syncing. Press Sync again.");
+        return;
+      }
+      try {
+        const file = getActiveStatePath();
+        if (fs.existsSync(file)) { fs.copyFileSync(file, file + ".before-phone-sync"); }
+      } catch { /* the rotating .bak files still hold the last saves */ }
+      const elapsed = Math.max(0, (Date.now() - phone.savedAt) / 1000);
+      await context.globalState.update(PLAYED_KEY, syncPlayedAt(phone));
+      handleStateUpdate({ ...applyOfflineDecay(taken, elapsed), events: [] });
+    }
+    // Every outcome (except a different pet) sends this IDE's pet now.
+    if (check.decision !== "different") { phoneLinkPublishNow(); }
+    const shown = check.decision === "take" && currentState !== null ? currentState.name : state.name;
+    void vscode.window.showInformationMessage("Codotchi: " + syncResultText(check.decision, shown, "the phone", "ide"));
+  }
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(SidebarProvider.VIEW_ID, sidebar),
     // Bring the editor-tab pet back after a window reload.

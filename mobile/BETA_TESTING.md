@@ -104,8 +104,9 @@ archive.
 
 ## Linking your IDE pets
 
-The phone can show your IDE pets and bring a copy of one over. It only ever
-reads the IDE pets, so nothing you do on the phone can change an IDE pet.
+The phone can show your IDE pets, bring a copy of one over, and **sync** it
+both ways. An IDE only takes the phone's copy when you press **Sync with
+phone** in that IDE, and never for a leaderboard pet.
 
 > **The IDE setting isn't in the Marketplace builds yet.** It comes with the
 > next IDE release. Until then, install the test builds made from this branch
@@ -129,11 +130,22 @@ reads the IDE pets, so nothing you do on the phone can change an IDE pet.
    phone pet. Your current phone pet is **backed up on the phone first** (the
    last 3 backups are kept) and isn't sent to the afterlife. The copy is
    deathless like every phone pet, and it catches up from when the IDE last
-   saved it. The IDE pet stays exactly as it is.
+   saved it. The IDE pet stays exactly as it is. It also **links** that IDE pet.
+5. **Sync.** Link one IDE pet (**Link this pet**, or Bring to phone), and a
+   **Sync with VS Code** (or PyCharm) button appears under your pet. Sync keeps
+   whichever copy you **played with last**:
+   - the IDE's copy is newer: the phone takes it (your phone pet is backed up
+     first);
+   - the phone's copy is newer: the phone sends it, and you press **Sync with
+     phone** under the pet in the IDE to bring it there. The IDE asks the
+     first time, and keeps a backup of its save
+     (`<state file>.before-phone-sync`);
+   - a **leaderboard** IDE pet never takes the phone's copy: those changes stay
+     on the phone (managing leaderboard pets on both is a later step).
 
 While signed in, the phone also writes its own pet to its own file in the gist
 (`codotchi-phone.json`), at most every 2 minutes and when you leave the app.
-The IDEs never read it.
+An IDE only reads it when you press Sync there.
 
 To stop: untick the setting in the IDE (no more writes), and **Sign out of
 GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub at any time.

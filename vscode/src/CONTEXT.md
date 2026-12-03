@@ -16,7 +16,8 @@ TypeScript source of the VS Code extension: a thin host adapter around the share
 - `claudeUsage.ts` — scans `~/.claude/projects` transcripts for today's token cost; keep in sync with claude-codotchi `state.mjs` and PyCharm scanner.
 - `copilotQuota.ts` — Copilot Chat quota via GitHub sign-in and an undocumented endpoint; cached, never throws.
 - `githubAuth.ts` — `resolveGithubUser` for the leaderboard; treats 401/403 as expired session and re-prompts interactively.
-- `phoneLinkPublisher.ts` — `PhoneLinkPublisher`: when `codotchi.phoneLink.enabled` is on, writes the pet to the secret sync gist for the phone app (throttled to every 2 min plus a trailing write, and a flush on focus loss). Write-only; a failure never touches the save.
+- `phoneLinkPublisher.ts` — `PhoneLinkPublisher`: when `codotchi.phoneLink.enabled` is on, writes the pet to the secret sync gist for the phone app (throttled to every 2 min plus a trailing write, and a flush on focus loss). Each entry carries `playedAt` (globalState `phoneLinkPlayedAt`, set by webview actions). A failure never touches the save.
+- `phoneSync.ts` — the **Sync with phone** button: `checkPhoneSync` reads only the phone's gist file and runs core `decideSync` (leaderboard pets never take the phone's copy); `extension.ts syncWithPhone` takes the phone's copy (confirm once, `.before-phone-sync` backup, offline decay) or publishes its own.
 - `phoneLink.ts` — GENERATED from core: sync gist client and GitHub device flow; edit `packages/core/src/`.
 - `tokenCostBubble.ts` — `tokenCostBubbleMessage`: the "Today's Token Cost" `showBubble` webview message.
 - `stageHeight.ts` — GENERATED from `packages/core/src/stageHeight.ts`: `STAGE_HEIGHT_PX` / `stageHeightPx`, stage-height setting → canvas pixels.
