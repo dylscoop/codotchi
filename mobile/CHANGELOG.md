@@ -18,6 +18,21 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.1.30: Auto-sync with your IDE
+- 2026-12-03 · `feat/mobile-pacing` · `03ab664` · **Draft**
+- **Auto-sync:** with an IDE pet linked, the phone checks for a newer copy
+  by itself when the app opens, when you come back to it, and every 2
+  minutes while it's open. It takes the IDE's copy only when you played with
+  it there more recently (your phone pet is backed up first) and says so;
+  otherwise nothing pops up.
+- The matching IDE test builds do the same, so a change on the phone reaches
+  VS Code or PyCharm within seconds of switching. The IDE asks the first time.
+- New setting: Settings → IDE link → **Auto-sync** (on by default).
+
+## 1.1.29: no beta
+- 2026-12-03 · `fix/winter-cat-tree-centre` · `7400da5` · a push build on
+  another branch; it made no APK release.
+
 ## 1.1.28: Sync with your IDE
 - 2026-12-03 · `feat/mobile-pacing` · `a9192cb` · **Draft**
 - **Sync with your IDE:** link one IDE pet (IDE pets → Link this pet, or
@@ -41,7 +56,7 @@ new entry is a beta.
   when a beta is asked for.
 
 ## Build 26: `main` after IDE 2.42.0
-- 2026-12-02 · `main` · `d51bb63` · **Draft** (`codotchi-beta.apk`)
+- 2026-12-02 · `main` · `d51bb63` · **Archived** (`codotchi-beta-26.apk`)
 - Built by `main`'s old workflow, which still builds on every push until
   this branch is merged. It has the IDE 2.42.0 changes but none of the
   phone pacing or widget changes since build 17.
