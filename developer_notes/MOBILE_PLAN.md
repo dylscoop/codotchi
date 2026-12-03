@@ -102,7 +102,9 @@ before building; **later** means it's parked.
 14. **Stray `mobile-beta-next` draft** (tidy-up). `main` still has the old
     workflow that builds on push into a `mobile-beta-next` draft (build 26).
     Once this branch's manual-only workflow merges, archive and delete it with
-    the mobile-beta-release skill.
+    the mobile-beta-release skill. **Update 2026-12-03:** archived
+    (`codotchi-beta-26.apk`) and deleted with beta 1.1.30. A push to `main`
+    can still recreate it until this branch's workflow merges.
 
 **Already planned elsewhere:**
 
