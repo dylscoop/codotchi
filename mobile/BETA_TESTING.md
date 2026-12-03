@@ -105,8 +105,8 @@ archive.
 ## Linking your IDE pets
 
 The phone can show your IDE pets, bring a copy of one over, and **sync** it
-both ways. An IDE only takes the phone's copy when you press **Sync with
-phone** in that IDE, and never for a leaderboard pet.
+both ways, by itself (**auto-sync**) or with the **Sync** button. Neither side
+ever takes a leaderboard pet's phone copy.
 
 > **The IDE setting isn't in the Marketplace builds yet.** It comes with the
 > next IDE release. Until then, install the test builds made from this branch
@@ -116,7 +116,7 @@ phone** in that IDE, and never for a leaderboard pet.
 1. In the IDE, turn on the link:
    - **VS Code:** Settings → search `codotchi.phoneLink.enabled` → tick it,
      and allow the GitHub sign-in it asks for.
-   - **PyCharm:** Settings → Tools → Codotchi → tick **(Beta) Show this pet in
+   - **PyCharm:** Settings → Tools → Codotchi → tick **(Beta) Link this pet with
      the Codotchi phone app**, then enter the code it shows on GitHub.
    The IDE then writes its pet to a **secret gist** on your GitHub account
    ("Codotchi pet sync"), at most every 2 minutes and when the window loses
@@ -136,16 +136,23 @@ phone** in that IDE, and never for a leaderboard pet.
    whichever copy you **played with last**:
    - the IDE's copy is newer: the phone takes it (your phone pet is backed up
      first);
-   - the phone's copy is newer: the phone sends it, and you press **Sync with
-     phone** under the pet in the IDE to bring it there. The IDE asks the
-     first time, and keeps a backup of its save
+   - the phone's copy is newer: the phone sends it, and the IDE takes it on
+     its next auto-sync (or press **Sync with phone** under the pet there).
+     The IDE asks the first time, and keeps a backup of its save
      (`<state file>.before-phone-sync`);
    - a **leaderboard** IDE pet never takes the phone's copy: those changes stay
      on the phone (managing leaderboard pets on both is a later step).
 
 While signed in, the phone also writes its own pet to its own file in the gist
 (`codotchi-phone.json`), at most every 2 minutes and when you leave the app.
-An IDE only reads it when you press Sync there.
+**Auto-sync** (on by default) runs Sync quietly: in the IDE when it starts,
+when its window comes to the front and every 2 minutes while it's in front;
+on the phone when the app opens or comes back and every 2 minutes while it's
+open. It only acts when the other copy was played with later, and never asks
+about a different pet. So after feeding on the phone, close the app and switch
+to the IDE: the pet updates within seconds. Turn it off in VS Code with
+`codotchi.phoneLink.autoSync`, in PyCharm with **(Beta) Auto-sync with the
+phone**, and on the phone under Settings → IDE link → **Auto-sync**.
 
 To stop: untick the setting in the IDE (no more writes), and **Sign out of
 GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub at any time.

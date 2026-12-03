@@ -243,7 +243,7 @@ describe("Sync with the linked IDE pet (step 3)", () => {
   const gist = (files) => ({ id: "g1", description: DESC, files });
   const ideEntry = (playedAt, other = {}) => JSON.stringify({ schema: 1, host: "vscode", savedAt: NOW - 60_000, pet: { ...pet, ...other }, playedAt });
   /** A linked, signed-in phone; records what the sync did. */
-  async function setup(files, { local = { pet, savedAt: NOW, playedAt: NOW - 30_000 }, confirm = true, linked = "vscode" } = {}) {
+  async function setup(files, { local = { pet, savedAt: NOW, playedAt: NOW - 30_000 }, confirm = true, linked = "vscode", auto = false } = {}) {
     const store = memoryStore({ [LINK_KEY]: JSON.stringify({ token: "tok", gistId: "g1", linkedHost: linked }) });
     const gh = fakeGitHub({ gists: [gist(files)] });
     const link = new PhoneLink({ fetch: gh.fetch, store, now: () => NOW });
@@ -255,7 +255,7 @@ describe("Sync with the linked IDE pet (step 3)", () => {
       adopt: async (p, savedAt, playedAt) => { did.adopted = { p, savedAt, playedAt }; return true; },
       sendNow: async () => { did.sent++; },
       confirmReplace: async () => { did.asked++; return confirm; },
-    });
+    }, auto);
     return { result, did, gh };
   }
 
@@ -305,6 +305,25 @@ describe("Sync with the linked IDE pet (step 3)", () => {
     await link.loadPets();
     assert.deepEqual(parseLinkStore(store.map.get(LINK_KEY)), { token: "tok", gistId: "g1", linkedHost: "pycharm" });
     assert.equal(await link.linkedHost(), "pycharm");
+  });
+
+  it("auto-sync takes a newer IDE copy and says so", async () => {
+    const { result, did } = await setup({ "codotchi-vscode.json": ideEntry(NOW - 10_000) }, { auto: true });
+    assert.equal(result.changed, true);
+    assert.equal(did.adopted.playedAt, NOW - 10_000);
+    assert.equal(result.message, "Byte was updated from VS Code.");
+  });
+
+  it("auto-sync is quiet otherwise: never asks, never sends", async () => {
+    const newer = await setup({ "codotchi-vscode.json": ideEntry(NOW - 90_000) }, { auto: true });
+    assert.deepEqual([newer.result.changed, newer.result.message, newer.did.sent], [false, "", 0]);
+    const other = await setup({ "codotchi-vscode.json": ideEntry(NOW - 10_000, { spawnedAt: 2000 }) }, { auto: true });
+    assert.equal(other.did.asked, 0, "a different pet is never brought over by itself");
+    assert.equal(other.did.adopted, null);
+    const none = await setup({}, { auto: true });
+    assert.equal(none.result.message, "");
+    const board = await setup({ "codotchi-vscode.json": ideEntry(NOW - 90_000, { leaderboardIneligible: null }) }, { auto: true });
+    assert.deepEqual([board.result.message, board.did.sent], ["", 0]);
   });
 
   it("records when the phone pet was played with, and keeps the IDE's on a copy", async () => {

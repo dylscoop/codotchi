@@ -35,6 +35,8 @@ export interface MobileSettings {
   // Notifications (phone only)
   notifyLowStats: boolean;
   notifyCheckIn: boolean;
+  // IDE link (phone only)
+  autoSync: boolean;
   // Widget (phone only; applied by pushing a new widget snapshot)
   widgetBackground: "scene" | "dark" | "none";
   widgetPetSize: "small" | "medium" | "large";
@@ -71,6 +73,7 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   afterlifeName: "Afterlife",
   notifyLowStats: true,
   notifyCheckIn: true,
+  autoSync: true,
   widgetBackground: "scene",
   widgetPetSize: "medium",
   widgetWalk: true,
