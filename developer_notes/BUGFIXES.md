@@ -335,3 +335,15 @@ pet could be brought back through Desktop and still be submitted.
 **Fix:** A revive now sets `devModeEverUsed`, so the pet is barred from the
 leaderboard for life. A Desktop test covers the revive, dev-mode-off and
 healthy-pet cases.
+
+## BUGFIX-233 — Winter cat trees hid the Christmas tree and the snowman
+
+**Status:** Fixed (branch `fix/winter-cat-tree-centre`)
+**File:** `vscode/media/backgroundArt.js`, `vscode/media/sidebar.js`
+
+**Problem:** In winter a cat pet's cat tree replaced the Christmas tree, and
+Stugotchi's companion cat tree stood just left of the Christmas tree, on top of
+the snowman.
+
+**Fix:** In winter the Christmas tree stays and both cat trees stand in the
+middle of the stage. Other seasons are unchanged.

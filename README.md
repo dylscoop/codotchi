@@ -336,7 +336,7 @@ Requires Node.js ≥ 18.
 cd vscode
 npm install
 npx vsce package
-# produces codotchi-2.42.0.vsix
+# produces codotchi-2.42.1.vsix
 ```
 
 ### JetBrains plugin
@@ -352,7 +352,7 @@ cd pycharm
 # Windows
 gradlew.bat buildPlugin
 
-# produces pycharm/build/distributions/pycharm-codotchi-2.42.0.zip
+# produces pycharm/build/distributions/pycharm-codotchi-2.42.1.zip
 ```
 
 ## Version history

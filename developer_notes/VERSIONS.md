@@ -1,6 +1,14 @@
 # Version History
 
-## v2.42.0 — current (unreleased)
+## v2.42.1 — current (unreleased)
+
+| Files | What changed |
+|-------|--------------|
+| `vscode/media/backgroundArt.js` | Winter: a cat keeps the Christmas tree (pine); `catTreeBox` stands the cat tree mid-stage instead of replacing the edge tree (BUGFIX-233). |
+| `vscode/media/sidebar.js` | Winter: `companionTreeBox` stands Stugotchi's companion cat tree mid-stage, clear of the snowman (BUGFIX-233). |
+| `vscode/tests/unit/backgroundArt.test.ts` | Winter cat tree centred and clear of the pine and snowman; pine kept; companion tree centring. |
+
+## v2.42.0 — unreleased
 
 | Files | What changed |
 |-------|--------------|
