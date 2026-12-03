@@ -18,6 +18,17 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.1.28: Sync with your IDE
+- 2026-12-03 · `feat/mobile-pacing` · `a9192cb` · **Draft**
+- **Sync with your IDE:** link one IDE pet (IDE pets → Link this pet, or
+  Bring to phone), and a "Sync with VS Code" (or PyCharm) button appears
+  under your pet. Sync keeps whichever copy you played with last: the phone
+  takes a newer IDE copy (your phone pet is backed up first), or sends its
+  own so you can press "Sync with phone" in the IDE.
+- Needs the matching IDE test build for the IDE's Sync button.
+- **Leaderboard pets** stay view-only: changes made on the phone stay on the
+  phone.
+
 ## 1.1.27: the widget shows the app's stage
 - 2026-12-02 · `feat/mobile-pacing` · `da9639e` · **Draft**
 - **Widget:** shows the app's whole stage instead of a zoomed-in crop, with
@@ -40,7 +51,7 @@ new entry is a beta.
 - Only this changelog changed.
 
 ## Build 24: the widget's scenery is back, with Widget settings
-- 2026-12-02 · `feat/mobile-pacing` · `93f7799` · **Draft**
+- 2026-12-02 · `feat/mobile-pacing` · `93f7799` · **Archived** (`codotchi-beta-24.apk`)
 - **Widget scenery:** your pet walks over the same scenery as the app again
   (sky, trees, ground and season), and the sky follows the time of day.
 - **Widget settings:** Settings → Widget: background (Scenery, Dark or
