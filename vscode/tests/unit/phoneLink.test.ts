@@ -4,6 +4,7 @@ import {
   buildSyncEntry, parseSyncEntry, publishSyncEntry, readSyncEntries, findSyncGist,
   requestDeviceCode, pollDeviceToken, SYNC_GIST_DESCRIPTION, SYNC_FILES, type FetchFn, type GistApi,
   decideSync, syncPlayedAt, isSameSyncPet, isLeaderboardSyncPet, syncResultText,
+  autoSyncDue, syncAutoText, syncAutoAskText, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS,
 } from "../../src/phoneLink";
 import { checkPhoneSync } from "../../src/phoneSync";
 
@@ -158,6 +159,19 @@ describe("Sync: the copy played with last wins", () => {
     assert.match(syncResultText("none", "Pip", "the phone", "ide"), /^The phone hasn't shared a pet yet/);
     assert.match(syncResultText("view_only", "Pip", "the phone", "ide"), /leaderboard pet/);
     assert.match(syncResultText("different", "Pip", "the phone", "ide"), /bring Pip over first/);
+  });
+
+  it("auto-sync: due at once, then after its gap", () => {
+    assert.equal(autoSyncDue(1_000, 0, SYNC_PULL_INTERVAL_MS), true, "the first run is always due");
+    assert.equal(autoSyncDue(10_000, 1_000, SYNC_PULL_MIN_GAP_MS), false, "a focus 9 s later is skipped");
+    assert.equal(autoSyncDue(16_000, 1_000, SYNC_PULL_MIN_GAP_MS), true);
+    assert.equal(autoSyncDue(1_000 + SYNC_PULL_INTERVAL_MS - 1, 1_000, SYNC_PULL_INTERVAL_MS), false);
+    assert.equal(autoSyncDue(1_000 + SYNC_PULL_INTERVAL_MS, 1_000, SYNC_PULL_INTERVAL_MS), true);
+  });
+
+  it("words the auto-sync take and its first-time question", () => {
+    assert.equal(syncAutoText("Stugotchi", "the phone"), "Stugotchi was updated from the phone.");
+    assert.equal(syncAutoAskText("Pip", "the phone"), "The phone has a newer Pip. Use that copy here? A backup of this one is kept.");
   });
 
   it("checkPhoneSync reads the phone's file only", async () => {

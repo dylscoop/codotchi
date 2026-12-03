@@ -58,7 +58,10 @@ import {
 } from "./persistence";
 import { serialiseState, deserialiseState } from "./gameEngine";
 import { PhoneLinkPublisher } from "./phoneLinkPublisher";
-import { PHONE_LINK_SCOPE, syncPlayedAt, syncResultText, type FetchFn } from "./phoneLink";
+import {
+  PHONE_LINK_SCOPE, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS, autoSyncDue, syncAutoAskText, syncAutoText,
+  syncPlayedAt, syncResultText, type FetchFn,
+} from "./phoneLink";
 import { checkPhoneSync, phoneSyncErrorText } from "./phoneSync";
 
 const TICK_INTERVAL_MS: number = TICK_INTERVAL_SECONDS * 1_000;
@@ -426,21 +429,45 @@ export function activate(context: vscode.ExtensionContext): void {
   sidebar.onSyncLink = () => { void syncWithPhone(); };
 
   /**
-   * The Sync button: compare this pet with the phone's copy. If the phone's
-   * was played with later, take it (confirmed the first time, after a backup
-   * of the state file), caught up with this IDE's offline rule from when the
-   * phone saved it. Otherwise send this pet so the phone can take it. A
-   * leaderboard pet never takes the phone's copy.
+   * Sync with the phone: compare this pet with the phone's copy. If the
+   * phone's was played with later, take it (confirmed the first time, after a
+   * backup of the state file), caught up with this IDE's offline rule from
+   * when the phone saved it. Otherwise send this pet so the phone can take it.
+   * A leaderboard pet never takes the phone's copy.
+   *
+   * `auto` (auto-sync: start-up, focus, every SYNC_PULL_INTERVAL_MS) is quiet:
+   * it never asks to sign in, shows nothing unless it took the phone's copy,
+   * and the first take asks with a non-modal prompt instead of taking.
    */
-  async function syncWithPhone(): Promise<void> {
-    const state = currentState;
-    if (state === null || !state.alive) {
-      void vscode.window.showInformationMessage("Codotchi: there's no pet to sync. On the phone, open IDE pets to bring a pet there.");
+  let syncInFlight = false;
+  let lastAutoSyncMs = 0;
+  /** The phone copy (its played-at) the first-time prompt was shown for, so it's asked once. */
+  let autoAskedFor = 0;
+  const autoSyncEnabled = (): boolean =>
+    phoneLinkEnabled() && vscode.workspace.getConfiguration("codotchi").get<boolean>("phoneLink.autoSync", true);
+  async function syncWithPhone(auto = false): Promise<void> {
+    if (syncInFlight) {
+      if (!auto) { void vscode.window.showInformationMessage("Codotchi: a sync is already running."); }
       return;
     }
-    const session = await gistSession(true).then((s) => s, () => undefined);
+    syncInFlight = true;
+    try { await runPhoneSyncOnce(auto); } finally { syncInFlight = false; }
+  }
+  /** Auto-sync when it's due (`gapMs` since the last one) and turned on. */
+  function autoSyncWithPhone(gapMs: number): void {
+    if (!autoSyncEnabled() || !autoSyncDue(Date.now(), lastAutoSyncMs, gapMs)) { return; }
+    lastAutoSyncMs = Date.now();
+    void syncWithPhone(true);
+  }
+  async function runPhoneSyncOnce(auto: boolean): Promise<void> {
+    const state = currentState;
+    if (state === null || !state.alive) {
+      if (!auto) { void vscode.window.showInformationMessage("Codotchi: there's no pet to sync. On the phone, open IDE pets to bring a pet there."); }
+      return;
+    }
+    const session = await gistSession(!auto).then((s) => s, () => undefined);
     if (session === undefined) {
-      void vscode.window.showInformationMessage("Codotchi: " + phoneSyncErrorText("no_session"));
+      if (!auto) { void vscode.window.showInformationMessage("Codotchi: " + phoneSyncErrorText("no_session")); }
       return;
     }
     const local = { pet: serialiseState(state) as Record<string, unknown>, savedAt: Date.now(), playedAt: playedAt() };
@@ -452,13 +479,25 @@ export function activate(context: vscode.ExtensionContext): void {
       userAgent: "Codotchi-VSCode",
     }, local, isDeathlessPet(state));
     if (!check.ok) {
-      void vscode.window.showWarningMessage("Codotchi: " + phoneSyncErrorText(check.reason));
+      if (!auto) { void vscode.window.showWarningMessage("Codotchi: " + phoneSyncErrorText(check.reason)); }
       return;
     }
+    // Auto-sync only acts when the phone's copy is newer; the publisher sends ours.
+    if (auto && check.decision !== "take") { return; }
     if (check.decision === "take" && check.phone !== null) {
       const phone = check.phone;
       if (!context.globalState.get<boolean>("phoneSyncConfirmed", false)) {
         const yes = "Use the phone's copy";
+        if (auto) {
+          // Ask once per phone copy, without blocking; accepting runs a normal Sync.
+          if (autoAskedFor === syncPlayedAt(phone)) { return; }
+          autoAskedFor = syncPlayedAt(phone);
+          void vscode.window.showInformationMessage("Codotchi: " + syncAutoAskText(state.name, "the phone"), yes).then((pick) => {
+            if (pick !== yes) { return; }
+            void context.globalState.update("phoneSyncConfirmed", true).then(() => syncWithPhone());
+          });
+          return;
+        }
         const pick = await vscode.window.showInformationMessage(
           `Replace ${state.name} in VS Code with the phone's copy? It was played with more recently. A backup of your save is kept.`,
           { modal: true }, yes);
@@ -467,11 +506,11 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       let taken: PetState;
       try { taken = deserialiseState(phone.pet); } catch {
-        void vscode.window.showWarningMessage("Codotchi: the phone's copy couldn't be read. Nothing changed.");
+        if (!auto) { void vscode.window.showWarningMessage("Codotchi: the phone's copy couldn't be read. Nothing changed."); }
         return;
       }
       if (currentState !== state) {
-        void vscode.window.showInformationMessage("Codotchi: the pet changed while syncing. Press Sync again.");
+        if (!auto) { void vscode.window.showInformationMessage("Codotchi: the pet changed while syncing. Press Sync again."); }
         return;
       }
       try {
@@ -485,7 +524,9 @@ export function activate(context: vscode.ExtensionContext): void {
     // Every outcome (except a different pet) sends this IDE's pet now.
     if (check.decision !== "different") { phoneLinkPublishNow(); }
     const shown = check.decision === "take" && currentState !== null ? currentState.name : state.name;
-    void vscode.window.showInformationMessage("Codotchi: " + syncResultText(check.decision, shown, "the phone", "ide"));
+    void vscode.window.showInformationMessage("Codotchi: " + (auto
+      ? syncAutoText(shown, "the phone")
+      : syncResultText(check.decision, shown, "the phone", "ide")));
   }
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(SidebarProvider.VIEW_ID, sidebar),
@@ -509,6 +550,8 @@ export function activate(context: vscode.ExtensionContext): void {
     const decayed = applyOfflineDecay(savedData, elapsed);
     handleStateUpdate(decayed);
   }
+  // Auto-sync with the phone at start-up (quiet; acts only if the phone has a newer copy).
+  autoSyncWithPhone(0);
 
   // Activity listeners — update lastActivityMs on any keyboard/cursor/focus event
   // so the idle detector knows the user is present.
@@ -539,6 +582,7 @@ export function activate(context: vscode.ExtensionContext): void {
           reloadAndRefreshUI();
         }
         startTicker(); // no-op if already running (AI mode)
+        autoSyncWithPhone(SYNC_PULL_MIN_GAP_MS);
       } else {
         if (currentState !== null) {
           // Save immediately on focus loss so that offline decay calculations
@@ -857,6 +901,12 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }, 15 * 60 * 1000);
   context.subscriptions.push({ dispose(): void { clearInterval(livePushInterval); } });
+
+  // Auto-sync with the phone while this window is in front.
+  const autoSyncInterval = setInterval(() => {
+    if (vscode.window.state.focused) { autoSyncWithPhone(SYNC_PULL_INTERVAL_MS - 5_000); }
+  }, SYNC_PULL_INTERVAL_MS);
+  context.subscriptions.push({ dispose(): void { clearInterval(autoSyncInterval); } });
 
   // Register disposables
   context.subscriptions.push(statusBar, eventsManager);
