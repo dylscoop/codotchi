@@ -106,6 +106,22 @@ fun syncResultText(d: SyncDecision, petName: String, other: String = "the phone"
     SyncDecision.VIEW_ONLY -> "$petName is a leaderboard pet, so changes made on the phone stay on the phone."
 }
 
+/** Auto-sync: at most this often while PyCharm is in front (phoneLink.ts SYNC_PULL_INTERVAL_MS). */
+const val SYNC_PULL_INTERVAL_MS = 2 * 60_000L
+
+/** A focus auto-sync is skipped if one ran less than this long ago (phoneLink.ts SYNC_PULL_MIN_GAP_MS). */
+const val SYNC_PULL_MIN_GAP_MS = 15_000L
+
+/** Is an auto-sync due? [lastRunMs] is 0 before the first one (phoneLink.ts autoSyncDue). */
+fun autoSyncDue(nowMs: Long, lastRunMs: Long, gapMs: Long): Boolean = lastRunMs <= 0L || nowMs - lastRunMs >= gapMs
+
+/** What an auto-sync says after it took the phone's newer copy (phoneLink.ts syncAutoText). */
+fun syncAutoText(petName: String, other: String = "the phone"): String = "$petName was updated from $other."
+
+/** The first auto-sync that would replace the pet asks first (phoneLink.ts syncAutoAskText). */
+fun syncAutoAskText(petName: String, other: String = "the phone"): String =
+    "${other.replaceFirstChar { it.uppercase() }} has a newer $petName. Use that copy here? A backup of this one is kept."
+
 sealed class PhoneEntryResult {
     /** [gistId] is null when nothing has written a gist yet; [entry] is null when the phone hasn't written its file. */
     data class Ok(val gistId: String?, val entry: SyncEntry?) : PhoneEntryResult()

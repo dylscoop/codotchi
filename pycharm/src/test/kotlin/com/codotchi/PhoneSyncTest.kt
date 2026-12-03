@@ -114,6 +114,21 @@ class PhoneSyncTest {
     }
 
     @Test
+    fun `auto-sync wording matches phoneLink ts`() {
+        assertEquals("Stugotchi was updated from the phone.", syncAutoText("Stugotchi"))
+        assertEquals("The phone has a newer Pip. Use that copy here? A backup of this one is kept.", syncAutoAskText("Pip"))
+    }
+
+    @Test
+    fun `auto-sync is due at once, then after its gap`() {
+        assertEquals(true, autoSyncDue(1_000L, 0L, SYNC_PULL_INTERVAL_MS))
+        assertEquals(false, autoSyncDue(10_000L, 1_000L, SYNC_PULL_MIN_GAP_MS))
+        assertEquals(true, autoSyncDue(16_000L, 1_000L, SYNC_PULL_MIN_GAP_MS))
+        assertEquals(false, autoSyncDue(1_000L + SYNC_PULL_INTERVAL_MS - 1, 1_000L, SYNC_PULL_INTERVAL_MS))
+        assertEquals(true, autoSyncDue(1_000L + SYNC_PULL_INTERVAL_MS, 1_000L, SYNC_PULL_INTERVAL_MS))
+    }
+
+    @Test
     fun `sync label shows only while the phone link is on`() {
         assertEquals("Sync with phone", syncLabelFor(true))
         assertEquals("", syncLabelFor(false))

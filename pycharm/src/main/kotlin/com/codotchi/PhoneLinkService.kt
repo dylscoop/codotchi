@@ -35,8 +35,12 @@ import java.util.concurrent.TimeUnit
  *    the leaderboard token, from a device-flow sign-in.
  *
  *  - Sync ([sync], the webview's "Sync with phone" button): reads the phone's
- *    file back (PhoneSync.kt); the copy played with last wins. Only a Sync the
- *    user presses can replace the pet, and never a leaderboard pet.
+ *    file back (PhoneSync.kt); the copy played with last wins. Never a
+ *    leaderboard pet.
+ *  - Auto-sync ([startAutoSync], [autoSync]; CodotchiSettings.phoneLinkAutoSync,
+ *    on by default): the same Sync, run quietly at start-up, on focus and
+ *    every SYNC_PULL_INTERVAL_MS while PyCharm is active. It only acts on a
+ *    newer phone copy, and the first take asks with a notification.
  *
  * Publishing never changes or blocks a save, and its failures are swallowed
  * (one "sign in again" notice on a revoked token).
@@ -148,26 +152,65 @@ object PhoneLinkService {
      * send PyCharm's, and say what happened. Leaderboard pets never take the
      * phone's copy. Runs in the background; nothing changes on an error.
      */
-    fun sync() {
+    fun sync() = sync(auto = false)
+
+    /**
+     * [auto] (auto-sync: start-up, focus, every [SYNC_PULL_INTERVAL_MS]) is
+     * quiet: it never asks to sign in, acts only when the phone's copy is
+     * newer, and the first take asks with a notification instead of taking.
+     */
+    private fun sync(auto: Boolean) {
         if (!enabled()) {
-            notify("Turn on the phone link in Settings › Tools › Codotchi to sync with the phone.")
+            if (!auto) notify("Turn on the phone link in Settings › Tools › Codotchi to sync with the phone.")
+            return
+        }
+        if (!syncInFlight.compareAndSet(false, true)) {
+            if (!auto) notify("A sync with the phone is already running.")
             return
         }
         AppExecutorUtil.getAppExecutorService().execute {
-            try { runSync() } catch (_: Exception) { notify("Couldn't sync with the phone. Nothing was changed.") }
+            try { runSync(auto) } catch (_: Exception) {
+                if (!auto) notify("Couldn't sync with the phone. Nothing was changed.")
+            } finally { syncInFlight.set(false) }
         }
     }
 
-    private fun runSync() {
+    private val syncInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastAutoSyncMs = 0L
+    /** The phone copy (its played-at) the first-time question was shown for, so it's asked once. */
+    @Volatile private var autoAskedFor = 0L
+    private var autoSyncTimer: ScheduledFuture<*>? = null
+
+    /** Auto-sync when it's due ([gapMs] since the last one) and turned on. */
+    fun autoSync(gapMs: Long) {
+        if (!enabled() || !service<CodotchiSettings>().phoneLinkAutoSync) return
+        val now = System.currentTimeMillis()
+        if (!autoSyncDue(now, lastAutoSyncMs, gapMs)) return
+        lastAutoSyncMs = now
+        sync(auto = true)
+    }
+
+    /** Auto-sync once now, then every [SYNC_PULL_INTERVAL_MS] while PyCharm is the active app. */
+    fun startAutoSync() {
+        autoSync(0L)
+        synchronized(lock) {
+            if (autoSyncTimer != null) return
+            autoSyncTimer = AppExecutorUtil.getAppScheduledExecutorService().scheduleWithFixedDelay({
+                if (ApplicationManager.getApplication().isActive) autoSync(SYNC_PULL_INTERVAL_MS - 5_000L)
+            }, SYNC_PULL_INTERVAL_MS, SYNC_PULL_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    private fun runSync(auto: Boolean) {
         val token = PasswordSafe.instance.getPassword(tokenKey)
         if (token.isNullOrBlank()) {
-            notify("Sign in to GitHub to sync with the phone.", "Sign in") { signIn { sync() } }
+            if (!auto) notify("Sign in to GitHub to sync with the phone.", "Sign in") { signIn { sync() } }
             return
         }
         val props = PropertiesComponent.getInstance()
         val read = readPhoneEntry(gistHttp(token), props.getValue(GIST_ID_KEY))
         val remote = when (read) {
-            is PhoneEntryResult.Failed -> { syncFailed(read.reason); return }
+            is PhoneEntryResult.Failed -> { if (!auto) syncFailed(read.reason); return }
             is PhoneEntryResult.Ok -> {
                 if (read.gistId != null && read.gistId != props.getValue(GIST_ID_KEY)) props.setValue(GIST_ID_KEY, read.gistId)
                 read.entry
@@ -183,20 +226,22 @@ object PhoneLinkService {
         val decision = decideSync(local, remote, mayTake = state != null && isDeathlessPet(state))
         var petName = state?.name ?: "Your pet"
 
+        // Auto-sync only acts when the phone's copy is newer; the publisher sends ours.
+        if (auto && decision != SyncDecision.TAKE) return
         if (decision == SyncDecision.DIFFERENT) {
             notify(syncResultText(decision, petName))
             return
         }
         if (decision == SyncDecision.TAKE && remote != null) {
-            val taken = takePhoneCopy(remote, state?.name ?: "your pet") ?: return
+            val taken = takePhoneCopy(remote, state?.name ?: "your pet", auto) ?: return
             petName = taken.name
         }
         val json = persistence.petStateJson
         if (json != null) {
             val sent = publishNow(json, persistence.lastSaveTimestamp)
-            if (sent is PublishResult.Failed) { syncFailed(sent.reason); return }
+            if (sent is PublishResult.Failed && !auto) { syncFailed(sent.reason); return }
         }
-        notify(syncResultText(decision, petName))
+        notify(if (auto) syncAutoText(petName) else syncResultText(decision, petName))
     }
 
     /**
@@ -205,9 +250,21 @@ object PhoneLinkService {
      * replace the pet through the normal save path. Null when the user said no
      * or the copy couldn't be used (nothing is changed then).
      */
-    private fun takePhoneCopy(remote: SyncEntry, localName: String): PetState? {
+    private fun takePhoneCopy(remote: SyncEntry, localName: String, auto: Boolean): PetState? {
         val props = PropertiesComponent.getInstance()
+        val say: (String) -> Unit = { if (!auto) notify(it) }
         if (!props.getBoolean(TAKE_CONFIRMED_KEY, false)) {
+            if (auto) {
+                // Ask once per phone copy, without blocking; accepting runs a normal Sync.
+                val played = syncPlayedAt(remote)
+                if (autoAskedFor == played) return null
+                autoAskedFor = played
+                notify(syncAutoAskText(localName), "Use the phone's copy") {
+                    props.setValue(TAKE_CONFIRMED_KEY, true)
+                    sync()
+                }
+                return null
+            }
             var yes = false
             ApplicationManager.getApplication().invokeAndWait {
                 yes = Messages.showYesNoDialog(
@@ -221,7 +278,7 @@ object PhoneLinkService {
         val persistence = service<CodotchiPersistence>()
         val parsed = persistence.parsePetJson(remote.pet.toString())
         if (parsed == null) {
-            notify("The phone's copy couldn't be read. Nothing was changed.")
+            say("The phone's copy couldn't be read. Nothing was changed.")
             return null
         }
         val elapsedSeconds = ((System.currentTimeMillis() - remote.savedAt) / 1000L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
@@ -229,7 +286,7 @@ object PhoneLinkService {
         val taken = applyOfflineDecay(parsed, elapsedSeconds)
             .copy(leaderboardIneligible = "deathless", events = emptyList())
         if (persistence.isStaleAgainstDisk(taken)) {
-            notify("PyCharm's save of ${taken.name} is further along than the phone's copy, so nothing was changed.")
+            say("PyCharm's save of ${taken.name} is further along than the phone's copy, so nothing was changed.")
             return null
         }
 
@@ -237,7 +294,7 @@ object PhoneLinkService {
             val file = persistence.getActiveStatePath(persistence.currentProjectBasePath)
             if (file.exists()) file.copyTo(java.io.File(file.parentFile, "${file.name}.before-phone-sync"), overwrite = true)
         } catch (_: Exception) {
-            notify("Couldn't back up your save, so nothing was changed.")
+            say("Couldn't back up your save, so nothing was changed.")
             return null
         }
 
