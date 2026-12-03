@@ -18,8 +18,10 @@
  * Sync on either side compares the two copies of that pet (`decideSync`). The
  * copy played with last wins: the other side takes it (after a backup), or
  * sends its own so the other side can take it on its next Sync. Each host
- * still only ever writes its own file; an IDE only replaces its pet when its
- * user presses Sync. Leaderboard (not deathless) IDE pets are view-only: the
+ * still only ever writes its own file; a host only replaces its pet through
+ * Sync, pressed or automatic (auto-sync runs Sync quietly on start-up, on
+ * focus or resume, and every SYNC_PULL_INTERVAL_MS, and acts only on "take";
+ * the first take asks). Leaderboard (not deathless) IDE pets are view-only: the
  * phone can copy them, but an IDE never takes the phone's copy back.
  *
  * Browser-safe: no Node imports, fetch is injected. The phone needs native
@@ -54,6 +56,21 @@ export const IDE_SYNC_HOSTS: readonly SyncHost[] = ["vscode", "pycharm"];
 
 /** A host writes at most this often (plus once when the window loses focus or the app closes). */
 export const SYNC_PUBLISH_INTERVAL_MS = 2 * 60_000;
+
+/**
+ * Auto-sync: while the link is on, each side quietly runs Sync on start-up,
+ * when it comes back to the front (window focus, app resume), and at most this
+ * often while it's in the front. It only acts on "take".
+ */
+export const SYNC_PULL_INTERVAL_MS = 2 * 60_000;
+
+/** A focus or resume auto-sync is skipped if one ran less than this long ago. */
+export const SYNC_PULL_MIN_GAP_MS = 15_000;
+
+/** Is an auto-sync due? `lastRunMs` is 0 before the first one. */
+export function autoSyncDue(nowMs: number, lastRunMs: number, gapMs: number): boolean {
+  return lastRunMs <= 0 || nowMs - lastRunMs >= gapMs;
+}
 
 /** One IDE's pet, as written to its gist file. */
 export interface SyncEntry {
@@ -153,6 +170,16 @@ export function syncResultText(d: SyncDecision, petName: string, other: string, 
     case "view_only":
       return `${petName} is a leaderboard pet, so changes made on the phone stay on the phone.`;
   }
+}
+
+/** What an auto-sync says after it took the other side's newer copy. */
+export function syncAutoText(petName: string, other: string): string {
+  return `${petName} was updated from ${other}.`;
+}
+
+/** The first auto-sync that would replace the pet asks first (later ones don't). */
+export function syncAutoAskText(petName: string, other: string): string {
+  return `${capitalise(other)} has a newer ${petName}. Use that copy here? A backup of this one is kept.`;
 }
 
 const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
