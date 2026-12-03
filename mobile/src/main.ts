@@ -17,7 +17,10 @@ import { WidgetArtist } from "./widgetArt.js";
 import { planNotifications, ALL_NOTIFICATION_IDS } from "./notifications.js";
 import { PhoneLink, PhonePublisher, runPhoneSync } from "./link.js";
 import { LinkPanel } from "./linkPanel.js";
-import { type FetchFn, SYNC_HOST_NAMES, syncPlayedAt } from "./phoneLink.js";
+import {
+  type FetchFn, SYNC_HOST_NAMES, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS, autoSyncDue, syncPlayedAt,
+} from "./phoneLink.js";
+import type { PhoneSyncDeps } from "./link.js";
 
 declare global {
   interface Window {
@@ -141,24 +144,29 @@ function toast(text: string): void {
 }
 
 let syncing = false;
+/** What Sync (pressed or automatic) needs from the app. */
+function syncDeps(): PhoneSyncDeps {
+  return {
+    link: phoneLink,
+    local: () => ({ pet: host.pet === null ? null : serialiseState(host.pet), savedAt: host.savedAt, playedAt: phonePlayedAt() }),
+    phonePetName: () => (host.pet?.alive ? host.pet.name : null),
+    adopt: (pet, savedAt, playedAt) => host.adoptPet(pet, savedAt, playedAt),
+    sendNow: () => {
+      if (host.pet !== null) { publisher.saved(serialiseState(host.pet), host.savedAt, phonePlayedAt()); }
+      return publisher.flush();
+    },
+    confirmReplace: async (ide) => window.confirm(
+      `Your phone pet isn't ${ide.name} from ${ide.hostName}. Bring ${ide.name} to the phone instead? ` +
+      "Your phone pet is backed up first."),
+  };
+}
+
 async function syncNow(): Promise<void> {
   if (syncing) { return; }
   syncing = true;
   toast("Syncing…");
   try {
-    const r = await runPhoneSync({
-      link: phoneLink,
-      local: () => ({ pet: host.pet === null ? null : serialiseState(host.pet), savedAt: host.savedAt, playedAt: phonePlayedAt() }),
-      phonePetName: () => (host.pet?.alive ? host.pet.name : null),
-      adopt: (pet, savedAt, playedAt) => host.adoptPet(pet, savedAt, playedAt),
-      sendNow: () => {
-        if (host.pet !== null) { publisher.saved(serialiseState(host.pet), host.savedAt, phonePlayedAt()); }
-        return publisher.flush();
-      },
-      confirmReplace: async (ide) => window.confirm(
-        `Your phone pet isn't ${ide.name} from ${ide.hostName}. Bring ${ide.name} to the phone instead? ` +
-        "Your phone pet is backed up first."),
-    });
+    const r = await runPhoneSync(syncDeps());
     document.querySelectorAll(".mobile-toast").forEach((t) => t.remove());
     if (r.kind === "not_linked") { toast("Pick the IDE pet to sync with on the IDE pets screen."); linkPanel.open(); return; }
     toast(r.message);
@@ -167,6 +175,25 @@ async function syncNow(): Promise<void> {
     syncing = false;
   }
 }
+
+// Auto-sync (Settings → IDE link): quietly run Sync at start-up, on resume and
+// every SYNC_PULL_INTERVAL_MS while the app is open. It only acts when the linked
+// IDE copy was played with later (backing up the phone pet first).
+let lastAutoSyncMs = 0;
+let appActive = true;
+async function autoSync(gapMs: number): Promise<void> {
+  if (!settings.autoSync || syncing || !appActive || !autoSyncDue(Date.now(), lastAutoSyncMs, gapMs)) { return; }
+  lastAutoSyncMs = Date.now();
+  syncing = true;
+  try {
+    const r = await runPhoneSync(syncDeps(), true);
+    if (r.kind === "done" && r.changed && r.message) { toast(r.message); }
+    if (r.kind === "error" && r.signedOut) { await refreshSyncLabel(); }
+  } catch { /* quiet: the Sync button shows errors */ } finally {
+    syncing = false;
+  }
+}
+setInterval(() => { void autoSync(SYNC_PULL_INTERVAL_MS - 5_000); }, SYNC_PULL_INTERVAL_MS);
 
 const host = new MobileHost({
   store,
@@ -218,12 +245,13 @@ panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 
 // MobileHost queues every operation, so messages sent while the save is still
 // loading simply run after it. hostShim.js flushes anything posted before this.
-void loadSettings().then(() => { askForNotifications(); return host.start(); }).then(() => refreshSyncLabel());
+void loadSettings().then(() => { askForNotifications(); return host.start(); }).then(() => refreshSyncLabel()).then(() => autoSync(0));
 window.__codotchiSend = (msg) => { void host.handleMessage(msg as CommandMessage); };
 host.startTicker();
 
 void App.addListener("appStateChange", ({ isActive }) => {
-  void (isActive ? host.resume() : host.pause());
+  appActive = isActive;
+  void (isActive ? host.resume().then(() => autoSync(SYNC_PULL_MIN_GAP_MS)) : host.pause());
   if (isActive) { void linkPanel.refresh(); }
 });
 

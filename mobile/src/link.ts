@@ -35,6 +35,7 @@ import {
   isLeaderboardSyncPet,
   syncPlayedAt,
   syncResultText,
+  syncAutoText,
 } from "./phoneLink.js";
 import { deserialiseState } from "./gameEngine.js";
 import type { KeyValueStore } from "./mobileHost.js";
@@ -332,8 +333,13 @@ export type PhoneSyncResult =
  * copy played with last. Taking the IDE's copy backs up the phone pet first;
  * a different pet is only brought over after a confirm. A leaderboard IDE pet
  * is never replaced from the phone, so a newer phone copy stays here.
+ *
+ * `auto` (auto-sync: start-up, resume, every SYNC_PULL_INTERVAL_MS) only acts
+ * on a newer IDE copy: it never asks about a different pet and sends nothing
+ * (the PhonePublisher already does), and its message is empty unless it took
+ * the IDE's copy.
  */
-export async function runPhoneSync(deps: PhoneSyncDeps): Promise<PhoneSyncResult> {
+export async function runPhoneSync(deps: PhoneSyncDeps, auto = false): Promise<PhoneSyncResult> {
   const host = await deps.link.linkedHost();
   if (host === null) { return { kind: "not_linked" }; }
   const other = SYNC_HOST_NAMES[host];
@@ -343,11 +349,13 @@ export async function runPhoneSync(deps: PhoneSyncDeps): Promise<PhoneSyncResult
   const local = deps.local();
   const name = deps.phonePetName() ?? "Your pet";
   if (remote === null) {
+    if (auto) { return { kind: "done", changed: false, message: "" }; }
     return { kind: "done", changed: false, message: `${other} hasn't shared its pet yet. Turn on the phone link in ${other}, then sync again.` };
   }
   let decision = decideSync(local, remote, true);
   // The phone's copy is newer, but a leaderboard IDE pet never takes it.
   if (decision === "send" && isLeaderboardSyncPet(remote.pet)) { decision = "view_only"; }
+  if (auto && decision !== "take") { return { kind: "done", changed: false, message: "" }; }
   switch (decision) {
     case "different": {
       const view = idePetViews([remote])[0];
@@ -361,7 +369,8 @@ export async function runPhoneSync(deps: PhoneSyncDeps): Promise<PhoneSyncResult
     case "take": {
       const ok = await deps.adopt(remote.pet, remote.savedAt, syncPlayedAt(remote));
       if (!ok) { return { kind: "error", message: "The IDE's copy couldn't be read. Nothing changed.", signedOut: false }; }
-      return { kind: "done", changed: true, message: syncResultText("take", deps.phonePetName() ?? name, other, "phone") };
+      const taken = deps.phonePetName() ?? name;
+      return { kind: "done", changed: true, message: auto ? syncAutoText(taken, other) : syncResultText("take", taken, other, "phone") };
     }
     default:
       await deps.sendNow();

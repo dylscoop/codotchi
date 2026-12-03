@@ -61,7 +61,9 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
   },
   {
     title: "IDE link",
-    fields: [],
+    fields: [
+      { key: "autoSync", label: "Auto-sync", hint: "When the app opens, and every 2 minutes while it’s open, take the linked IDE pet if you played with it there more recently. Your phone pet is backed up first." },
+    ],
     link: true,
   },
   {
