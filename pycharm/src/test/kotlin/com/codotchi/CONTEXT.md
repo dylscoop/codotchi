@@ -18,6 +18,8 @@ JUnit 5 unit tests for the PyCharm plugin; most mirror a `vscode/tests/unit/*.te
 - `BrowserPanelHtmlTest.kt` — loads `/webview/*.js` from the classpath to check the JCEF HTML inlines every script (blank-sprite regressions).
 - `PluginStateBroadcastTest.kt` — guards against broadcasting state before the JCEF page has loaded.
 - `GitHubAuthTest.kt` — `isGithubAuthFailure` plus source guards over CodotchiPlugin.kt (BUG-S08).
+- `PhoneLinkTest.kt` — sync-gist publishing (own file only, find/create, failures) and the 2-minute throttle; mirrors phoneLink.test.ts.
+- `PhoneSyncTest.kt` — Sync: `decideSync` (all outcomes, playedAt fallback), `parseSyncEntry` playedAt, `playedAt` in PyCharm's entry, `syncResultText` wording, `readPhoneEntry`, `syncLabelFor`.
 - `CopilotQuotaTest.kt` — quota parsing, cache and device-flow state machine via fake `RawHttp`; no network.
 - `ClaudeUsageScannerTest.kt` — transcript scanning: day boundary, dedupe, subagents, hourly cost.
 - `CriticalStatNotifierTest.kt` — when critical-stat OS notifications fire and repeat.

@@ -59,6 +59,12 @@ export interface StateUpdateOptions {
   leaderboard?: LeaderboardView;
   /** Omit to show everything (the IDE default). */
   hostFeatures?: HostFeatures;
+  /**
+   * The Sync button's label ("Sync with phone", "Sync with IDE"), shown under
+   * the pet while the phone link is on. Omit to hide the button. A tap sends
+   * the `sync_link` command, which the host handles.
+   */
+  syncLabel?: string;
 }
 
 /** The stateUpdate message for a live (or dead, not yet replaced) pet. */
@@ -90,6 +96,7 @@ export function buildStateUpdate(state: PetState, o: StateUpdateOptions): Record
     leaderboardWithdrawalPending: lb?.withdrawalPending ?? false,
     afterlife: afterlifeView(o.afterlife, state, o.afterlifeName),
     hostFeatures: o.hostFeatures ?? IDE_HOST_FEATURES,
+    syncLabel: o.syncLabel ?? "",
   };
 }
 

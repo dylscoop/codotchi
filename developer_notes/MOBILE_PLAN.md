@@ -250,9 +250,35 @@ so IDE pets can't change.
   secret gist is created when missing, the throttle, backups, deathless copy,
   refusing a dead or unreadable pet).
 
-#### Step 4c: two-way (later, needs a go-ahead and its own review)
+#### Step 4c: two-way
 
-See follow-up 1: pairing one IDE pet with the phone comes first.
+**Built 2026-12-03 as a Sync button** (the user's choices: newer copy wins,
+pick the IDE pet once, leaderboard pets view-only for now):
+
+- Each gist entry has an optional `playedAt`: when the user last changed the
+  pet from the UI on that host (VS Code globalState `phoneLinkPlayedAt`,
+  PyCharm `codotchi.phoneLink.playedAt`, the phone's save file). Ticks don't
+  count. Older entries fall back to `savedAt`.
+- Core `decideSync` (`phoneLink.ts`, ported to `PhoneSync.kt`): same pet =
+  same `spawnedAt` and species; the copy with the later played-at wins.
+  Outcomes `none`, `different`, `take`, `send`, `view_only`;
+  `syncResultText` is the shared wording.
+- The shared webview shows **Sync with …** under the pet when the host sends a
+  `syncLabel`; it posts `sync_link`.
+- **Phone:** the IDE pet is linked once (`linkedHost` in `codotchi.link`;
+  Bring to phone links it too). `runPhoneSync` takes a newer IDE copy
+  (adoptPet: backup, deathless, catch-up) or sends its own; a different pet
+  needs a confirm.
+- **IDEs:** Sync reads only the phone's file. `take`: confirm the first
+  time, copy the state file to `.before-phone-sync`, deserialise, apply the
+  IDE's offline decay from the phone's `savedAt`, replace through the normal
+  save path, then publish. Otherwise publish now. A leaderboard (not
+  deathless) IDE pet never takes the phone's copy.
+- Still to do: ageing a linked pet at IDE pace while the phone app is open,
+  managing leaderboard pets from both sides (the user wants this later), and
+  the pairing code (follow-up 1), which Sync's "pick once" stands in for.
+
+The original sketch, for reference:
 
 - A pet is owned by one device at a time, extending the tick lease. The device
   the user last acted on holds the lease; the others follow and apply catch-up.

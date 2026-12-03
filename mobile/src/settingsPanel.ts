@@ -174,7 +174,7 @@ export class SettingsPanel {
       + "In the IDE, turn on the Phone link setting too.";
     wrap.appendChild(status);
     void this.opts.ideLinked?.().then((on) => {
-      if (on) { status.textContent = "Linked: your IDE pets show under IDE pets. While linked, your pet doesn't age while the app is closed."; }
+      if (on) { status.textContent = "Signed in: your IDE pets show under IDE pets. Link one there, then Sync under your pet keeps the two in step (whichever you played with last wins). While signed in, your pet doesn't age while the app is closed."; }
     }).catch(() => { /* leave the sign-in text */ });
     const open = document.createElement("button");
     open.className = "action-btn";

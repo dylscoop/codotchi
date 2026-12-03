@@ -44,7 +44,9 @@ Plugin-specific behaviour lives behind config or options, not in forks:
   one secret gist. `buildSyncEntry` / `parseSyncEntry`, `publishSyncEntry`
   (an IDE writes only its own file), `readSyncEntries` (the phone, GET only)
   and the GitHub device flow (`requestDeviceCode` / `pollDeviceToken`).
-  PyCharm's port is `PhoneLink.kt`.
+  Sync: entries carry `playedAt`, and `decideSync` keeps the copy played with
+  last (`isSameSyncPet`, `isLeaderboardSyncPet`, `syncResultText`).
+  PyCharm's ports are `PhoneLink.kt` and `PhoneSync.kt`.
 - `buildContextualSpeech(..., { costStyle: "hourlyRate" })`: Claude Code's
   cost wording (🟢/🟡/🔴 lights and a `$X/hr` suffix). OpenCode uses the default
   `"lastHour"` wording.

@@ -152,6 +152,13 @@ export class SidebarProvider
   private static readonly LIVE_JSON_URL =
     `https://raw.githubusercontent.com/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/leaderboard/leaderboard/live.json`;
 
+  /** The Sync button's label ("" hides it); set by extension.ts while the phone link is on. */
+  syncLabel: () => string = () => "";
+  /** The Sync button was pressed (extension.ts runs the phone sync). */
+  onSyncLink: () => void = () => { /* no phone link */ };
+  /** The user changed the pet from the webview (feed, play, ...): Sync's "played with last". */
+  onPlayed: () => void = () => { /* nothing to record */ };
+
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly statusBar: StatusBarManager,
@@ -446,6 +453,7 @@ export class SidebarProvider
         this.postNoGame(this.getHighScore());
         return;
       case "state":
+        this.onPlayed();
         this.onStateUpdate(result.next);
         if (result.withdrawLeaderboard) { void this.withdrawLeaderboard(result.next, false); }
         return;
@@ -460,6 +468,10 @@ export class SidebarProvider
     switch (command) {
       case "reset_high_score":
         this.onResetHighScore();
+        return;
+
+      case "sync_link":
+        this.onSyncLink();
         return;
 
       case "retry_leaderboard_withdrawal":
@@ -632,6 +644,7 @@ export class SidebarProvider
       socialEnabled: this.socialPreviewActive(),
       afterlife: loadAfterlife(this.context),
       afterlifeName: this.afterlifeName(),
+      syncLabel: this.syncLabel(),
       leaderboard: {
         keyAvailable: leaderboardKeyAvailable(),
         liveSubscribed,

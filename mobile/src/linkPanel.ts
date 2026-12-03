@@ -3,11 +3,13 @@
  * webview's styles). Signed out: explains the link and offers a GitHub sign-in.
  * Signing in: shows the device code. Signed in: the IDE pets, each with
  * "Bring to phone" (a copy replaces the phone pet after a backup; the IDE pet
- * is untouched).
+ * is untouched; it also links that IDE pet), and "Link this pet" / "Sync": the
+ * linked IDE pet is the one Sync keeps in step with the phone (link.ts
+ * runPhoneSync).
  */
 
 import { type PhoneLink, type IdePetView, timeAgo } from "./link.js";
-import type { DeviceCode } from "./phoneLink.js";
+import type { DeviceCode, SyncHost } from "./phoneLink.js";
 
 export interface LinkPanelOptions {
   link: PhoneLink;
@@ -17,6 +19,10 @@ export interface LinkPanelOptions {
   phonePetName(): string | null;
   /** Copy this IDE pet into the phone (MobileHost.adoptPet). */
   adopt(pet: IdePetView): Promise<boolean>;
+  /** Sync the phone pet with the linked IDE pet (main.ts syncNow). */
+  sync(): Promise<void>;
+  /** The linked IDE pet changed (or the phone signed out): update the Sync button. */
+  onLinkChanged(): void;
   now?: () => number;
 }
 
@@ -81,7 +87,12 @@ export class LinkPanel {
         "it comes to the Marketplace with the next release). In VS Code: Settings → search \"codotchi phone\" → tick it. " +
         "In PyCharm: Settings → Tools → Codotchi → \"(Beta) Show this pet in the Codotchi phone app\". " +
         "Sign in there with the same GitHub account, then tap Refresh here.")]); return;
-      case "pets": this.showSignedIn(r.pets.map((p) => this.petCard(p))); return;
+      case "pets": {
+        const linked = await this.opts.link.linkedHost();
+        if (!this.isOpen) { return; }
+        this.showSignedIn(r.pets.map((p) => this.petCard(p, linked)));
+        return;
+      }
     }
   }
 
@@ -103,9 +114,9 @@ export class LinkPanel {
     if (message) { body.push(el("p", "mobile-settings-hint", message)); }
     body.push(
       el("p", "mobile-settings-note",
-        "See your VS Code and PyCharm pets here, and bring a copy of one to the phone. Each IDE writes its pet to a " +
+        "See your VS Code and PyCharm pets here, bring a copy of one to the phone, and sync them. Each IDE writes its pet to a " +
         "secret gist on your GitHub account, and the phone writes its own pet to its own file there. " +
-        "Nothing on the phone ever changes an IDE pet."),
+        "An IDE only takes the phone's copy when you press Sync in the IDE, and never for a leaderboard pet."),
       el("p", "mobile-settings-hint", "The sign-in asks for the gist scope only."),
       this.button("Sign in with GitHub", () => { void this.signIn(); }, true),
     );
@@ -138,7 +149,9 @@ export class LinkPanel {
   private showSignedIn(body: HTMLElement[]): void {
     const refresh = this.button("Refresh", () => { void this.refresh(); });
     const signOut = el("button", "link-btn", "Sign out of GitHub");
-    signOut.addEventListener("click", () => { void this.opts.link.signOut().then(() => this.showSignedOut(null)); });
+    signOut.addEventListener("click", () => {
+      void this.opts.link.signOut().then(() => { this.opts.onLinkChanged(); this.showSignedOut(null); });
+    });
     this.show(body, [refresh, signOut]);
   }
 
@@ -161,11 +174,17 @@ export class LinkPanel {
   private async adopt(p: IdePetView): Promise<void> {
     this.show([el("p", "mobile-settings-note", `Bringing ${p.name} over…`)]);
     const ok = await this.opts.adopt(p);
-    if (ok) { this.close(); return; }
+    if (ok) {
+      // The pet you brought over is the one Sync keeps in step from now on.
+      await this.opts.link.setLinkedHost(p.host);
+      this.opts.onLinkChanged();
+      this.close();
+      return;
+    }
     this.showSignedIn([el("p", "mobile-settings-hint", `${p.name} couldn't be copied. Tap Refresh and try again.`)]);
   }
 
-  private petCard(p: IdePetView): HTMLElement {
+  private petCard(p: IdePetView, linked: SyncHost | null): HTMLElement {
     const card = el("div", "mobile-settings-field");
     card.appendChild(el("h2", "mobile-settings-section", p.name));
     const state = !p.alive ? "has passed on" : [p.stage, `day ${p.ageDays}`, p.sick ? "sick" : "", p.sleeping ? "asleep" : ""].filter(Boolean).join(" · ");
@@ -185,6 +204,15 @@ export class LinkPanel {
       stats.appendChild(row);
     }
     card.appendChild(stats);
+    if (p.host === linked) {
+      card.appendChild(el("p", "mobile-settings-hint",
+        "Linked. Sync keeps this pet and your phone pet the same: whichever you played with last wins."));
+      card.appendChild(this.button("Sync", () => { this.close(); void this.opts.sync(); }, true));
+    } else if (p.alive) {
+      card.appendChild(this.button("Link this pet", () => {
+        void this.opts.link.setLinkedHost(p.host).then(() => { this.opts.onLinkChanged(); return this.refresh(); });
+      }));
+    }
     if (p.alive) { card.appendChild(this.button("Bring to phone", () => this.confirmAdopt(p))); }
     return card;
   }

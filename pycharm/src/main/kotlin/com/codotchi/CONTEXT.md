@@ -22,8 +22,9 @@ IntelliJ-facing side of the plugin: the app service that owns pet state, the JCE
 - `GitHubAuth.kt` — classifies 401/403 GitHub responses as dead token vs rate limit; mirrors vscode/src/githubAuth.ts.
 - `CopilotQuota.kt` — Copilot premium-quota fetch via GitHub device flow; `RawHttp` network seam, cache, token store.
 - `CopilotQuotaSignIn.kt` — Tools menu sign-in/sign-out actions running the Copilot device flow.
-- `PhoneLink.kt` — pure sync-gist publish (`publishSyncEntry`, `buildSyncEntryJson`) and `PhoneLinkThrottle`; mirrors packages/core/src/phoneLink.ts.
-- `PhoneLinkService.kt` — the phone link setting at work: device-flow sign-in (gist scope, token in PasswordSafe), publishes after each save and on focus loss.
+- `PhoneLink.kt` — pure sync-gist publish (`publishSyncEntry`, `buildSyncEntryJson` with optional `playedAt`) and `PhoneLinkThrottle`; mirrors packages/core/src/phoneLink.ts.
+- `PhoneSync.kt` — pure Sync logic: `readPhoneEntry` (reads `codotchi-phone.json`), `parseSyncEntry`, `decideSync` (the copy played with last wins; leaderboard pets view-only) and `syncResultText` (wording copied from phoneLink.ts).
+- `PhoneLinkService.kt` — the phone link setting at work: device-flow sign-in (gist scope, token in PasswordSafe), publishes after each save and on focus loss; stores `playedAt` (set by `CodotchiPlugin.handleCommand` on any command that changes the pet); `sync()` runs the webview's `sync_link` ("Sync with phone", shown via `syncLabel` in postState): take the phone's copy (confirmed once, backup `<state file>.before-phone-sync`, offline decay from the phone's savedAt, kept deathless) or send PyCharm's, then a notification.
 - `ClaudeUsageScanner.kt` — sums today's Claude Code token cost from `~/.claude/projects`; keep in sync with vscode/src/claudeUsage.ts and claude-codotchi state.mjs.
 - `TokenCostBubble.kt` — builds the `showBubble` usage payload for the token-cost report.
 - `CriticalStatNotifier.kt` — OS desktop notifications when stats hit critical, via PowerShell/osascript/notify-send.

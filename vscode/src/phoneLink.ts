@@ -14,7 +14,15 @@
  *
  * Step 2 ("bring to phone"): the phone can copy an IDE pet into itself as a
  * new local pet (the IDE pet is untouched), and it writes its own pet to its
- * own file, `codotchi-phone.json`, the same way. The IDEs still never read.
+ * own file, `codotchi-phone.json`, the same way.
+ *
+ * Step 3 (Sync, a button on each side): the phone links one IDE pet, and a
+ * Sync on either side compares the two copies of that pet (`decideSync`). The
+ * copy played with last wins: the other side takes it (after a backup), or
+ * sends its own so the other side can take it on its next Sync. Each host
+ * still only ever writes its own file; an IDE only replaces its pet when its
+ * user presses Sync. Leaderboard (not deathless) IDE pets are view-only: the
+ * phone can copy them, but an IDE never takes the phone's copy back.
  *
  * Browser-safe: no Node imports, fetch is injected. The phone needs native
  * HTTP for the device-flow endpoints (github.com has no CORS); api.github.com
@@ -57,10 +65,17 @@ export interface SyncEntry {
   savedAt: number;
   /** The serialised PetState (the same JSON as the IDE's state file). */
   pet: Record<string, unknown>;
+  /**
+   * When the user last did something with this pet on this host (ms): Sync's
+   * "played with last". Missing in entries from older builds (savedAt is used).
+   */
+  playedAt?: number;
 }
 
-export function buildSyncEntry(host: SyncHost, pet: Record<string, unknown>, savedAt: number): SyncEntry {
-  return { schema: SYNC_SCHEMA, host, savedAt, pet };
+export function buildSyncEntry(host: SyncHost, pet: Record<string, unknown>, savedAt: number, playedAt?: number): SyncEntry {
+  return playedAt !== undefined && Number.isFinite(playedAt)
+    ? { schema: SYNC_SCHEMA, host, savedAt, pet, playedAt }
+    : { schema: SYNC_SCHEMA, host, savedAt, pet };
 }
 
 /** Parse a gist file's content, or null if it isn't a usable entry. */
@@ -74,8 +89,75 @@ export function parseSyncEntry(text: string | null | undefined): SyncEntry | nul
   if (typeof e.host !== "string" || !Object.prototype.hasOwnProperty.call(SYNC_FILES, e.host)) { return null; }
   if (typeof e.savedAt !== "number" || !Number.isFinite(e.savedAt)) { return null; }
   if (typeof e.pet !== "object" || e.pet === null) { return null; }
-  return { schema: SYNC_SCHEMA, host: e.host, savedAt: e.savedAt, pet: e.pet };
+  return buildSyncEntry(e.host, e.pet, e.savedAt, typeof e.playedAt === "number" ? e.playedAt : undefined);
 }
+
+// ── Sync: the copy played with last wins
+
+/** When a copy was last played with: its playedAt, else when it was saved. */
+export function syncPlayedAt(entry: { savedAt: number; playedAt?: number }): number {
+  return typeof entry.playedAt === "number" && Number.isFinite(entry.playedAt) ? entry.playedAt : entry.savedAt;
+}
+
+/** Two serialised pets are the same pet when they hatched at the same moment as the same species. */
+export function isSameSyncPet(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  return typeof a.spawnedAt === "number" && a.spawnedAt > 0 && a.spawnedAt === b.spawnedAt
+    && typeof a.spriteType === "string" && a.spriteType === b.spriteType;
+}
+
+/** A serialised pet that's on the leaderboard track (not deathless): view-only on the phone. */
+export function isLeaderboardSyncPet(pet: Record<string, unknown>): boolean {
+  return pet.leaderboardIneligible !== "deathless";
+}
+
+/**
+ * What a Sync does on this host:
+ *  - "none": the other side has no pet in the gist yet; send ours.
+ *  - "different": the other side has a different pet; nothing is replaced.
+ *  - "take": the other copy was played with later; replace ours with it.
+ *  - "send": ours is the same age or newer; send it for the other side.
+ *  - "view_only": the other copy is newer but ours may not take it
+ *    (an IDE's leaderboard pet); ours is kept and sent.
+ */
+export type SyncDecision = "none" | "different" | "take" | "send" | "view_only";
+
+export interface SyncSide { pet: Record<string, unknown> | null; savedAt: number; playedAt?: number }
+
+/**
+ * Decide a Sync. `mayTake` is false when this host must never take the other
+ * copy (an IDE whose pet is a leaderboard pet). A host with no pet takes the
+ * other one only through "Bring to phone", not Sync, so that's "different".
+ */
+export function decideSync(local: SyncSide, remote: SyncEntry | null, mayTake = true): SyncDecision {
+  if (remote === null) { return "none"; }
+  if (local.pet === null || !isSameSyncPet(local.pet, remote.pet)) { return "different"; }
+  if (syncPlayedAt(remote) <= syncPlayedAt(local)) { return "send"; }
+  return mayTake ? "take" : "view_only";
+}
+
+/**
+ * What a Sync tells the user (every host uses this wording; PyCharm's
+ * PhoneSync.kt copies it). `petName` is this host's pet, `other` the other
+ * side ("the phone", "VS Code", "PyCharm"), `side` where the Sync ran.
+ */
+export function syncResultText(d: SyncDecision, petName: string, other: string, side: "ide" | "phone"): string {
+  switch (d) {
+    case "none":
+      return `${capitalise(other)} hasn't shared a pet yet. ${petName} was sent, so you can sync it from there.`;
+    case "different":
+      return side === "ide"
+        ? `The phone has a different pet. On the phone, open IDE pets and bring ${petName} over first.`
+        : `Your phone pet isn't the one you linked. Bring it over from IDE pets first.`;
+    case "take":
+      return `${petName} is up to date with ${other}.`;
+    case "send":
+      return `${petName} here is the newest, and it's been sent. Press Sync in ${other} to bring it there.`;
+    case "view_only":
+      return `${petName} is a leaderboard pet, so changes made on the phone stay on the phone.`;
+  }
+}
+
+const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ── GitHub API
 

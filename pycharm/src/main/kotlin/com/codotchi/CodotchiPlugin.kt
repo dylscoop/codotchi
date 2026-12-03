@@ -450,6 +450,9 @@ class CodotchiPlugin : Disposable {
     fun handleCommand(message: Map<*, *>) {
         val command = message["command"] as? String ?: return
 
+        // The "Sync with phone" button: reads the gist in the background.
+        if (command == "sync_link") { PhoneLinkService.sync(); return }
+
         // Any incoming command means the user is actively using the sidebar —
         // reset the idle timer immediately (BUGFIX-015).
         lastActivityTime = System.currentTimeMillis()
@@ -458,6 +461,8 @@ class CodotchiPlugin : Disposable {
         // this handler and onTick cannot interleave (one would otherwise silently
         // overwrite the other's changes with a stale-snapshot result).
         var shouldBroadcast = false
+        // A command that changed the pet: the user played with it (Sync's playedAt).
+        var played = false
         // Pre-compute file I/O (and the Copilot quota network call) outside the
         // state lock to avoid holding it during disk reads / HTTP requests.
         val tokenCostSettings = service<CodotchiSettings>()
@@ -732,9 +737,11 @@ class CodotchiPlugin : Disposable {
             if (nextState != null) {
                 currentState = nextState
                 shouldBroadcast = true
+                played = true
             }
         }
 
+        if (played) PhoneLinkService.markPlayed()
         if (shouldBroadcast) broadcastState()
 
         // Token cost bubble — dispatched after state broadcast so the energy/happiness
@@ -820,6 +827,18 @@ class CodotchiPlugin : Disposable {
     }
 
     // ── External activity signal ───────────────────────────────────────────
+
+    /** The pet as it is now (null before the first hatch). */
+    fun currentPet(): PetState? = stateLock.withLock { currentState }
+
+    /**
+     * Replace the pet (a Sync took the phone's copy) and save, seal and
+     * broadcast it like any other change.
+     */
+    fun replacePet(pet: PetState) {
+        stateLock.withLock { currentState = pet }
+        broadcastState()
+    }
 
     /**
      * Mark that user activity has just occurred. Called by [CodotchiTabSwitchListener]

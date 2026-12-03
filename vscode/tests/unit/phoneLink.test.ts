@@ -3,7 +3,9 @@ import * as assert from "node:assert/strict";
 import {
   buildSyncEntry, parseSyncEntry, publishSyncEntry, readSyncEntries, findSyncGist,
   requestDeviceCode, pollDeviceToken, SYNC_GIST_DESCRIPTION, SYNC_FILES, type FetchFn, type GistApi,
+  decideSync, syncPlayedAt, isSameSyncPet, isLeaderboardSyncPet, syncResultText,
 } from "../../src/phoneLink";
+import { checkPhoneSync } from "../../src/phoneSync";
 
 interface Call { url: string; method: string; body?: unknown }
 
@@ -113,6 +115,63 @@ describe("readSyncEntries", () => {
   it("reports a network failure", async () => {
     const r = await readSyncEntries(api(async () => { throw new Error("offline"); }), "x");
     assert.deepEqual(r, { ok: false, reason: "network" });
+  });
+});
+
+describe("Sync: the copy played with last wins", () => {
+  const pet = { name: "Pip", spriteType: "cat", spawnedAt: 1000, leaderboardIneligible: "deathless" };
+  const local = { pet, savedAt: 5_000, playedAt: 4_000 };
+  const phone = (playedAt?: number, other: Record<string, unknown> = {}) =>
+    buildSyncEntry("phone", { ...pet, ...other }, 9_000, playedAt);
+
+  it("carries playedAt in the entry, and falls back to savedAt", () => {
+    const e = parseSyncEntry(JSON.stringify(phone(7_000)));
+    assert.equal(e?.playedAt, 7_000);
+    assert.equal(syncPlayedAt(e!), 7_000);
+    const old = parseSyncEntry(JSON.stringify(buildSyncEntry("phone", pet, 9_000)));
+    assert.equal(old?.playedAt, undefined);
+    assert.equal(syncPlayedAt(old!), 9_000);
+    assert.equal("playedAt" in buildSyncEntry("vscode", pet, 1, Number.NaN), false);
+  });
+
+  it("takes the newer copy, sends the older, and keeps leaderboard pets view-only", () => {
+    assert.equal(decideSync(local, null), "none");
+    assert.equal(decideSync(local, phone(6_000)), "take");
+    assert.equal(decideSync(local, phone(6_000), false), "view_only");
+    assert.equal(decideSync(local, phone(3_000)), "send");
+    assert.equal(decideSync(local, phone(4_000)), "send", "a tie keeps this copy");
+    assert.equal(decideSync(local, phone(6_000, { spawnedAt: 2000 })), "different");
+    assert.equal(decideSync(local, phone(6_000, { spriteType: "dog" })), "different");
+    assert.equal(decideSync({ pet: null, savedAt: 0 }, phone(6_000)), "different");
+  });
+
+  it("knows the same pet and a leaderboard pet", () => {
+    assert.equal(isSameSyncPet(pet, { ...pet, hunger: 3 }), true);
+    assert.equal(isSameSyncPet({ ...pet, spawnedAt: 0 }, { ...pet, spawnedAt: 0 }), false, "no birth time, no match");
+    assert.equal(isLeaderboardSyncPet(pet), false);
+    assert.equal(isLeaderboardSyncPet({ ...pet, leaderboardIneligible: null }), true);
+  });
+
+  it("words each outcome", () => {
+    assert.match(syncResultText("take", "Pip", "the phone", "ide"), /Pip is up to date with the phone/);
+    assert.match(syncResultText("send", "Pip", "VS Code", "phone"), /Press Sync in VS Code/);
+    assert.match(syncResultText("none", "Pip", "the phone", "ide"), /^The phone hasn't shared a pet yet/);
+    assert.match(syncResultText("view_only", "Pip", "the phone", "ide"), /leaderboard pet/);
+    assert.match(syncResultText("different", "Pip", "the phone", "ide"), /bring Pip over first/);
+  });
+
+  it("checkPhoneSync reads the phone's file only", async () => {
+    const gh = fakeGitHub({ gists: [{ id: "g1", description: SYNC_GIST_DESCRIPTION, files: {
+      [SYNC_FILES.phone]: JSON.stringify(phone(6_000)),
+      [SYNC_FILES.vscode]: JSON.stringify(buildSyncEntry("vscode", pet, 1, 99_999)),
+    } }] });
+    let saved: string | null = null;
+    const r = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => "t", loadGistId: () => null, saveGistId: (id) => { saved = id; } }, local, true);
+    assert.deepEqual(r.ok && r.decision, "take");
+    assert.equal(saved, "g1");
+    assert.ok(gh.calls.every((c) => c.method === "GET"), "a sync check never writes");
+    const none = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => undefined, loadGistId: () => "g1", saveGistId: () => undefined }, local, true);
+    assert.deepEqual(none, { ok: false, reason: "no_session" });
   });
 });
 
