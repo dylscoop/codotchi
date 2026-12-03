@@ -333,8 +333,14 @@
           "codotchi.phoneLink.enabled": {
             "type": "boolean",
             "default": false,
-            "markdownDescription": "(Beta) Show this pet in the Codotchi phone app. After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account, which the phone app reads, view-only. Asks for a GitHub sign-in with the `gist` scope only. Nothing is ever read back into VS Code, so your pet can't be changed by the link.",
+            "markdownDescription": "(Beta) Show this pet in the Codotchi phone app. After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account, which the phone app reads. Asks for a GitHub sign-in with the `gist` scope only. While it's on, **Sync with phone** under your pet keeps it in step with the phone: whichever copy you played with last wins. VS Code also syncs by itself when it starts, when its window comes to the front and every 2 minutes (see **Auto-sync**). It takes the phone's copy only when that was played with later; it asks the first time and keeps a backup. A leaderboard pet never takes it.",
             "order": 29
+          },
+          "codotchi.phoneLink.autoSync": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "(Beta) While `#codotchi.phoneLink.enabled#` is on, sync with the phone by itself: when VS Code starts, when its window comes to the front, and every 2 minutes while it's in front. It only acts when the phone's copy of your pet was played with later, and stays quiet otherwise. Turn it off to sync only with the **Sync with phone** button.",
+            "order": 30
           }
         }
       },

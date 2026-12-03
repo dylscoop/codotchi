@@ -217,6 +217,7 @@
   const petNameInput = document.getElementById("pet-name");
   const startBtn     = document.getElementById("start-btn");
   const btnNewGame   = document.getElementById("btn-new-game");
+  const btnSyncLink  = document.getElementById("btn-sync-link");
   const btnRestart   = document.getElementById("btn-restart");
   const btnContinue  = document.getElementById("btn-continue");
 
@@ -687,6 +688,14 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   btnNewGame.addEventListener("click", function () {
     showScreen("setup");
   });
+
+  // Sync with the phone / IDE: the host compares the two copies and keeps the
+  // one played with last (core phoneLink.ts decideSync).
+  if (btnSyncLink) {
+    btnSyncLink.addEventListener("click", function () {
+      vscode.postMessage({ command: "sync_link" });
+    });
+  }
 
   btnRestart.addEventListener("click", function () {
     showScreen("setup");
@@ -6190,6 +6199,13 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     document.body.classList.toggle("no-leaderboard", hostFeatures.leaderboard === false);
     document.body.classList.toggle("no-token-cost", hostFeatures.tokenCost === false);
     document.body.classList.toggle("no-coding-achievements", hostFeatures.codingAchievements === false);
+
+    // The Sync button, while the host's phone link is on (stateView.ts syncLabel).
+    if (btnSyncLink) {
+      var syncLabel = typeof message.syncLabel === "string" ? message.syncLabel : "";
+      btnSyncLink.textContent = syncLabel;
+      btnSyncLink.classList.toggle("hidden", !syncLabel);
+    }
 
     // Track whether the host supports leaderboard submission
     if (message.leaderboardAvailable) { leaderboardAvailable = true; }
