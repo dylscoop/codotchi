@@ -138,15 +138,16 @@ class FoodBalanceTest {
     }
 
     @Test
-    fun `three floor snacks block another even for Stu and eating one frees a slot`() {
+    fun `a full floor blocks another snack (3, or 5 for Stu) and eating one frees a slot`() {
         for (sprite in listOf("cat", "stu")) {
+            val cap = if (sprite == "stu") 5 else 3
             var state = pet(sprite)
-            repeat(3) { state = startSnack(state) }
+            repeat(cap) { state = startSnack(state) }
             assertEquals(listOf("snack_refused"), startSnack(state).events)
-            assertEquals(3, state.snacksGivenThisCycle)
+            assertEquals(cap, state.snacksGivenThisCycle)
             state = startSnack(consumeSnack(state))
-            assertEquals(3, state.snacksOnFloor)
-            assertEquals(4, state.snacksGivenThisCycle)
+            assertEquals(cap, state.snacksOnFloor)
+            assertEquals(cap + 1, state.snacksGivenThisCycle)
             assertTrue("snack_placed" in state.events)
         }
     }

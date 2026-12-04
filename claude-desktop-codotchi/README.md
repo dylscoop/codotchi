@@ -46,7 +46,7 @@ survives separate tool calls and restarts. Food refills only when normal sleep
 reaches **100 energy**, including elapsed normal sleep between tool calls.
 Early waking, break naps and restarting alone never refill either allowance.
 Snacks are eaten immediately in Desktop; the shared engine still refuses
-placement when three snacks are already on the floor.
+placement when the floor is full (three snacks, or five for Stu).
 
 Meal/snack hunger gains are **15/5 normally**, **10/2 for Stu**. Normal hunger
 and all weight values/allowances remain unchanged in this version.

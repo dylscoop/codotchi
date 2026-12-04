@@ -626,9 +626,14 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     vscode.postMessage({ command: "feed", feedType: "meal" });
   });
 
+  /** Snacks allowed on the floor at once: 5 for Stugotchi, 3 for everyone else (engine maxFloorSnacks). */
+  function floorSnackCap(state) {
+    return state && state.spriteType === "stu" ? 5 : 3;
+  }
+
   document.getElementById("btn-feed-snack").addEventListener("click", function () {
-    if (snackItems.length >= 3) { return; }
-    // Report the snacks really on the floor so the host refuses a 4th ("threw the snack away")
+    if (snackItems.length >= floorSnackCap(lastState)) { return; }
+    // Report the snacks really on the floor so the host refuses one too many ("threw the snack away")
     vscode.postMessage({ command: "feed", feedType: "snack", floorSnacks: snackItems.length });
   });
 
@@ -4128,7 +4133,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     }
     var snackBtn = document.getElementById("btn-feed-snack");
     if (snackBtn && !isSleeping && !isPaused && !isSick) {
-      snackBtn.disabled = snacksLeft <= 0 || Math.max(state.snacksOnFloor || 0, snackItems.length) >= 3;
+      snackBtn.disabled = snacksLeft <= 0 || Math.max(state.snacksOnFloor || 0, snackItems.length) >= floorSnackCap(state);
     }
 
     // Custom character Pat button label
@@ -4216,7 +4221,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // "answered" bubble and log line wait until the pet has eaten it, then come
     // through with the fed_snack state. Reduced motion has no walking pet to
     // eat the snack, so there they show straight away.
-    var snackPlaced = events.indexOf("snack_placed") !== -1 && snackItems.length < 3;
+    var snackPlaced = events.indexOf("snack_placed") !== -1 && snackItems.length < floorSnackCap(state);
     if (snackPlaced && !REDUCED_MOTION) {
       heldSnackAnswers = heldSnackAnswers.concat(events.filter(isAnsweredCall));
       events = events.filter(function (e) { return !isAnsweredCall(e); });

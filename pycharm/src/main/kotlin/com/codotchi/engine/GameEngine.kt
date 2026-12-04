@@ -65,7 +65,7 @@ private fun pickCravingFood(state: PetState, hunger: Int, sick: Boolean): String
     if (sick || hunger >= STAT_MAX) return null
     val snackBlocked = state.consecutiveSnacks >= 2 ||
         state.snacksGivenThisCycle >= (if (state.spriteType == "stu") 15 else SNACK_MAX_PER_CYCLE) ||
-        state.snacksOnFloor >= MAX_FLOOR_SNACKS
+        state.snacksOnFloor >= maxFloorSnacks(state.spriteType)
     val mealPointless = hunger >= CRAVING_MEAL_MAX_HUNGER ||
         state.mealsGivenThisCycle >= (if (state.spriteType == "stu") 10 else FEED_MEAL_MAX_PER_CYCLE)
     if (snackBlocked) return if (mealPointless) null else "meal"
@@ -998,7 +998,7 @@ fun feedMeal(state: PetState, mealsGivenThisCycle: Int = state.mealsGivenThisCyc
 fun startSnack(state: PetState, feedSnackMaxPerCycle: Int? = null): PetState {
     if (state.sick)
         return withDerivedFields(state.copy(events = listOf("snack_refused_sick")))
-    if (state.snacksOnFloor >= MAX_FLOOR_SNACKS)
+    if (state.snacksOnFloor >= maxFloorSnacks(state.spriteType))
         return withDerivedFields(state.copy(events = listOf("snack_refused")))
     val cap = feedSnackMaxPerCycle ?: if (state.spriteType == "stu") 15 else SNACK_MAX_PER_CYCLE
     if (state.snacksGivenThisCycle >= cap)

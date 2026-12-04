@@ -232,9 +232,11 @@ describe("giftFor", () => {
 });
 
 describe("floor snack cap (Stu's cycle cap is 15, so only the floor cap stops him)", () => {
-  it("the engine refuses a 4th floor snack even under a 15-snack cycle cap", async () => {
+  it("the engine refuses a 6th floor snack for Stu even under a 15-snack cycle cap", async () => {
     const { startSnack } = await import("../../src/gameEngine");
-    const pet = { ...makePet("stu"), snacksOnFloor: 3, snacksGivenThisCycle: 3 };
+    const four = { ...makePet("stu"), snacksOnFloor: 4, snacksGivenThisCycle: 4 };
+    assert.deepEqual(startSnack(four, { maxPerCycle: 15 }).events, ["snack_placed"]);
+    const pet = { ...makePet("stu"), snacksOnFloor: 5, snacksGivenThisCycle: 5 };
     assert.deepEqual(startSnack(pet, { maxPerCycle: 15 }).events, ["snack_refused"]);
   });
 
@@ -246,16 +248,19 @@ describe("floor snack cap (Stu's cycle cap is 15, so only the floor cap stops hi
     assert.match(read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt"), /maxOf\(state\.snacksOnFloor,/);
   });
 
-  it("the real Snack click handler sends no placement request when three snacks are already there", () => {
+  it("the real Snack click handler sends no placement request once the floor is full (3, or 5 for Stu)", () => {
     const source = read("vscode/media/sidebar.js");
     const body = source.match(/getElementById\("btn-feed-snack"\)\.addEventListener\("click", function \(\) \{([\s\S]*?)\n  \}\);/)![1];
-    const click = new Function("snackItems", "vscode", body);
-    for (const count of [2, 3, 4]) {
-      const sent: unknown[] = [];
-      click(Array(count).fill({}), { postMessage: (msg: unknown) => sent.push(msg) });
-      assert.equal(sent.length, count < 3 ? 1 : 0, `${count} snacks`);
+    const capSrc = source.match(/function floorSnackCap\(state\) \{[\s\S]*?\n  \}/)![0];
+    const click = new Function("snackItems", "vscode", "lastState", capSrc + body);
+    for (const [spriteType, cap] of [["codeling", 3], ["stu", 5]] as const) {
+      for (const count of [cap - 1, cap, cap + 1]) {
+        const sent: unknown[] = [];
+        click(Array(count).fill({}), { postMessage: (msg: unknown) => sent.push(msg) }, { spriteType });
+        assert.equal(sent.length, count < cap ? 1 : 0, `${spriteType} ${count} snacks`);
+      }
     }
-    assert.match(source, /snackBtn\.disabled = snacksLeft <= 0 \|\| Math\.max\(state\.snacksOnFloor \|\| 0, snackItems\.length\) >= 3/);
+    assert.match(source, /snackBtn\.disabled = snacksLeft <= 0 \|\| Math\.max\(state\.snacksOnFloor \|\| 0, snackItems\.length\) >= floorSnackCap\(state\)/);
   });
 
   it("Stu's host and webview tuning matches the agreed food balance", () => {

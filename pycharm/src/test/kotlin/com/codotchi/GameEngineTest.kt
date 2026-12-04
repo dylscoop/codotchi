@@ -94,6 +94,14 @@ class GameEngineTest {
     }
 
     @Test
+    fun `startSnack lets Stugotchi have 5 snacks on the floor at once`() {
+        val stu = makePet(snacksOnFloor = MAX_FLOOR_SNACKS).copy(spriteType = "stu")
+        assertTrue(startSnack(stu).events.contains("snack_placed"))
+        assertEquals(5, STU_MAX_FLOOR_SNACKS)
+        assertTrue(startSnack(stu.copy(snacksOnFloor = STU_MAX_FLOOR_SNACKS)).events.contains("snack_refused"))
+    }
+
+    @Test
     fun `startSnack does not increment snacksGivenThisCycle when floor is full`() {
         val pet  = makePet(snacksOnFloor = MAX_FLOOR_SNACKS, snacksGivenThisCycle = 1)
         val next = startSnack(pet)

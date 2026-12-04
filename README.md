@@ -24,8 +24,8 @@ pets get **3 meals (+5 weight each)** and **7 snacks (+3 each)**; Stu gets
 All food therefore adds **36 / 70 weight**, versus **20 / 32** burned through
 100 energy of games (normal / Stu), before passive loss, pooping and clamping.
 Early waking, break naps, refreshes and restarting alone never refill food.
-Elapsed normal sleep can complete while closed. At most **three snacks** may be
-on the floor at once, independently of the per-sleep allowance.
+Elapsed normal sleep can complete while closed. At most **three snacks** (five for Stu)
+may be on the floor at once, independently of the per-sleep allowance.
 
 Hunger restoration: **+15 meal / +5 snack** normally; **+10 / +2 for Stu**
 (130 hunger across his full allowance, before clamping). Successful meals,

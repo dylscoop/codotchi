@@ -58,6 +58,23 @@ describe("evaluateCriticalStats", () => {
     assert.deepEqual(both.tracker, { hunger: T0 + 1000, health: T0 + 1000 });
   });
 
+  it("alerts when the pet falls sick, repeats every 15 minutes and forgets it once well", () => {
+    const sick = { ...healthy, sick: true };
+    const first = evaluateCriticalStats(sick, {}, T0);
+    assert.equal(first.message, "Pip needs you — sick");
+    assert.deepEqual(first.tracker, { sick: T0 });
+    assert.equal(evaluateCriticalStats(sick, first.tracker, T0 + CRITICAL_STAT_NOTIFY_REPEAT_MS - 1).message, null);
+    assert.ok(evaluateCriticalStats(sick, first.tracker, T0 + CRITICAL_STAT_NOTIFY_REPEAT_MS).message);
+    assert.deepEqual(evaluateCriticalStats(healthy, first.tracker, T0 + 1000).tracker, {});
+    assert.equal(evaluateCriticalStats({ ...sick, health: 18 }, {}, T0).message, "Pip needs you — sick, health 18");
+  });
+
+  it("treats the critical-health call as critical health", () => {
+    const r = evaluateCriticalStats({ ...healthy, health: 45, activeAttentionCall: "critical_health" }, {}, T0);
+    assert.equal(r.message, "Pip needs you — health 45");
+    assert.equal(evaluateCriticalStats({ ...healthy, health: 45, activeAttentionCall: "hunger" }, {}, T0).message, null);
+  });
+
   it("ignores discipline and dead pets", () => {
     const withDiscipline = { ...healthy, discipline: 0 } as CriticalStatInput;
     assert.equal(evaluateCriticalStats(withDiscipline, {}, T0).message, null);

@@ -58,6 +58,10 @@ const val POOP_SICK_GRACE_TICKS: Int = 20
 const val SNACK_MAX_PER_CYCLE: Int = 7
 /** Maximum snacks allowed on the stage floor simultaneously before further snacks are refused. */
 const val MAX_FLOOR_SNACKS: Int = 3
+/** Stugotchi can have this many snacks out on the floor at once. */
+const val STU_MAX_FLOOR_SNACKS: Int = 5
+/** How many snacks this character may have on the floor at once. */
+fun maxFloorSnacks(spriteType: String): Int = if (spriteType == "stu") STU_MAX_FLOOR_SNACKS else MAX_FLOOR_SNACKS
 /** Maximum number of events kept in recentEventLog. */
 const val RECENT_EVENT_LOG_MAX: Int = 20
 const val POOP_TICKS_INTERVAL: Int = 20 * TICKS_PER_MINUTE
