@@ -2,7 +2,7 @@
   "name": "codotchi",
   "displayName": "Codotchi",
   "description": "Raise a virtual pet while you code",
-  "version": "2.42.0",
+  "version": "2.42.1",
   "publisher": "dylscoop",
   "license": "MIT",
   "repository": {
@@ -148,7 +148,7 @@
           "codotchi.osNotifications": {
             "type": "boolean",
             "default": true,
-            "description": "Send a desktop (OS) notification when hunger, happiness or energy hits 0, or health drops below 25, so you see it even when VS Code is minimised. Repeats every 15 minutes while the stat stays that low. Works independently of attention calls.",
+            "description": "Send a desktop (OS) notification when your pet falls sick, hunger, happiness or energy hits 0, or health drops below 25 or gets critical, so you see it even when VS Code is minimised. Repeats every 15 minutes while it lasts. Works independently of attention calls.",
             "order": 5
           },
           "codotchi.statusBarEnabled": {

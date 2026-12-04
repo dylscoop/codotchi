@@ -84,6 +84,14 @@ export const SNACK_MAX_PER_CYCLE: number = 7;
 /** Maximum snacks allowed on the stage floor simultaneously before further snacks are refused. */
 export const MAX_FLOOR_SNACKS: number = 3;
 
+/** Stugotchi can have this many snacks out on the floor at once. */
+export const STU_MAX_FLOOR_SNACKS: number = 5;
+
+/** How many snacks this character may have on the floor at once. */
+export function maxFloorSnacks(spriteType: string): number {
+  return spriteType === "stu" ? STU_MAX_FLOOR_SNACKS : MAX_FLOOR_SNACKS;
+}
+
 /** Maximum number of events kept in recentEventLog. */
 const RECENT_EVENT_LOG_MAX: number = 20;
 /** Ticks between droppings (≈ 20 real minutes). */
@@ -1122,7 +1130,7 @@ function pickCravingFood(state: PetState, hunger: number, sick: boolean): Cravin
   if (sick || hunger >= STAT_MAX) return null;
   const snackBlocked = state.consecutiveSnacks >= 2 ||
     state.snacksGivenThisCycle >= (state.spriteType === "stu" ? 15 : SNACK_MAX_PER_CYCLE) ||
-    state.snacksOnFloor >= MAX_FLOOR_SNACKS;
+    state.snacksOnFloor >= maxFloorSnacks(state.spriteType);
   const mealPointless = hunger >= CRAVING_MEAL_MAX_HUNGER ||
     state.mealsGivenThisCycle >= (state.spriteType === "stu" ? 10 : FEED_MEAL_MAX_PER_CYCLE);
   if (snackBlocked) return mealPointless ? null : "meal";
@@ -2364,7 +2372,7 @@ export function startSnack(state: PetState, opts?: { maxPerCycle?: number }): Pe
   if (state.sick) {
     return withDerivedFields({ ...state, events: ["snack_refused_sick"] });
   }
-  if (state.snacksOnFloor >= MAX_FLOOR_SNACKS) {
+  if (state.snacksOnFloor >= maxFloorSnacks(state.spriteType)) {
     return withDerivedFields({ ...state, events: ["snack_refused"] });
   }
   const cap = opts?.maxPerCycle ?? (state.spriteType === "stu" ? 15 : SNACK_MAX_PER_CYCLE);

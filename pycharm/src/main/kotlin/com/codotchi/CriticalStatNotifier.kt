@@ -6,11 +6,12 @@ import com.intellij.util.concurrency.AppExecutorUtil
 import java.util.concurrent.TimeUnit
 
 /**
- * Desktop (OS) notifications when hunger, happiness or energy hits 0, or health
- * drops below [HEALTH_ALERT_THRESHOLD]. Mirrors VS Code's `criticalStatNotifier.ts`.
+ * Desktop (OS) notifications when the pet is sick, hunger, happiness or energy
+ * hits 0, or health drops below [HEALTH_ALERT_THRESHOLD] or the pet raises its
+ * critical-health call. Mirrors VS Code's `criticalStatNotifier.ts`.
  *
- * A notification fires when any stat newly becomes critical, or when a stat has
- * stayed critical for [CRITICAL_STAT_NOTIFY_REPEAT_MS] since its last
+ * A notification fires when the pet falls sick or any stat newly becomes
+ * critical, or when a condition has stayed current for [CRITICAL_STAT_NOTIFY_REPEAT_MS] since its last
  * notification. The message lists every critical stat, and all of their timers
  * restart together so one notification covers them. A stat that recovers is
  * dropped from the tracker; a dead pet clears it.
@@ -35,6 +36,9 @@ object CriticalStatNotifier {
 
     val CRITICAL_STATS = ZERO_ALERT_STATS + "health"
 
+    /** Tracker key for sickness, which is a flag rather than a stat value. */
+    const val SICK_ALERT = "sick"
+
     /** True when this stat's value should raise a desktop alert. */
     fun isCritical(stat: String, value: Int): Boolean =
         if (stat == "health") value < HEALTH_ALERT_THRESHOLD else value <= 0
@@ -49,14 +53,18 @@ object CriticalStatNotifier {
             "energy" to state.energy,
             "health" to state.health,
         )
-        val critical = CRITICAL_STATS.filter { isCritical(it, values.getValue(it)) }
+        val critical = (if (state.sick) listOf(SICK_ALERT) else emptyList()) +
+            CRITICAL_STATS.filter {
+                isCritical(it, values.getValue(it)) ||
+                    (it == "health" && state.activeAttentionCall == "critical_health")
+            }
         val due = critical.any { stat ->
             val last = tracker[stat]
             last == null || nowMs - last >= CRITICAL_STAT_NOTIFY_REPEAT_MS
         }
         val next = critical.associateWith { if (due) nowMs else tracker.getValue(it) }
         if (!due) return Result(null, next)
-        val parts = critical.joinToString(", ") { "$it ${values.getValue(it)}" }
+        val parts = critical.joinToString(", ") { if (it == SICK_ALERT) it else "$it ${values.getValue(it)}" }
         return Result("${state.name} needs you — $parts", next)
     }
 

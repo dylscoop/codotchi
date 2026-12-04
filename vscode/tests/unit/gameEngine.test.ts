@@ -65,6 +65,7 @@ import {
   computeOldAgeDeathChance,
   CARE_MISTAKE_OLD_AGE_SATURATE,
   MAX_FLOOR_SNACKS,
+  STU_MAX_FLOOR_SNACKS,
   SNACK_MAX_PER_CYCLE,
   VALID_PET_TYPES,
   STAGE_ORDER,
@@ -1423,6 +1424,14 @@ describe("startSnack", () => {
     const pet = makePet({ snacksOnFloor: MAX_FLOOR_SNACKS });
     const next = startSnack(pet);
     assert.ok(next.events.includes("snack_refused"));
+  });
+
+  it("lets Stugotchi have 5 snacks on the floor at once", () => {
+    const stu = makePet({ spriteType: "stu", snacksOnFloor: MAX_FLOOR_SNACKS });
+    assert.ok(startSnack(stu).events.includes("snack_placed"));
+    const full = makePet({ spriteType: "stu", snacksOnFloor: STU_MAX_FLOOR_SNACKS });
+    assert.equal(STU_MAX_FLOOR_SNACKS, 5);
+    assert.ok(startSnack(full).events.includes("snack_refused"));
   });
 
   it("does not increment snacksGivenThisCycle when floor is full", () => {
@@ -2955,17 +2964,18 @@ describe("integration — food and sleep balance", () => {
       assert.ok(foodWeight >= burned * 1.75, `${foodWeight} food vs ${burned} games`);
     });
 
-    it(`${spriteType}: no fourth floor snack, but eating one frees a slot without refilling quota`, () => {
+    it(`${spriteType}: floor snack cap holds, but eating one frees a slot without refilling quota`, () => {
+      const floorCap = spriteType === "stu" ? 5 : 3;
       let pet = makePet({ spriteType });
-      for (let i = 0; i < 3; i++) { pet = startSnack(pet); }
-      assert.equal(pet.snacksOnFloor, 3);
+      for (let i = 0; i < floorCap; i++) { pet = startSnack(pet); }
+      assert.equal(pet.snacksOnFloor, floorCap);
       pet = startSnack(pet);
       assert.deepEqual(pet.events, ["snack_refused"]);
-      assert.equal(pet.snacksGivenThisCycle, 3);
+      assert.equal(pet.snacksGivenThisCycle, floorCap);
       pet = startSnack(consumeSnack(pet));
       assert.ok(pet.events.includes("snack_placed"));
-      assert.equal(pet.snacksOnFloor, 3);
-      assert.equal(pet.snacksGivenThisCycle, 4);
+      assert.equal(pet.snacksOnFloor, floorCap);
+      assert.equal(pet.snacksGivenThisCycle, floorCap + 1);
     });
   }
 

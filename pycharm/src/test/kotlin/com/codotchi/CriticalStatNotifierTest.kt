@@ -10,9 +10,9 @@ class CriticalStatNotifierTest {
 
     private val t0 = 1_000_000L
 
-    private fun pet(hunger: Int = 60, happiness: Int = 60, energy: Int = 60, health: Int = 60, discipline: Int = 60, alive: Boolean = true) =
+    private fun pet(hunger: Int = 60, happiness: Int = 60, energy: Int = 60, health: Int = 60, discipline: Int = 60, alive: Boolean = true, sick: Boolean = false) =
         createPet("Pip", "codeling", "neon").copy(
-            hunger = hunger, happiness = happiness, energy = energy, health = health, discipline = discipline, alive = alive,
+            hunger = hunger, happiness = happiness, energy = energy, health = health, discipline = discipline, alive = alive, sick = sick,
         )
 
     @Test
@@ -55,6 +55,24 @@ class CriticalStatNotifierTest {
         val both = CriticalStatNotifier.evaluate(pet(hunger = 0, health = 18), first.tracker, t0 + 1000)
         assertEquals("Pip needs you — hunger 0, health 18", both.message)
         assertEquals(mapOf("hunger" to t0 + 1000, "health" to t0 + 1000), both.tracker)
+    }
+
+    @Test
+    fun `alerts when the pet falls sick, repeats every 15 minutes and forgets it once well`() {
+        val first = CriticalStatNotifier.evaluate(pet(sick = true), emptyMap(), t0)
+        assertEquals("Pip needs you — sick", first.message)
+        assertEquals(mapOf("sick" to t0), first.tracker)
+        assertNull(CriticalStatNotifier.evaluate(pet(sick = true), first.tracker, t0 + CRITICAL_STAT_NOTIFY_REPEAT_MS - 1).message)
+        assertNotNull(CriticalStatNotifier.evaluate(pet(sick = true), first.tracker, t0 + CRITICAL_STAT_NOTIFY_REPEAT_MS).message)
+        assertTrue(CriticalStatNotifier.evaluate(pet(), first.tracker, t0 + 1000).tracker.isEmpty())
+        assertEquals("Pip needs you — sick, health 18", CriticalStatNotifier.evaluate(pet(sick = true, health = 18), emptyMap(), t0).message)
+    }
+
+    @Test
+    fun `treats the critical-health call as critical health`() {
+        val calling = pet(health = 45).copy(activeAttentionCall = "critical_health")
+        assertEquals("Pip needs you — health 45", CriticalStatNotifier.evaluate(calling, emptyMap(), t0).message)
+        assertNull(CriticalStatNotifier.evaluate(pet(health = 45).copy(activeAttentionCall = "hunger"), emptyMap(), t0).message)
     }
 
     @Test

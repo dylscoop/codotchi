@@ -1,8 +1,9 @@
 /**
  * criticalStatNotifier.ts
  *
- * Desktop (OS-level) notifications when hunger, happiness or energy hits 0, or
- * health drops below HEALTH_ALERT_THRESHOLD. VS Code's own notifications only
+ * Desktop (OS-level) notifications when the pet is sick, hunger, happiness or
+ * energy hits 0, or health drops below HEALTH_ALERT_THRESHOLD or the pet raises
+ * its critical-health call. VS Code's own notifications only
  * show inside the window, so a minimised IDE would miss them.
  *
  * The decision logic (`evaluateCriticalStats`) and the per-platform command
@@ -29,10 +30,19 @@ export const CRITICAL_STAT_NOTIFY_REPEAT_MS = 15 * 60_000;
 export const CRITICAL_STATS = [...ZERO_ALERT_STATS, "health"] as const;
 export type CriticalStat = (typeof CRITICAL_STATS)[number];
 
-/** Last notification time (ms) per stat that is currently critical. */
-export type CriticalStatTracker = Partial<Record<CriticalStat, number>>;
+/** Tracker key for sickness, which is a flag rather than a stat value. */
+export const SICK_ALERT = "sick" as const;
 
-export type CriticalStatInput = { name: string; alive: boolean } & Record<CriticalStat, number>;
+/** Last notification time (ms) per condition (a critical stat, or sickness) that is current. */
+export type CriticalStatTracker = Partial<Record<CriticalStat | typeof SICK_ALERT, number>>;
+
+export type CriticalStatInput = {
+  name: string;
+  alive: boolean;
+  sick?: boolean;
+  /** The engine's open attention call; "critical_health" makes health critical too. */
+  activeAttentionCall?: string | null;
+} & Record<CriticalStat, number>;
 
 /** True when this stat's value should raise a desktop alert. */
 export function isCritical(stat: CriticalStat, value: number): boolean {
@@ -42,8 +52,8 @@ export function isCritical(stat: CriticalStat, value: number): boolean {
 /**
  * Decide whether to send a notification this tick.
  *
- * A notification fires when any stat newly becomes critical, or when
- * a stat has stayed critical for CRITICAL_STAT_NOTIFY_REPEAT_MS since its last
+ * A notification fires when the pet falls sick or any stat newly becomes
+ * critical, or when a condition has stayed current for CRITICAL_STAT_NOTIFY_REPEAT_MS since its last
  * notification. The message lists every critical stat, and all of their timers
  * restart together so one toast covers them. A stat that recovers is dropped
  * from the tracker; a dead pet clears it.
@@ -56,7 +66,11 @@ export function evaluateCriticalStats(
   if (!state.alive) {
     return { message: null, tracker: {} };
   }
-  const critical = CRITICAL_STATS.filter((s) => isCritical(s, state[s]));
+  const critical: (CriticalStat | typeof SICK_ALERT)[] = [
+    ...(state.sick ? [SICK_ALERT] : []),
+    ...CRITICAL_STATS.filter((s) => isCritical(s, state[s]) ||
+      (s === "health" && state.activeAttentionCall === "critical_health")),
+  ];
   const due = critical.some((s) => {
     const last = tracker[s];
     return last === undefined || nowMs - last >= CRITICAL_STAT_NOTIFY_REPEAT_MS;
@@ -68,7 +82,7 @@ export function evaluateCriticalStats(
   if (!due) {
     return { message: null, tracker: next };
   }
-  const parts = critical.map((s) => `${s} ${Math.round(state[s])}`);
+  const parts = critical.map((s) => (s === SICK_ALERT ? s : `${s} ${Math.round(state[s])}`));
   return { message: `${state.name} needs you — ${parts.join(", ")}`, tracker: next };
 }
 
