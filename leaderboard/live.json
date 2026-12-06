@@ -64,10 +64,10 @@
     "petName": "Majmun",
     "petRunId": "0",
     "spawnedAt": 1796570450613,
-    "ageDays": 4,
+    "ageDays": 5,
     "stage": "baby",
     "petType": "bytebug",
-    "updatedAt": 1796574078129,
+    "updatedAt": 1796574981694,
     "clientVersion": "2.40.2",
     "verified": true
   }
