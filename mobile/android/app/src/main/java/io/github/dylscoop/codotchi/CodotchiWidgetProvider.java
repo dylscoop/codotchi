@@ -192,11 +192,16 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
         return out;
     }
 
-    /** Show one picture in the middle (or the app icon), with no walking. */
+    /**
+     * Show one picture in the middle (or the app icon), with no walking. The
+     * picture is the app's whole stage, scenery included, so the widget's own
+     * scenery is hidden under it: otherwise two stages show, one over the other.
+     */
     private static void showStill(RemoteViews views, Bitmap picture) {
         views.setViewVisibility(R.id.widget_flipper, View.GONE);
         views.setViewVisibility(R.id.widget_still, View.VISIBLE);
         if (picture != null) {
+            views.setViewVisibility(R.id.widget_scene, View.GONE);
             views.setImageViewBitmap(R.id.widget_still, picture);
         } else {
             views.setImageViewResource(R.id.widget_still, R.drawable.ic_codotchi_foreground);
