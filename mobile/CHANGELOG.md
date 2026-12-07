@@ -18,6 +18,21 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.1.36: a smoother widget
+- 2026-12-07 · `feat/mobile-pacing` · `2f19e1e` · **Draft**
+- **Widget:** the pet glides across in small steps instead of jumping.
+- **Widget:** an egg (or a pet that can't walk) shows one stage filling the
+  widget, not a smaller stage on top of the scenery.
+- In winter a cat's cat tree stands in the middle of the stage and the
+  Christmas tree stays; Stugotchi's cat tree no longer covers the snowman.
+- Stugotchi can have 5 snacks on the floor at once (everyone else still 3).
+- Senior dogs walk with legs swinging from the shoulder and hip.
+
+## 1.1.31 to 1.1.35: no beta
+- 2026-12-03 to 2026-12-07 · push builds on `fix/winter-cat-tree-centre`
+  (31 to 33), `main` (34, cancelled) and `v2.42.1` (35); they made no APK
+  release.
+
 ## 1.1.30: Auto-sync with your IDE
 - 2026-12-03 · `feat/mobile-pacing` · `03ab664` · **Draft**
 - **Auto-sync:** with an IDE pet linked, the phone checks for a newer copy
@@ -45,7 +60,7 @@ new entry is a beta.
   phone.
 
 ## 1.1.27: the widget shows the app's stage
-- 2026-12-02 · `feat/mobile-pacing` · `da9639e` · **Draft**
+- 2026-12-02 · `feat/mobile-pacing` · `da9639e` · **Archived** (`codotchi-beta-1.1.27.apk`)
 - **Widget:** shows the app's whole stage instead of a zoomed-in crop, with
   your pet the same size as in the app, standing on the ground. A taller
   widget shows more sky; it redraws when you resize it.
