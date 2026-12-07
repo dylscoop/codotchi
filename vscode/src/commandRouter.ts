@@ -152,7 +152,7 @@ export function routeCommand(state: PetState | null, message: CommandMessage, de
   switch (message.command) {
     case "feed": {
       if (message.feedType === "snack") {
-        // Neither a stale host count nor a stale webview count may allow a fourth snack.
+        // Neither a stale host count nor a stale webview count may allow one snack too many.
         const fromWebview = typeof message.floorSnacks === "number" && Number.isFinite(message.floorSnacks)
           ? message.floorSnacks : 0;
         const floor = Math.max(pet.snacksOnFloor, fromWebview);

@@ -8,14 +8,37 @@ import com.codotchi.engine.PetState
  * call is active the text gets a "⚠ " prefix and the tooltip says what the pet wants.
  */
 
-private val STAGE_EMOJI = mapOf(
-    "egg"    to "🥚",
-    "baby"   to "🐣",
-    "child"  to "🐥",
-    "teen"   to "🐦",
-    "adult"  to "🦜",
-    "senior" to "🦅",
+/** Each pet's own emoji, by sprite type. Mirrors ANIMAL_EMOJI in vscode/src/statusBarText.ts. */
+val ANIMAL_EMOJI = mapOf(
+    "rat" to "🐭",
+    "ox" to "🐮",
+    "tiger" to "🐯",
+    "rabbit" to "🐰",
+    "dragon" to "🐲",
+    "snake" to "🐍",
+    "horse" to "🐴",
+    "sheep" to "🐑",
+    "monkey" to "🐵",
+    "rooster" to "🐔",
+    "dog" to "🐶",
+    "pig" to "🐷",
+    "cat" to "🐱",
+    "kangaroo" to "🦘",
+    "classic" to "👾",
+    "tim" to "🏃",
+    "stu" to "🍺",
 )
+
+/**
+ * The status bar emoji: 🥚 while an egg (the animal stays a surprise), 🤢 when
+ * sick, 😴 when asleep, otherwise the pet's own animal (🐾 when it has none).
+ */
+fun statusEmoji(state: PetState): String = when {
+    state.stage == "egg" -> "🥚"
+    state.sick           -> "🤢"
+    state.sleeping       -> "😴"
+    else                 -> ANIMAL_EMOJI[state.spriteType] ?: "🐾"
+}
 
 /** What the pet wants, per attention call, phrased to follow "<name> ". */
 private val CALL_WANTS = mapOf(
@@ -64,7 +87,7 @@ fun formatStatusWidget(state: PetState, enabled: Boolean): Pair<String, String> 
         return "🐾 ${state.name}" to "${catFarewell(state.name, state.spawnedAt)} Start a new game."
     }
     if (!state.alive) return "✝ ${state.name}" to "${state.name} has passed away. Start a new game."
-    val emoji = STAGE_EMOJI[state.stage] ?: "🥚"
+    val emoji = statusEmoji(state)
     val callLine = attentionCallLine(state)
     val cat = if (state.stage != "egg") state.companion else null
     val catLabel = cat?.spriteType?.replaceFirstChar { it.uppercase() } ?: ""

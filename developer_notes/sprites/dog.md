@@ -33,7 +33,7 @@ sprite type and defaults the pet name to Shibagotchi.
 |-------|-----|-------|
 | teen | Borzoi (`borzoi.png`) | Source faces right, so `"flip": ["teen"]` mirrors this stage only. `flip: true` would mirror every stage. Cropped to its alpha ≥ 128 bbox so the feet sit on the floor. |
 | adult | Kelpie (`Scout.png`) | Faces left as drawn. |
-| senior | German shepherd (`agnes1.png`) | Cropped to its alpha ≥ 128 bbox so the feet sit on the floor. The source is about half the adult's resolution, so `stageScale.senior: 2.16` gives it the adult's pixel budget and makes it about 5% taller than the adult. |
+| senior | German shepherd (`agnes1.png`) | Cropped to its alpha ≥ 128 bbox so the feet sit on the floor. The source is about half the adult's resolution, so `stageScale.senior: 2.16` gives it the adult's pixel budget and makes it about 5% taller than the adult. The source was drawn mid-trot with three paws in the air; v2.42.1 stretched those three lower legs down (existing rows resampled, no new pixels) so all four paws stand on the floor. |
 
 The teen and senior legs are set by hand in `sprite.json` (`legs`) as diagonal
 pairs. Auto-detection merges the borzoi's back legs and can't find the

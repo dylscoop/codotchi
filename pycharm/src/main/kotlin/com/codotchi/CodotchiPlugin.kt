@@ -500,7 +500,7 @@ class CodotchiPlugin : Disposable {
                     val feedType = message["feedType"] as? String
                     val _cc = getCustomCharacterBySpriteType(state.spriteType)
                     nextState = if (feedType == "snack") {
-                        // Neither a stale host nor a stale webview count may allow a fourth snack.
+                        // Neither a stale host nor a stale webview count may allow one snack too many.
                         val floor = maxOf(state.snacksOnFloor, (message["floorSnacks"] as? Number)?.toInt() ?: 0)
                         startSnack(state.copy(snacksOnFloor = floor), feedSnackMaxPerCycle = _cc?.feedSnackMaxPerCycle)
                     } else {
