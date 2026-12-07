@@ -29,6 +29,10 @@ export declare const ADULT_DURATION_TICKS: number;
 export declare const SNACK_MAX_PER_CYCLE: number;
 /** Maximum snacks allowed on the stage floor simultaneously before further snacks are refused. */
 export declare const MAX_FLOOR_SNACKS: number;
+/** Stugotchi can have this many snacks out on the floor at once. */
+export declare const STU_MAX_FLOOR_SNACKS: number;
+/** How many snacks this character may have on the floor at once. */
+export declare function maxFloorSnacks(spriteType: string): number;
 /** Manual sleep is allowed only below this energy (currently two pats). */
 export declare const SLEEP_ENERGY_THRESHOLD: number;
 /** Weight above which the sprite is drawn 1.25× wider. */

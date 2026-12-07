@@ -83,4 +83,14 @@ class StatusBarTextTest {
         assertEquals("✝ Pixel", text)
         assertTrue(tooltip.contains("has passed away"))
     }
+
+    @Test
+    fun `shows the pet's own animal, the egg until it hatches, and sick or asleep faces`() {
+        val awake = pet.copy(activeAttentionCall = null, sick = false, sleeping = false, stage = "adult")
+        assertEquals("🐶 Pixel", formatStatusWidget(awake.copy(spriteType = "dog"), enabled = true).first)
+        assertEquals("🍺 Pixel", formatStatusWidget(awake.copy(spriteType = "stu", companion = null), enabled = true).first)
+        assertEquals("🥚 Pixel", formatStatusWidget(awake.copy(stage = "egg", spriteType = "dragon"), enabled = true).first)
+        assertEquals("🤢 Pixel", formatStatusWidget(awake.copy(spriteType = "dog", sick = true), enabled = true).first)
+        assertEquals("😴 Pixel", formatStatusWidget(awake.copy(spriteType = "dog", sleeping = true), enabled = true).first)
+    }
 }

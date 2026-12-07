@@ -83,7 +83,7 @@ class CodotchiConfigurable : Configurable {
         val combo   = JComboBox(arrayOf("Small", "Normal", "Large"))
         val cp      = ColorPanel()
         val attentionCheck  = JCheckBox("Enable attention calls")
-        val osNotificationsCheckbox = JCheckBox("Desktop notification when hunger, happiness or energy hits 0, or health drops below 25")
+        val osNotificationsCheckbox = JCheckBox("Desktop notification when your pet falls sick, hunger, happiness or energy hits 0, or health drops below 25 or gets critical")
         val statusBarEnabledCheckbox = JCheckBox("Show the pet in the status bar (⚠ while it has an attention call)")
         val phoneLinkCheckbox = JCheckBox("(Beta) Link this pet with the Codotchi phone app (via a secret GitHub gist)")
         phoneLinkCheckbox.toolTipText = "After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account. " +

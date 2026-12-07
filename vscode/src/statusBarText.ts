@@ -2,7 +2,7 @@
  * statusBarText.ts
  *
  * Pure formatting for the VS Code status bar item (no vscode import, so it can
- * be unit-tested). The item shows the pet's mood emoji, name and stage; while an
+ * be unit-tested). The item shows the pet's animal emoji, name and stage; while an
  * attention call is active the text gets a "⚠ " prefix and the tooltip says what
  * the pet wants.
  */
@@ -11,17 +11,40 @@ import { PetState } from "./gameEngine";
 import { getCustomCharacterBySpriteType } from "./customCharacters";
 import { cravingItemFor } from "./cravingItem";
 
-/** Emoji map from mood → Unicode character. */
-const MOOD_EMOJI: Record<string, string> = {
-  happy: "😄",
-  neutral: "😐",
-  sad: "😢",
-  sick: "🤢",
-  sleeping: "😴",
+/** Each pet's own emoji, by sprite type. Mirrors ANIMAL_EMOJI in PyCharm's StatusBarText.kt. */
+export const ANIMAL_EMOJI: Record<string, string> = {
+  rat: "🐭",
+  ox: "🐮",
+  tiger: "🐯",
+  rabbit: "🐰",
+  dragon: "🐲",
+  snake: "🐍",
+  horse: "🐴",
+  sheep: "🐑",
+  monkey: "🐵",
+  rooster: "🐔",
+  dog: "🐶",
+  pig: "🐷",
+  cat: "🐱",
+  kangaroo: "🦘",
+  classic: "👾",
+  tim: "🏃",
+  stu: "🍺",
 };
 
-/** Fallback emoji when mood is unknown. */
+/** Fallback emoji for a sprite type with none of its own. */
 const FALLBACK_EMOJI = "🐾";
+
+/**
+ * The status bar emoji: 🥚 while an egg (the animal stays a surprise), 🤢 when
+ * sick, 😴 when asleep, otherwise the pet's own animal.
+ */
+export function statusEmoji(state: Pick<PetState, "stage" | "sick" | "sleeping" | "spriteType">): string {
+  if (state.stage === "egg") { return "🥚"; }
+  if (state.sick) { return "🤢"; }
+  if (state.sleeping) { return "😴"; }
+  return ANIMAL_EMOJI[state.spriteType] ?? FALLBACK_EMOJI;
+}
 
 /** What the pet wants, per attention call, phrased to follow "<name> ". */
 const CALL_WANTS: Record<string, string> = {
@@ -79,7 +102,7 @@ export function formatStatusBar(state: PetState): { text: string; tooltip: strin
     };
   }
 
-  const emoji = MOOD_EMOJI[state.mood] ?? FALLBACK_EMOJI;
+  const emoji = statusEmoji(state);
   const stageLabel = state.stage.charAt(0).toUpperCase() + state.stage.slice(1);
   // The animal stays a surprise until the egg hatches.
   const spriteLabel = state.stage === "egg" ? ""

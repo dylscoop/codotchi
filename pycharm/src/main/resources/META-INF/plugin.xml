@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.42.0</version>
+    <version>2.42.1</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -297,7 +297,7 @@ any time.</p>
 </ul>
 <h3>2.23.0</h3>
 <ul>
-  <li><b>Desktop alerts</b> — when hunger, happiness or energy hits 0, or health drops below 25, you get a desktop notification, even with the IDE minimised. It repeats every 15 minutes while the stat stays low.</li>
+  <li><b>Desktop alerts</b> — when your pet falls sick, hunger, happiness or energy hits 0, or health drops below 25 or gets critical, you get a desktop notification, even with the IDE minimised. It repeats every 15 minutes while it lasts.</li>
   <li><b>Tidier settings</b> — settings are grouped so related options are easier to find.</li>
   <li><b>Fixes</b> — no more blue box over a sleeping pet; your pet stops to eat its meal; notification buttons read "Open Codotchi".</li>
 </ul>

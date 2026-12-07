@@ -627,9 +627,14 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     vscode.postMessage({ command: "feed", feedType: "meal" });
   });
 
+  /** Snacks allowed on the floor at once: 5 for Stugotchi, 3 for everyone else (engine maxFloorSnacks). */
+  function floorSnackCap(state) {
+    return state && state.spriteType === "stu" ? 5 : 3;
+  }
+
   document.getElementById("btn-feed-snack").addEventListener("click", function () {
-    if (snackItems.length >= 3) { return; }
-    // Report the snacks really on the floor so the host refuses a 4th ("threw the snack away")
+    if (snackItems.length >= floorSnackCap(lastState)) { return; }
+    // Report the snacks really on the floor so the host refuses one too many ("threw the snack away")
     vscode.postMessage({ command: "feed", feedType: "snack", floorSnacks: snackItems.length });
   });
 
@@ -3479,8 +3484,9 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
 
   /**
    * The companion's small cat tree: just left of the rightmost background tree
-   * (the left edge when the scene has none), a perch wide enough for the
-   * companion and about twice its height. {x, y, w, h, p}, y = top of the perch.
+   * (the left edge when the scene has none), or mid-stage in winter so it stays
+   * clear of the snowman; a perch wide enough for the companion and about twice
+   * its height. {x, y, w, h, p}, y = top of the perch.
    */
   function companionTreeBox(catW, catH) {
     var p = 3;
@@ -3493,7 +3499,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       if (season !== "plain") {
         var trees = bg.layout(season, spriteCanvas.width, spriteCanvas.height).trees || [];
         var edge = trees[trees.length - 1];
-        if (edge) { x = Math.max(4, Math.round(edge.x - w - 2 * p)); }
+        if (season === "winter") { x = Math.round((spriteCanvas.width - w) / 2); }
+        else if (edge) { x = Math.max(4, Math.round(edge.x - w - 2 * p)); }
       }
     }
     return { x: x, y: spriteCanvas.height - 12 - h, w: w, h: h, p: p };
@@ -4135,7 +4142,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     }
     var snackBtn = document.getElementById("btn-feed-snack");
     if (snackBtn && !isSleeping && !isPaused && !isSick) {
-      snackBtn.disabled = snacksLeft <= 0 || Math.max(state.snacksOnFloor || 0, snackItems.length) >= 3;
+      snackBtn.disabled = snacksLeft <= 0 || Math.max(state.snacksOnFloor || 0, snackItems.length) >= floorSnackCap(state);
     }
 
     // Custom character Pat button label
@@ -4223,7 +4230,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // "answered" bubble and log line wait until the pet has eaten it, then come
     // through with the fed_snack state. Reduced motion has no walking pet to
     // eat the snack, so there they show straight away.
-    var snackPlaced = events.indexOf("snack_placed") !== -1 && snackItems.length < 3;
+    var snackPlaced = events.indexOf("snack_placed") !== -1 && snackItems.length < floorSnackCap(state);
     if (snackPlaced && !REDUCED_MOTION) {
       heldSnackAnswers = heldSnackAnswers.concat(events.filter(isAnsweredCall));
       events = events.filter(function (e) { return !isAnsweredCall(e); });

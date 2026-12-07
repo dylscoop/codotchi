@@ -557,6 +557,33 @@ describe("the cat's cat tree (backgroundArt.js)", () => {
     }
   });
 
+  it("stands mid-stage in winter, clear of the Christmas tree and the snowman", () => {
+    const date = at(12, 0, 11, 15);
+    for (const [W, H] of [[320, 180], [200, 150], [400, 240], [220, 120]]) {
+      const L = art.layout("winter", W, H);
+      const pine = L.trees.slice(-1)[0];
+      const box = art.catTreeBox("winter", date, W, H);
+      assert.ok(Math.abs(box.x + box.w / 2 - W / 2) <= box.p, `${W}x${H} centred`);
+      assert.ok(box.x + box.w <= pine.x, `${W}x${H} clear of the pine`);
+      const snowW = L.snowman ? 9 * L.pp : 0;
+      assert.ok(box.x >= L.snowman.x + snowW || box.x + box.w <= L.snowman.x, `${W}x${H} clear of the snowman`);
+    }
+  });
+
+  it("keeps the Christmas tree for a cat in winter", () => {
+    const date = at(12, 0, 11, 15);
+    const plain = mockCtx();
+    art.drawBackground(plain.ctx, 320, 180, "winter", date, { opacity: 0, animate: false });
+    const cat = mockCtx();
+    art.drawBackground(cat.ctx, 320, 180, "winter", date, { opacity: 0, animate: false, catTree: true });
+    assert.ok(cat.styles.includes("#8a6fb0"), "cat tree drawn");
+    assert.ok((cat.calls.fillRect ?? 0) > (plain.calls.fillRect ?? 0), "pine kept, cat tree added");
+  });
+
+  it("sidebar.js stands Stugotchi's companion cat tree mid-stage in winter", () => {
+    assert.match(sidebarSource, /if \(season === "winter"\) \{ x = Math\.round\(\(spriteCanvas\.width - w\) \/ 2\); \}/);
+  });
+
   it("is only there when the scene has trees", () => {
     assert.equal(art.catTreeBox("plain", at(12), 320, 180), null);
   });
