@@ -154,7 +154,7 @@
           "codotchi.statusBarEnabled": {
             "type": "boolean",
             "default": true,
-            "description": "Show your pet in the status bar (mood, name and stage). While your pet has an attention call active, the item shows a ⚠ and the tooltip says what it wants.",
+            "description": "Show your pet in the status bar (its animal, name and stage; 🤢 when sick, 😴 asleep). While your pet has an attention call active, the item shows a ⚠ and the tooltip says what it wants.",
             "order": 6
           },
           "codotchi.petSize": {

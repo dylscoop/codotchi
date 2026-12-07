@@ -1577,8 +1577,11 @@
              [95,110,99,125,0.5,0.5,"hind-far"], [111,122,99,127,0,0,"hind-near",[126,110,122]]],
       adult: [[30,44,99,121,0,0,"front-far"], [45,55,99,127,0.5,0.5,"front-near",[122,30,55]],
               [103,127,99,127,0,0,"hind-near"]],
-      senior: [[8,29,99,114,0,0,"front-far"], [38,62,99,127,0.5,0.5,"front-near"],
-               [81,112,99,117,0,0,"hind-near"], [129,154,99,116,0.5,0.5,"hind-far"]]
+      // The German shepherd is drawn mid-stride, its legs clear of the body
+      // from row 80 (front) / 86 (hind): rooting them there swings each whole
+      // leg from shoulder and hip instead of bending it below row 99.
+      senior: [[8,42,80,113,0,0,"front-far"], [43,64,80,127,0.5,0.5,"front-near",[114,38,64]],
+               [81,112,86,115,0,0,"hind-near"], [113,154,86,116,0.5,0.5,"hind-far"]]
     },
     cat: {
       baby: [[59,83,110,127,0.5,0.5,"front-near"], [94,108,110,125,0.5,0.5,"hind-far"],
@@ -1848,6 +1851,8 @@
       for (var row = 0; row < ROWS; row++) {
         if (!grid[row]) { continue; }
         var isLegRow = (row >= legRowStart);
+        // A rig may root a leg above legRowStart (where it leaves the body)
+        var rigRow = !isLegRow && gaitPoses ? row : -1;
 
         for (var col = 0; col < COLS; col++) {
           var cell = grid[row][col];
@@ -1856,7 +1861,17 @@
           var colOffsetY = gaitBody;
           var colOffsetX = 0;
           var drawCellWidth = cellW;
-          if (isLegRow) {
+          var upperLeg = rigRow >= 0 ? walkLegAt(rig, row, col) : -1;
+          if (upperLeg >= 0) {
+            // Upper leg above legRowStart: swings with the leg, rides with the body
+            var upper = walkPixelOffset(gaitPoses[upperLeg], row, legRowStart, ROWS);
+            colOffsetX = upper.x * cellW;
+            colOffsetY = gaitBody + upper.y * cellH;
+            if (grid[row - 1] && grid[row - 1][col]) {
+              colOffsetX = Math.min(upper.x, upper.joinX) * cellW;
+              drawCellWidth += Math.abs(upper.x - upper.joinX) * cellW;
+            }
+          } else if (isLegRow) {
             // Leg rows shift down by sagPixels so the belly sag fills the gap above.
             // Unmapped lower pixels (including imported toe fringes) also
             // taper to zero body motion at the source floor; never sink them.
@@ -1969,7 +1984,17 @@
           var oDrawCol = oCol;
           var oDrawWidth = 1;
           var oIsLegRow = (oRow >= legRowStart);
-          if (oIsLegRow) {
+          var oUpperLeg = !oIsLegRow && gaitPoses ? walkLegAt(rig, oRow, oCol) : -1;
+          if (oUpperLeg >= 0) {
+            // Upper leg above legRowStart: swings with the leg, rides with the body
+            var oUpper = walkPixelOffset(gaitPoses[oUpperLeg], oRow, legRowStart, ROWS);
+            oDrawCol += oUpper.x;
+            oDrawRow += oUpper.y;
+            if (grid[oRow - 1] && grid[oRow - 1][oCol]) {
+              oDrawCol = oCol + Math.min(oUpper.x, oUpper.joinX);
+              oDrawWidth += Math.abs(oUpper.x - oUpper.joinX);
+            }
+          } else if (oIsLegRow) {
             oDrawRow = oRow + sagRows + Math.round(rasterBody * (ROWS - 1 - oRow) / Math.max(1, ROWS - 1 - legRowStart));
             if (gaitPoses) {
               var oLegIndex = walkLegAt(rig, oRow, oCol);

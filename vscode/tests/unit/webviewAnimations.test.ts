@@ -826,7 +826,9 @@ describe("Feature 17 — natural quadruped gait integration", () => {
       const raster = r.surfaces.length > 0;
       const height = Math.round(Math.round(96 * r.window.spritePetSizeMult(type, "small", stage) * r.window.SPRITE_STAGE_SCALES[stage]) * r.window.spriteHeightRatio(type));
       const cellH = Math.max(1, Math.round(height / meta.rows));
-      const boundary = raster ? meta.legRowStart : height - meta.rows * cellH + meta.legRowStart * cellH;
+      // A rig may root its legs above legRowStart (the senior dog's mid-stride legs)
+      const legTop = Math.min(meta.legRowStart, ...(r.window.spriteWalk.rig(type, stage) || []).map((leg: number[]) => leg[2]));
+      const boundary = raster ? legTop : height - meta.rows * cellH + legTop * cellH;
       const torso = neutral.filter(([, y]) => y < boundary);
       let changed = false;
       for (let frame = 0; frame < 8; frame++) {

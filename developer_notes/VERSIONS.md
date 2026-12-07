@@ -8,6 +8,8 @@
 | `vscode/media/sidebar.js` | Winter: `companionTreeBox` stands Stugotchi's companion cat tree mid-stage, clear of the snowman (BUGFIX-233). |
 | `vscode/tests/unit/backgroundArt.test.ts` | Winter cat tree centred and clear of the pine and snowman; pine kept; companion tree centring. |
 | `vscode/src/criticalStatNotifier.ts`, `CriticalStatNotifier.kt`, settings text, `plugin.xml` | Desktop (OS) notification also fires when the pet is sick (`SICK_ALERT`) and while the `critical_health` call (health ≤ 50) is open; same 15-minute repeat. |
+| `vscode/src/statusBarText.ts`, PyCharm `StatusBarText.kt`, `package.json` setting text | Status bar shows the pet's animal emoji (`ANIMAL_EMOJI`, `statusEmoji`): 🥚 egg, 🤢 sick, 😴 asleep. Was a mood face in VS Code and a stage bird in PyCharm. |
+| `vscode/media/sprites.js` (`WALK_RIGS.dog.senior`) | Senior dog legs rooted where they leave the body (rows 80 front / 86 hind) so each leg swings whole from shoulder and hip; the renderer now articulates rig legs above `legRowStart` in both draw paths. |
 | `packages/core/src/gameEngine.ts`, `Constants.kt`, `GameEngine.kt`, `vscode/media/sidebar.js` | Stu can have 5 snacks on the floor at once (`STU_MAX_FLOOR_SNACKS`, `maxFloorSnacks(spriteType)`; webview `floorSnackCap`); everyone else stays at `MAX_FLOOR_SNACKS` 3. |
 
 ## v2.42.0 — unreleased
