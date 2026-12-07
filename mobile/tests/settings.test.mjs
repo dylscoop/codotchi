@@ -112,7 +112,9 @@ describe("widget", () => {
     const right = f.slice(0, WIDGET_WALK_STEPS);
     assert.ok(right.every((fr, i) => i === 0 || fr.x > right[i - 1].x), "moves right");
     assert.ok(right.every((fr) => fr.pose === POSE.walkRightA || fr.pose === POSE.walkRightB));
-    assert.notEqual(right[0].pose, right[1].pose, "the legs alternate");
+    assert.equal(right[0].pose, right[1].pose, "each leg pose holds for two small steps");
+    assert.notEqual(right[1].pose, right[2].pose, "then the legs alternate");
+    assert.ok(right.every((fr, i) => i === 0 || fr.x - right[i - 1].x <= 0.03), "small steps, so it glides");
     assert.equal(right.at(-1).x, 1);
     const back = f.slice(WIDGET_WALK_STEPS + WIDGET_PAUSE_FRAMES, 2 * WIDGET_WALK_STEPS + WIDGET_PAUSE_FRAMES);
     assert.ok(back.every((fr) => fr.pose === POSE.walkLeftA || fr.pose === POSE.walkLeftB));

@@ -72,12 +72,17 @@ export const POSE = {
 } as const;
 export const POSE_COUNT = 6;
 
-/** Steps to cross the widget, and frames to stand still at each end. */
-export const WIDGET_WALK_STEPS = 12;
-export const WIDGET_PAUSE_FRAMES = 4;
+/**
+ * Steps to cross the widget, and frames to stand still at each end. Small
+ * steps, so the pet glides across instead of jumping (12 steps of 300 ms read
+ * as teleporting); the legs change every WIDGET_STEPS_PER_LEG steps.
+ */
+export const WIDGET_WALK_STEPS = 36;
+export const WIDGET_PAUSE_FRAMES = 10;
+export const WIDGET_STEPS_PER_LEG = 2;
 /** A normal walk, and a slower one when the pet is sick or tired. */
-export const WIDGET_FLIP_MS = 300;
-export const WIDGET_SLOW_FLIP_MS = 550;
+export const WIDGET_FLIP_MS = 120;
+export const WIDGET_SLOW_FLIP_MS = 220;
 /** The Walking speed setting, as a multiplier on the flip time. */
 export const WIDGET_SPEED_FACTOR: Record<WidgetOptions["speed"], number> = { slow: 1.6, normal: 1, fast: 0.65 };
 /** The Pet size setting, relative to the pet's size in the app (medium = the same). */
@@ -139,12 +144,13 @@ export function widgetFrames(roams: boolean): WidgetFrame[] {
   if (!roams) { return [{ pose: POSE.standRight, x: 0.5 }]; }
   const frames: WidgetFrame[] = [];
   const x = (i: number): number => Math.round((i / WIDGET_WALK_STEPS) * 1000) / 1000;
+  const leg = (i: number): boolean => Math.floor((i - 1) / WIDGET_STEPS_PER_LEG) % 2 === 0;
   for (let i = 1; i <= WIDGET_WALK_STEPS; i++) {
-    frames.push({ pose: i % 2 ? POSE.walkRightA : POSE.walkRightB, x: x(i) });
+    frames.push({ pose: leg(i) ? POSE.walkRightA : POSE.walkRightB, x: x(i) });
   }
   for (let i = 0; i < WIDGET_PAUSE_FRAMES; i++) { frames.push({ pose: POSE.standRight, x: 1 }); }
   for (let i = WIDGET_WALK_STEPS - 1; i >= 0; i--) {
-    frames.push({ pose: i % 2 ? POSE.walkLeftA : POSE.walkLeftB, x: x(i) });
+    frames.push({ pose: leg(i) ? POSE.walkLeftA : POSE.walkLeftB, x: x(i) });
   }
   for (let i = 0; i < WIDGET_PAUSE_FRAMES; i++) { frames.push({ pose: POSE.standLeft, x: 0 }); }
   return frames;
