@@ -1577,11 +1577,12 @@
              [95,110,99,125,0.5,0.5,"hind-far"], [111,122,99,127,0,0,"hind-near",[126,110,122]]],
       adult: [[30,44,99,121,0,0,"front-far"], [45,55,99,127,0.5,0.5,"front-near",[122,30,55]],
               [103,127,99,127,0,0,"hind-near"]],
-      // The German shepherd is drawn mid-stride, its legs clear of the body
-      // from row 80 (front) / 86 (hind): rooting them there swings each whole
-      // leg from shoulder and hip instead of bending it below row 99.
-      senior: [[8,42,80,113,0,0,"front-far"], [43,64,80,127,0.5,0.5,"front-near",[114,38,64]],
-               [81,112,86,115,0,0,"hind-near"], [113,154,86,116,0.5,0.5,"hind-far"]]
+      // The German shepherd's legs clear the body from row 80 (front) / 86
+      // (hind): rooting them there swings each whole leg from shoulder and hip
+      // instead of bending it below row 99. Its three raised legs were
+      // stretched down in the source art so all four paws stand on row 127.
+      senior: [[8,42,80,127,0,0,"front-far"], [43,64,80,127,0.5,0.5,"front-near",[114,38,64]],
+               [81,112,86,127,0,0,"hind-near"], [113,156,86,127,0.5,0.5,"hind-far"]]
     },
     cat: {
       baby: [[59,83,110,127,0.5,0.5,"front-near"], [94,108,110,125,0.5,0.5,"hind-far"],
