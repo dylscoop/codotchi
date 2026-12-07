@@ -110,7 +110,8 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
         JSONArray frames = snap.optJSONArray("frames");
         if (poses == null || frames == null || frames.length() == 0) {
             // An egg, a dead pet, or no poses: the stage picture, standing still.
-            showStill(views, decodeDataUrl(snap.optString("sprite", "")));
+            Bitmap stage = decodeDataUrl(snap.optString("sprite", ""));
+            showStill(views, stage == null ? null : fitStage(stage, widgetAspect));
             return views;
         }
 
@@ -194,16 +195,21 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
 
     /**
      * Show one picture in the middle (or the app icon), with no walking. The
-     * picture is the app's whole stage, scenery included, so the widget's own
-     * scenery is hidden under it: otherwise two stages show, one over the other.
+     * picture is the app's whole stage, scenery included, already fitted to the
+     * widget's shape: it fills the widget, and the widget's own scenery is
+     * hidden under it (otherwise two stages show, one over the other).
      */
     private static void showStill(RemoteViews views, Bitmap picture) {
         views.setViewVisibility(R.id.widget_flipper, View.GONE);
         views.setViewVisibility(R.id.widget_still, View.VISIBLE);
         if (picture != null) {
             views.setViewVisibility(R.id.widget_scene, View.GONE);
+            views.setViewPadding(R.id.widget_still, 0, 0, 0, 0);
             views.setImageViewBitmap(R.id.widget_still, picture);
         } else {
+            // The app icon keeps the layout's 10dp margin (a redraw may have cleared it).
+            int pad = Math.round(10 * android.content.res.Resources.getSystem().getDisplayMetrics().density);
+            views.setViewPadding(R.id.widget_still, pad, pad, pad, pad);
             views.setImageViewResource(R.id.widget_still, R.drawable.ic_codotchi_foreground);
         }
     }
