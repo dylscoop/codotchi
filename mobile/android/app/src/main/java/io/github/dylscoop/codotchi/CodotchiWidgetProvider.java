@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.util.Base64;
 import android.view.View;
@@ -189,7 +190,17 @@ public class CodotchiWidgetProvider extends AppWidgetProvider {
         Canvas canvas = new Canvas(out);
         canvas.drawColor(scene.getPixel(w / 2, 0));
         canvas.scale((float) shrink, (float) shrink);
-        canvas.drawBitmap(scene, 0, fullH - h, null);
+        int pad = fullH - h;
+        if (pad <= 0) {
+            canvas.drawBitmap(scene, 0, pad, null);
+            return out;
+        }
+        // The winter icicles hang from the scene's top edge: keep that band at
+        // the top and put the extra sky below it, not above it.
+        int band = Math.min(h - 1, 6 * Math.max(2, (int) Math.round(h / 80.0)));
+        canvas.drawBitmap(scene, new Rect(0, 0, w, band), new Rect(0, 0, w, band), null);
+        canvas.drawBitmap(scene, new Rect(0, band, w, band + 1), new Rect(0, band, w, band + pad), null);
+        canvas.drawBitmap(scene, new Rect(0, band, w, h), new Rect(0, band + pad, w, fullH), null);
         return out;
     }
 
