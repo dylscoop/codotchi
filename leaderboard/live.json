@@ -64,10 +64,10 @@
     "petName": "Wee Stu",
     "petRunId": "b68ca4c6f25d5c541f9eb73d12e36859b0333c31516adffe676bd4e6e703fd1f",
     "spawnedAt": 1788440785354,
-    "ageDays": 80,
+    "ageDays": 81,
     "stage": "teen",
     "petType": "codeling",
-    "updatedAt": 1796722713868,
+    "updatedAt": 1796722713946,
     "clientVersion": "2.40.2",
     "verified": true
   }
