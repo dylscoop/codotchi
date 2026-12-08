@@ -23,8 +23,10 @@
  * still only ever writes its own file; a host only replaces its pet through
  * Sync, pressed or automatic (auto-sync runs Sync quietly on start-up, on
  * focus or resume, and every SYNC_PULL_INTERVAL_MS, and acts only on "take";
- * the first take asks). Leaderboard (not deathless) IDE pets are view-only: the
- * phone can copy them, but an IDE never takes the phone's copy back.
+ * the first take asks). A leaderboard (not deathless) IDE pet syncs both ways
+ * too, but every phone pet is deathless, so taking the phone's copy turns the
+ * IDE pet deathless and withdraws it from the leaderboard: the IDE always asks
+ * first (`leaderboardTakeAskText`), even for an auto-sync.
  *
  * Browser-safe: no Node imports, fetch is injected. The phone needs native
  * HTTP for the device-flow endpoints (github.com has no CORS); api.github.com
@@ -122,7 +124,7 @@ export function isSameSyncPet(a: Record<string, unknown>, b: Record<string, unkn
     && typeof a.spriteType === "string" && a.spriteType === b.spriteType;
 }
 
-/** A serialised pet that's on the leaderboard track (not deathless): view-only on the phone. */
+/** A serialised pet that's on the leaderboard track (not deathless): taking the phone's copy ends that. */
 export function isLeaderboardSyncPet(pet: Record<string, unknown>): boolean {
   return pet.leaderboardIneligible !== "deathless";
 }
@@ -133,23 +135,20 @@ export function isLeaderboardSyncPet(pet: Record<string, unknown>): boolean {
  *  - "different": the other side has a different pet; nothing is replaced.
  *  - "take": the other copy was played with later; replace ours with it.
  *  - "send": ours is the same age or newer; send it for the other side.
- *  - "view_only": the other copy is newer but ours may not take it
- *    (an IDE's leaderboard pet); ours is kept and sent.
  */
-export type SyncDecision = "none" | "different" | "take" | "send" | "view_only";
+export type SyncDecision = "none" | "different" | "take" | "send";
 
 export interface SyncSide { pet: Record<string, unknown> | null; savedAt: number; playedAt?: number }
 
 /**
- * Decide a Sync. `mayTake` is false when this host must never take the other
- * copy (an IDE whose pet is a leaderboard pet). A host with no pet takes the
- * other one only through "Bring to phone", not Sync, so that's "different".
+ * Decide a Sync. A host with no pet takes the other one only through "Bring to
+ * phone", not Sync, so that's "different".
  */
-export function decideSync(local: SyncSide, remote: SyncEntry | null, mayTake = true): SyncDecision {
+export function decideSync(local: SyncSide, remote: SyncEntry | null): SyncDecision {
   if (remote === null) { return "none"; }
   if (local.pet === null || !isSameSyncPet(local.pet, remote.pet)) { return "different"; }
   if (syncPlayedAt(remote) <= syncPlayedAt(local)) { return "send"; }
-  return mayTake ? "take" : "view_only";
+  return "take";
 }
 
 /**
@@ -169,14 +168,20 @@ export function syncResultText(d: SyncDecision, petName: string, other: string, 
       return `${petName} is up to date with ${other}.`;
     case "send":
       return `${petName} here is the newest, and it's been sent. Press Sync in ${other} to bring it there.`;
-    case "view_only":
-      return `${petName} is a leaderboard pet, so changes made on the phone stay on the phone.`;
   }
 }
 
 /** What an auto-sync says after it took the other side's newer copy. */
 export function syncAutoText(petName: string, other: string): string {
   return `${petName} was updated from ${other}.`;
+}
+
+/**
+ * Asked before an IDE takes the phone's copy of a leaderboard pet (every time,
+ * auto-sync included): the copy is deathless, so the pet leaves the leaderboard.
+ */
+export function leaderboardTakeAskText(petName: string, ide: string): string {
+  return `The phone has a newer ${petName}. Phone pets can't die, so using that copy takes ${petName} off the leaderboard for good. Replace ${petName} in ${ide} with it? A backup of your save is kept.`;
 }
 
 /** The first auto-sync that would replace the pet asks first (later ones don't). */

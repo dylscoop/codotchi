@@ -3,7 +3,7 @@ import * as assert from "node:assert/strict";
 import {
   buildSyncEntry, parseSyncEntry, publishSyncEntry, readSyncEntries, findSyncGist,
   requestDeviceCode, pollDeviceToken, SYNC_GIST_DESCRIPTION, SYNC_FILES, type FetchFn, type GistApi,
-  decideSync, syncPlayedAt, isSameSyncPet, isLeaderboardSyncPet, syncResultText,
+  decideSync, syncPlayedAt, isSameSyncPet, isLeaderboardSyncPet, syncResultText, leaderboardTakeAskText,
   autoSyncDue, syncAutoText, syncAutoAskText, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS,
 } from "../../src/phoneLink";
 import { checkPhoneSync } from "../../src/phoneSync";
@@ -135,10 +135,9 @@ describe("Sync: the copy played with last wins", () => {
     assert.equal("playedAt" in buildSyncEntry("vscode", pet, 1, Number.NaN), false);
   });
 
-  it("takes the newer copy, sends the older, and keeps leaderboard pets view-only", () => {
+  it("takes the newer copy, sends the older, whatever kind of pet it is", () => {
     assert.equal(decideSync(local, null), "none");
     assert.equal(decideSync(local, phone(6_000)), "take");
-    assert.equal(decideSync(local, phone(6_000), false), "view_only");
     assert.equal(decideSync(local, phone(3_000)), "send");
     assert.equal(decideSync(local, phone(4_000)), "send", "a tie keeps this copy");
     assert.equal(decideSync(local, phone(6_000, { spawnedAt: 2000 })), "different");
@@ -157,7 +156,7 @@ describe("Sync: the copy played with last wins", () => {
     assert.match(syncResultText("take", "Pip", "the phone", "ide"), /Pip is up to date with the phone/);
     assert.match(syncResultText("send", "Pip", "VS Code", "phone"), /Press Sync in VS Code/);
     assert.match(syncResultText("none", "Pip", "the phone", "ide"), /^The phone hasn't shared a pet yet/);
-    assert.match(syncResultText("view_only", "Pip", "the phone", "ide"), /leaderboard pet/);
+    assert.match(leaderboardTakeAskText("Pip", "VS Code"), /off the leaderboard for good.*Replace Pip in VS Code/);
     assert.match(syncResultText("different", "Pip", "the phone", "ide"), /bring Pip over first/);
   });
 
@@ -180,11 +179,11 @@ describe("Sync: the copy played with last wins", () => {
       [SYNC_FILES.vscode]: JSON.stringify(buildSyncEntry("vscode", pet, 1, 99_999)),
     } }] });
     let saved: string | null = null;
-    const r = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => "t", loadGistId: () => null, saveGistId: (id) => { saved = id; } }, local, true);
+    const r = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => "t", loadGistId: () => null, saveGistId: (id) => { saved = id; } }, local);
     assert.deepEqual(r.ok && r.decision, "take");
     assert.equal(saved, "g1");
     assert.ok(gh.calls.every((c) => c.method === "GET"), "a sync check never writes");
-    const none = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => undefined, loadGistId: () => "g1", saveGistId: () => undefined }, local, true);
+    const none = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => undefined, loadGistId: () => "g1", saveGistId: () => undefined }, local);
     assert.deepEqual(none, { ok: false, reason: "no_session" });
   });
 });

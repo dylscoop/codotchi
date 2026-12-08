@@ -2,7 +2,6 @@ package com.codotchi
 
 import com.codotchi.engine.PetState
 import com.codotchi.engine.applyOfflineDecay
-import com.codotchi.engine.isDeathlessPet
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.intellij.credentialStore.CredentialAttributes
@@ -179,6 +178,8 @@ object PhoneLinkService {
     @Volatile private var lastAutoSyncMs = 0L
     /** The phone copy (its played-at) the first-time question was shown for, so it's asked once. */
     @Volatile private var autoAskedFor = 0L
+    /** The phone copy (its played-at) the user already agreed to take for a leaderboard pet. */
+    @Volatile private var leaderboardTakeApproved = 0L
     private var autoSyncTimer: ScheduledFuture<*>? = null
 
     /** Auto-sync when it's due ([gapMs] since the last one) and turned on. */
@@ -223,7 +224,7 @@ object PhoneLinkService {
         val localJson = state?.let { persistence.petStateJson }
             ?.let { try { JsonParser.parseString(it).takeIf { e -> e.isJsonObject }?.asJsonObject } catch (_: Exception) { null } }
         val local = SyncSide(localJson, persistence.lastSaveTimestamp, playedAt())
-        val decision = decideSync(local, remote, mayTake = state != null && isDeathlessPet(state))
+        val decision = decideSync(local, remote)
         var petName = state?.name ?: "Your pet"
 
         // Auto-sync only acts when the phone's copy is newer; the publisher sends ours.
@@ -233,7 +234,8 @@ object PhoneLinkService {
             return
         }
         if (decision == SyncDecision.TAKE && remote != null) {
-            val taken = takePhoneCopy(remote, state?.name ?: "your pet", auto) ?: return
+            val leavesLeaderboard = localJson != null && isLeaderboardSyncPet(localJson)
+            val taken = takePhoneCopy(remote, state?.name ?: "your pet", auto, leavesLeaderboard) ?: return
             petName = taken.name
         }
         val json = persistence.petStateJson
@@ -250,10 +252,30 @@ object PhoneLinkService {
      * replace the pet through the normal save path. Null when the user said no
      * or the copy couldn't be used (nothing is changed then).
      */
-    private fun takePhoneCopy(remote: SyncEntry, localName: String, auto: Boolean): PetState? {
+    private fun takePhoneCopy(remote: SyncEntry, localName: String, auto: Boolean, leavesLeaderboard: Boolean): PetState? {
         val props = PropertiesComponent.getInstance()
         val say: (String) -> Unit = { if (!auto) notify(it) }
-        if (!props.getBoolean(TAKE_CONFIRMED_KEY, false)) {
+        if (leavesLeaderboard) {
+            // The phone's copy is deathless, so the pet leaves the leaderboard: always ask.
+            val played = syncPlayedAt(remote)
+            if (leaderboardTakeApproved != played) {
+                if (auto) {
+                    if (autoAskedFor == played) return null
+                    autoAskedFor = played
+                    notify(leaderboardTakeAskText(localName, "PyCharm"), "Use the phone's copy") {
+                        leaderboardTakeApproved = played
+                        sync()
+                    }
+                    return null
+                }
+                var yes = false
+                ApplicationManager.getApplication().invokeAndWait {
+                    yes = Messages.showYesNoDialog(leaderboardTakeAskText(localName, "PyCharm"), "Codotchi", null) == Messages.YES
+                }
+                if (!yes) return null
+                leaderboardTakeApproved = played
+            }
+        } else if (!props.getBoolean(TAKE_CONFIRMED_KEY, false)) {
             if (auto) {
                 // Ask once per phone copy, without blocking; accepting runs a normal Sync.
                 val played = syncPlayedAt(remote)
@@ -300,6 +322,7 @@ object PhoneLinkService {
 
         setPlayedAt(syncPlayedAt(remote))
         service<CodotchiPlugin>().replacePet(taken)
+        if (leavesLeaderboard) service<CodotchiPlugin>().withdrawAfterPhoneTake(taken)
         return taken
     }
 

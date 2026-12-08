@@ -37,16 +37,15 @@ export type PhoneSyncCheck =
  * Compare this IDE's pet with the phone's copy.
  *
  * @param local   - This IDE's pet (serialised), when it was saved and last played with.
- * @param mayTake - False for a leaderboard pet: it never takes the phone's copy.
  */
-export async function checkPhoneSync(deps: PhoneSyncDeps, local: SyncSide, mayTake: boolean): Promise<PhoneSyncCheck> {
+export async function checkPhoneSync(deps: PhoneSyncDeps, local: SyncSide): Promise<PhoneSyncCheck> {
   const token = await deps.getToken();
   if (!token) { return { ok: false, reason: "no_session" }; }
   const r = await readSyncEntries({ fetch: deps.fetch, token, userAgent: deps.userAgent ?? "Codotchi-IDE" }, deps.loadGistId());
   if (!r.ok) { return { ok: false, reason: r.reason }; }
   if (r.gistId !== null && r.gistId !== deps.loadGistId()) { deps.saveGistId(r.gistId); }
   const phone = r.entries.find((e) => e.host === "phone") ?? null;
-  return { ok: true, decision: decideSync(local, phone, mayTake), phone };
+  return { ok: true, decision: decideSync(local, phone), phone };
 }
 
 /** What to tell the user when the gist couldn't be read. */

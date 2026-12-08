@@ -116,7 +116,7 @@ export class LinkPanel {
       el("p", "mobile-settings-note",
         "See your VS Code and PyCharm pets here, bring a copy of one to the phone, and sync them. Each IDE writes its pet to a " +
         "secret gist on your GitHub account, and the phone writes its own pet to its own file there. " +
-        "An IDE only takes the phone's copy when you press Sync in the IDE, and never for a leaderboard pet."),
+        "An IDE only takes the phone's copy when you press Sync in the IDE, and for a leaderboard pet it asks first, because the phone copy can't die."),
       el("p", "mobile-settings-hint", "The sign-in asks for the gist scope only."),
       this.button("Sign in with GitHub", () => { void this.signIn(); }, true),
     );
