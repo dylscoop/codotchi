@@ -66,6 +66,9 @@ before building; **later** means it's parked.
    get the update, which needs two-way sync (step 4c) and follow-up 1.
    **Update 2026-12-03:** the Sync button (step 4c) now exists, so this is
    unblocked: the linked pet should age at IDE pace while the app is open.
+   **Update 2026-12-08:** done. An open app already ticks a linked pet at game
+   pace (never faster), a closed one doesn't age, and auto-sync carries the
+   result to the IDE. A host test now covers it.
 4. **Button revamp** (later, a big project). Rethink how the action buttons
    work.
 5. **Widget: just the pet** (done 2026-12-02 on Android, see below). The
@@ -96,6 +99,8 @@ before building; **later** means it's parked.
     fitted to the widget by padding the sky above the scene, so the winter
     scene's icicles (drawn from the top edge) end up mid-sky on tall widgets.
     Draw them at the padded top, or pad with the scene's top rows instead.
+    **Update 2026-12-08:** fixed in `fitStage`: the top band stays at the top
+    and the extra sky goes below it (needs a look on a device in winter).
 13. **PyCharm: Sync button lags the setting** (done 2026-12-03 with auto-sync). After turning the
     phone-link setting on, **Sync with phone** shows only on the next game
     tick; push a state update when the setting changes (VS Code already does).
