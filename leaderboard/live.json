@@ -70,5 +70,17 @@
     "updatedAt": 1796744354819,
     "clientVersion": "2.40.2",
     "verified": true
+  },
+  {
+    "username": "dylscoop",
+    "petName": "Stugotchi",
+    "petRunId": "someValue.machineId",
+    "spawnedAt": 1796744240611,
+    "ageDays": 0,
+    "stage": "egg",
+    "petType": "codeling",
+    "updatedAt": 1796744358464,
+    "clientVersion": "2.42.1",
+    "verified": true
   }
 ]
