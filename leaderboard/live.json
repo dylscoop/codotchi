@@ -36,18 +36,6 @@
     "verified": true
   },
   {
-    "username": "Stuart-Mac",
-    "petName": "The Cook's Pouch",
-    "petRunId": "6e62d552218d1b2c647d5272a2d3c97dfbb546826ca8c0c665b944eed1ecfc29",
-    "spawnedAt": 1796395290129,
-    "ageDays": 18,
-    "stage": "child",
-    "petType": "codeling",
-    "updatedAt": 1796749754874,
-    "clientVersion": "2.40.2",
-    "verified": true
-  },
-  {
     "username": "dsiowlee",
     "petName": "Wee Stu",
     "petRunId": "b68ca4c6f25d5c541f9eb73d12e36859b0333c31516adffe676bd4e6e703fd1f",
@@ -81,6 +69,18 @@
     "petType": "pixelpup",
     "updatedAt": 1796750648693,
     "clientVersion": "2.42.1",
+    "verified": true
+  },
+  {
+    "username": "Stuart-Mac",
+    "petName": "The Cook's Pouch",
+    "petRunId": "6e62d552218d1b2c647d5272a2d3c97dfbb546826ca8c0c665b944eed1ecfc29",
+    "spawnedAt": 1796395290129,
+    "ageDays": 18,
+    "stage": "child",
+    "petType": "codeling",
+    "updatedAt": 1796750655161,
+    "clientVersion": "2.40.2",
     "verified": true
   }
 ]
