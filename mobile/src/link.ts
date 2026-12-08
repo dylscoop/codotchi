@@ -11,7 +11,7 @@
  * Step 3, Sync: the phone links one IDE pet (picked once; "Bring to phone"
  * links it too), and `runPhoneSync` keeps the copy played with last (core
  * decideSync): it takes the IDE's copy, or sends the phone's so the IDE takes
- * it when its Sync is pressed. A leaderboard IDE pet never takes the phone's.
+ * it when its Sync is pressed (a leaderboard IDE pet asks first: the copy is deathless).
  *
  * No DOM and no Capacitor, so the Node tests run it with a fake fetch.
  */
@@ -32,7 +32,6 @@ import {
   type SyncEntry,
   type SyncSide,
   decideSync,
-  isLeaderboardSyncPet,
   syncPlayedAt,
   syncResultText,
   syncAutoText,
@@ -331,8 +330,8 @@ export type PhoneSyncResult =
 /**
  * The phone's Sync: compare the phone pet with the linked IDE pet and keep the
  * copy played with last. Taking the IDE's copy backs up the phone pet first;
- * a different pet is only brought over after a confirm. A leaderboard IDE pet
- * is never replaced from the phone, so a newer phone copy stays here.
+ * a different pet is only brought over after a confirm. A newer phone copy is
+ * sent for the IDE to take, whatever kind of pet it is.
  *
  * `auto` (auto-sync: start-up, resume, every SYNC_PULL_INTERVAL_MS) only acts
  * on a newer IDE copy: it never asks about a different pet and sends nothing
@@ -352,9 +351,7 @@ export async function runPhoneSync(deps: PhoneSyncDeps, auto = false): Promise<P
     if (auto) { return { kind: "done", changed: false, message: "" }; }
     return { kind: "done", changed: false, message: `${other} hasn't shared its pet yet. Turn on the phone link in ${other}, then sync again.` };
   }
-  let decision = decideSync(local, remote, true);
-  // The phone's copy is newer, but a leaderboard IDE pet never takes it.
-  if (decision === "send" && isLeaderboardSyncPet(remote.pet)) { decision = "view_only"; }
+  const decision = decideSync(local, remote);
   if (auto && decision !== "take") { return { kind: "done", changed: false, message: "" }; }
   switch (decision) {
     case "different": {

@@ -41,9 +41,9 @@ class PhoneSyncTest {
     }
 
     @Test
-    fun `the phone played with later is take, or view only when we may not take`() {
+    fun `the phone played with later is take, leaderboard pet or not`() {
         assertEquals(SyncDecision.TAKE, decideSync(SyncSide(pet(), 50L, 100L), phone(50L, 200L)))
-        assertEquals(SyncDecision.VIEW_ONLY, decideSync(SyncSide(pet(), 50L, 100L), phone(50L, 200L), mayTake = false))
+        assertEquals(SyncDecision.TAKE, decideSync(SyncSide(pet(ineligible = ""), 50L, 100L), phone(50L, 200L)))
     }
 
     @Test
@@ -110,7 +110,7 @@ class PhoneSyncTest {
         assertEquals("The phone has a different pet. On the phone, open IDE pets and bring Pip over first.", syncResultText(SyncDecision.DIFFERENT, "Pip"))
         assertEquals("Pip is up to date with the phone.", syncResultText(SyncDecision.TAKE, "Pip"))
         assertEquals("Pip here is the newest, and it's been sent. Press Sync in the phone to bring it there.", syncResultText(SyncDecision.SEND, "Pip"))
-        assertEquals("Pip is a leaderboard pet, so changes made on the phone stay on the phone.", syncResultText(SyncDecision.VIEW_ONLY, "Pip"))
+        assertEquals("The phone has a newer Pip. Phone pets can't die, so using that copy takes Pip off the leaderboard for good. Replace Pip in PyCharm with it? A backup of your save is kept.", leaderboardTakeAskText("Pip", "PyCharm"))
     }
 
     @Test

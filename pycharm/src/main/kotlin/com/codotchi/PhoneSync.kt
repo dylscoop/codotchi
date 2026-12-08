@@ -41,10 +41,8 @@ data class SyncSide(val pet: JsonObject?, val savedAt: Long, val playedAt: Long?
  *  - DIFFERENT: the phone has a different pet; nothing is replaced.
  *  - TAKE: the phone's copy was played with later; replace ours with it.
  *  - SEND: ours is the same age or newer; send it for the phone.
- *  - VIEW_ONLY: the phone's copy is newer but ours may not take it (a
- *    leaderboard pet); ours is kept and sent.
  */
-enum class SyncDecision { NONE, DIFFERENT, TAKE, SEND, VIEW_ONLY }
+enum class SyncDecision { NONE, DIFFERENT, TAKE, SEND }
 
 private fun JsonElement?.numberOrNull(): Double? =
     this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble?.takeIf { it.isFinite() }
@@ -78,19 +76,18 @@ fun isSameSyncPet(a: JsonObject, b: JsonObject): Boolean {
     return spawnedA > 0 && spawnedA == b.get("spawnedAt").numberOrNull() && spriteA == b.get("spriteType").stringOrNull()
 }
 
-/** A serialised pet that's on the leaderboard track (not deathless): view-only on the phone. */
+/** A serialised pet that's on the leaderboard track (not deathless): taking the phone's copy ends that. */
 fun isLeaderboardSyncPet(pet: JsonObject): Boolean = pet.get("leaderboardIneligible").stringOrNull() != "deathless"
 
 /**
- * Decide a Sync. [mayTake] is false when PyCharm must never take the phone's
- * copy (its pet is a leaderboard pet). With no pet here, that's DIFFERENT: a
- * pet only comes over through "Bring to phone", not Sync.
+ * Decide a Sync. With no pet here, that's DIFFERENT: a pet only comes over
+ * through "Bring to phone", not Sync.
  */
-fun decideSync(local: SyncSide, remote: SyncEntry?, mayTake: Boolean = true): SyncDecision {
+fun decideSync(local: SyncSide, remote: SyncEntry?): SyncDecision {
     if (remote == null) return SyncDecision.NONE
     if (local.pet == null || !isSameSyncPet(local.pet, remote.pet)) return SyncDecision.DIFFERENT
     if (syncPlayedAt(remote) <= syncPlayedAt(local)) return SyncDecision.SEND
-    return if (mayTake) SyncDecision.TAKE else SyncDecision.VIEW_ONLY
+    return SyncDecision.TAKE
 }
 
 /**
@@ -103,7 +100,6 @@ fun syncResultText(d: SyncDecision, petName: String, other: String = "the phone"
     SyncDecision.DIFFERENT -> "The phone has a different pet. On the phone, open IDE pets and bring $petName over first."
     SyncDecision.TAKE -> "$petName is up to date with $other."
     SyncDecision.SEND -> "$petName here is the newest, and it's been sent. Press Sync in $other to bring it there."
-    SyncDecision.VIEW_ONLY -> "$petName is a leaderboard pet, so changes made on the phone stay on the phone."
 }
 
 /** Auto-sync: at most this often while PyCharm is in front (phoneLink.ts SYNC_PULL_INTERVAL_MS). */
@@ -117,6 +113,13 @@ fun autoSyncDue(nowMs: Long, lastRunMs: Long, gapMs: Long): Boolean = lastRunMs 
 
 /** What an auto-sync says after it took the phone's newer copy (phoneLink.ts syncAutoText). */
 fun syncAutoText(petName: String, other: String = "the phone"): String = "$petName was updated from $other."
+
+/**
+ * Asked before PyCharm takes the phone's copy of a leaderboard pet, every time,
+ * auto-sync included (phoneLink.ts leaderboardTakeAskText).
+ */
+fun leaderboardTakeAskText(petName: String, ide: String): String =
+    "The phone has a newer $petName. Phone pets can't die, so using that copy takes $petName off the leaderboard for good. Replace $petName in $ide with it? A backup of your save is kept."
 
 /** The first auto-sync that would replace the pet asks first (phoneLink.ts syncAutoAskText). */
 fun syncAutoAskText(petName: String, other: String = "the phone"): String =

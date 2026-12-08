@@ -83,12 +83,11 @@ before building; **later** means it's parked.
    due course).
 9. **Leaderboard sign-in** (later). Keep the shared leaderboard on GitHub, but
    make signing in easier, and later add Google sign-in and account creation.
-10. **Manage leaderboard pets from both the phone and the IDE** (to plan; the
-    user wants it next after Sync). Today a leaderboard (not deathless) IDE pet
-    is view-only on the phone: Sync never lets the IDE take the phone's copy,
-    so phone changes stay on the phone. Needs a rule for what a phone action
-    means for a leaderboard pet's score and eligibility (ties into review
-    items 2 and 3).
+10. **Manage leaderboard pets from both the phone and the IDE** (done
+    2026-12-08). The view-only guard is removed. Rule, chosen by the user: a
+    phone-played copy is deathless, so the IDE asks before taking it, and the
+    pet then leaves the leaderboard for good (withdrawn like "Make
+    deathless"). Needs a device check (follow-up 11).
 11. **Device check for Sync and the widget** (to do). Beta 1.1.28, the branch
     VSIX (in VSCodium) and the PyCharm zip are built but untried on a real
     phone and IDE: link a pet, feed on the phone, Sync on both sides; check
@@ -288,7 +287,7 @@ so IDE pets can't change.
 #### Step 4c: two-way
 
 **Built 2026-12-03 as a Sync button** (the user's choices: newer copy wins,
-pick the IDE pet once, leaderboard pets view-only for now):
+pick the IDE pet once; leaderboard pets became two-way on 2026-12-08, see below):
 
 - Each gist entry has an optional `playedAt`: when the user last changed the
   pet from the UI on that host (VS Code globalState `phoneLinkPlayedAt`,
@@ -296,7 +295,7 @@ pick the IDE pet once, leaderboard pets view-only for now):
   count. Older entries fall back to `savedAt`.
 - Core `decideSync` (`phoneLink.ts`, ported to `PhoneSync.kt`): same pet =
   same `spawnedAt` and species; the copy with the later played-at wins.
-  Outcomes `none`, `different`, `take`, `send`, `view_only`;
+  Outcomes `none`, `different`, `take`, `send`;
   `syncResultText` is the shared wording.
 - The shared webview shows **Sync with …** under the pet when the host sends a
   `syncLabel`; it posts `sync_link`.
@@ -331,8 +330,14 @@ The original sketch, for reference:
 - `isStaleAgainst` and the lease move to browser-safe core (review item 3).
 - **Before any IDE file is overwritten:** a backup next to its state file, and
   a confirm dialog the first time.
-- Leaderboard (sealed, mortal) pets stay **view-only** on the phone, because
-  the phone can't seal and an unsealed write would mark them unverified.
+- **Leaderboard pets sync both ways (2026-12-08).** The old view-only guard
+  is gone. Every phone pet is deathless, so when an IDE takes the phone's
+  copy of a leaderboard pet, the pet turns deathless and is withdrawn from
+  the leaderboard (the same path as "Make deathless"). Each IDE **always
+  asks first** (`leaderboardTakeAskText`), every time, auto-sync included
+  (auto-sync only shows a prompt; accepting runs the Sync). The one-time
+  "first take" confirm is replaced by this ask for such pets. Once the pet
+  is deathless it syncs like any other.
 - The phone ignores fields it doesn't use. The `deserialise*` defaults already
   tolerate this.
 
@@ -531,7 +536,7 @@ The original sketch, for reference:
 because the webview needed almost no changes. Phase 1 is done. Phase 3
 (widgets) is done for Android; iOS waits for the store-release CI. Phase 2
 (notifications) is done for Android. Next is phase 4 (linking). Linking will be opt-in and read-only first, with backups before any
-overwrite. Leaderboard and mortal pets stay view-only on the phone.
+overwrite. (Leaderboard pets became two-way on 2026-12-08: see step 4c.)
 
 ## Architecture (as built)
 

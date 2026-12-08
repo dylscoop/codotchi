@@ -275,10 +275,10 @@ describe("Sync with the linked IDE pet (step 3)", () => {
     assert.match(result.message, /Press Sync in VS Code/);
   });
 
-  it("keeps a newer phone copy on the phone for a leaderboard IDE pet", async () => {
+  it("sends a newer phone copy for a leaderboard IDE pet too (the IDE asks before taking it)", async () => {
     const { result, did } = await setup({ "codotchi-vscode.json": ideEntry(NOW - 90_000, { leaderboardIneligible: null }) });
     assert.equal(did.sent, 1);
-    assert.match(result.message, /leaderboard pet/);
+    assert.match(result.message, /Press Sync in VS Code/);
   });
 
   it("asks before bringing over a different pet", async () => {

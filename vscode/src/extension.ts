@@ -23,6 +23,7 @@ import {
   buildGameConfig,
   isDevModeActive,
   isDeathlessPet,
+  markDeathless,
   progressionMessage,
   tick,
   TICK_INTERVAL_SECONDS,
@@ -60,7 +61,7 @@ import { serialiseState, deserialiseState } from "./gameEngine";
 import { PhoneLinkPublisher } from "./phoneLinkPublisher";
 import {
   PHONE_LINK_SCOPE, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS, autoSyncDue, syncAutoAskText, syncAutoText,
-  syncPlayedAt, syncResultText, type FetchFn,
+  syncPlayedAt, syncResultText, isLeaderboardSyncPet, leaderboardTakeAskText, type FetchFn,
 } from "./phoneLink";
 import { checkPhoneSync, phoneSyncErrorText } from "./phoneSync";
 
@@ -443,6 +444,8 @@ export function activate(context: vscode.ExtensionContext): void {
   let lastAutoSyncMs = 0;
   /** The phone copy (its played-at) the first-time prompt was shown for, so it's asked once. */
   let autoAskedFor = 0;
+  /** The phone copy (its played-at) the user already agreed to take for a leaderboard pet. */
+  let leaderboardTakeApproved = 0;
   const autoSyncEnabled = (): boolean =>
     phoneLinkEnabled() && vscode.workspace.getConfiguration("codotchi").get<boolean>("phoneLink.autoSync", true);
   async function syncWithPhone(auto = false): Promise<void> {
@@ -477,7 +480,7 @@ export function activate(context: vscode.ExtensionContext): void {
       loadGistId: () => context.globalState.get<string>("phoneLinkGistId") ?? null,
       saveGistId: (id) => { void context.globalState.update("phoneLinkGistId", id); },
       userAgent: "Codotchi-VSCode",
-    }, local, isDeathlessPet(state));
+    }, local);
     if (!check.ok) {
       if (!auto) { void vscode.window.showWarningMessage("Codotchi: " + phoneSyncErrorText(check.reason)); }
       return;
@@ -486,7 +489,27 @@ export function activate(context: vscode.ExtensionContext): void {
     if (auto && check.decision !== "take") { return; }
     if (check.decision === "take" && check.phone !== null) {
       const phone = check.phone;
-      if (!context.globalState.get<boolean>("phoneSyncConfirmed", false)) {
+      // A leaderboard pet taking the phone's (deathless) copy leaves the leaderboard: always ask.
+      const leavesLeaderboard = isLeaderboardSyncPet(local.pet);
+      if (leavesLeaderboard) {
+        if (leaderboardTakeApproved !== syncPlayedAt(phone)) {
+          const yes = "Use the phone's copy";
+          const text = "Codotchi: " + leaderboardTakeAskText(state.name, "VS Code");
+          if (auto) {
+            if (autoAskedFor === syncPlayedAt(phone)) { return; }
+            autoAskedFor = syncPlayedAt(phone);
+            void vscode.window.showInformationMessage(text, yes).then((pick) => {
+              if (pick !== yes) { return; }
+              leaderboardTakeApproved = syncPlayedAt(phone);
+              void syncWithPhone();
+            });
+            return;
+          }
+          const pick = await vscode.window.showInformationMessage(text, { modal: true }, yes);
+          if (pick !== yes) { return; }
+          leaderboardTakeApproved = syncPlayedAt(phone);
+        }
+      } else if (!context.globalState.get<boolean>("phoneSyncConfirmed", false)) {
         const yes = "Use the phone's copy";
         if (auto) {
           // Ask once per phone copy, without blocking; accepting runs a normal Sync.
@@ -519,7 +542,8 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch { /* the rotating .bak files still hold the last saves */ }
       const elapsed = Math.max(0, (Date.now() - phone.savedAt) / 1000);
       await context.globalState.update(PLAYED_KEY, syncPlayedAt(phone));
-      handleStateUpdate({ ...applyOfflineDecay(taken, elapsed), events: [] });
+      handleStateUpdate({ ...applyOfflineDecay(markDeathless(taken), elapsed), events: [] });
+      if (leavesLeaderboard && currentState !== null) { sidebar?.withdrawAfterPhoneTake(currentState); }
     }
     // Every outcome (except a different pet) sends this IDE's pet now.
     if (check.decision !== "different") { phoneLinkPublishNow(); }
