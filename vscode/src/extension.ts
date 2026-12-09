@@ -434,7 +434,7 @@ export function activate(context: vscode.ExtensionContext): void {
    * phone's was played with later, take it (confirmed the first time, after a
    * backup of the state file), caught up with this IDE's offline rule from
    * when the phone saved it. Otherwise send this pet so the phone can take it.
-   * A leaderboard pet never takes the phone's copy.
+   * A leaderboard pet asks first: the phone's copy is deathless, so it leaves the leaderboard.
    *
    * `auto` (auto-sync: start-up, focus, every SYNC_PULL_INTERVAL_MS) is quiet:
    * it never asks to sign in, shows nothing unless it took the phone's copy,
