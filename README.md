@@ -63,7 +63,7 @@ After your pet dies, click **Submit to Leaderboard** on the game over screen. VS
 
 ### Live tab — push while alive
 
-You can also appear on the leaderboard **while your pet is still alive**. Your entry shows your current age with a "live" badge and disappears after 48 hours if you stop pushing.
+You can also appear on the leaderboard **while your pet is still alive**. Your entry shows your current age with a "live" badge and disappears after 7 days if you stop pushing.
 
 **VS Code:** Click the **Push live progress** toggle in the Codotchi sidebar. You'll be prompted to sign in to GitHub the first time. Your age is pushed hourly and immediately when you toggle on.
 

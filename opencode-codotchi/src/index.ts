@@ -902,12 +902,12 @@ const SCORES_JSON_URL_OC = "https://raw.githubusercontent.com/dylscoop/codotchi/
 const LIVE_JSON_URL_OC   = "https://raw.githubusercontent.com/dylscoop/codotchi/leaderboard/leaderboard/live.json";
 
 const STAGE_ORDER_OC: Record<string, number> = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
-const LIVE_STALE_MS_OC = 48 * 60 * 60 * 1000; // matches leaderboard/index.html
+const LIVE_STALE_MS_OC = 7 * 24 * 60 * 60 * 1000; // 7 days, matches leaderboard/index.html
 
 type RankEntry = { ageDays?: number; stage?: string; spawnedAt?: number; updatedAt?: number };
 
 /** Rank the pet the way leaderboard/index.html orders rows: live entries only if
- *  pushed within 48h, stage then stored ageDays (no extrapolation), and the pet's
+ *  pushed within 7 days, stage then stored ageDays (no extrapolation), and the pet's
  *  own live entry (by spawnedAt) excluded so the +1 counts it once. */
 async function refreshLiveRank(me: { ageDays?: number; stage?: string; spawnedAt?: number }): Promise<void> {
   const now = Date.now();

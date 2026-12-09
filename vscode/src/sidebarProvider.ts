@@ -844,7 +844,7 @@ export class SidebarProvider
       const scores: Array<{ ageDays: number; stage?: string }> = Array.isArray(scoresJson) ? scoresJson : (scoresJson.scores ?? []);
       const liveJson: Array<{ ageDays?: number; stage?: string; updatedAt?: number; spawnedAt?: number }> = liveRes?.ok
         ? await liveRes.json().catch(() => []) as typeof liveJson : [];
-      const staleMs = 48 * 60 * 60 * 1000;
+      const staleMs = 7 * 24 * 60 * 60 * 1000; // matches leaderboard/index.html (7 days)
       // The +1 below counts this hatch. Installation IDs can be shared by different pets.
       const freshLive = liveJson
         .filter(e => e.updatedAt && (now - e.updatedAt) < staleMs)

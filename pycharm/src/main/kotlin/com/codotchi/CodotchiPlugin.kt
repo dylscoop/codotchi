@@ -855,9 +855,9 @@ class CodotchiPlugin : Disposable {
                     else -> emptyList()
                 }
 
-                // Match leaderboard/index.html: live entries hidden after 48h,
+                // Match leaderboard/index.html: live entries hidden after 7 days,
                 // stored ageDays used as-is (no extrapolation).
-                val staleMs = 48L * 60 * 60 * 1000L
+                val staleMs = 7L * 24 * 60 * 60 * 1000L
                 @Suppress("UNCHECKED_CAST")
                 val freshLive: List<Map<String, Any>> = if (liveText != null) {
                     val liveParsed = Gson().fromJson(liveText, Any::class.java)

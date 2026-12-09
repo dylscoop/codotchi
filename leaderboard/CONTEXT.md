@@ -4,7 +4,7 @@ Static GitHub Pages leaderboard. Pages serves the `leaderboard` branch, where CI
 
 ## Files
 
-- `index.html` — the whole leaderboard page (inline JS/CSS); fetches `scores.json` and `live.json` from the same folder, hides live entries older than 48 h, and shows each tab 10 rows per page (Prev/Next pager; ranks are overall).
+- `index.html` — the whole leaderboard page (inline JS/CSS); fetches `scores.json` and `live.json` from the same folder, hides live entries older than 7 days, and shows each tab 10 rows per page (Prev/Next pager; ranks are overall).
 - `scores.json` — on `main`, just the empty seed `{"scores":[]}`. Real scores live only on the `leaderboard` branch.
 
 ## Notes for agents

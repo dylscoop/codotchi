@@ -2,7 +2,7 @@
  * liveRank.test.mjs
  *
  * computeLiveRank() must agree with leaderboard/index.html: live entries only
- * count if pushed within 48h, entries sort by stage then stored ageDays (no
+ * count if pushed within 7 days, entries sort by stage then stored ageDays (no
  * extrapolation), and the pet's own live entry is not counted twice.
  *
  * Run with:
@@ -18,7 +18,7 @@ const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60 * 1000;
 
 // Mirrors the real leaderboard snapshot that produced the bug report:
-// 9 finished runs + 3 live entries within 48h = 12 rows on the page.
+// 9 finished runs + 3 live entries within 7 days = 12 rows on the page.
 const SCORES = [
   { stage: "senior", ageDays: 339 },
   { stage: "adult", ageDays: 157 },
@@ -33,7 +33,7 @@ const SCORES = [
 const ME = { stage: "teen", ageDays: 60, spawnedAt: 111 };
 const LIVE = [
   { stage: "baby", ageDays: 1, spawnedAt: 1, updatedAt: NOW - 1218 * HOUR },
-  { stage: "teen", ageDays: 27, spawnedAt: 2, updatedAt: NOW - 73 * HOUR },
+  { stage: "teen", ageDays: 27, spawnedAt: 2, updatedAt: NOW - 170 * HOUR },
   { stage: "baby", ageDays: 2, spawnedAt: 3, updatedAt: NOW - 0.6 * HOUR },
   { stage: "baby", ageDays: 8, spawnedAt: 4, updatedAt: NOW - 0.1 * HOUR },
   { stage: "teen", ageDays: 60, spawnedAt: ME.spawnedAt, updatedAt: NOW },
@@ -44,7 +44,7 @@ describe("computeLiveRank", () => {
     assert.deepEqual(computeLiveRank(SCORES, LIVE, ME, NOW), { rank: 3, total: 12 });
   });
 
-  it("ignores live entries older than 48h", () => {
+  it("ignores live entries older than 7 days", () => {
     const { total } = computeLiveRank([], LIVE.slice(0, 2), ME, NOW);
     assert.equal(total, 1);
   });

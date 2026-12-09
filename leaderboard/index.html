@@ -213,7 +213,7 @@
       After your pet passes away, click <em>Submit to Leaderboard</em> on the game over screen.
       Your GitHub account is used to authenticate the submission.
       Scores are only accepted from the Codotchi plugin itself (each one is signed), and pets that ever ran in dev mode or whose save file was edited can't be submitted.
-      To appear on <em>Currently Alive</em>, click <em>Push live progress</em> in the sidebar while your pet is alive. Entries expire after 48 hours.
+      To appear on <em>Currently Alive</em>, click <em>Push live progress</em> in the sidebar while your pet is alive. Entries expire after 7 days without a push.
     </div>
 
     <div class="tabs">
@@ -267,7 +267,7 @@
         </tbody>
       </table>
       <div class="pager hidden" id="pager-alive"></div>
-      <p class="stale-note">Entries older than 48 hours are hidden. Push from the Codotchi sidebar to stay visible.</p>
+      <p class="stale-note">Entries older than 7 days are hidden. Push from the Codotchi sidebar to stay visible.</p>
       <div class="refresh-bar">
         <span id="last-updated-alive"></span>
         <button id="btn-refresh-alive" class="refresh-now-btn">Refresh now</button>
@@ -281,7 +281,7 @@
     var lastLoadedAlive = null;
     var autoRefreshTimer = null;
     var AUTOREFRESH_KEY = "codotchi-autorefresh";
-    var LIVE_STALE_MS = 48 * 60 * 60 * 1000; // 48 hours
+    var LIVE_STALE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
     var STAGE_ORDER = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
     var cachedLiveEntries = [];
     var cachedAlltimeEntries = [];
