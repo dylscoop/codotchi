@@ -170,6 +170,26 @@
       color: var(--accent);
     }
     .refresh-now-btn:hover { background: rgba(88,166,255,0.1); }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .pager-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.2rem 0.65rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      color: var(--accent);
+    }
+    .pager-btn:hover:not(:disabled) { background: rgba(88,166,255,0.1); }
+    .pager-btn:disabled { color: var(--muted); cursor: default; opacity: 0.5; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -193,7 +213,7 @@
       After your pet passes away, click <em>Submit to Leaderboard</em> on the game over screen.
       Your GitHub account is used to authenticate the submission.
       Scores are only accepted from the Codotchi plugin itself (each one is signed), and pets that ever ran in dev mode or whose save file was edited can't be submitted.
-      To appear on <em>Currently Alive</em>, click <em>Push live progress</em> in the sidebar while your pet is alive. Entries expire after 48 hours.
+      To appear on <em>Currently Alive</em>, click <em>Push live progress</em> in the sidebar while your pet is alive. Entries expire after 7 days without a push.
     </div>
 
     <div class="tabs">
@@ -220,6 +240,7 @@
           <tr><td colspan="8" class="empty">Loading scores…</td></tr>
         </tbody>
       </table>
+      <div class="pager hidden" id="pager-alltime"></div>
       <div class="refresh-bar">
         <span id="last-updated-alltime"></span>
         <button id="btn-refresh-alltime" class="refresh-now-btn">Refresh now</button>
@@ -245,7 +266,8 @@
           <tr><td colspan="8" class="empty">Loading live pets…</td></tr>
         </tbody>
       </table>
-      <p class="stale-note">Entries older than 48 hours are hidden. Push from the Codotchi sidebar to stay visible.</p>
+      <div class="pager hidden" id="pager-alive"></div>
+      <p class="stale-note">Entries older than 7 days are hidden. Push from the Codotchi sidebar to stay visible.</p>
       <div class="refresh-bar">
         <span id="last-updated-alive"></span>
         <button id="btn-refresh-alive" class="refresh-now-btn">Refresh now</button>
@@ -259,9 +281,12 @@
     var lastLoadedAlive = null;
     var autoRefreshTimer = null;
     var AUTOREFRESH_KEY = "codotchi-autorefresh";
-    var LIVE_STALE_MS = 48 * 60 * 60 * 1000; // 48 hours
+    var LIVE_STALE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
     var STAGE_ORDER = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
     var cachedLiveEntries = [];
+    var cachedAlltimeEntries = [];
+    var PAGE_SIZE = 10;
+    var pages = { alltime: 0, alive: 0 };
 
     function switchTab(name) {
       activeTab = name;
@@ -341,6 +366,31 @@
         .replace(/"/g, "&quot;");
     }
 
+    /** Render one page of rows (ranks stay overall) plus the pager; clamps the page if the list shrank. */
+    function renderPage(tab, bodyId, rows, rowHtml) {
+      var pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      pages[tab] = Math.min(Math.max(pages[tab], 0), pageCount - 1);
+      var start = pages[tab] * PAGE_SIZE;
+      document.getElementById(bodyId).innerHTML = rows.slice(start, start + PAGE_SIZE).map(function(s, j) {
+        return rowHtml(s, start + j);
+      }).join("");
+      var el = document.getElementById("pager-" + tab);
+      if (pageCount <= 1) { hidePager(tab); return; }
+      var p = pages[tab];
+      var to = Math.min(rows.length, start + PAGE_SIZE);
+      el.classList.remove("hidden");
+      el.innerHTML =
+        "<button class=\"pager-btn\" data-dir=\"-1\"" + (p === 0 ? " disabled" : "") + ">‹ Prev</button>" +
+        "<span>" + (start + 1) + "–" + to + " of " + rows.length + " · page " + (p + 1) + " / " + pageCount + "</span>" +
+        "<button class=\"pager-btn\" data-dir=\"1\"" + (p >= pageCount - 1 ? " disabled" : "") + ">Next ›</button>";
+    }
+
+    function hidePager(tab) {
+      var el = document.getElementById("pager-" + tab);
+      el.classList.add("hidden");
+      el.innerHTML = "";
+    }
+
     function updateLastUpdated(elId, ts) {
       var el = document.getElementById(elId);
       if (!el || !ts) { return; }
@@ -379,12 +429,24 @@
             var sd = (STAGE_ORDER[b.stage] || 0) - (STAGE_ORDER[a.stage] || 0);
             return sd !== 0 ? sd : b.ageDays - a.ageDays;
           });
-          var tbody = document.getElementById("leaderboard-body");
-          if (combined.length === 0) {
-            tbody.innerHTML = "<tr><td colspan=\"8\" class=\"empty\">No scores yet — be the first to submit!</td></tr>";
-            return;
-          }
-          tbody.innerHTML = combined.map(function(s, i) {
+          cachedAlltimeEntries = combined;
+          renderAlltime();
+        })
+        .catch(function() {
+          hidePager("alltime");
+          document.getElementById("leaderboard-body").innerHTML =
+            "<tr><td colspan=\"8\" class=\"empty\">Could not load scores. Try refreshing.</td></tr>";
+        });
+    }
+
+    function renderAlltime() {
+      if (cachedAlltimeEntries.length === 0) {
+        hidePager("alltime");
+        document.getElementById("leaderboard-body").innerHTML =
+          "<tr><td colspan=\"8\" class=\"empty\">No scores yet — be the first to submit!</td></tr>";
+        return;
+      }
+      renderPage("alltime", "leaderboard-body", cachedAlltimeEntries, function(s, i) {
             var namePart = escHtml(s.petName || "—") + (s.alive ? "<span class=\"live-badge\">live</span>" : "");
             var elapsedPart = s.spawnedAt ? formatElapsed(s.spawnedAt, s.alive ? Date.now() : s.diedAt) : formatAgeDays(s.ageDays);
             var submittedPart = s.alive ? formatRelativeTime(s.updatedAt) : formatDate(s.submittedAt);
@@ -398,12 +460,7 @@
               "<td class=\"elapsed col-elapsed\">" + elapsedPart + "</td>" +
               "<td class=\"submitted col-submitted\">" + submittedPart + "</td>" +
               "</tr>";
-          }).join("");
-        })
-        .catch(function() {
-          document.getElementById("leaderboard-body").innerHTML =
-            "<tr><td colspan=\"8\" class=\"empty\">Could not load scores. Try refreshing.</td></tr>";
-        });
+      });
     }
 
     function loadLive() {
@@ -420,6 +477,7 @@
           var tbody = document.getElementById("alive-body");
           if (fresh.length === 0) {
             cachedLiveEntries = [];
+            hidePager("alive");
             tbody.innerHTML = "<tr><td colspan=\"8\" class=\"empty\">No live pets right now — enable \"Push live progress\" in the Codotchi sidebar!</td></tr>";
             return;
           }
@@ -427,8 +485,10 @@
           renderLive();
         })
         .catch(function() {
+          cachedLiveEntries = [];
+          hidePager("alive");
           document.getElementById("alive-body").innerHTML =
-            "<tr><td colspan=\"7\" class=\"empty\">Could not load live data. Try refreshing.</td></tr>";
+            "<tr><td colspan=\"8\" class=\"empty\">Could not load live data. Try refreshing.</td></tr>";
         });
     }
 
@@ -438,8 +498,7 @@
         var sd = (STAGE_ORDER[b.stage] || 0) - (STAGE_ORDER[a.stage] || 0);
         return sd !== 0 ? sd : (b.ageDays || 0) - (a.ageDays || 0);
       });
-      var tbody = document.getElementById("alive-body");
-      tbody.innerHTML = sorted.map(function(s, i) {
+      renderPage("alive", "alive-body", sorted, function(s, i) {
         return "<tr>" +
           "<td class=\"" + rankClass(i) + "\">" + rankIcon(i) + "</td>" +
           "<td class=\"pet-name\">" + escHtml(s.petName || "—") + "<span class=\"live-badge\">live</span></td>" +
@@ -450,7 +509,7 @@
           "<td class=\"col-elapsed\">" + (s.spawnedAt ? formatElapsed(s.spawnedAt, Date.now()) : formatAgeDays(s.ageDays)) + "</td>" +
           "<td class=\"col-updated\">" + formatRelativeTime(s.updatedAt) + "</td>" +
           "</tr>";
-      }).join("");
+      });
     }
 
     function loadAll() {
@@ -492,6 +551,14 @@
     });
     document.getElementById("btn-refresh-alltime").addEventListener("click", loadScores);
     document.getElementById("btn-refresh-alive").addEventListener("click", loadLive);
+    ["alltime", "alive"].forEach(function(tab) {
+      document.getElementById("pager-" + tab).addEventListener("click", function(ev) {
+        var btn = ev.target.closest(".pager-btn");
+        if (!btn || btn.disabled) { return; }
+        pages[tab] += Number(btn.getAttribute("data-dir"));
+        if (tab === "alltime") { renderAlltime(); } else { renderLive(); }
+      });
+    });
   </script>
 </body>
 </html>

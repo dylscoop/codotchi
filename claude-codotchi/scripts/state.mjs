@@ -373,12 +373,12 @@ export function saveRankCache(data) {
 }
 
 /** Live entries older than this are hidden on the leaderboard page. */
-export const LIVE_STALE_MS = 48 * 60 * 60 * 1000;
+export const LIVE_STALE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const STAGE_ORDER = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
 
 /**
  * Rank `me` against scores.json + live.json exactly as leaderboard/index.html
- * orders them: live entries only if pushed within 48h, sorted by stage then
+ * orders them: live entries only if pushed within 7 days, sorted by stage then
  * stored ageDays (no extrapolation). The pet's own live entry (matched by
  * spawnedAt) is dropped so the trailing +1 doesn't count it twice.
  */

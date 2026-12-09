@@ -48,7 +48,7 @@ Users can delete their own entries without admin access via the VS Code plugin:
 
 ## Edit live.json directly
 
-`leaderboard/live.json` on the `leaderboard` branch holds currently-alive pet snapshots. Entries older than 48 hours are automatically hidden by the leaderboard page — so manual cleanup is rarely needed.
+`leaderboard/live.json` on the `leaderboard` branch holds currently-alive pet snapshots. Entries older than 7 days are automatically hidden by the leaderboard page — so manual cleanup is rarely needed.
 
 To force-remove a stale entry, edit the file directly on the `leaderboard` branch on GitHub (or locally) and commit.
 
