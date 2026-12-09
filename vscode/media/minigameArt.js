@@ -2,7 +2,10 @@
  * minigameArt.js - pixel-art drawing for the sidebar mini-games
  *
  * Doors (Left / Right), the number card (Higher or Lower), the coin (Coin
- * Flip), playing cards (Stu's Blackjack), a countdown and a small bitmap font. Everything is drawn with
+ * Flip), playing cards (Stu's Blackjack), the dog's Fetch ball and
+ * Tug-of-War rope, the kangaroos' boxing gloves and the cat's laser dot
+ * (drawn on the pet's stage), the cat's gift run and cat-tree climb, a
+ * countdown and a small bitmap font. Everything is drawn with
  * fillRect on a whole-pixel unit, the same style as the mood layer in
  * sprites.js. No DOM access and no CSS variables (canvas ignores them), so
  * the functions can be unit-tested against a mock context.
@@ -39,6 +42,12 @@
     eye:       "#1a1a1a",
     cardBack:  "#2f5fa8",
     cardBackHi:"#5b8bd6",
+    ball:      "#c6e03a",
+    ballDark:  "#7e9a12",
+    rope:      "#c8a36a",
+    ropeDark:  "#8a6a3a",
+    gloveBlue: "#3d7be0",
+    gloveRed:  "#d83a3a",
   };
 
   // =========================================================================
@@ -70,6 +79,11 @@
     "J": ["001", "001", "001", "101", "111"],
     "Q": ["010", "101", "101", "110", "011"],
     "K": ["101", "101", "110", "101", "101"],
+    "Y": ["101", "101", "010", "010", "010"],
+    "S": ["111", "100", "111", "001", "111"],
+    "O": ["111", "101", "101", "101", "111"],
+    "N": ["110", "101", "101", "101", "101"],
+    "U": ["101", "101", "101", "101", "111"],
     " ": ["000", "000", "000", "000", "000"],
     "✓": ["00001", "00011", "10110", "11100", "01000"],   // ✓
     "✗": ["10001", "01010", "00100", "01010", "10001"],   // ✗
@@ -492,6 +506,456 @@
   }
 
   // =========================================================================
+  // Fetch and Tug-of-War (the dog's games, played on the pet's own stage)
+  // =========================================================================
+
+  var BALL = [
+    "0110",
+    "1211",
+    "1121",
+    "0110",
+  ];
+  var BALL_SIZE = BALL.length;
+
+  function drawBall(ctx, x, y, px) {
+    for (var r = 0; r < BALL.length; r++) {
+      for (var c = 0; c < BALL[r].length; c++) {
+        var k = BALL[r][c];
+        if (k === "0") { continue; }
+        ctx.fillStyle = k === "1" ? C.ball : C.ballDark;
+        ctx.fillRect(x + c * px, y + r * px, px, px);
+      }
+    }
+  }
+
+  var FETCH_FLIGHT_MS = 800;
+  /** How long the dog takes over each part of its run (a steady trot, not a dash). */
+  var FETCH_PAUSE_MS  = 400;
+  var FETCH_RUN_MS    = 1300;
+  var FETCH_GRAB_MS   = 600;
+  var FETCH_RETURN_MS = 1600;
+
+  /**
+   * The thrown ball at `ms` after the throw: an arc from (x0, y0) to endX
+   * (off the edge of the stage), peaking arcH above y0. Null once it has gone.
+   */
+  function fetchBallPose(ms, x0, y0, endX, arcH) {
+    if (ms < 0 || ms >= FETCH_FLIGHT_MS) { return null; }
+    var t = ms / FETCH_FLIGHT_MS;
+    return { x: x0 + (endX - x0) * t, y: y0 - Math.sin(Math.PI * t) * arcH };
+  }
+
+  /**
+   * The dog's run for one Fetch throw, as legs {ms, to, ball, left}; each leg
+   * runs (or stands, when `to` is unchanged) from the previous leg's end.
+   * It keeps facing the way it was (facingLeft) while the ball flies, so its
+   * facing gives nothing away, then runs off the dogDir edge: the right way
+   * and it comes back with the ball; the wrong way and it comes back empty.
+   */
+  function fetchPlan(home, offLeft, offRight, throwDir, dogDir, facingLeft) {
+    var dogLeft = dogDir === "left";
+    var away = dogLeft ? offLeft : offRight;
+    var caught = dogDir === throwDir;
+    var legs = [
+      { ms: FETCH_PAUSE_MS,  to: home, ball: false,  left: !!facingLeft },
+      { ms: FETCH_RUN_MS,    to: away, ball: false,  left: dogLeft },
+      { ms: FETCH_GRAB_MS,   to: away, ball: caught, left: dogLeft },
+      { ms: FETCH_RETURN_MS, to: home, ball: caught, left: !dogLeft },
+    ];
+    var total = 0;
+    for (var i = 0; i < legs.length; i++) { total += legs[i].ms; }
+    return { home: home, caught: caught, legs: legs, totalMs: total };
+  }
+
+  /** Where the dog is `ms` into a fetchPlan: {x, left, ball, moving, done}. */
+  function planPose(plan, ms) {
+    var from = plan.home;
+    var t0 = 0;
+    for (var i = 0; i < plan.legs.length; i++) {
+      var leg = plan.legs[i];
+      if (ms < t0 + leg.ms) {
+        var f = Math.max(0, (ms - t0) / leg.ms);
+        return { x: from + (leg.to - from) * f, left: leg.left, ball: leg.ball,
+                 moving: leg.to !== from, done: false };
+      }
+      from = leg.to;
+      t0 += leg.ms;
+    }
+    var last = plan.legs[plan.legs.length - 1];
+    return { x: from, left: last.left, ball: last.ball, moving: false, done: true };
+  }
+
+  /**
+   * The tug rope from x0 (your end, off the left of the stage) to the dog's
+   * mouth at x1, with a red marker in the middle. marker is rounds won minus
+   * rounds lost; the twist pattern shifts with it so the rope looks pulled.
+   */
+  function drawTugRope(ctx, x0, x1, y, px, marker) {
+    if (x1 <= x0) { return; }
+    var shift = Math.round((marker || 0) * 3 * px);
+    for (var x = x0; x < x1; x += 2 * px) {
+      ctx.fillStyle = Math.floor((x - x0 + shift) / (2 * px)) % 2 === 0 ? C.rope : C.ropeDark;
+      ctx.fillRect(x, y, Math.min(2 * px, x1 - x), px);
+    }
+    var mid = Math.round((x0 + x1) / 2);
+    ctx.fillStyle = C.bad;
+    ctx.fillRect(mid - px, y + px, 2 * px, 3 * px);
+  }
+
+  // =========================================================================
+  // Boxing (the kangaroos' game, played on the pet's own stage)
+  // =========================================================================
+
+  /** How long the opponent takes to hop on, one round's exchange, and the hop off. */
+  var BOX_ENTER_MS = 900;
+  var BOX_MOVE_MS  = 800;
+  var BOX_EXIT_MS  = 900;
+
+  /**
+   * Whether your move wins the round. A jab is a coin toss whatever the
+   * opponent does; a dodge wins only if the opponent jabbed at you.
+   */
+  function boxingRoundWon(choice, oppMove, rand) {
+    if (choice === "jab") { return (rand || Math.random)() < 0.5; }
+    return oppMove === "jab";
+  }
+
+  /**
+   * A boxer's offset t (0..1) into a round, in boxing pixels (boxingPx):
+   * {dx (+ towards the other boxer), reach (glove punch-out)}. A jab lunges in
+   * and punches, a dodge leans back, and the round's loser is knocked back in
+   * the second half. Zero at t = 0 and t = 1.
+   */
+  function boxingPose(move, lost, t) {
+    t = Math.max(0, Math.min(1, t));
+    var e = Math.sin(t * Math.PI);
+    var dx = move === "jab" ? 4 * e : -4 * e;
+    var reach = move === "jab" ? Math.round(10 * e) : 0;
+    if (lost) {
+      var k = Math.max(0, Math.min(1, (t - 0.5) / 0.5));
+      dx -= 4 * Math.sin(k * Math.PI);
+    }
+    return { dx: dx, reach: reach };
+  }
+
+  /**
+   * Boxing's pixel unit, from where the kangaroo is actually drawn inside its
+   * sprite box (bounds = {left, right, top, bottom}): gloves, lunges and the
+   * POW all scale with it, so a baby throws small punches.
+   */
+  function boxingPx(bounds) {
+    return Math.max(1, Math.round((bounds.right - bounds.left) / 28));
+  }
+
+  /**
+   * Left edges of both boxers' sprite boxes so they stand nose to nose, 3px
+   * either side of the centre of a stage W wide. petBounds is drawn facing
+   * right, oppBounds facing left.
+   */
+  function boxingHomes(W, petBounds, oppBounds, px) {
+    var gap = 3 * px;
+    return { pet: Math.round(W / 2 - gap - petBounds.right),
+             opp: Math.round(W / 2 + gap - oppBounds.left) };
+  }
+
+  /** A boxer's front paw (where its glove goes) inside its sprite box. */
+  function boxingPaw(bounds, facingLeft) {
+    var dw = bounds.right - bounds.left;
+    var dh = bounds.bottom - bounds.top;
+    return { x: facingLeft ? bounds.right - dw * 0.73 : bounds.left + dw * 0.73,
+             y: bounds.top + dh * 0.5 };
+  }
+
+  /** A boxer's nose (where a landed punch shows its POW) inside its sprite box. */
+  function boxingNose(bounds, facingLeft) {
+    return { x: facingLeft ? bounds.left : bounds.right,
+             y: bounds.top + (bounds.bottom - bounds.top) * 0.2 };
+  }
+
+  /**
+   * The opponent hopping on from offRight to home ("enter") or back off
+   * ("exit"), t in 0..1: {x, dy} where dy is the hop height (negative = up).
+   * Any other phase stands at home.
+   */
+  function boxingOpponentPos(phase, t, home, offRight) {
+    t = Math.max(0, Math.min(1, t));
+    var hop = -Math.abs(Math.sin(t * Math.PI * 3)) * 8;
+    if (phase === "enter") { return { x: offRight + (home - offRight) * t, dy: t < 1 ? hop : 0 }; }
+    if (phase === "exit")  { return { x: home + (offRight - home) * t, dy: t < 1 ? hop : 0 }; }
+    return { x: home, dy: 0 };
+  }
+
+  var GLOVE = [
+    "0110",
+    "1111",
+    "1111",
+    "0220",
+  ];
+  var GLOVE_SIZE = GLOVE.length;
+
+  /** A boxing glove (4×4 art pixels) in colour, with a white cuff. */
+  function drawBoxingGlove(ctx, x, y, px, colour) {
+    for (var r = 0; r < GLOVE.length; r++) {
+      for (var c = 0; c < GLOVE[r].length; c++) {
+        var k = GLOVE[r][c];
+        if (k === "0") { continue; }
+        ctx.fillStyle = k === "1" ? colour : C.card;
+        ctx.fillRect(x + c * px, y + r * px, px, px);
+      }
+    }
+  }
+
+  var POW = [
+    "10101",
+    "01110",
+    "11211",
+    "01110",
+    "10101",
+  ];
+  var POW_SIZE = POW.length;
+
+  /** A landed-punch spark (5×5 art pixels), centred on (cx, cy). */
+  function drawPow(ctx, cx, cy, px) {
+    var x0 = Math.round(cx - POW_SIZE * px / 2);
+    var y0 = Math.round(cy - POW_SIZE * px / 2);
+    for (var r = 0; r < POW.length; r++) {
+      for (var c = 0; c < POW[r].length; c++) {
+        var k = POW[r][c];
+        if (k === "0") { continue; }
+        ctx.fillStyle = k === "1" ? C.gold : C.bad;
+        ctx.fillRect(x0 + c * px, y0 + r * px, px, px);
+      }
+    }
+  }
+
+  // =========================================================================
+  // Cat errands (the cat's gift run and its cat-tree climb, on the pet's stage)
+  // =========================================================================
+
+  /** Trot speed off stage for a gift and back, the crouch to drop it, and the climb. */
+  var CAT_TROT_PPS  = 110;
+  var CAT_DROP_MS   = 600;
+  var CAT_CLIMB_PPS = 45;
+  /** Time spent sitting on the perch before jumping down. */
+  var CAT_PERCH_MS  = 6000;
+  /** An idle cat climbs about once every CAT_CLIMB_EVERY_S seconds when it has the energy. */
+  var CAT_CLIMB_EVERY_S    = 90;
+  var CAT_CLIMB_MIN_ENERGY = 60;
+  /** A senior cat naps up there: it climbs more often, with less energy, and stays a while. */
+  var CAT_SENIOR_CLIMB_EVERY_S    = 40;
+  var CAT_SENIOR_CLIMB_MIN_ENERGY = 30;
+  var CAT_SENIOR_PERCH_MS         = 45000;
+  /** Settled on the perch this long, a lying senior dozes off (z's). */
+  var CAT_PERCH_NAP_MS            = 3000;
+
+  /** Cat-tree tuning for a stage: {everyS, minEnergy, perchMs}. */
+  function catClimbTuning(stage) {
+    return stage === "senior"
+      ? { everyS: CAT_SENIOR_CLIMB_EVERY_S, minEnergy: CAT_SENIOR_CLIMB_MIN_ENERGY, perchMs: CAT_SENIOR_PERCH_MS }
+      : { everyS: CAT_CLIMB_EVERY_S, minEnergy: CAT_CLIMB_MIN_ENERGY, perchMs: CAT_PERCH_MS };
+  }
+
+  /**
+   * Gift run: trot "out" off the nearer edge, come "back" carrying the gift, then
+   * "drop" it. Climb: "walk" to the cat tree, climb "up", sit on the "perch".
+   * The phase after this one, or null when the errand is over.
+   */
+  var CAT_NEXT_PHASE = { out: "back", back: "drop", drop: null, walk: "up", up: "perch", perch: null };
+
+  function catNextPhase(phase) {
+    return Object.prototype.hasOwnProperty.call(CAT_NEXT_PHASE, phase) ? CAT_NEXT_PHASE[phase] : null;
+  }
+
+  /**
+   * A pet with a lying pose (the senior cat) lounges most of the time:
+   * it lies for CAT_LOUNGE_S, then gets up for a CAT_STROLL_S stroll.
+   */
+  var CAT_LOUNGE_S     = [20, 40];
+  var CAT_STROLL_S     = [4, 8];
+  /** Still this long before it lies down, so a short pause never flops it over. */
+  var CAT_LIE_DELAY_MS = 1500;
+  /** The get-up / lie-down transition. */
+  var CAT_POSE_MS      = 450;
+
+  /** Flip between lounging and strolling when the current spell runs out: {lounging, untilMs}. */
+  function catLoungeStep(lounging, untilMs, nowMs, rand) {
+    if (nowMs < untilMs) { return { lounging: lounging, untilMs: untilMs }; }
+    var next  = !lounging;
+    var range = next ? CAT_LOUNGE_S : CAT_STROLL_S;
+    return { lounging: next, untilMs: nowMs + (range[0] + rand() * (range[1] - range[0])) * 1000 };
+  }
+
+  /**
+   * Advance the pose blend (0 standing, 1 lying) by dtMs. Getting up wins at
+   * once (it has to walk, climb or play); lying down waits until it has been
+   * still for CAT_LIE_DELAY_MS and no reaction is playing; otherwise the pose
+   * holds, so being fed or patted never flops it over.
+   * @param {number} pose
+   * @param {{wantsLie: boolean, mustStand: boolean, reacting: boolean, stillMs: number}} input
+   * @param {number} dtMs
+   */
+  function catPoseStep(pose, input, dtMs) {
+    var step = dtMs / CAT_POSE_MS;
+    if (input.mustStand || !input.wantsLie) {
+      // Not wanting to lie (e.g. mid-hop) only stands it up when nothing is playing
+      if (input.mustStand || !input.reacting) { return Math.max(0, pose - step); }
+      return pose;
+    }
+    if (pose > 0 && pose < 1) { return Math.min(1, pose + step); }   // finish lying down
+    if (!input.reacting && input.stillMs >= CAT_LIE_DELAY_MS) { return Math.min(1, pose + step); }
+    return pose;
+  }
+
+  /** Move x toward target by at most step: {x, arrived}. */
+  function stepToward(x, target, step) {
+    if (Math.abs(target - x) <= step) { return { x: target, arrived: true }; }
+    return { x: x + (target > x ? step : -step), arrived: false };
+  }
+
+  /** Where the cat holds a gift in its mouth: the front of its head, from its drawn bounds. */
+  function catMouth(bounds, facingLeft) {
+    return { x: facingLeft ? bounds.left : bounds.right,
+             y: bounds.top + (bounds.bottom - bounds.top) * 0.35 };
+  }
+
+  /** Canvas px per gift art pixel, on the floor and in the cat's mouth (the same as floor snacks). */
+  var CAT_GIFT_PX = 3;
+
+  // Gifts face left; 1 = body, 2 = nose / beak / tail, 3 = eye, 4 = breast, 5 = wing
+  var CAT_GIFTS = {
+    mouse: { grid: [
+      "001200000",
+      "011111000",
+      "213111110",
+      "011111122",
+    ], colours: { "1": "#9a9aa4", "2": "#f0a0b0", "3": "#1a1a1a" } },
+    bird: { grid: [
+      "00110000",
+      "01311000",
+      "21115550",
+      "00445511",
+    ], colours: { "1": "#8a5a3a", "2": "#f0a030", "3": "#1a1a1a", "4": "#e8b080", "5": "#5a3a22" } },
+  };
+
+  /** The art for a gift kind (anything unknown is a mouse). */
+  function catGiftArt(kind) {
+    return CAT_GIFTS[kind] || CAT_GIFTS.mouse;
+  }
+
+  /** A gift's size in art pixels: {w, h}. */
+  function catGiftSize(kind) {
+    var g = catGiftArt(kind).grid;
+    return { w: g[0].length, h: g.length };
+  }
+
+  /** A mouse or a bird with its top-left at (x, y), facing left unless facingRight. */
+  function drawCatGift(ctx, kind, x, y, px, facingRight) {
+    var art = catGiftArt(kind);
+    for (var r = 0; r < art.grid.length; r++) {
+      var row = art.grid[r];
+      for (var c = 0; c < row.length; c++) {
+        var k = row[c];
+        if (k === "0") { continue; }
+        ctx.fillStyle = art.colours[k];
+        var col = facingRight ? row.length - 1 - c : c;
+        ctx.fillRect(x + col * px, y + r * px, px, px);
+      }
+    }
+  }
+
+  // =========================================================================
+  // Laser Pointer (the cat's game, played on the pet's own stage)
+  // =========================================================================
+
+  /** Three tries, first to two catches; a pounce takes LASER_POUNCE_MS; an untouched dot gets away. */
+  var LASER_ROUNDS      = 3;
+  var LASER_WINS_NEEDED = 2;
+  var LASER_POUNCE_MS   = 500;
+  var LASER_ROUND_MS    = 10000;
+
+  /**
+   * How hard try `round` (0-based) is: the dot's sweeps per second and the catch
+   * window either side of the cat, as a fraction of the stage width. Each try
+   * is quicker with a narrower window; rand nudges the speed.
+   */
+  function laserRound(round, rand) {
+    var r = rand ? rand() : 0.5;
+    return { speed: 0.35 + round * 0.1 + r * 0.05, window: Math.max(0.05, 0.12 - round * 0.02) };
+  }
+
+  /** The dot's x, ms into a try: it sweeps back and forth across the middle 80% of the stage. */
+  function laserDotX(ms, speed, W, offset) {
+    return W / 2 + W * 0.4 * Math.sin(2 * Math.PI * speed * ms / 1000 + (offset || 0));
+  }
+
+  /** A pounce catches the dot if it's within windowPx of the cat's middle. */
+  function laserCaught(dotX, catX, windowPx) {
+    return Math.abs(dotX - catX) <= windowPx;
+  }
+
+  /** A pounce t in 0..1: how far toward the dot (f) and the leap height (dy, 0..-1). */
+  function laserPounceArc(t) {
+    t = Math.max(0, Math.min(1, t));
+    return { f: t, dy: -Math.sin(t * Math.PI) };
+  }
+
+  // The dot, 7×7 art pixels: g = glow, o = dark outline, r = red core, w = hot white centre
+  var LASER_DOT = [
+    "..ggg..",
+    ".gooog.",
+    "gorrrog",
+    "gorwrog",
+    "gorrrog",
+    ".gooog.",
+    "..ggg..",
+  ];
+  var LASER_DOT_SIZE = LASER_DOT.length;
+
+  /** How bright the glow is at t ms: a quick pulse between 0.35 and 0.75. */
+  function laserGlow(t) {
+    return 0.55 + 0.2 * Math.sin((t || 0) / 90);
+  }
+
+  /**
+   * The laser dot centred on (cx, cy): a pulsing glow, a dark outline so it
+   * shows on any sky or ground, a red core and a white-hot centre. With beamX,
+   * a faint beam runs to it from (beamX, 0), where you hold the pointer.
+   */
+  function drawLaserDot(ctx, cx, cy, px, t, beamX) {
+    var half = Math.floor(LASER_DOT_SIZE / 2);
+    var x0 = Math.round(cx - half * px - px / 2), y0 = Math.round(cy - half * px - px / 2);
+    if (typeof beamX === "number") {
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = "#ff3030";
+      ctx.lineWidth = Math.max(1, Math.round(px / 2));
+      ctx.beginPath();
+      ctx.moveTo(beamX, 0);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.globalAlpha = laserGlow(t);
+    ctx.fillStyle = "#ff4040";
+    for (var gr = 0; gr < LASER_DOT_SIZE; gr++) {
+      for (var gc = 0; gc < LASER_DOT_SIZE; gc++) {
+        if (LASER_DOT[gr][gc] === "g") { ctx.fillRect(x0 + gc * px, y0 + gr * px, px, px); }
+      }
+    }
+    ctx.restore();
+    var COLOURS = { o: "#4a0000", r: "#ff1a1a", w: "#ffffff" };
+    for (var r = 0; r < LASER_DOT_SIZE; r++) {
+      for (var c = 0; c < LASER_DOT_SIZE; c++) {
+        var col = COLOURS[LASER_DOT[r][c]];
+        if (!col) { continue; }
+        ctx.fillStyle = col;
+        ctx.fillRect(x0 + c * px, y0 + r * px, px, px);
+      }
+    }
+  }
+
+  // =========================================================================
   // Exports
   // =========================================================================
 
@@ -517,5 +981,60 @@
     blackjackOutcome: blackjackOutcome,
     drawPlayingCard:    drawPlayingCard,
     drawBlackjackTable: drawBlackjackTable,
+    BALL_SIZE:      BALL_SIZE,
+    drawBall:       drawBall,
+    FETCH_FLIGHT_MS: FETCH_FLIGHT_MS,
+    fetchBallPose:  fetchBallPose,
+    fetchPlan:      fetchPlan,
+    planPose:       planPose,
+    drawTugRope:    drawTugRope,
+    BOX_ENTER_MS:   BOX_ENTER_MS,
+    BOX_MOVE_MS:    BOX_MOVE_MS,
+    BOX_EXIT_MS:    BOX_EXIT_MS,
+    boxingRoundWon:    boxingRoundWon,
+    boxingPose:        boxingPose,
+    boxingOpponentPos: boxingOpponentPos,
+    boxingPx:          boxingPx,
+    boxingHomes:       boxingHomes,
+    boxingPaw:         boxingPaw,
+    boxingNose:        boxingNose,
+    GLOVE_SIZE:      GLOVE_SIZE,
+    drawBoxingGlove: drawBoxingGlove,
+    POW_SIZE:       POW_SIZE,
+    drawPow:        drawPow,
+    CAT_TROT_PPS:   CAT_TROT_PPS,
+    CAT_DROP_MS:    CAT_DROP_MS,
+    CAT_CLIMB_PPS:  CAT_CLIMB_PPS,
+    CAT_PERCH_MS:   CAT_PERCH_MS,
+    CAT_CLIMB_EVERY_S:    CAT_CLIMB_EVERY_S,
+    CAT_CLIMB_MIN_ENERGY: CAT_CLIMB_MIN_ENERGY,
+    CAT_SENIOR_CLIMB_EVERY_S:    CAT_SENIOR_CLIMB_EVERY_S,
+    CAT_SENIOR_CLIMB_MIN_ENERGY: CAT_SENIOR_CLIMB_MIN_ENERGY,
+    CAT_SENIOR_PERCH_MS:         CAT_SENIOR_PERCH_MS,
+    CAT_PERCH_NAP_MS:            CAT_PERCH_NAP_MS,
+    catClimbTuning:       catClimbTuning,
+    catNextPhase:   catNextPhase,
+    CAT_LOUNGE_S:     CAT_LOUNGE_S,
+    CAT_STROLL_S:     CAT_STROLL_S,
+    CAT_LIE_DELAY_MS: CAT_LIE_DELAY_MS,
+    CAT_POSE_MS:      CAT_POSE_MS,
+    catLoungeStep:    catLoungeStep,
+    catPoseStep:      catPoseStep,
+    stepToward:     stepToward,
+    catMouth:       catMouth,
+    CAT_GIFT_PX:    CAT_GIFT_PX,
+    catGiftSize:    catGiftSize,
+    drawCatGift:    drawCatGift,
+    LASER_ROUNDS:      LASER_ROUNDS,
+    LASER_WINS_NEEDED: LASER_WINS_NEEDED,
+    LASER_POUNCE_MS:   LASER_POUNCE_MS,
+    LASER_ROUND_MS:    LASER_ROUND_MS,
+    laserRound:        laserRound,
+    laserDotX:         laserDotX,
+    laserCaught:       laserCaught,
+    laserPounceArc:    laserPounceArc,
+    LASER_DOT_SIZE:    LASER_DOT_SIZE,
+    laserGlow:         laserGlow,
+    drawLaserDot:      drawLaserDot,
   };
 }());

@@ -15,6 +15,15 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 
+// Seals what we write back to an IDE's state file, so the IDE doesn't read the
+// pet as "unverified" (off the leaderboard). Needs dist/leaderboardKey.js, which
+// only exists in builds made with the key; without it, write-backs stay unsealed.
+let sealSerialisedState = null;
+try {
+  const integrity = await import("../dist/integrity.js");
+  if (integrity.leaderboardKeyAvailable()) sealSerialisedState = integrity.sealSerialisedState;
+} catch { /* key-less build */ }
+
 function dataDir() {
   return (
     process.env.CLAUDE_PLUGIN_DATA ||
@@ -121,7 +130,7 @@ export function idleFlagsForFile(file) {
 export function saveStateFile(obj) {
   const dir = dataDir();
   ensureDir(dir);
-  fs.writeFileSync(statePath(), JSON.stringify(obj, null, 2), "utf8");
+  writeAtomically(statePath(), JSON.stringify(obj, null, 2));
 
   if (!obj.state || obj.state.alive === false) return;
 
@@ -138,16 +147,33 @@ export function saveStateFile(obj) {
       currentState = JSON.parse(fs.readFileSync(anchor.filePath, "utf8")).state;
     } catch { /* missing/corrupt — treat as changed, write fresh below */ }
     if (currentState && JSON.stringify(currentState) === JSON.stringify(obj.state)) return;
+    // Never roll the IDE's pet back to an older copy (e.g. a stale anchor read).
+    if (isStaleAgainst(obj.state, currentState)) return;
 
     ensureDir(path.dirname(anchor.filePath));
-    fs.writeFileSync(
-      anchor.filePath,
-      JSON.stringify({ state: obj.state, savedAt: Date.now() }, null, 2),
-      "utf8"
-    );
+    const shared = { state: obj.state, savedAt: Date.now() };
+    if (sealSerialisedState) shared.seal = sealSerialisedState(obj.state);
+    writeAtomically(anchor.filePath, JSON.stringify(shared, null, 2));
   } catch {
     // Best-effort write-back — swallow errors, matching persistence.ts / CodotchiPersistence.kt.
   }
+}
+
+const STALE_AGE_MARGIN_DAYS = 1;
+
+/** Write via temp file + rename so a crash mid-write never leaves a truncated file. */
+export function writeAtomically(filePath, text) {
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, text, "utf8");
+  fs.renameSync(tmp, filePath);
+}
+
+/** True when `disk` is the same living pet at least a day further along than `next`. */
+export function isStaleAgainst(next, disk) {
+  if (!next || !disk || next.alive === false || disk.alive === false) return false;
+  if (typeof disk.spawnedAt !== "number" || disk.spawnedAt !== next.spawnedAt) return false;
+  return typeof disk.dayTimer === "number" && typeof next.dayTimer === "number" &&
+    disk.dayTimer > next.dayTimer + STALE_AGE_MARGIN_DAYS;
 }
 
 // Pricing per million tokens (USD) by model prefix. Ordered most-specific
@@ -347,12 +373,12 @@ export function saveRankCache(data) {
 }
 
 /** Live entries older than this are hidden on the leaderboard page. */
-export const LIVE_STALE_MS = 48 * 60 * 60 * 1000;
+export const LIVE_STALE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const STAGE_ORDER = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
 
 /**
  * Rank `me` against scores.json + live.json exactly as leaderboard/index.html
- * orders them: live entries only if pushed within 48h, sorted by stage then
+ * orders them: live entries only if pushed within 7 days, sorted by stage then
  * stored ageDays (no extrapolation). The pet's own live entry (matched by
  * spawnedAt) is dropped so the trailing +1 doesn't count it twice.
  */
@@ -381,6 +407,8 @@ export function configPath() {
 
 const DEFAULT_CONFIG = {
   terminalEnabled: true,
+  // Beta: show levels, achievements and daily challenges in the status block.
+  levelsEnabled: false,
   warnThresholdUsd: 30,
   shoutThresholdUsd: 50,
   petSpeechIntervalMs: 300000,

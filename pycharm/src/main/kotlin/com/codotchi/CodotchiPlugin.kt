@@ -85,7 +85,7 @@ class CodotchiPlugin : Disposable {
 
     private var currentState: PetState? = null
     private var currentHighScore: HighScore? = null
-    private var mealsGivenThisCycle: Int = 0
+    private val mealsGivenThisCycle: Int get() = currentState?.mealsGivenThisCycle ?: 0
     @Volatile private var lastCodeActivityTime: Long = 0L
     @Volatile private var lastCommitActivityTime: Long = 0L
     /** True when the last tick ran with dev mode active; used to suppress high score updates. */
@@ -113,6 +113,9 @@ class CodotchiPlugin : Disposable {
      * events still on the state, so notifications only fire for a list not seen yet.
      */
     @Volatile private var lastNotifiedEvents: List<String>? = null
+
+    /** The attention-call notification on screen and the call type it announced; EDT-only. */
+    private var shownAttention: Pair<String, com.intellij.notification.Notification>? = null
 
     /** Per-stat epoch-ms of the last desktop notification for a critical stat (see [CriticalStatNotifier]). */
     @Volatile private var criticalStatTracker: Map<String, Long> = emptyMap()
@@ -160,6 +163,8 @@ class CodotchiPlugin : Disposable {
     private val LIVE_JSON_URL   = "https://raw.githubusercontent.com/dylscoop/codotchi/leaderboard/leaderboard/live.json"
     private val GITHUB_ISSUES_API = "https://api.github.com/repos/dylscoop/codotchi/issues"
     private val LIVE_PUSH_INTERVAL_MS = 15 * 60_000L
+    /** How long (ms) a Codotchi balloon stays on screen before hiding itself (matches VS Code). */
+    private val NOTIFY_HIDE_MS = 10_000
     @Volatile private var liveLastPushedAtMs: Long = 0L
     @Volatile private var leaderboardGithubUsername: String? = null
     /** True once the stored GitHub token was rejected (401/403); cleared on the next success (BUG-S08). */
@@ -291,8 +296,12 @@ class CodotchiPlugin : Disposable {
                 override fun applicationDeactivated(ideFrame: IdeFrame) {
                     // Save immediately on focus loss so no progress is lost
                     stateLock.withLock { currentState }?.let { state ->
-                        service<CodotchiPersistence>().savePetState(state)
-                        service<CodotchiPersistence>().lastSaveTimestamp = System.currentTimeMillis()
+                        if (service<CodotchiPersistence>().savePetState(state)) {
+                            service<CodotchiPersistence>().lastSaveTimestamp = System.currentTimeMillis()
+                            val p = service<CodotchiPersistence>()
+                            PhoneLinkService.onSaved(p.petStateJson, p.lastSaveTimestamp)
+                            PhoneLinkService.flush()
+                        }
                     }
                     // BUGFIX-097: persist the deep-idle timestamp so the grace period
                     // survives a crash/force-quit and applies on the next startup.
@@ -345,8 +354,6 @@ class CodotchiPlugin : Disposable {
         // Restore saved state
         val savedState = persistence.loadPetState()
         if (savedState != null) {
-            mealsGivenThisCycle = persistence.mealsGivenThisCycle
-
             // Apply offline decay
             val elapsedSeconds = if (persistence.lastSaveTimestamp > 0L) {
                 ((System.currentTimeMillis() - persistence.lastSaveTimestamp) / 1000L).toInt()
@@ -379,22 +386,17 @@ class CodotchiPlugin : Disposable {
             val state = currentState ?: return@withLock false
             val settings = service<CodotchiSettings>()
 
-            // Map attentionCallExpiry setting to tick count.
-            // 3 s/tick: needy 4 min, standard 10 min, chilled 20 min.
-            val expiryMap = mapOf("needy" to 80, "standard" to 200, "chilled" to 400)
-            val attentionCallExpiryTicks = expiryMap[settings.attentionCallExpiry] ?: 200
-
             // Map attentionCallRate setting to rate divisor.
             val rateMap = mapOf("fast" to 3.0, "medium" to 4.5, "slow" to 6.0)
             val attentionCallRateDivisor = rateMap[settings.attentionCallRate] ?: 3.0
 
             val gameConfig = com.codotchi.engine.GameConfig(
                 attentionCallsEnabled    = settings.enableAttentionCalls,
-                attentionCallExpiryTicks = attentionCallExpiryTicks,
                 attentionCallRateDivisor = attentionCallRateDivisor,
                 devMode                  = settings.devModeEnabled && settings.developerPasscode == "1234",
                 devModeAgingMultiplier   = maxOf(1, settings.devModeAgingMultiplier).toDouble(),
                 devModeHealthFloor       = maxOf(0, minOf(100, settings.devModeHealthFloor)),
+                socialEnabled            = isDevModeActive() && settings.devModeSocial, // dev-mode preview until release
             )
             lastDevMode = gameConfig.devMode
             // BUGFIX-097: compute deep idle with re-entry grace period so the pet
@@ -424,7 +426,7 @@ class CodotchiPlugin : Disposable {
         val gson = Gson()
 
         try {
-            val xdgConfig = System.getenv("XDG_CONFIG_HOME")
+            val xdgConfig = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
                 ?: File(home, ".config").absolutePath
             val ocFile = File(xdgConfig, "opencode/codotchi-daily.json")
             if (ocFile.exists()) {
@@ -481,12 +483,13 @@ class CodotchiPlugin : Disposable {
 
             // BUGFIX-002: block care actions server-side while pet is sleeping
             val isSleeping = state?.sleeping ?: false
-            val sleepBlocked = setOf("feed", "play", "pat", "token_cost", "clean", "medicine", "praise", "scold")
+            val sleepBlocked = setOf("feed", "play", "pat", "token_cost", "clean", "medicine", "praise", "scold", "friend_play", "friend_gift")
             if (isSleeping && command in sleepBlocked) return@withLock
 
             // Block all actions while paused, except the pause toggle itself and new_game
             val isPaused = state?.paused ?: false
-            val pauseBlocked = setOf("feed", "snack_consumed", "play", "pat", "token_cost", "sleep", "wake", "clean", "medicine", "scold", "praise", "reset_high_score")
+            val pauseBlocked = setOf("feed", "snack_consumed", "play", "pat", "token_cost", "sleep", "wake", "clean", "medicine", "scold", "praise", "reset_high_score",
+                                     "friend_play", "friend_gift", "accept_proposal", "decline_proposal")
             if (isPaused && command in pauseBlocked) return@withLock
 
             var nextState: PetState? = null
@@ -497,16 +500,14 @@ class CodotchiPlugin : Disposable {
                     val feedType = message["feedType"] as? String
                     val _cc = getCustomCharacterBySpriteType(state.spriteType)
                     nextState = if (feedType == "snack") {
-                        // The webview reports the snacks really on its floor, so a stale
-                        // counter can't let a 4th snack through (Stu's cycle cap is 10).
-                        val floor = (message["floorSnacks"] as? Number)?.toInt() ?: state.snacksOnFloor
+                        // Neither a stale host nor a stale webview count may allow one snack too many.
+                        val floor = maxOf(state.snacksOnFloor, (message["floorSnacks"] as? Number)?.toInt() ?: 0)
                         startSnack(state.copy(snacksOnFloor = floor), feedSnackMaxPerCycle = _cc?.feedSnackMaxPerCycle)
                     } else {
                         val ns = feedMeal(state, mealsGivenThisCycle,
                             feedMealMaxPerCycle = _cc?.feedMealMaxPerCycle,
                             feedHungerMult      = _cc?.feedHungerMult,
                             feedMealWeightGain  = _cc?.feedMealWeightGain)
-                        if ("fed_meal" in ns.events) mealsGivenThisCycle++
                         ns
                     }
                 }
@@ -527,7 +528,7 @@ class CodotchiPlugin : Disposable {
                     val result = message["result"] as? String
                     if (game != null && result != null &&
                         "play_refused_no_energy" !in ns.events && "play_refused_sick" !in ns.events) {
-                        ns = applyMinigameResult(ns, game, result)
+                        ns = applyMinigameResult(ns, game, result, bossAccessFor(isDevModeActive(), service<CodotchiSettings>().devModeBossBattle, service<CodotchiSettings>().devModeBossBattleAlways))
                     }
                     nextState = ns
                 }
@@ -535,7 +536,6 @@ class CodotchiPlugin : Disposable {
                 "sleep" -> {
                     state ?: return@withLock
                     val ns = sleep(state)
-                    if ("fell_asleep" in ns.events) mealsGivenThisCycle = 0
                     nextState = ns
                 }
 
@@ -561,7 +561,7 @@ class CodotchiPlugin : Disposable {
 
                 "praise" -> {
                     state ?: return@withLock
-                    nextState = praise(state)
+                    nextState = praise(state, breakWeightGain = getCustomCharacterBySpriteType(state.spriteType)?.breakNap?.weightGain ?: 0)
                 }
 
                 "pat" -> {
@@ -580,6 +580,63 @@ class CodotchiPlugin : Disposable {
                     nextState = if (state.paused) resume(state) else pause(state)
                 }
 
+                "make_deathless" -> {
+                    if (state == null || !state.alive) return@withLock
+                    nextState = markDeathless(state)
+                    if (nextState === state) return@withLock
+                    withdrawLeaderboardAsync(nextState, interactive = false)
+                }
+
+                "retry_leaderboard_withdrawal" -> {
+                    if (state != null && isDeathlessPet(state) && com.intellij.ide.util.PropertiesComponent.getInstance()
+                            .getBoolean(leaderboardWithdrawalKey(state), false)) {
+                        withdrawLeaderboardAsync(state, interactive = true)
+                    }
+                    return@withLock
+                }
+
+                // Social (v2.36.0) — mirrors sidebarProvider.ts
+                "friend_play" -> {
+                    state ?: return@withLock
+                    nextState = playWithFriend(state, message["result"] as? String)
+                }
+
+                "friend_play_start" -> {
+                    state ?: return@withLock
+                    nextState = startFriendGame(state)
+                }
+
+                "friend_gift" -> {
+                    state ?: return@withLock
+                    nextState = giveFriendGift(state, message["itemId"] as? String)
+                }
+
+                "use_item" -> {
+                    state ?: return@withLock
+                    val itemId = message["itemId"] as? String ?: return@withLock
+                    nextState = useItem(state, itemId)
+                }
+
+                "friend_goodbye" -> {
+                    state ?: return@withLock
+                    nextState = sayGoodbyeToFriend(state)
+                }
+
+                "pet_companion" -> {
+                    state ?: return@withLock
+                    nextState = petCompanion(state)
+                }
+
+                "accept_proposal" -> {
+                    state ?: return@withLock
+                    nextState = acceptProposal(state)
+                }
+
+                "decline_proposal" -> {
+                    state ?: return@withLock
+                    nextState = declineProposal(state)
+                }
+
                 "new_game" -> {
                     val rawName = (message["name"]    as? String)?.trim() ?: ""
                     val petType = (message["petType"] as? String) ?: "codeling"
@@ -594,8 +651,12 @@ class CodotchiPlugin : Disposable {
                         else -> defaultName
                     }
                     val unlockedCharacter = customChar?.spriteType
-                    nextState = createPet(resolvedName, petType, color, unlockedCharacter)
-                    mealsGivenThisCycle = 0
+                    Afterlife.save(Afterlife.settleBeforeNewPet(Afterlife.load(), state))
+                    // An heir egg is only offered once its parent has died; it is used up either way.
+                    val heirName = rawName.ifEmpty { state?.let { "${it.name} II" } ?: defaultName }
+                    val heir = if (message["heir"] == true && state != null && !state.alive) hatchHeir(state, heirName, state.trainer) else null
+                    val hatched = heir ?: createPet(resolvedName, petType, color, unlockedCharacter, state?.trainer)
+                    nextState = if (message["leaderboardMode"] == true) hatched else markDeathless(hatched)
                 }
 
                 // Idle timer already reset above; no state change needed (BUGFIX-015).
@@ -642,6 +703,25 @@ class CodotchiPlugin : Disposable {
                 "reset_high_score" -> {
                     currentHighScore = null
                     service<CodotchiPersistence>().clearHighScore()
+                    shouldBroadcast = true
+                    return@withLock
+                }
+
+                "afterlife_cremate" -> {
+                    if (state != null) Afterlife.save(Afterlife.cremate(Afterlife.load(), state))
+                    shouldBroadcast = true
+                    return@withLock
+                }
+
+                "afterlife_remove" -> {
+                    val spawnedAt = (message["spawnedAt"] as? Number)?.toLong() ?: -1L
+                    Afterlife.save(Afterlife.remove(Afterlife.load(), spawnedAt))
+                    shouldBroadcast = true
+                    return@withLock
+                }
+
+                "afterlife_clear" -> {
+                    Afterlife.save(Afterlife.clear(Afterlife.load()))
                     shouldBroadcast = true
                     return@withLock
                 }
@@ -775,22 +855,18 @@ class CodotchiPlugin : Disposable {
                     else -> emptyList()
                 }
 
-                // Match leaderboard/index.html: live entries hidden after 48h,
+                // Match leaderboard/index.html: live entries hidden after 7 days,
                 // stored ageDays used as-is (no extrapolation).
-                val staleMs = 48L * 60 * 60 * 1000L
-                val selfRunId = com.intellij.openapi.application.PermanentInstallationID.get()
+                val staleMs = 7L * 24 * 60 * 60 * 1000L
                 @Suppress("UNCHECKED_CAST")
                 val freshLive: List<Map<String, Any>> = if (liveText != null) {
                     val liveParsed = Gson().fromJson(liveText, Any::class.java)
                     val liveList = if (liveParsed is List<*>) liveParsed as List<Map<String, Any>> else emptyList()
                     liveList.filter { entry ->
                         val updatedAt = (entry["updatedAt"] as? Number)?.toLong() ?: 0L
-                        val entryRunId = entry["petRunId"] as? String
                         val entrySpawnedAt = (entry["spawnedAt"] as? Number)?.toLong()
-                        // Exclude own entry (by petRunId or spawnedAt) — the +1 below counts it.
-                        updatedAt > 0L && (now - updatedAt) < staleMs
-                            && entryRunId != selfRunId
-                            && entrySpawnedAt != spawnedAt
+                        // The +1 below counts this hatch. Installation IDs can be shared by different pets.
+                        updatedAt > 0L && (now - updatedAt) < staleMs && entrySpawnedAt != spawnedAt
                     }
                 } else emptyList()
 
@@ -806,6 +882,80 @@ class CodotchiPlugin : Disposable {
                 broadcastState()
             } catch (_: Exception) { /* network failure — keep stale cache */ }
         }
+    }
+
+    private val withdrawalsInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    private fun withdrawLeaderboardAsync(state: PetState, interactive: Boolean) {
+        if (!withdrawalsInFlight.add(state.spawnedAt)) return
+        val props = com.intellij.ide.util.PropertiesComponent.getInstance()
+        val key = leaderboardWithdrawalKey(state)
+        props.setValue(key, true)
+        fun report(status: String, message: String) {
+            val payload = """{"type":"leaderboard_withdrawal_result","spawnedAt":${state.spawnedAt},"status":"$status","message":${jsonStringOrNull(message)}}"""
+            ApplicationManager.getApplication().invokeLater { browserPanels.forEach { it.postMessage(payload) } }
+        }
+        fun finish(status: String, message: String) {
+            withdrawalsInFlight.remove(state.spawnedAt)
+            report(status, message)
+            broadcastState()
+        }
+        report("pending", "Requesting leaderboard removal…")
+        AppExecutorUtil.getAppExecutorService().execute {
+            try {
+                val credentials = CredentialAttributes("Codotchi", "github-pat")
+                val token = PasswordSafe.instance.getPassword(credentials)
+                val username = token?.takeUnless { it.isBlank() }?.let {
+                    val connection = withdrawalConnection("https://api.github.com/user", it)
+                    try {
+                        if (connection.isGithubAuthFailure()) null
+                        else if (connection.responseCode == 200) connection.inputStream.bufferedReader().use { reader ->
+                            Gson().fromJson(reader, com.google.gson.JsonObject::class.java).get("login")?.asString
+                        } else throw java.io.IOException("Could not look up the GitHub account.")
+                    } finally { connection.disconnect() }
+                }
+                if (username == null || token == null) {
+                    if (interactive) {
+                        startDeviceFlowAsync(null, {
+                            withdrawalsInFlight.remove(state.spawnedAt)
+                            withdrawLeaderboardAsync(state, interactive = false)
+                        }, { error -> finish("error", error) })
+                    } else {
+                        finish("error", "If this pet was listed, retry with the GitHub account that posted it.")
+                    }
+                    return@execute
+                }
+                val connection = withdrawalConnection(GITHUB_ISSUES_API, token)
+                val status = try {
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    val issue = mapOf("title" to "[Leaderboard Delete] Withdraw pet run — @$username",
+                        "body" to buildWithdrawalIssueBody(state, username))
+                    connection.outputStream.writer(Charsets.UTF_8).use { it.write(Gson().toJson(issue)) }
+                    if (connection.isGithubAuthFailure()) handleLeaderboardAuthFailure(interactive = false, state = null)
+                    connection.responseCode
+                } finally { connection.disconnect() }
+                if (status == 201) {
+                    props.unsetValue(key)
+                    finish("success", "Removal requested. The leaderboard may take a moment to update.")
+                } else {
+                    finish("error", "Could not request leaderboard removal (HTTP $status). Please retry.")
+                }
+            } catch (_: Exception) {
+                finish("error", "Could not request leaderboard removal. Please retry.")
+            }
+        }
+    }
+
+    private fun withdrawalConnection(url: String, token: String): java.net.HttpURLConnection {
+        val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("Authorization", "token $token")
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "Codotchi-PyCharm")
+        return connection
     }
 
     private fun pushLiveScoreAsync(state: PetState, promptIfNoToken: Boolean) {
@@ -839,6 +989,9 @@ class CodotchiPlugin : Disposable {
                 val username = userMap["login"] as? String ?: return@execute
                 setLeaderboardUsername(username)
 
+                val current = stateLock.withLock { currentState }
+                if (current == null || !current.alive || current.spawnedAt != state.spawnedAt || leaderboardBlockedReason(current) != null) return@execute
+
                 val entryJson = buildLiveEntryJson(
                     state, username,
                     petRunId = com.intellij.openapi.application.PermanentInstallationID.get(),
@@ -848,7 +1001,6 @@ class CodotchiPlugin : Disposable {
                 val issueBody = mapOf(
                     "title" to "[Live] $username — ${state.name} (${state.ageDays}d ${state.stage})",
                     "body" to entryJson,
-                    "labels" to listOf("leaderboard-live")
                 )
 
                 val issueConn = java.net.URL(GITHUB_ISSUES_API).openConnection() as java.net.HttpURLConnection
@@ -950,7 +1102,6 @@ class CodotchiPlugin : Disposable {
                 val issuePayload = mapOf(
                     "title" to issueTitle,
                     "body"  to issueBody,
-                    "labels" to listOf("leaderboard-submission")
                 )
 
                 val issueConn = java.net.URL(GITHUB_ISSUES_API).openConnection() as java.net.HttpURLConnection
@@ -1175,6 +1326,14 @@ class CodotchiPlugin : Disposable {
         statusWidgets.remove(widget)
     }
 
+    fun updateHatchDefaults() {
+        ApplicationManager.getApplication().invokeLater {
+            val enabled = service<CodotchiSettings>().leaderboardModeByDefault
+            val payload = """{"type":"hatchDefaults","leaderboardModeByDefault":$enabled}"""
+            browserPanels.forEach { it.postMessage(payload) }
+        }
+    }
+
     /**
      * Reload the JCEF webview with freshly built HTML (picks up new settings),
      * then re-push the current state so the UI is up to date immediately.
@@ -1229,8 +1388,7 @@ class CodotchiPlugin : Disposable {
 
         stateLock.withLock {
             currentState = decayed
-            // Reset meal cycle — we can't know what the other window gave
-            mealsGivenThisCycle = 0
+            // The shared state carries food allowances; refresh must not refill them.
         }
 
         // Push to UI without saving (the other window is the authoritative writer)
@@ -1240,7 +1398,7 @@ class CodotchiPlugin : Disposable {
         val devMode = lastDevMode
         val unlockedCharacter2 = getCustomCharacterByPasscode(service<CodotchiSettings>().characterPasscode)?.spriteType
         val defaultPetName2 = getCustomCharacterByPasscode(service<CodotchiSettings>().characterPasscode)?.defaultName ?: "Codotchi"
-        val liveSubscribed2 = com.intellij.ide.util.PropertiesComponent.getInstance()
+        val liveSubscribed2 = state?.let { !isDeathlessPet(it) } == true && com.intellij.ide.util.PropertiesComponent.getInstance()
             .getBoolean("codotchi.liveSubscribed", false)
         val cached2 = rankCache
         val liveRank2 = if (liveSubscribed2 && state != null && state.alive && cached2 != null) cached2.rank else null
@@ -1421,11 +1579,16 @@ class CodotchiPlugin : Disposable {
         val persistence = service<CodotchiPersistence>()
         var highScore = prevHighScore
         if (state != null) {
-            persistence.savePetState(state)
+            if (!persistence.savePetState(state)) {
+                // Another instance has a newer save of this pet — adopt it instead of rolling back.
+                reloadFromDisk()
+                return
+            }
+            PhoneLinkService.onSaved(persistence.petStateJson, persistence.lastSaveTimestamp)
             persistence.mealsGivenThisCycle = meals
 
-            // Update high score when pet dies (suppressed in dev mode — scores don't count)
-            if (!state.alive && !lastDevMode) {
+            // Update high score when pet dies (suppressed in dev mode and for deathless pets — scores don't count)
+            if (!state.alive && !lastDevMode && !isDeathlessPet(state)) {
                 // The engine records the death tick in state.diedAt and persists it,
                 // so reloading the IDE doesn't move the death time forward.
                 val diedAt    = state.diedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
@@ -1465,7 +1628,7 @@ class CodotchiPlugin : Disposable {
                                 com.intellij.ide.BrowserUtil.browse("https://dylscoop.github.io/codotchi/leaderboard/")
                             }
                         })
-                        notification.notify(null)
+                        notifyAndAutoHide(notification)
                     }
                 }
             }
@@ -1478,16 +1641,41 @@ class CodotchiPlugin : Disposable {
             fresh
         }
 
-        // Fire IDE notifications for attention_call_* events (only when mechanic is enabled)
-        if (state != null && freshEvents && service<CodotchiSettings>().enableAttentionCalls) {
-            for (event in state.events) {
-                val msg = attentionCallMessage(state.name, event, state.spriteType, cravingItemFor(state)) ?: continue
-                fireAttentionNotification(msg)
+        // Close the attention-call notification once its call is answered or expires
+        // (on the EDT, where fireAttentionNotification records what it shows).
+        if (state != null) {
+            val activeType = state.activeAttentionCall
+            ApplicationManager.getApplication().invokeLater {
+                val shown = shownAttention
+                if (shown != null && shouldDismissAttention(shown.first, activeType)) {
+                    shownAttention = null
+                    shown.second.expire()
+                }
             }
         }
 
-        // Fire notification on old-age natural-causes death
-        if (state != null && freshEvents && state.events.contains("died_of_old_age")) {
+        // Fire IDE notifications for attention_call_* events (only when mechanic is enabled)
+        if (state != null && freshEvents && service<CodotchiSettings>().enableAttentionCalls) {
+            for (event in state.events) {
+                val msg = attentionCallMessage(state.name, event, state.spriteType, cravingItemFor(state), giftFor(state)?.message) ?: continue
+                fireAttentionNotification(msg, attentionCallTypeForEvent(event))
+            }
+        }
+
+        // Toast achievement unlocks and trainer level-ups
+        if (state != null && freshEvents && service<CodotchiSettings>().enableLevels) {
+            for (event in state.events) {
+                val msg = progressionMessage(event, state) ?: continue
+                fireProgressionNotification(msg)
+            }
+        }
+
+        // Fire notification on old-age natural-causes death; a cat moves on
+        // instead, whatever the cause
+        if (state != null && freshEvents && state.spriteType == "cat"
+            && (state.events.contains("died") || state.events.contains("died_of_old_age"))) {
+            fireAttentionNotification(catFarewell(state.name, state.spawnedAt))
+        } else if (state != null && freshEvents && state.events.contains("died_of_old_age")) {
             fireAttentionNotification(
                 "${state.name} has passed away of unforeseen natural causes due to old age."
             )
@@ -1523,7 +1711,7 @@ class CodotchiPlugin : Disposable {
             criticalStatTracker = emptyMap()
         }
 
-        val liveSubscribed = com.intellij.ide.util.PropertiesComponent.getInstance()
+        val liveSubscribed = state?.let { !isDeathlessPet(it) } == true && com.intellij.ide.util.PropertiesComponent.getInstance()
             .getBoolean("codotchi.liveSubscribed", false)
 
         // Kick off a background rank refresh when subscribed and alive.
@@ -1553,7 +1741,7 @@ class CodotchiPlugin : Disposable {
 
     // ── Attention-call notifications ───────────────────────────────────────
 
-    private fun attentionCallMessage(petName: String, event: String, spriteType: String? = null, cravingItem: String? = null): String? {
+    private fun attentionCallMessage(petName: String, event: String, spriteType: String? = null, cravingItem: String? = null, giftMessage: String? = null): String? {
         val customChar = spriteType?.let { getCustomCharacterBySpriteType(it) }
         return when (event) {
             "attention_call_hunger"          -> "$petName is hungry!"
@@ -1562,24 +1750,30 @@ class CodotchiPlugin : Disposable {
             "attention_call_sick"            -> "$petName is sick!"
             "attention_call_low_energy"      -> "$petName is exhausted!"
             "attention_call_misbehaviour"    -> "$petName is misbehaving!"
-            "attention_call_gift"            -> (customChar?.giftMessage ?: "$petName brought you a gift!").replace("__Name__", petName)
+            "attention_call_gift"            -> (giftMessage ?: customChar?.giftMessage ?: "$petName brought you a gift!").replace("__Name__", petName)
             "attention_call_critical_health" -> "$petName's health is critical!"
             "attention_call_play"            -> "$petName wants to play a game!"
             "attention_call_pat"             -> customChar?.patCall?.call?.replace("__Name__", petName) ?: "$petName wants a pat!"
             "attention_call_craving_meal"    -> "$petName is craving a meal!"
             "attention_call_craving_snack"   -> "$petName is craving ${cravingItem ?: "a snack"}!"
-            "attention_call_break"           -> "Time for a break! You've been coding for 30 minutes."
-            "break_nap_over"                 -> "Break's over! $petName is awake and ready to code."
+            "attention_call_break"           -> customChar?.breakNap?.call?.replace("__Name__", petName) ?: "Time for a break! You've been coding for 30 minutes."
+            "break_nap_over"                 -> customChar?.breakNap?.over?.replace("__Name__", petName) ?: "Break's over! $petName is awake and ready to code."
             else                             -> null
         }
     }
 
-    private fun fireAttentionNotification(message: String) {
+    /** @param callType the attention call this announces; when set, the notification closes itself once that call is answered or expires. */
+    private fun fireAttentionNotification(message: String, callType: String? = null) {
         ApplicationManager.getApplication().invokeLater {
             val group = NotificationGroupManager.getInstance()
                 .getNotificationGroup("Codotchi Attention Calls")
                 ?: return@invokeLater
             val notification = group.createNotification(message, NotificationType.WARNING)
+            if (callType != null) {
+                removeWhenExpired(notification)
+                shownAttention?.second?.expire()
+                shownAttention = callType to notification
+            }
             notification.addAction(object : com.intellij.openapi.actionSystem.AnAction("Open Codotchi") {
                 override fun actionPerformed(e: com.intellij.openapi.actionSystem.AnActionEvent) {
                     val project = e.project
@@ -1589,7 +1783,42 @@ class CodotchiPlugin : Disposable {
                     notification.expire()
                 }
             })
-            notification.notify(null)  // null = app-level notification visible in all projects
+            notifyAndAutoHide(notification)
+        }
+    }
+
+    /**
+     * Show app-wide (visible in all projects), then hide the balloon after [NOTIFY_HIDE_MS].
+     * Hiding only closes the popup — the entry stays in the Notifications tool window
+     * until it's expired. Without this, balloons with actions linger on screen indefinitely.
+     */
+    private fun notifyAndAutoHide(notification: com.intellij.notification.Notification) {
+        notification.notify(null)
+        javax.swing.Timer(NOTIFY_HIDE_MS) { notification.hideBalloon() }
+            .apply { isRepeats = false }
+            .start()
+    }
+
+    /**
+     * Newer platforms (2026.2 checked) only grey out an expired notification in the
+     * Notifications tool window unless it was flagged to be removed. The setter isn't
+     * in the 2024.1 API we compile against, so call it reflectively; on older
+     * platforms it's missing and expire() already removes the entry.
+     */
+    private fun removeWhenExpired(notification: com.intellij.notification.Notification) {
+        try {
+            notification.javaClass.getMethod("setRemoveWhenExpired", Boolean::class.javaPrimitiveType)
+                .invoke(notification, true)
+        } catch (_: ReflectiveOperationException) { /* older platform */ }
+    }
+
+    /** Information-level notification for achievement unlocks and trainer level-ups. */
+    private fun fireProgressionNotification(message: String) {
+        ApplicationManager.getApplication().invokeLater {
+            val group = NotificationGroupManager.getInstance()
+                .getNotificationGroup("Codotchi Attention Calls")
+                ?: return@invokeLater
+            notifyAndAutoHide(group.createNotification(message, NotificationType.INFORMATION))
         }
     }
 
@@ -1609,7 +1838,7 @@ class CodotchiPlugin : Disposable {
                     notification.expire()
                 }
             })
-            notification.notify(null)  // null = app-level notification visible in all projects
+            notifyAndAutoHide(notification)
         }
     }
 
@@ -1633,7 +1862,7 @@ class CodotchiPlugin : Disposable {
                     notification.expire()
                 }
             })
-            notification.notify(null)  // null = app-level notification visible in all projects
+            notifyAndAutoHide(notification)
         }
     }
 

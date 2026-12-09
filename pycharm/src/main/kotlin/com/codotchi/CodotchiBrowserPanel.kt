@@ -1,7 +1,11 @@
 package com.codotchi
 
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import com.codotchi.engine.PetState
+import com.codotchi.engine.bossAccessFor
+import com.codotchi.engine.dailiesView
+import com.codotchi.engine.isDeathlessPet
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
@@ -21,11 +25,11 @@ import javax.swing.JPanel
  *
  * Build process:
  *  1. [buildHtml] reads `/webview/sidebar.html` from the classpath,
- *     strips VS Code-specific placeholders, inlines CSS and the
- *     acquireVsCodeApi shim + JS.
+ *     strips VS Code-specific placeholders, inlines CSS, the shared
+ *     `hostShim.js` (acquireVsCodeApi outside VS Code) and the JS.
  *  2. A [JBCefJSQuery] is installed on load-end, injected as
- *     `window.__vscodeSendMessage`, which sidebar.js calls via its
- *     `acquireVsCodeApi().postMessage` shim.
+ *     `window.__vscodeSendMessage` and attached to the shim as
+ *     `window.__codotchiSend`, which flushes any messages queued before load-end.
  *  3. [postState] sends a full state snapshot to the webview by calling
  *     `window.dispatchEvent(new MessageEvent('message', {data: <json>}))`.
  *
@@ -69,9 +73,16 @@ class CodotchiBrowserPanel(
                         window.__vscodeSendMessage = function(jsonStr) {
                             ${jsQuery.inject("jsonStr")}
                         };
+                        // hostShim.js routes acquireVsCodeApi().postMessage here.
+                        window.__codotchiSend = function(msg) {
+                            window.__vscodeSendMessage(JSON.stringify(msg));
+                        };
                     })();
                 """.trimIndent()
                 b.executeJavaScript(injectScript, b.url, 0)
+                // A reload starts the page as visible; tell it otherwise so a
+                // hidden panel does not animate.
+                if (!panelVisible) postMessage(panelVisibilityPayload(false))
                 // Notify the caller that the page is ready and the bridge is
                 // injected — safe to push state now.
                 onReady()
@@ -107,14 +118,17 @@ class CodotchiBrowserPanel(
      * Must be called on the EDT (JBCefBrowser.executeJavaScript is EDT-safe).
      */
     fun postState(state: PetState, mealsGivenThisCycle: Int, highScore: HighScore?, devMode: Boolean, unlockedCharacter: String? = null, defaultPetName: String = "Codotchi", liveRank: Int? = null, liveTotalScores: Int? = null, liveSubscribed: Boolean = false, liveLastPushedAt: Long? = null, leaderboardGithubUsername: String? = null, leaderboardAuthExpired: Boolean = false, leaderboardBlockedReason: String? = null) {
-        val stateJson     = gson.toJson(state)
+        val stateJson     = petStateJson(state)
+        val dailiesJson   = gson.toJson(dailiesView(state))
         val highScoreJson = if (highScore != null) gson.toJson(highScore) else "null"
         val unlockedCharJson = if (unlockedCharacter != null) "\"$unlockedCharacter\"" else "null"
         val liveRankJson = if (liveRank != null) liveRank.toString() else "null"
         val liveTotalJson = if (liveTotalScores != null) liveTotalScores.toString() else "null"
         val liveLastPushedJson = if (liveLastPushedAt != null) liveLastPushedAt.toString() else "null"
         val lbUsernameJson = if (leaderboardGithubUsername != null) "\"${leaderboardGithubUsername.replace("\"", "\\\"")}\"" else "null"
-        val payload = """{"type":"stateUpdate","state":$stateJson,"mealsGivenThisCycle":$mealsGivenThisCycle,"highScore":$highScoreJson,"devMode":$devMode,"unlockedCharacter":$unlockedCharJson,"defaultPetName":"$defaultPetName","cravingItem":${jsonStringOrNull(cravingItemFor(state))},"leaderboardAvailable":true,"leaderboardBlockedReason":${jsonStringOrNull(leaderboardBlockedReason)},"liveRank":$liveRankJson,"liveTotalScores":$liveTotalJson,"liveSubscribed":$liveSubscribed,"liveLastPushedAt":$liveLastPushedJson,"leaderboardGithubUsername":$lbUsernameJson,"leaderboardAuthExpired":$leaderboardAuthExpired}"""
+        val withdrawalPending = isDeathlessPet(state) && com.intellij.ide.util.PropertiesComponent.getInstance()
+            .getBoolean(leaderboardWithdrawalKey(state), false)
+        val payload = """{"type":"stateUpdate","state":$stateJson,"dailies":$dailiesJson,"levelsEnabled":${service<CodotchiSettings>().enableLevels},"bossAccess":"${bossAccessFor(devMode, service<CodotchiSettings>().devModeBossBattle, service<CodotchiSettings>().devModeBossBattleAlways)}","socialEnabled":${devMode && service<CodotchiSettings>().devModeSocial},"mealsGivenThisCycle":$mealsGivenThisCycle,"highScore":$highScoreJson,"devMode":$devMode,"unlockedCharacter":$unlockedCharJson,"defaultPetName":"$defaultPetName","cravingItem":${jsonStringOrNull(cravingItemFor(state))},"gift":${giftJson(giftFor(state))},"leaderboardAvailable":true,"leaderboardBlockedReason":${jsonStringOrNull(leaderboardBlockedReason)},"liveRank":$liveRankJson,"liveTotalScores":$liveTotalJson,"liveSubscribed":$liveSubscribed,"liveLastPushedAt":$liveLastPushedJson,"leaderboardGithubUsername":$lbUsernameJson,"leaderboardAuthExpired":$leaderboardAuthExpired,"deathless":${isDeathlessPet(state)},"leaderboardWithdrawalPending":$withdrawalPending,"afterlife":${gson.toJson(Afterlife.view(Afterlife.load(), state, service<CodotchiSettings>().afterlifeName))}}"""
         val js = "window.dispatchEvent(new MessageEvent('message', {data: $payload}));"
         browser.cefBrowser.executeJavaScript(js, browser.cefBrowser.url, 0)
     }
@@ -123,6 +137,18 @@ class CodotchiBrowserPanel(
     fun postMessage(payload: String) {
         val js = "window.dispatchEvent(new MessageEvent('message', {data: $payload}));"
         browser.cefBrowser.executeJavaScript(js, browser.cefBrowser.url, 0)
+    }
+
+    @Volatile private var panelVisible = true
+
+    /**
+     * Tell the webview whether the tool window is showing; sidebar.js stops its
+     * animation loop while hidden. Only posts on change.
+     */
+    fun setPanelVisible(visible: Boolean) {
+        if (visible == panelVisible) return
+        panelVisible = visible
+        postMessage(panelVisibilityPayload(visible))
     }
 
     /**
@@ -153,7 +179,9 @@ class CodotchiBrowserPanel(
         val spritesGeneratedText     = loadResource("/webview/sprites.generated.js")
         val spritesText              = loadResource("/webview/sprites.js")
         val minigameArtText          = loadResource("/webview/minigameArt.js")
+        val bossArtText              = loadResource("/webview/bossArt.js")
         val backgroundArtText        = loadResource("/webview/backgroundArt.js")
+        val hostShimText        = loadResource("/webview/hostShim.js")
         val jsText              = loadResource("/webview/sidebar.js")
         var html        = loadResource("/webview/sidebar.html")
 
@@ -169,6 +197,7 @@ class CodotchiBrowserPanel(
         html = html.replace("{{backgroundOpacity}}", backgroundOpacity)
         html = html.replace("{{backgroundAnimations}}", backgroundAnimations.toString())
         html = html.replace("{{idleResetOnMouseMovement}}", "true")
+        html = html.replace("{{leaderboardModeByDefault}}", (settings?.leaderboardModeByDefault == true).toString())
 
         // Remove the VS Code Content-Security-Policy meta tag — PyCharm uses a native
         // JCEF browser which does not honour webview CSPs and the literal {{cspSource}}
@@ -186,24 +215,9 @@ class CodotchiBrowserPanel(
             "<style>\n$cssText\n$colorOverride\n</style>"
         )
 
-        // Build the acquireVsCodeApi shim + sidebar.js as a single inline script block.
-        // The shim maps vscode.postMessage(msg) → window.__vscodeSendMessage(JSON.stringify(msg)).
-        val shimAndJs = """
-            (function() {
-                window.acquireVsCodeApi = function() {
-                    return {
-                        postMessage: function(msg) {
-                            if (window.__vscodeSendMessage) {
-                                window.__vscodeSendMessage(JSON.stringify(msg));
-                            }
-                        },
-                        getState:    function() { return {}; },
-                        setState:    function() {}
-                    };
-                };
-            })();
-            $jsText
-        """.trimIndent()
+        // The shared shim (vscode/media/hostShim.js) supplies acquireVsCodeApi and
+        // queues messages until the load-end bridge sets window.__codotchiSend.
+        val shimAndJs = "$hostShimText\n$jsText"
 
         // Replace <script src="{{spriteConstantsUri}}"></script>, <script src="{{spritesGeneratedUri}}"></script>,
         // <script src="{{spritesUri}}"></script>,
@@ -224,6 +238,10 @@ class CodotchiBrowserPanel(
         html = html.replace(
             """<script src="{{minigameArtUri}}"></script>""",
             "<script>\n$minigameArtText\n</script>"
+        )
+        html = html.replace(
+            """<script src="{{bossArtUri}}"></script>""",
+            "<script>\n$bossArtText\n</script>"
         )
         html = html.replace(
             """<script src="{{backgroundArtUri}}"></script>""",
@@ -258,3 +276,17 @@ class CodotchiBrowserPanel(
         browser.dispose()
     }
 }
+
+/**
+ * The pet state as the webview gets it. Nulls are kept (`"friend":null`, …) so the
+ * shape matches serialiseState() in gameEngine.ts, which VS Code posts as-is.
+ */
+internal fun petStateJson(state: PetState): String = STATE_GSON.toJsonTree(state).asJsonObject.apply {
+    addProperty("oldAgeCareScore", com.codotchi.engine.oldAgeCareScore(state))
+}.toString()
+
+private val STATE_GSON: Gson = GsonBuilder().serializeNulls().create()
+
+/** Webview message that pauses (false) or resumes (true) the pet animation loop. */
+internal fun panelVisibilityPayload(visible: Boolean): String =
+    """{"type":"panelVisibility","visible":$visible}"""

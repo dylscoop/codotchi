@@ -1,3 +1,5 @@
+// GENERATED from packages/core/src/customCharacters.ts by scripts/sync-core.mjs — do not edit here.
+// Edit packages/core/src/customCharacters.ts, then run: node scripts/sync-core.mjs
 /**
  * customCharacters.ts — registry of hidden/unlockable custom characters.
  *
@@ -10,7 +12,7 @@
  *   6. Add entry to CustomCharacters.kt (pycharm mirror).
  */
 
-import { ROTATION_ANIMALS } from "./gameEngine";
+import { ROTATION_ANIMALS } from "./gameEngine.js";
 
 export interface CustomCharacterToasts {
   patted:      string;
@@ -42,6 +44,8 @@ export interface CustomCharacter {
   patLabel:    string;
   /** attention_call_gift toast message (optional — uses default if absent). */
   giftMessage?: string;
+  /** Gifts picked at random per gift call, in place of giftMessage (optional; see giftItem.ts). */
+  gifts?: CustomCharacterGift[];
   /** Toast notification strings for pat-related events. */
   patToasts:   CustomCharacterToasts;
   /** Speech bubbles shown at random after a successful pat. */
@@ -50,20 +54,52 @@ export interface CustomCharacter {
   patCall?: CustomCharacterPatCall;
   /** What a snack craving asks for, e.g. "a tea"; one is picked at random per craving. */
   snackCravings?: string[];
-  /** Maximum meals allowed per wake cycle (default: FEED_MEAL_MAX_PER_CYCLE = 3). */
+  /** Maximum meals between completed normal sleeps (default: 3). */
   feedMealMaxPerCycle?: number;
-  /** Maximum snacks allowed per wake cycle (default: SNACK_MAX_PER_CYCLE = 3). */
+  /** Maximum snacks between completed normal sleeps (default: 7). */
   feedSnackMaxPerCycle?: number;
   /** Multiplier applied to the hunger boost from each meal and snack (default: 1.0). */
   feedHungerMult?: number;
   /** Consecutive snacks before the pet gets sick (default: MAX_CONSECUTIVE_SNACKS_BEFORE_SICK = 3). */
   snackSickThreshold?: number;
-  /** Weight gained per meal (default: FEED_MEAL_WEIGHT_GAIN = 2). */
+  /** Weight gained per meal (default: FEED_MEAL_WEIGHT_GAIN = 5). */
   feedMealWeightGain?: number;
-  /** Weight gained per snack consumed (default: FEED_SNACK_WEIGHT_GAIN = 5). */
+  /** Weight gained per snack consumed (default: FEED_SNACK_WEIGHT_GAIN = 3). */
   feedSnackWeightGain?: number;
-  /** Weight lost per play session (default: PLAY_WEIGHT_LOSS = 3). */
+  /** Weight lost per play session (default: PLAY_WEIGHT_LOSS = 5). */
   playWeightLoss?: number;
+  /** Speech bubble when an attention call expires unanswered (optional). */
+  ignoredBubble?: string;
+  /** Replacement text for the 5-minute break nap (optional — the dog chews a bone instead). */
+  breakNap?: CustomCharacterBreakNap;
+}
+
+/** One gift a gift call can bring (__Name__ = pet name). */
+export interface CustomCharacterGift {
+  /** What the webview draws on the floor for this gift, e.g. "mouse" (optional — a gift box if absent). */
+  kind?:         string;
+  /** Toast / log line when the gift call fires. */
+  message:       string;
+  /** Speech bubble when you praise to accept this gift (optional — the usual praise lines if absent). */
+  praiseBubble?: string;
+}
+
+/** Replacement text for the break nap (__Name__ = pet name). */
+export interface CustomCharacterBreakNap {
+  /** Notification / log line when the 30-minute break call fires (optional). */
+  call?:   string;
+  /** Log line when the break starts. */
+  started: string;
+  /** Log line when you try to wake it early. */
+  noWake:  string;
+  /** Notification / log line when the break ends. */
+  over:    string;
+  /** Sleep button label while the break runs ("Chewing 3m"). */
+  button:  string;
+  /** Weight gained when the break starts (the dog's big bone). */
+  weightGain?: number;
+  /** Speech bubble while away on the break, one picked at random (optional — the sleep lines if absent). */
+  bubbles?: string[];
 }
 
 export const CUSTOM_CHARACTERS: CustomCharacter[] = [
@@ -97,29 +133,58 @@ export const CUSTOM_CHARACTERS: CustomCharacter[] = [
     passcode:    "straya",
     defaultName:  "Skippy",
     patLabel:    "Bounce",
-    giftMessage: "Skippy found a souvenir!",
+    gifts: [
+      { message: "__Name__ found a beer in its pouch!" },
+      { message: "__Name__ brought you some Tim Tams!", praiseBubble: "These are better than Penguins!" },
+    ],
     patToasts: {
-      patted:      "Skippy had a bounce!",
-      pat_refused: "Skippy is too tired to bounce!",
+      patted:      "__Name__: Cya later!",
+      pat_refused: "__Name__: I'm exhausted, mate.",
     },
     patBubbles: [
-      "Straight from the pixel bush.",
-      "Pouch secured.",
-      "Big tail, bigger hops.",
-      "That's proper straya.",
+      "Good on ya, mate!",
+      "She'll be right.",
+      "Fair dinkum, what a bounce!",
     ],
+    patCall: {
+      call:     "__Name__'s keen as for a bounce!",
+      answered: "You took __Name__ for a bounce.",
+      expired:  "__Name__ wanted a bounce. Thanks for that, champ.",
+      status:   "is keen as for a bounce!",
+    },
+    ignoredBubble: "Yeah, nah… fair enough.",
+    breakNap: {
+      call:    "__Name__ wants smoko! You've been coding for 30 minutes.",
+      started: "__Name__ needs to get a Bunnings snag 🌭",
+      noWake:  "Oi! __Name__'s on smoko!",
+      over:    "Smoko's over. Back to it, __Name__!",
+      button:  "Smoko",
+      bubbles: ["Gone for smoko 🚬", "Off to Bunnings for a snag 🌭"],
+    },
   },
   {
     spriteType:  "dog",
     passcode:    "shiba",
     defaultName:  "Codotchi",
     patLabel:    "Pat",
-    giftMessage: "__Name__ found a tiny tennis ball!",
+    giftMessage: "__Name__ brought you a ball and wants to play fetch! 🎾",
     patToasts: {
       patted:      "__Name__ enjoyed the attention!",
       pat_refused: "__Name__ is too tired for pats!",
     },
-    patBubbles:  [],
+    patBubbles: [
+      "*tail wags intensify*",
+      "Much code. Very wow.",
+      "Who's a good boy?",
+    ],
+    ignoredBubble: "*sad whimper*… fine.",
+    breakNap: {
+      started: "__Name__ is busy with a big bone 🦴",
+      noWake:  "__Name__ won't give up the bone yet!",
+      over:    "__Name__ finished the bone. Back to work!",
+      button:  "Chewing",
+      weightGain: 5,
+    },
   },
   // ── Add future custom characters here ──────────────────────────────────────
   {
@@ -127,7 +192,12 @@ export const CUSTOM_CHARACTERS: CustomCharacter[] = [
     passcode:    "blackcat",
     defaultName:  "Codotchi",
     patLabel:    "Pat",
-    giftMessage: "__Name__ found a toy mouse!",
+    gifts: [
+      { kind: "mouse", message: "__Name__ left a mouse at your feet. You're welcome.", praiseBubble: "Don't say I never get you anything." },
+      { kind: "mouse", message: "__Name__ caught a mouse for you!",                     praiseBubble: "I am a mighty hunter." },
+      { kind: "bird",  message: "__Name__ brought you a bird!",                         praiseBubble: "Took me all morning." },
+      { kind: "bird",  message: "__Name__ proudly presents a bird!",                    praiseBubble: "Fresh from the garden." },
+    ],
     patToasts: {
       patted:      "__Name__ purred!",
       pat_refused: "__Name__ is too tired for cuddles!",
@@ -138,23 +208,22 @@ export const CUSTOM_CHARACTERS: CustomCharacter[] = [
       "I will knock that off the desk.",
       "Fine. You may pet me.",
     ],
-  },
-  {
-    spriteType:  "roo",
-    passcode:    "bounce",
-    defaultName: "Roogotchi",
-    patLabel:    "Bounce",
-    giftMessage: "Roogotchi found something in its pouch!",
-    patToasts: {
-      patted:      "Roogotchi had a bounce!",
-      pat_refused: "Roogotchi is too tired to bounce!",
+    patCall: {
+      call:     "__Name__ demands chin scratches.",
+      answered: "You gave __Name__ chin scratches.",
+      expired:  "__Name__ demanded chin scratches and was ignored.",
+      status:   "demands chin scratches.",
     },
-    patBubbles: [
-      "Imported straight from a JPEG.",
-      "Pouch secured.",
-      "550 pixels tall and ready to hop.",
-      "Not bad for a photo.",
-    ],
+    snackCravings: ["some tuna", "a saucer of milk"],
+    ignoredBubble: "Hmph. Fine.",
+    breakNap: {
+      call:    "__Name__ wants a catnap! You've been coding for 30 minutes.",
+      started: "__Name__ curled up on the cat tree for a catnap 🐾",
+      noWake:  "__Name__ is catnapping. Do not disturb.",
+      over:    "__Name__ stretched and woke from the catnap. Back to work!",
+      button:  "Catnap",
+      bubbles: ["Zzz… comfy perch…", "Do not disturb."],
+    },
   },
   {
     spriteType:  "stu",
@@ -181,10 +250,9 @@ export const CUSTOM_CHARACTERS: CustomCharacter[] = [
     },
     snackCravings: ["a pint", "some salmon"],
     feedMealMaxPerCycle:  10,
-    feedSnackMaxPerCycle: 10,
-    feedHungerMult:       0.25,
+    feedSnackMaxPerCycle: 15,
     snackSickThreshold:   5,
-    feedMealWeightGain:   1,
+    feedMealWeightGain:   4,
     feedSnackWeightGain:  2,
     playWeightLoss:       5,
   },
@@ -192,7 +260,7 @@ export const CUSTOM_CHARACTERS: CustomCharacter[] = [
 
 /** Passcodes that randomly select one spriteType from a pool instead of a fixed character. */
 export const CUSTOM_CHARACTER_POOLS: Record<string, string[]> = {
-  "dylscoop": [...ROTATION_ANIMALS, "tim", "stu", "roo"],
+  "dylscoop": [...ROTATION_ANIMALS, "tim", "stu"],
 };
 
 /** Look up a custom character by passcode. Returns undefined if not found. */

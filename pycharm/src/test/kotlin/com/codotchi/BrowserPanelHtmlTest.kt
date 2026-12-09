@@ -79,6 +79,22 @@ class BrowserPanelHtmlTest {
     }
 
     @Test
+    fun `sidebar html has the kangaroo Boxing panel`() {
+        val html = loadResource("/webview/sidebar.html")
+        for (id in listOf("mg-boxing", "btn-box-jab", "btn-box-dodge", "box-feedback", "box-score")) {
+            assertTrue(html.contains("id=\"$id\""), "sidebar.html must contain #$id for the kangaroo's Boxing game")
+        }
+    }
+
+    @Test
+    fun `sidebar html has the cat Laser Pointer panel`() {
+        val html = loadResource("/webview/sidebar.html")
+        for (id in listOf("mg-laser", "btn-laser-pounce", "laser-feedback", "laser-score")) {
+            assertTrue(html.contains("id=\"$id\""), "sidebar.html must contain #$id for the cat's Laser Pointer game")
+        }
+    }
+
+    @Test
     fun `built html contains spriteConstants content inline`() {
         val html = buildInlinedHtml()
         // STAGE_SCALES is a unique identifier declared only in spriteConstants.js
@@ -248,5 +264,29 @@ class BrowserPanelHtmlTest {
         val src = java.io.File("src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt").readText()
         assertTrue(src.contains("loadResource(\"/webview/minigameArt.js\")"), "CodotchiBrowserPanel must load minigameArt.js")
         assertTrue(src.contains("{{minigameArtUri}}"), "CodotchiBrowserPanel must replace the {{minigameArtUri}} placeholder")
+    }
+
+    @Test
+    fun `bossArt resource exists, loads before sidebar js and is inlined`() {
+        val content = loadResource("/webview/bossArt.js")
+        assertTrue(content.contains("window.bossArt"), "bossArt.js must export window.bossArt")
+        val html = loadResource("/webview/sidebar.html")
+        val art = html.indexOf("""<script src="{{bossArtUri}}"></script>""")
+        val js  = html.indexOf("""<script src="{{jsUri}}"></script>""")
+        assertTrue(art >= 0, "sidebar.html must contain the {{bossArtUri}} script placeholder")
+        assertTrue(art < js, "bossArt.js must load before sidebar.js")
+        val src = java.io.File("src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt").readText()
+        assertTrue(src.contains("loadResource(\"/webview/bossArt.js\")"), "CodotchiBrowserPanel must load bossArt.js")
+        assertTrue(src.contains("{{bossArtUri}}"), "CodotchiBrowserPanel must replace the {{bossArtUri}} placeholder")
+    }
+
+    @Test
+    fun `hidden tool window pauses the webview animation loop`() {
+        assertEquals("""{"type":"panelVisibility","visible":false}""", panelVisibilityPayload(false))
+        assertEquals("""{"type":"panelVisibility","visible":true}""", panelVisibilityPayload(true))
+        assertTrue(loadResource("/webview/sidebar.js").contains("message.type === \"panelVisibility\""),
+            "sidebar.js must handle the panelVisibility message")
+        val tw = java.io.File("src/main/kotlin/com/codotchi/CodotchiToolWindow.kt").readText()
+        assertTrue(tw.contains("panel.setPanelVisible(tw.isVisible)"), "tool window must forward visibility to the panel")
     }
 }

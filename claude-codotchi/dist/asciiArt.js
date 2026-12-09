@@ -14,6 +14,7 @@
  *   - buildStatusBlock() — compact stat bar for the /codotchi status command, returned as string
  *   - buildToast()       — one-line notification string
  */
+import { ACHIEVEMENTS, dailiesView, levelProgress, socialSummaryLines } from "./gameEngine.js";
 // ---------------------------------------------------------------------------
 // ANSI helpers
 // ---------------------------------------------------------------------------
@@ -171,11 +172,11 @@ const STAGE_ART = {
         ],
         sleeping: [
             "   (-.-) z   ",
-            "   --| |--   ",
-            "    |zzz|    ",
-            "   /~~~~~\\   ",
-            "  /       \\  ",
-            " J         L ",
+            "  --| |--    ",
+            "   |zzz|     ",
+            "  /~~~~~\\    ",
+            " /       \\   ",
+            "J         L  ",
         ],
         sick: [
             "   (@_@)     ",
@@ -213,7 +214,7 @@ const STAGE_ART = {
         ],
         sleeping: [
             "   (-.-)  z  ",
-            "  o-|zzz|-o  ",
+            " o-|zzz|-o   ",
             "    | |      ",
             "   /~~~\\     ",
             "  /     \\    ",
@@ -319,6 +320,58 @@ const STAGE_ART = {
 // Maps spriteType -> stage -> replacement for line 0 of the stage art.
 // The override string is injected by getArt() when spriteType is provided.
 // Strings are 13 chars (matching the width of the widest stage art line).
+// Approved, sourced full-body artwork for the random rotation. Keep the drawings
+// and signatures intact: moods/stages are conveyed by the surrounding UI, not
+// unapproved changes to the artists' work. See ASCII_ART_CREDITS.md for sources
+// and the outstanding redistribution-permission review (not covered by MIT).
+const ROTATION_ART = {
+    dog: [
+        "           __",
+        "      (___()'`;",
+        "      /,    /`",
+        "jgs   \\\\\"--\\\\",
+    ],
+    cat: [
+        " _._     _,-'\"\"`-._",
+        "(,-.`._,'(       |\\`-/|",
+        "    `-.-' \\ )-`( , o o)",
+        "          `-    \\`_`\"'-",
+    ],
+    kangaroo: [
+        "  /  /)_",
+        " //  /.'-'",
+        " \\\\ /_(=",
+        "  \\(__)__,   ldb",
+    ],
+    sheep: [
+        "         ,ww",
+        "   wWWWWWWW_)",
+        "   `WWWWWW'",
+        "    II  II",
+        "pb",
+    ],
+    snake: [
+        "       __",
+        "      {0O}",
+        "      \\__/",
+        "      /^/",
+        "     ( (              -Peter Bier-",
+        "     \\_\\_____",
+        "     (_______)",
+        "    (_________()Oo",
+    ],
+    dragon: [
+        " .-.        .-",
+        "  \\_//|    /_(",
+        " _/(o)/  .'_(",
+        "/o_.-. \\/__(  .",
+        "     \\-\\--'   |\\",
+        "    3\\-3\\ \\   .|",
+        "     /--\\  '.'/",
+        "  __//_//__.-'",
+        " '-'-'-'-'   AoS",
+    ],
+};
 const SPRITE_HEAD = {
     classic: {},
     cat: {
@@ -386,24 +439,24 @@ const SPRITE_HEAD = {
     },
     monkey: {
         baby: "    o(^_^)o  ",
-        child: " o(-_-)o     ",
-        teen: " o(-_-)o     ",
-        adult: " o(-_-)o     ",
-        senior: " o(-_-)o     ",
+        child: "  o(-_-)o    ",
+        teen: "  o(-_-)o    ",
+        adult: "  o(-_-)o    ",
+        senior: "  o(-_-)o    ",
     },
     rooster: {
         baby: "    r(^.^)r  ",
-        child: " r(-_-)r     ",
-        teen: " r(-_-)r     ",
-        adult: " r(-_-)r     ",
-        senior: " r(-_-)r     ",
+        child: "  r(-_-)r    ",
+        teen: "  r(-_-)r    ",
+        adult: "  r(-_-)r    ",
+        senior: "  r(-_-)r    ",
     },
     dog: {
         baby: "    U(^_^)U  ",
-        child: " U(-_-)U     ",
-        teen: " U(-_-)U     ",
-        adult: " U(-_-)U     ",
-        senior: " U(-_-)U     ",
+        child: "  U(-_-)U    ",
+        teen: "  U(-_-)U    ",
+        adult: "  U(-_-)U    ",
+        senior: "  U(-_-)U    ",
     },
     pig: {
         baby: "    o(^.^)o  ",
@@ -413,13 +466,6 @@ const SPRITE_HEAD = {
         senior: "  o(-_-)o    ",
     },
     kangaroo: {
-        baby: "    d(^.^)b  ",
-        child: "  d(-_-)b    ",
-        teen: "  d(-_-)b    ",
-        adult: "  d(-_-)b    ",
-        senior: "  d(-_-)b    ",
-    },
-    roo: {
         baby: "    d(^.^)b  ",
         child: "  d(-_-)b    ",
         teen: "  d(-_-)b    ",
@@ -461,6 +507,11 @@ const STAGE_COLOURS = {
  * Falls back to egg/default art if the stage is unknown.
  */
 export function getArt(stage, mood, spriteType = "classic") {
+    const speciesKey = spriteType === "roo" ? "kangaroo" : spriteType;
+    const speciesArt = Object.prototype.hasOwnProperty.call(ROTATION_ART, speciesKey) ? ROTATION_ART[speciesKey] : undefined;
+    if (stage !== "egg" && Object.prototype.hasOwnProperty.call(STAGE_ART, stage) && speciesArt) {
+        return [...speciesArt];
+    }
     const stageMap = STAGE_ART[stage] ?? STAGE_ART.egg;
     // mood keys: happy / neutral / sad / sleeping / sick
     const moodKey = mood === "sleeping" ? "sleeping"
@@ -472,10 +523,41 @@ export function getArt(stage, mood, spriteType = "classic") {
     const headOverride = (SPRITE_HEAD[spriteType] ?? {})[stage];
     if (headOverride && baseArt.length > 0) {
         const result = [...baseArt];
-        result[0] = headOverride;
+        result[0] = applyHeadOverride(baseArt[0], headOverride);
         return result;
     }
     return baseArt;
+}
+/**
+ * Wrap the mood face of `baseHead` with the species side characters taken
+ * from `override`, so the face (and any sleeping "z") is kept and the head
+ * stays aligned with the body.
+ */
+function applyHeadOverride(baseHead, override) {
+    const o = baseHead.indexOf("(");
+    const c = baseHead.indexOf(")", o);
+    const oo = override.indexOf("(");
+    const oc = override.indexOf(")", oo);
+    if (o < 0 || c < 0 || oo < 0 || oc < 0)
+        return override;
+    const left = override.slice(0, oo).trim();
+    const right = override.slice(oc + 1).trimEnd();
+    let face = baseHead.slice(o, c + 1);
+    const ovFace = override.slice(oo, oc + 1);
+    // Keep a species-specific mouth (e.g. rat "(-o-)") with the mood's eyes.
+    if (face.length === 5 && ovFace.length === 5 && ovFace[2] !== "_" && ovFace[2] !== ".") {
+        face = face.slice(0, 2) + ovFace[2] + face.slice(3);
+    }
+    // The species side characters replace the base art's own (e.g. adult "\(...)/"),
+    // but never the sleeping "z".
+    let rest = baseHead.slice(c + 1);
+    for (let k = 0; k < right.length && rest.length > 0 && rest[0] !== "z"; k++)
+        rest = rest.slice(1);
+    const line = baseHead.slice(0, Math.max(0, o - left.length)) + left + face + right + rest;
+    const width = baseHead.length;
+    return line.length > width && line.slice(width).trim() === ""
+        ? line.slice(0, width)
+        : line.padEnd(width);
 }
 // ---------------------------------------------------------------------------
 // Speech bubble
@@ -581,8 +663,11 @@ export function buildBubble(message, maxWidth = 40, bubbleColor) {
  * @param message - The speech bubble text.
  * @param name    - Pet's name (used as a label above the art).
  */
-export function buildSpeechBubble(stage, mood, message, name, spriteType = "classic", ideLabel, bubbleColor, tierEmoji) {
-    const art = getArt(stage, mood, spriteType);
+export function buildSpeechBubble(stage, mood, message, name, spriteType = "classic", ideLabel, bubbleColor, tierEmoji, companion) {
+    const petArt = getArt(stage, mood, spriteType);
+    const art = companion && stage !== "egg"
+        ? sideBySideArt(petArt, getArt(stage, companionMood(companion, mood === "sleeping"), companion.spriteType))
+        : petArt;
     const bubble = buildBubble(message, 40, bubbleColor);
     const stageColour = STAGE_COLOURS[stage] ?? FG_WHITE;
     // Normalise all art lines to the same visual width before any padding or colouring.
@@ -619,13 +704,38 @@ export function buildSpeechBubble(stage, mood, message, name, spriteType = "clas
 // Status block
 // ---------------------------------------------------------------------------
 /** Render a single stat bar of the form:  Label [████░░░░] 72 */
+/** Display names for sprites whose ID differs from the character name. */
+const SPRITE_LABELS = { stu: "Stugotchi" };
+/** Human-readable sprite name, e.g. "stu" → "Stugotchi", "cat" → "Cat". */
+export function spriteLabel(spriteType) {
+    return SPRITE_LABELS[spriteType] ?? spriteType.charAt(0).toUpperCase() + spriteType.slice(1);
+}
+/** The companion's art mood: sleeping with the pet, sad when hungry or unhappy, else happy. */
+export function companionMood(c, sleeping) {
+    if (sleeping) {
+        return "sleeping";
+    }
+    return c.hunger < 25 || c.happiness < 25 ? "sad" : "happy";
+}
+/**
+ * Put two pieces of art next to each other, feet on the same line: the
+ * shorter one is padded at the top. Used for the pet and its companion.
+ */
+export function sideBySideArt(left, right, gap = 2) {
+    const h = Math.max(left.length, right.length);
+    const lw = Math.max(0, ...left.map((l) => l.length));
+    const padTop = (a) => [...Array(h - a.length).fill(""), ...a];
+    const l = padTop(left);
+    const r = padTop(right);
+    return l.map((line, i) => (line.padEnd(lw) + " ".repeat(gap) + r[i]).trimEnd());
+}
 function statBar(label, value, barWidth = 10) {
     const filled = Math.round((value / 100) * barWidth);
     const empty = barWidth - filled;
     const barColour = value >= 50 ? FG_GREEN : value >= 25 ? FG_YELLOW : FG_RED;
     const bar = colour("█".repeat(filled), barColour) + colour("░".repeat(empty), FG_GRAY);
     const labelPad = label.padEnd(12, " ");
-    return `  ${FG_CYAN}${labelPad}${RESET}[${bar}] ${value}`;
+    return `  ${FG_CYAN}${labelPad}${RESET}[${bar}] ${Math.round(value)}`;
 }
 /**
  * Build a full status readout for the pet and return as a string.
@@ -634,18 +744,26 @@ function statBar(label, value, barWidth = 10) {
  */
 export function buildStatusBlock(state) {
     const stageColour = STAGE_COLOURS[state.stage] ?? FG_WHITE;
-    const art = getArt(state.stage, state.mood, state.spriteType ?? "classic");
+    const petArt = getArt(state.stage, state.mood, state.spriteType ?? "classic");
+    const companion = state.alive && state.stage !== "egg" ? state.companion ?? null : null;
+    const art = companion
+        ? sideBySideArt(petArt, getArt(state.stage, companionMood(companion, state.sleeping), companion.spriteType))
+        : petArt;
+    const trainerLevel = state.levels === true && state.trainer ? levelProgress(state.trainer.xp) : null;
     // Art + header side by side
     const headerLines = [
         `${BOLD}${stageColour}${state.name}${RESET}`,
         `${FG_GRAY}Stage   : ${RESET}${state.stage}`,
         ...(state.spriteType && state.spriteType !== "classic"
-            ? [`${FG_GRAY}Sprite  : ${RESET}${state.spriteType}`]
+            ? [`${FG_GRAY}Sprite  : ${RESET}${spriteLabel(state.spriteType)}`]
             : []),
         `${FG_GRAY}Age     : ${RESET}${state.ageDays} day${state.ageDays !== 1 ? "s" : ""}`,
         `${FG_GRAY}Mood    : ${RESET}${state.mood}`,
         `${FG_GRAY}Status  : ${RESET}${state.sick ? colour("SICK", FG_RED) : state.sleeping ? colour("sleeping", FG_BLUE) : colour("healthy", FG_GREEN)}`,
         `${FG_GRAY}Poops   : ${RESET}${state.poops > 0 ? colour(String(state.poops), FG_YELLOW) : "0"}`,
+        ...(trainerLevel
+            ? [`${FG_GRAY}Level   : ${RESET}Pet ${state.petLevel ?? 1} · Trainer ${trainerLevel.level}`]
+            : []),
     ];
     const maxH = Math.max(art.length, headerLines.length);
     const artW = Math.max(...art.map((l) => l.length), 1);
@@ -663,6 +781,42 @@ export function buildStatusBlock(state) {
     lines.push(statBar("Discipline", state.discipline));
     lines.push("");
     lines.push(`  ${FG_CYAN}Weight${RESET}        ${state.weight} / 99`);
+    if (companion) {
+        const label = spriteLabel(companion.spriteType);
+        lines.push("");
+        lines.push(statBar(`${label} food`, companion.hunger));
+        lines.push(statBar(`${label} joy`, companion.happiness));
+    }
+    const social = socialSummaryLines({
+        name: state.name, generation: state.generation ?? 1, friend: state.friend ?? null, otherFriends: state.otherFriends ?? [], visit: state.visit ?? null,
+        partner: state.partner ?? null, heirEgg: state.heirEgg ?? null, proposal: state.proposal ?? null,
+    }, state.socialCmd);
+    for (const s of social) {
+        lines.push(`  ${s}`);
+    }
+    if (state.trainer && trainerLevel) {
+        const xpPct = (100 * trainerLevel.intoLevel) / trainerLevel.needed;
+        const filled = Math.round(xpPct / 10);
+        const bar = colour("█".repeat(filled), FG_BLUE) + colour("░".repeat(10 - filled), FG_GRAY);
+        lines.push(`  ${FG_CYAN}${"Trainer XP".padEnd(12, " ")}${RESET}[${bar}] ${trainerLevel.intoLevel}/${trainerLevel.needed}`);
+        const unlocked = state.trainer.achievements;
+        const recent = unlocked.slice(-3).reverse()
+            .map((id) => ACHIEVEMENTS.find((a) => a.id === id))
+            .filter((a) => a !== undefined)
+            .map((a) => `${a.emoji} ${a.name}`);
+        const unlockable = ACHIEVEMENTS.filter((a) => !a.comingSoon).length;
+        lines.push(`  ${FG_CYAN}Achievements${RESET}  ${unlocked.length}/${unlockable}` +
+            (recent.length > 0 ? `  ${FG_GRAY}latest:${RESET} ${recent.join(", ")}` : ""));
+        if (state.dailies && state.spawnedAt !== undefined) {
+            const view = dailiesView({ name: state.name, spawnedAt: state.spawnedAt, dailies: state.dailies,
+                trainer: { counters: state.trainer.counters ?? {} } });
+            lines.push(`  ${FG_CYAN}Today${RESET}` + (view.streak > 0 ? `         ${FG_YELLOW}streak ${view.streak}${RESET}` : ""));
+            for (const c of view.challenges) {
+                const mark = c.done ? colour("✓", FG_GREEN) : colour("·", FG_GRAY);
+                lines.push(`    ${mark} ${c.text} ${FG_GRAY}${c.value}/${c.target}${RESET}`);
+            }
+        }
+    }
     lines.push("");
     return lines.join("\n");
 }
@@ -707,6 +861,59 @@ export function formatCost(usd) {
     }
     return `$${usd.toFixed(2)}`;
 }
+/** Extra situational bubble lines used when remarksOnly is set. */
+export const SITUATION_LINES = {
+    chat10: ["We're deep in the weeds now.", "Still with you. Mostly."],
+    chat25: ["Is this still the same task?", "I've lost count. Kidding. Mostly."],
+    files15: ["That's a lot of files. Commit soon?", "Big diff energy."],
+    files30: ["Are we rewriting everything?", "The reviewer is going to need a coffee."],
+    session1h: ["An hour in. Stretch?"],
+    session3h: ["Three hours. Water break?"],
+    session5h: ["I'm tired and I'm just a pixel."],
+    quiet: ["Thinking or snacking?", "Planning the next move?"],
+    prod: ["Main branch. Tread lightly.", "Careful, this one ships."],
+    morning: ["Coffee first?"],
+    midday: ["Lunch break yet?", "Post-lunch slump? Push through."],
+    evening: ["Clocking off soon?", "Overtime? Bold.", "Dinner first, bugs later."],
+    general: ["I believe in this code.", "Ship it? Maybe after a test.", "Have you tried turning it off and on?", "I'm just here for moral support."],
+};
+/** Spend remarks (no figures) per cost tier, used when remarksOnly is set. */
+export const SPEND_REMARKS = {
+    green: ["Running a tab.", "Ticking along.", "Tokens well spent so far.", "Meter's running, but we're fine.", "Spending like a sensible adult.", "The wallet barely noticed.", "Still in snack money territory."],
+    yellow: ["Getting spendy.", "The tab's adding up.", "Easy on the tokens.", "The meter's spinning a bit fast.", "Is this worth the tokens? Probably. Maybe.", "Your wallet just sighed."],
+    red: ["CHECK YOUR USAGE!", "THIS IS GETTING EXPENSIVE!", "WHO'S PAYING FOR ALL THIS?!", "THE METER IS ON FIRE!", "I CAN HEAR THE CREDIT CARD CRYING!", "THIS COSTS MORE THAN MY FOOD!", "ARE WE BUILDING A ROCKET?!"],
+};
+/** Lines that fit the current files / session length / time of day, plus the any-time lines. */
+export function situationalLines(filesEdited, sessionMs, now) {
+    const out = [...SITUATION_LINES.general];
+    if (filesEdited >= 30) {
+        out.push(...SITUATION_LINES.files30);
+    }
+    else if (filesEdited >= 15) {
+        out.push(...SITUATION_LINES.files15);
+    }
+    const hours = sessionMs / 3600000;
+    if (hours >= 5) {
+        out.push(...SITUATION_LINES.session5h);
+    }
+    else if (hours >= 3) {
+        out.push(...SITUATION_LINES.session3h);
+    }
+    else if (hours >= 1) {
+        out.push(...SITUATION_LINES.session1h);
+    }
+    const h = now.getHours();
+    if (h < 9) {
+        out.push(...SITUATION_LINES.morning);
+    }
+    else if (h >= 12 && h < 14) {
+        out.push(...SITUATION_LINES.midday);
+    }
+    else if (h >= 17) {
+        out.push(...SITUATION_LINES.evening);
+    }
+    return out;
+}
 /**
  * Build a contextual speech line combining pet mood and coding session activity.
  *
@@ -748,41 +955,43 @@ export function buildContextualSpeech(pet, filesEdited, sessionMs, timeSinceLast
                     : filesEdited < 30 ? `${filesEdited} files in ${sessionLabel}. Really cooking now.`
                         : `${filesEdited} files in ${sessionLabel}. This is a proper session.`;
     const idleMins = timeSinceLastEditMs > 0 ? Math.floor(timeSinceLastEditMs / 60000) : 0;
+    // remarksOnly callers (the OpenCode bubble) get extra situational lines mixed in.
+    const more = (base, extra) => (opts.remarksOnly ? [...base, ...extra] : base);
     // --- Build the contextual phrase (no early returns — cost suffix always appended below) ---
     let phrase;
     if (isOnProdBranch && filesEdited > 0) {
         // Contextual override: prod branch
-        phrase = pickRandom([
+        phrase = pickRandom(more([
             `${filesEdited} files on main. Make sure these are clean.`,
             `Shipping to prod. Double-check everything.`,
             `Production branch. No pressure... okay, some pressure.`,
-        ]);
+        ], SITUATION_LINES.prod));
     }
     else if (idleMins >= 60) {
         // Contextual override: long idle
-        phrase = pickRandom([
+        phrase = pickRandom(more([
             `No files touched in over an hour. Thinking things through?`,
             `Long pause. Still here if you need me.`,
-        ]);
+        ], SITUATION_LINES.quiet));
     }
     else if (idleMins >= 30) {
-        phrase = pickRandom([
+        phrase = pickRandom(more([
             `It's been ${idleMins} minutes since the last edit. Taking a break?`,
             `Quiet spell. Ready when you are.`,
-        ]);
+        ], SITUATION_LINES.quiet));
     }
     else if (sessionUserMessages >= 20) {
         // Contextual override: lots of prompting
-        phrase = pickRandom([
+        phrase = pickRandom(more([
             `${sessionUserMessages} messages deep. You're really working through something.`,
             `Long conversation. I'm keeping up.`,
-        ]);
+        ], sessionUserMessages >= 25 ? SITUATION_LINES.chat25 : SITUATION_LINES.chat10));
     }
     else if (sessionUserMessages >= 10) {
-        phrase = pickRandom([
+        phrase = pickRandom(more([
             `${sessionUserMessages} messages in. Good back-and-forth.`,
             `We're getting somewhere. Keep going.`,
-        ]);
+        ], SITUATION_LINES.chat10));
     }
     else if (sessionUserMessages >= 5) {
         phrase = pickRandom([
@@ -829,7 +1038,7 @@ export function buildContextualSpeech(pet, filesEdited, sessionMs, timeSinceLast
         else {
             moodPhrase = "Doing okay. Let's see what you build.";
         }
-        phrase = `${moodPhrase} ${activityPhrase}`;
+        phrase = `${moodPhrase} ${opts.remarksOnly ? pickRandom([activityPhrase, ...situationalLines(filesEdited, sessionMs, opts.now ?? new Date())]) : activityPhrase}`;
     }
     // --- Daily cost / token suffix — always appended regardless of which phrase was chosen ---
     // Tokens are shown as an average per message (dailyTokens / dailyMessages) rather than the
@@ -840,6 +1049,16 @@ export function buildContextualSpeech(pet, filesEdited, sessionMs, timeSinceLast
     const hourlyRate = opts.costStyle === "hourlyRate";
     // hourlyRate style prefixes every usage line with its tier light.
     const light = (emoji) => (hourlyRate ? `${emoji} ` : "");
+    if (opts.remarksOnly) {
+        if (dailyCostUSD >= costShoutThreshold) {
+            return { message: colour(`${phrase} ${pickRandom([...SPEND_REMARKS.red])}`.toUpperCase(), FG_RED), bubbleColor: FG_RED, tierEmoji: "🔴" };
+        }
+        if (dailyCostUSD >= costWarnThreshold) {
+            return { message: `${phrase} ${colour(pickRandom([...SPEND_REMARKS.yellow]), FG_YELLOW)}`, bubbleColor: FG_YELLOW, tierEmoji: "🟡" };
+        }
+        const casual = dailyCostUSD > 0 || dailyTokens > 0 ? pickRandom([...SPEND_REMARKS.green]) : "";
+        return { message: casual ? `${phrase} ${casual}` : phrase, bubbleColor: FG_GREEN, tierEmoji: "🟢" };
+    }
     if (dailyCostUSD > 0) {
         const costStr = formatCost(dailyCostUSD);
         const tokStr = formatTokens(avgTokensPerMessage);

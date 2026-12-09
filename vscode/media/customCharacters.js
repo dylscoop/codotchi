@@ -24,6 +24,9 @@
    *   characterLabel {string}  — optional: name shown for the character type in the info line (default: capitalised spriteType)
    *   patLabel      {string}   — label for the Pat button in the minigame overlay
    *   giftMessage   {string}   — attention_call_gift toast message (optional)
+   *   gifts         {object[]} — optional: gifts picked at random per gift call (by the host,
+   *     which sends the pick as message.gift): { kind?, message, praiseBubble? } (__Name__ = pet name;
+   *     kind is what the stage draws, "mouse" or "bird" — a gift box if absent)
    *   patToasts     {object}   — toast strings keyed by event name:
    *     patted        {string}  — shown when pat succeeds
    *     pat_refused   {string}  — shown when not enough energy
@@ -32,6 +35,11 @@
    *     call, answered, expired, status {string} (__Name__ = pet name)
    *   snackCravings {object[]} — optional: what a snack craving asks for, as
    *     { label, item } — label is the text ("a tea"), item the floor snack type
+   *   ignoredBubble {string}   — optional: speech bubble when an attention call expires
+   *   breakNap      {object}   — optional: replacement text for the 5-minute break nap:
+   *     started, noWake, over {string} (__Name__ = pet name), button {string} ("Chewing 3m"),
+   *     call {string} (optional: the 30-minute break call),
+   *     bubbles {string[]} (optional: speech bubble while away on the break, one at random)
    */
   var CUSTOM_CHARACTERS = {
     tim: {
@@ -62,33 +70,67 @@
       passcode:     "straya",
       defaultName:  "Skippy",
       patLabel:     "Bounce",
-      giftMessage:  "Skippy found a souvenir!",
+      gifts: [
+        { message: "__Name__ found a beer in its pouch!" },
+        { message: "__Name__ brought you some Tim Tams!", praiseBubble: "These are better than Penguins!" },
+      ],
       patToasts: {
-        patted:      "Skippy had a bounce!",
-        pat_refused: "Skippy is too tired to bounce!",
+        patted:      "__Name__: Cya later!",
+        pat_refused: "__Name__: I'm exhausted, mate.",
       },
       patBubbles: [
-        "Straight from the pixel bush.",
-        "Pouch secured.",
-        "Big tail, bigger hops.",
-        "That's proper straya.",
+        "Good on ya, mate!",
+        "She'll be right.",
+        "Fair dinkum, what a bounce!",
       ],
+      patCall: {
+        call:     "__Name__'s keen as for a bounce!",
+        answered: "You took __Name__ for a bounce.",
+        expired:  "__Name__ wanted a bounce. Thanks for that, champ.",
+        status:   "is keen as for a bounce!",
+      },
+      ignoredBubble: "Yeah, nah\u2026 fair enough.",
+      breakNap: {
+        call:    "__Name__ wants smoko! You've been coding for 30 minutes.",
+        started: "__Name__ needs to get a Bunnings snag \uD83C\uDF2D",
+        noWake:  "Oi! __Name__'s on smoko!",
+        over:    "Smoko's over. Back to it, __Name__!",
+        button:  "Smoko",
+        bubbles: ["Gone for smoko \uD83D\uDEAC", "Off to Bunnings for a snag \uD83C\uDF2D"],
+      },
     },
     dog: {
       passcode:     "shiba",
       defaultName:  "Codotchi",
       patLabel:     "Pat",
-      giftMessage:  "__Name__ found a tiny tennis ball!",
+      giftMessage:  "__Name__ brought you a ball and wants to play fetch! \uD83C\uDFBE",
       patToasts: {
         patted:      "__Name__ enjoyed the attention!",
         pat_refused: "__Name__ is too tired for pats!",
+      },
+      patBubbles: [
+        "*tail wags intensify*",
+        "Much code. Very wow.",
+        "Who's a good boy?",
+      ],
+      ignoredBubble: "*sad whimper*\u2026 fine.",
+      breakNap: {
+        started: "__Name__ is busy with a big bone \uD83E\uDDB4",
+        noWake:  "__Name__ won't give up the bone yet!",
+        over:    "__Name__ finished the bone. Back to work!",
+        button:  "Chewing",
       },
     },
     cat: {
       passcode:     "blackcat",
       defaultName:  "Codotchi",
       patLabel:     "Pat",
-      giftMessage:  "__Name__ found a toy mouse!",
+      gifts: [
+        { kind: "mouse", message: "__Name__ left a mouse at your feet. You're welcome.", praiseBubble: "Don't say I never get you anything." },
+        { kind: "mouse", message: "__Name__ caught a mouse for you!",                     praiseBubble: "I am a mighty hunter." },
+        { kind: "bird",  message: "__Name__ brought you a bird!",                         praiseBubble: "Took me all morning." },
+        { kind: "bird",  message: "__Name__ proudly presents a bird!",                    praiseBubble: "Fresh from the garden." },
+      ],
       patToasts: {
         patted:      "__Name__ purred!",
         pat_refused: "__Name__ is too tired for cuddles!",
@@ -99,24 +141,27 @@
         "I will knock that off the desk.",
         "Fine. You may pet me.",
       ],
+      patCall: {
+        call:     "__Name__ demands chin scratches.",
+        answered: "You gave __Name__ chin scratches.",
+        expired:  "__Name__ demanded chin scratches and was ignored.",
+        status:   "demands chin scratches.",
+      },
+      snackCravings: [
+        { label: "some tuna",        item: "tuna" },
+        { label: "a saucer of milk", item: "milk" },
+      ],
+      ignoredBubble: "Hmph. Fine.",
+      breakNap: {
+        call:    "__Name__ wants a catnap! You've been coding for 30 minutes.",
+        started: "__Name__ curled up on the cat tree for a catnap 🐾",
+        noWake:  "__Name__ is catnapping. Do not disturb.",
+        over:    "__Name__ stretched and woke from the catnap. Back to work!",
+        button:  "Catnap",
+        bubbles: ["Zzz… comfy perch…", "Do not disturb."],
+      },
     },
     // ── Add future custom characters here ────────────────────────────────────
-    roo: {
-      passcode:     "bounce",
-      defaultName:  "Roogotchi",
-      patLabel:     "Bounce",
-      giftMessage:  "Roogotchi found something in its pouch!",
-      patToasts: {
-        patted:      "Roogotchi had a bounce!",
-        pat_refused: "Roogotchi is too tired to bounce!",
-      },
-      patBubbles: [
-        "Imported straight from a JPEG.",
-        "Pouch secured.",
-        "550 pixels tall and ready to hop.",
-        "Not bad for a photo.",
-      ],
-    },
     stu: {
       passcode:     "rubylovessalmon",
       defaultName:  "Stugotchi",
@@ -144,10 +189,9 @@
         { label: "some salmon", item: "salmon" },
       ],
       feedMealMaxPerCycle:  10,
-      feedSnackMaxPerCycle: 10,
-      feedHungerMult:       0.25,
+      feedSnackMaxPerCycle: 15,
       snackSickThreshold:   5,
-      feedMealWeightGain:   1,
+      feedMealWeightGain:   4,
       feedSnackWeightGain:  2,
       playWeightLoss:       5,
     },

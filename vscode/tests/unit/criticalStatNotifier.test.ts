@@ -58,6 +58,23 @@ describe("evaluateCriticalStats", () => {
     assert.deepEqual(both.tracker, { hunger: T0 + 1000, health: T0 + 1000 });
   });
 
+  it("alerts when the pet falls sick, repeats every 15 minutes and forgets it once well", () => {
+    const sick = { ...healthy, sick: true };
+    const first = evaluateCriticalStats(sick, {}, T0);
+    assert.equal(first.message, "Pip needs you — sick");
+    assert.deepEqual(first.tracker, { sick: T0 });
+    assert.equal(evaluateCriticalStats(sick, first.tracker, T0 + CRITICAL_STAT_NOTIFY_REPEAT_MS - 1).message, null);
+    assert.ok(evaluateCriticalStats(sick, first.tracker, T0 + CRITICAL_STAT_NOTIFY_REPEAT_MS).message);
+    assert.deepEqual(evaluateCriticalStats(healthy, first.tracker, T0 + 1000).tracker, {});
+    assert.equal(evaluateCriticalStats({ ...sick, health: 18 }, {}, T0).message, "Pip needs you — sick, health 18");
+  });
+
+  it("treats the critical-health call as critical health", () => {
+    const r = evaluateCriticalStats({ ...healthy, health: 45, activeAttentionCall: "critical_health" }, {}, T0);
+    assert.equal(r.message, "Pip needs you — health 45");
+    assert.equal(evaluateCriticalStats({ ...healthy, health: 45, activeAttentionCall: "hunger" }, {}, T0).message, null);
+  });
+
   it("ignores discipline and dead pets", () => {
     const withDiscipline = { ...healthy, discipline: 0 } as CriticalStatInput;
     assert.equal(evaluateCriticalStats(withDiscipline, {}, T0).message, null);
@@ -108,8 +125,25 @@ describe("settings layout (package.json)", () => {
     assert.deepEqual(Object.keys(dev.properties), [
       "codotchi.devModeEnabled", "codotchi.developerPasscode",
       "codotchi.devModeAgingMultiplier", "codotchi.devModeHealthFloor",
+      "codotchi.devModeBossBattle", "codotchi.devModeBossBattleAlways", "codotchi.devModeSocial",
     ]);
     assert.ok(Object.keys(main.properties).every((k) => !k.startsWith("codotchi.devMode")));
+  });
+
+  it("idle defaults: 120 s idle, 600 s deep idle, in VS Code, PyCharm and the engine (BUGFIX-216)", async () => {
+    const fs = await import("fs");
+    const path = await import("path");
+    assert.equal(main.properties["codotchi.idleThresholdSeconds"].default, 120);
+    assert.equal(main.properties["codotchi.idleDeepThresholdSeconds"].default, 600);
+    const { IDLE_THRESHOLD_SECONDS, IDLE_DEEP_THRESHOLD_SECONDS } = await import("../../src/gameEngine");
+    assert.equal(IDLE_THRESHOLD_SECONDS, 120);
+    assert.equal(IDLE_DEEP_THRESHOLD_SECONDS, 600);
+    const root = path.join(__dirname, "../../..");
+    const kt = fs.readFileSync(path.join(root, "../pycharm/src/main/kotlin/com/codotchi/CodotchiSettings.kt"), "utf8");
+    assert.ok(kt.includes("var idleThresholdSeconds: Int = 120") && kt.includes("var idleDeepThresholdSeconds: Int = 600"));
+    const js = fs.readFileSync(path.join(root, "media/sidebar.js"), "utf8");
+    const line = js.split("\n").find((l) => l.includes("\"went_deep_idle\":"))!;
+    assert.ok(!/\d+\s*min/.test(line), "deep-idle text must not name a duration: " + line);
   });
 
   it("orders AI mode, then display, then idle settings", () => {

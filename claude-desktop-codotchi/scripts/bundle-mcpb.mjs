@@ -15,12 +15,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import AdmZip from "adm-zip";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const out = path.join(root, "codotchi-desktop.mcpb");
 
-const required = ["manifest.json", path.join("dist", "server.mjs")];
+const required = ["manifest.json", "ASCII_ART_CREDITS.md", path.join("dist", "server.mjs")];
 for (const rel of required) {
   if (!fs.existsSync(path.join(root, rel))) {
     console.error(`✗ missing ${rel} — run 'npm run build' first.`);
@@ -28,10 +29,15 @@ for (const rel of required) {
   }
 }
 
+// Never package a build that can't submit to the leaderboard.
+execFileSync(process.execPath, [path.join(root, "..", "scripts", "require-leaderboard-key.mjs"),
+  path.join(root, "src", "leaderboardKey.ts"), path.join(root, "dist", "server.mjs")], { stdio: "inherit" });
+
 if (fs.existsSync(out)) { fs.rmSync(out); }
 
 const zip = new AdmZip();
 zip.addLocalFile(path.join(root, "manifest.json"));
+zip.addLocalFile(path.join(root, "ASCII_ART_CREDITS.md"));
 if (fs.existsSync(path.join(root, "icon.png"))) {
   zip.addLocalFile(path.join(root, "icon.png"));
 }

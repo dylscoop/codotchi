@@ -1,14 +1,20 @@
 {
-  "palette": {
-    "primary": "#eee1d9",
-    "secondary": "#eea062",
-    "accent": "#ed9d5e"
-  },
-  "background": "#1a1a1a",
-  "crop": false,
-  "anchor": "left",
-  "legRowStart": 99,
-  "inRotation": true,
-  "passcode": "shiba",
-  "defaultName": "Codotchi"
+    "palette":  {
+                    "primary":  "#eee1d9",
+                    "secondary":  "#eea062",
+                    "accent":  "#ed9d5e"
+                },
+    "background":  "#1a1a1a",
+    "crop":  false,
+    "anchor":  "left",
+    "legRowStart":  99,
+    "inRotation":  true,
+    "passcode":  "shiba",
+    "defaultName":  "Codotchi",
+    "perStagePalette":  true,
+    "stageScale":  { "baby":  3, "senior":  2.16 },
+    "colors":  { "teen":  24, "adult":  24, "senior":  24 },
+    "flip":  ["teen"],
+    "legs":  { "teen":  [[21,35,0],[36,48,1],[100,110,1],[111,121,0]],
+               "senior":  [[8,30,0],[38,64,1],[82,116,1],[127,156,0]] }
 }

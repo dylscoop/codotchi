@@ -3,6 +3,8 @@ package com.codotchi
 import com.codotchi.engine.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 
 /**
  * Unit tests for the game engine.
@@ -12,6 +14,9 @@ import org.junit.jupiter.api.Test
  * - Pause / resume behaviour
  */
 class GameEngineTest {
+
+    @TempDir
+    lateinit var tempDir: Path
 
     /** Minimal pet state for testing — all defaults via createPet. */
     private fun makePet(
@@ -33,6 +38,52 @@ class GameEngineTest {
         )
     }
 
+    // ── manual sleep ─────────────────────────────────────────────────────────
+
+    @Test
+    fun `manual sleep allows energy below 40 and resets the snack streak`() {
+        for (energy in listOf(0, 39)) {
+            val next = sleep(makePet(energy = energy).copy(consecutiveSnacks = 2))
+            assertTrue(next.sleeping)
+            assertEquals(energy, next.energy)
+            assertEquals(0, next.consecutiveSnacks)
+            assertTrue("fell_asleep" in next.events)
+        }
+    }
+
+    @Test
+    fun `manual sleep refuses 40 or more without answering calls or granting care credit`() {
+        for (energy in listOf(40, 41, 100)) {
+            val pet = makePet(energy = energy).copy(consecutiveSnacks = 2, careMistakes = 3.0,
+                activeAttentionCall = "low_energy", attentionCallActiveTicks = 7)
+            val next = sleep(pet)
+            assertFalse(next.sleeping)
+            assertEquals(listOf("sleep_refused_high_energy"), next.events)
+            assertEquals(energy, next.energy)
+            assertEquals(2, next.consecutiveSnacks)
+            assertEquals(3.0, next.careMistakes)
+            assertEquals("low_energy", next.activeAttentionCall)
+            assertEquals(7, next.attentionCallActiveTicks)
+            assertEquals(pet.petXp, next.petXp)
+            assertEquals(pet.trainer, next.trainer)
+        }
+    }
+
+    @Test
+    fun `two pats reach sleep boundary then play permits sleep and regeneration beyond 40`() {
+        var pet = pat(pat(makePet(energy = 80)))
+        assertEquals(40, pet.energy)
+        assertFalse(sleep(pet).sleeping)
+        pet = sleep(play(pet))
+        assertEquals(15, pet.energy)
+        assertTrue(pet.sleeping)
+        repeat(10) { pet = tick(pet) }
+        assertTrue(pet.energy >= 40)
+        assertTrue(pet.sleeping)
+        assertEquals(listOf("already_sleeping"), sleep(pet).events)
+        assertFalse(wake(pet).sleeping)
+    }
+
     // ── startSnack ───────────────────────────────────────────────────────────
 
     @Test
@@ -40,6 +91,14 @@ class GameEngineTest {
         val pet  = makePet(snacksOnFloor = MAX_FLOOR_SNACKS)
         val next = startSnack(pet)
         assertTrue(next.events.contains("snack_refused"))
+    }
+
+    @Test
+    fun `startSnack lets Stugotchi have 5 snacks on the floor at once`() {
+        val stu = makePet(snacksOnFloor = MAX_FLOOR_SNACKS).copy(spriteType = "stu")
+        assertTrue(startSnack(stu).events.contains("snack_placed"))
+        assertEquals(5, STU_MAX_FLOOR_SNACKS)
+        assertTrue(startSnack(stu.copy(snacksOnFloor = STU_MAX_FLOOR_SNACKS)).events.contains("snack_refused"))
     }
 
     @Test
@@ -261,6 +320,60 @@ class GameEngineTest {
         var pet = makePet().copy(hunger = 0, hungerZeroTicks = 99, health = 100)
         repeat(10) { pet = tick(pet) }
         assertFalse(pet.sick)
+    }
+
+    // ── Deep-idle floor (BUGFIX-229) ──────────────────────────────────────────
+
+    @Test
+    fun `deep idle protects a healthy pet overnight including after save reload`() {
+        val config = DEFAULT_GAME_CONFIG.copy(attentionCallsEnabled = false)
+        for (idle in listOf(true, false)) {
+            val persistence = CodotchiPersistence().apply {
+                stateFileOverride = tempDir.resolve("deep-idle-$idle.json").toFile()
+            }
+            var pet = makePet().copy(hunger = 24, happiness = 26, energy = 28, health = 100)
+            repeat(10000) { i ->
+                if (i == 5000) {
+                    assertTrue(persistence.savePetState(pet))
+                    pet = persistence.loadPetState()!!
+                }
+                pet = tick(pet, isIdle = idle, isDeepIdle = true, config = config)
+                assertTrue(pet.hunger >= 20 && pet.happiness >= 20 && pet.energy >= 20,
+                    "stats fell below 20 on tick $i (idle=$idle)")
+            }
+            assertEquals(listOf(20, 20, 20, 100), listOf(pet.hunger, pet.happiness, pet.energy, pet.health))
+            assertTrue(pet.alive)
+            assertFalse(pet.sick)
+        }
+    }
+
+    @Test
+    fun `deep idle holds each already low stat at its own value without healing`() {
+        val config = DEFAULT_GAME_CONFIG.copy(attentionCallsEnabled = false)
+        for (sick in listOf(false, true)) {
+            var pet = makePet().copy(hunger = 5, happiness = 12, energy = 19, health = 100, sick = sick)
+            repeat(1000) { pet = tick(pet, isIdle = true, isDeepIdle = true, config = config) }
+            assertEquals(listOf(5, 12, 19, 100), listOf(pet.hunger, pet.happiness, pet.energy, pet.health))
+        }
+    }
+
+    @Test
+    fun `deep idle preserves an existing zero without letting other stats decay`() {
+        val config = DEFAULT_GAME_CONFIG.copy(attentionCallsEnabled = false)
+        var pet = makePet().copy(hunger = 0, happiness = 12, energy = 19, health = 100)
+        repeat(1000) { pet = tick(pet, isIdle = true, isDeepIdle = true, config = config) }
+        assertEquals(listOf(0, 12, 19, 100), listOf(pet.hunger, pet.happiness, pet.energy, pet.health))
+    }
+
+    @Test
+    fun `healthy regular idle stays unchanged and activity resumes decay`() {
+        val config = DEFAULT_GAME_CONFIG.copy(attentionCallsEnabled = false)
+        val pet = makePet().copy(hunger = 20, happiness = 20, energy = 20, health = 100, ticksAlive = 119)
+        val idle = tick(pet, isIdle = true, isDeepIdle = false, config = config)
+        assertEquals(listOf(19, 19, 19), listOf(idle.hunger, idle.happiness, idle.energy))
+        val protectedPet = tick(pet, isIdle = true, isDeepIdle = true, config = config)
+        val active = tick(protectedPet.copy(ticksAlive = 125), config = config)
+        assertEquals(listOf(19, 19, 19), listOf(active.hunger, active.happiness, active.energy))
     }
 
     // ── Idle safety floor: sick or losing health while idle ───────────────────
@@ -541,10 +654,10 @@ class GameEngineTest {
     }
 
     @Test
-    fun `expiry settings map to 4, 10 and 20 minutes of ticks`() {
+    fun `attention expiry is fixed at 10 minutes with no host setting`() {
         val source = javaClass.getResourceAsStream("/source/CodotchiPlugin.kt")!!.bufferedReader().readText()
-        assertTrue(source.contains("""mapOf("needy" to 80, "standard" to 200, "chilled" to 400)"""))
-        assertEquals(200, DEFAULT_GAME_CONFIG.attentionCallExpiryTicks)
+        assertFalse(source.contains("attentionCallExpiry"))
+        assertEquals(200, ATTENTION_CALL_EXPIRY_TICKS)
         assertEquals(3, TICK_INTERVAL_SECONDS)
     }
 
@@ -630,6 +743,16 @@ class GameEngineTest {
     }
 
     @Test
+    fun `boss_battle win and lose give +10 and -5 and answer the play call`() {
+        assertEquals(10, happinessDeltaForMinigame("boss_battle", "win"))
+        assertEquals(-5, happinessDeltaForMinigame("boss_battle", "lose"))
+        val afterGame = applyMinigameResult(play(makePet(energy = 80).copy(activeAttentionCall = "play", pendingBosses = listOf("syntax_wraith"))), "boss_battle", "win")
+        assertTrue(afterGame.events.contains("attention_call_answered_play"), afterGame.events.toString())
+        assertTrue(afterGame.events.contains("minigame_boss_battle_win"))
+        assertEquals(1, afterGame.trainer.counters["bossBattleWins"])
+    }
+
+    @Test
     fun `blackjack win, push and lose give +10, 0 and -10 with no weight change`() {
         assertEquals(10, happinessDeltaForMinigame("blackjack", "win"))
         assertEquals(0, happinessDeltaForMinigame("blackjack", "push"))
@@ -639,6 +762,51 @@ class GameEngineTest {
         assertEquals(50, pushed.happiness)
         assertEquals(40, pushed.weight)
         assertTrue(pushed.events.contains("minigame_blackjack_push"))
+    }
+
+    @Test
+    fun `answering a break call adds breakWeightGain for the dog's bone`() {
+        assertEquals(30, praise(makePet().copy(activeAttentionCall = "break", weight = 25), breakWeightGain = 5).weight)
+        assertEquals(25, praise(makePet().copy(activeAttentionCall = "gift", weight = 25), breakWeightGain = 5).weight)
+        assertEquals(25, praise(makePet().copy(activeAttentionCall = "break", weight = 25)).weight)
+    }
+
+    @Test
+    fun `fetch and tug of war share Coin Flip and Left Right rewards`() {
+        assertEquals(0, happinessDeltaForMinigame("fetch", "win"))
+        assertEquals(-10, happinessDeltaForMinigame("fetch", "lose"))
+        assertEquals(-5, happinessDeltaForMinigame("tug_of_war", "lose"))
+        val pet = makePet().copy(happiness = 50, weight = 40)
+        val fetched = applyMinigameResult(pet, "fetch", "lose")
+        assertEquals(40, fetched.happiness)
+        assertEquals(40, fetched.weight)
+        assertTrue(fetched.events.contains("minigame_fetch_lose"))
+        val tugged = applyMinigameResult(pet, "tug_of_war", "lose")
+        assertEquals(45, tugged.happiness)
+        assertEquals(40, tugged.weight)
+        assertTrue(tugged.events.contains("minigame_tug_of_war_lose"))
+    }
+
+    @Test
+    fun `boxing shares Left Right rewards and weight loss`() {
+        assertEquals("left_right", minigameStatsKey("boxing"))
+        assertEquals(-5, happinessDeltaForMinigame("boxing", "lose"))
+        val pet = makePet().copy(happiness = 50, weight = 40)
+        val boxed = applyMinigameResult(pet, "boxing", "lose")
+        assertEquals(45, boxed.happiness)
+        assertEquals(40, boxed.weight)
+        assertTrue(boxed.events.contains("minigame_boxing_lose"))
+    }
+
+    @Test
+    fun `laser shares Left Right rewards and weight loss`() {
+        assertEquals("left_right", minigameStatsKey("laser"))
+        assertEquals(-5, happinessDeltaForMinigame("laser", "lose"))
+        val pet = makePet().copy(happiness = 50, weight = 40)
+        val chased = applyMinigameResult(pet, "laser", "lose")
+        assertEquals(45, chased.happiness)
+        assertEquals(40, chased.weight)
+        assertTrue(chased.events.contains("minigame_laser_lose"))
     }
 
     @Test
@@ -659,21 +827,40 @@ class GameEngineTest {
     }
 
     @Test
-    fun `an ignored whim call costs 10 health and a care mistake, using the configurable expiry`() {
-        val cfg = DEFAULT_GAME_CONFIG.copy(attentionCallExpiryTicks = 50)
+    fun `an ignored whim call costs 10 health and a care mistake after 10 minutes`() {
+        val cfg = DEFAULT_GAME_CONFIG
         for (type in listOf("play", "pat", "craving")) {
             val pet = makePet().copy(
                 activeAttentionCall = type, cravingFood = if (type == "craving") "meal" else null,
-                attentionCallActiveTicks = 48, health = 100, careMistakes = 0.0, nextPoopIntervalTicks = 99999,
+                attentionCallActiveTicks = 198, health = 100, careMistakes = 0.0, nextPoopIntervalTicks = 99999,
             )
             val stillOpen = tick(pet, config = cfg)
-            assertEquals(type, stillOpen.activeAttentionCall, "$type: tick 49 of 50 — still open")
+            assertEquals(type, stillOpen.activeAttentionCall, "$type: tick 199 of 200 — still open")
             val expired = tick(stillOpen, config = cfg)
             assertTrue(expired.events.contains("attention_call_expired_$type"))
             assertEquals(90, expired.health, type)
             assertEquals(1.0, expired.careMistakes, type)
             assertNull(expired.cravingFood)
             assertEquals(99, expired.attentionCallCooldowns[type], "$type: expiry cooldown set, then counted down once")
+        }
+    }
+
+    @Test
+    fun `fixed response windows expire at boundary excluding idle time`() {
+        val needs = listOf("hunger", "unhappiness", "sick", "low_energy", "critical_health")
+        val attention = listOf("poop", "misbehaviour", "gift", "play", "pat", "craving", "break")
+        for (type in needs + attention) {
+            val limit = if (type in needs) 20 else 200
+            assertEquals(limit, if (type in needs) ATTENTION_CALL_RESPONSE_TICKS else ATTENTION_CALL_EXPIRY_TICKS)
+            var pet = makePet().copy(stage = "adult", activeAttentionCall = type,
+                attentionCallActiveTicks = limit - 2, nextPoopIntervalTicks = 99999)
+            pet = tick(pet, isIdle = true)
+            assertEquals(limit - 2, pet.attentionCallActiveTicks, type)
+            pet = tick(pet)
+            assertEquals(type, pet.activeAttentionCall)
+            assertEquals(limit - 1, pet.attentionCallActiveTicks, type)
+            pet = tick(pet)
+            assertTrue(pet.events.contains("attention_call_expired_$type"), type)
         }
     }
 
@@ -684,21 +871,32 @@ class GameEngineTest {
         contentPet("craving", "play", "pat", "gift", "poop").copy(ticksSinceLastBreakCall = ticks)
 
     @Test
-    fun `break call fires after 30 active awake minutes and restarts its timer`() {
+    fun `break call fires after 30 active awake minutes and does not restart its timer by firing`() {
         assertEquals(30 * 60, BREAK_CALL_INTERVAL_TICKS * 3)
         val almost = tick(breakPet(BREAK_CALL_INTERVAL_TICKS - 2))
         assertNull(almost.activeAttentionCall)
         val due = tick(almost)
         assertEquals("break", due.activeAttentionCall)
         assertTrue("attention_call_break" in due.events)
-        assertEquals(0, due.ticksSinceLastBreakCall)
+        assertTrue(due.ticksSinceLastBreakCall >= BREAK_CALL_INTERVAL_TICKS)
     }
 
     @Test
-    fun `break timer only counts active awake time and deep idle restarts it`() {
+    fun `break timer only counts active awake time and idle or deep idle pause it`() {
         assertEquals(100, tick(breakPet(100), isIdle = true).ticksSinceLastBreakCall)
         assertEquals(100, tick(breakPet(100).copy(sleeping = true)).ticksSinceLastBreakCall)
-        assertEquals(0, tick(breakPet(100), isDeepIdle = true).ticksSinceLastBreakCall)
+        assertEquals(100, tick(breakPet(100), isDeepIdle = true).ticksSinceLastBreakCall)
+    }
+
+    @Test
+    fun `ignored break call fires again as soon as its cooldown clears`() {
+        assertEquals("break", tick(breakPet(BREAK_CALL_INTERVAL_TICKS + 50)).activeAttentionCall)
+    }
+
+    @Test
+    fun `praise on a break call restarts the break timer`() {
+        assertEquals(0, praise(makePet().copy(activeAttentionCall = "break", ticksSinceLastBreakCall = 900)).ticksSinceLastBreakCall)
+        assertEquals(900, praise(makePet().copy(ticksSinceLastBreakCall = 900)).ticksSinceLastBreakCall)
     }
 
     @Test
@@ -825,6 +1023,17 @@ class GameEngineTest {
         val played = play(sick)
         assertEquals(listOf("play_refused_sick"), played.events)
         assertEquals(sick.happiness, played.happiness)
+    }
+
+    @Test
+    fun `praise is refused while sick, so no break nap starts`() {
+        val sick = makePet().copy(sick = true, activeAttentionCall = "break")
+        val praised = praise(sick)
+        assertEquals(listOf("praise_refused_sick"), praised.events)
+        assertEquals(sick.discipline, praised.discipline)
+        assertEquals("break", praised.activeAttentionCall)
+        assertEquals(0, praised.breakNapTicksRemaining)
+        assertFalse(praised.sleeping)
     }
 
     @Test

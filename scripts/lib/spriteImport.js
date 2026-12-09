@@ -493,6 +493,38 @@ function resample(src, targetW, targetH) {
   return { width: targetW, height: targetH, pixels: pixels };
 }
 
+/**
+ * Resample by averaging every source pixel each target cell covers (a box
+ * filter), weighting colour by alpha so transparent pixels don't darken edges.
+ * Shrinking a large painting this way keeps its shading, where resample()
+ * keeps only one source pixel per cell. Used for multi-colour stages.
+ */
+function resampleArea(src, targetW, targetH) {
+  if (src.width === targetW && src.height === targetH) { return src; }
+  var pixels = [];
+  for (var row = 0; row < targetH; row++) {
+    var y0 = Math.floor(row * src.height / targetH);
+    var y1 = Math.max(y0 + 1, Math.floor((row + 1) * src.height / targetH));
+    var pixelRow = [];
+    for (var col = 0; col < targetW; col++) {
+      var x0 = Math.floor(col * src.width / targetW);
+      var x1 = Math.max(x0 + 1, Math.floor((col + 1) * src.width / targetW));
+      var r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (var sy = y0; sy < y1 && sy < src.height; sy++) {
+        for (var sx = x0; sx < x1 && sx < src.width; sx++) {
+          var p = src.pixels[sy][sx];
+          r += p.r * p.a; g += p.g * p.a; b += p.b * p.a; a += p.a; n++;
+        }
+      }
+      pixelRow.push(a === 0
+        ? { r: 0, g: 0, b: 0, a: 0 }
+        : { r: Math.round(r / a), g: Math.round(g / a), b: Math.round(b / a), a: Math.round(a / n) });
+    }
+    pixels.push(pixelRow);
+  }
+  return { width: targetW, height: targetH, pixels: pixels };
+}
+
 // ── File loading ──────────────────────────────────────────────────────────────
 
 var EXT_FORMATS = { ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp", ".pixil": "pixil" };
@@ -520,27 +552,106 @@ function decodeImageFile(file, opts) {
 }
 
 /**
- * Remove a solid background from a fully-opaque image (e.g. RGB PNG, JPEG):
- * when every pixel is opaque and all four corners share one colour, that
- * colour is made transparent and the border cropped.
+ * Make transparent every opaque pixel within transparentDist of bg that is
+ * connected to the image edge through such pixels. Interior pixels of the same
+ * colour (eye whites, teeth) are kept.
  */
-function removeAutoBackground(img, alphaThresh, transparentDist) {
-  for (var r = 0; r < img.height; r++) {
-    for (var c = 0; c < img.width; c++) {
-      if (img.pixels[r][c].a < alphaThresh) { return img; }
+function floodTransparentFromEdges(src, bg, transparentDist, alphaThresh) {
+  var W = src.width, H = src.height;
+  var pixels = src.pixels.map(function (row) {
+    return row.map(function (px) { return { r: px.r, g: px.g, b: px.b, a: px.a }; });
+  });
+  var seen = new Uint8Array(W * H);
+  var stack = [];
+  function push(x, y) {
+    var i = y * W + x;
+    if (seen[i]) { return; }
+    var px = pixels[y][x];
+    if (px.a < alphaThresh || rgbDist(px, bg) > transparentDist) { return; }
+    seen[i] = 1;
+    stack.push(i);
+  }
+  for (var x = 0; x < W; x++) { push(x, 0); push(x, H - 1); }
+  for (var y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
+  var changed = 0;
+  while (stack.length) {
+    var i = stack.pop(), cx = i % W, cy = (i - cx) / W;
+    pixels[cy][cx].a = 0;
+    changed++;
+    if (cx > 0)     { push(cx - 1, cy); }
+    if (cx < W - 1) { push(cx + 1, cy); }
+    if (cy > 0)     { push(cx, cy - 1); }
+    if (cy < H - 1) { push(cx, cy + 1); }
+  }
+  log("Auto-background: removed " + changed + " edge-connected pixels of " + rgbToHex(bg));
+
+  // Enclosed pockets of background (e.g. between a tail and the body): any
+  // remaining bg-coloured region bigger than POCKET_SHARE of the image goes.
+  // Small ones (eye whites, teeth) stay.
+  var minPocket = Math.max(16, Math.round(W * H * POCKET_SHARE));
+  for (var py = 0; py < H; py++) {
+    for (var px0 = 0; px0 < W; px0++) {
+      var start = py * W + px0;
+      if (seen[start]) { continue; }
+      var sp = pixels[py][px0];
+      if (sp.a < alphaThresh || rgbDist(sp, bg) > transparentDist) { continue; }
+      var region = [start];
+      seen[start] = 1;
+      for (var ri = 0; ri < region.length; ri++) {
+        var j = region[ri], jx = j % W, jy = (j - jx) / W;
+        [[jx - 1, jy], [jx + 1, jy], [jx, jy - 1], [jx, jy + 1]].forEach(function (n) {
+          if (n[0] < 0 || n[1] < 0 || n[0] >= W || n[1] >= H) { return; }
+          var k = n[1] * W + n[0];
+          if (seen[k]) { return; }
+          var q = pixels[n[1]][n[0]];
+          if (q.a < alphaThresh || rgbDist(q, bg) > transparentDist) { return; }
+          seen[k] = 1;
+          region.push(k);
+        });
+      }
+      if (region.length >= minPocket) {
+        region.forEach(function (k) { pixels[(k - k % W) / W][k % W].a = 0; });
+      }
     }
   }
-  var corners = [
-    img.pixels[0][0],
-    img.pixels[0][img.width - 1],
-    img.pixels[img.height - 1][0],
-    img.pixels[img.height - 1][img.width - 1]
-  ];
-  var bg = corners[0];
-  if (!corners.every(function (p) { return rgbDist(p, bg) <= transparentDist; })) { return img; }
-  var bgHex = rgbToHex(bg);
-  log("Auto-background: image is fully opaque with uniform corners (" + bgHex + ") — removing as background and cropping. Use --transparent to override.");
-  return cropTransparentBorder(applyTransparentColour(img, bgHex, transparentDist), alphaThresh);
+
+  return { width: W, height: H, pixels: pixels };
+}
+
+/**
+ * Remove a solid background from a fully-opaque image (e.g. RGB PNG, JPEG):
+ * when every pixel is opaque and all four corners share one colour, the
+ * pixels of that colour connected to the edge are made transparent and the
+ * border cropped. This repeats while the new corners are again one opaque
+ * colour, so a frame around a plain background (pink border, then white) is
+ * peeled off layer by layer.
+ */
+function isFullyOpaque(img, alphaThresh) {
+  for (var r = 0; r < img.height; r++) {
+    for (var c = 0; c < img.width; c++) {
+      if (img.pixels[r][c].a < alphaThresh) { return false; }
+    }
+  }
+  return true;
+}
+
+function removeAutoBackground(img, alphaThresh, transparentDist) {
+  // Only peel while the image is still a solid rectangle: once a layer leaves
+  // transparent pixels behind, what remains is the sprite itself.
+  for (var layer = 0; layer < 4 && isFullyOpaque(img, alphaThresh); layer++) {
+    if (img.width < 2 || img.height < 2) { break; }
+    var corners = [
+      img.pixels[0][0],
+      img.pixels[0][img.width - 1],
+      img.pixels[img.height - 1][0],
+      img.pixels[img.height - 1][img.width - 1]
+    ];
+    var bg = corners[0];
+    if (!corners.every(function (p) { return p.a >= alphaThresh && rgbDist(p, bg) <= transparentDist; })) { break; }
+    log("Auto-background: uniform corners (" + rgbToHex(bg) + ") - removing as background and cropping. Use transparent to override.");
+    img = cropTransparentBorder(floodTransparentFromEdges(img, bg, transparentDist, alphaThresh), alphaThresh);
+  }
+  return img;
 }
 
 /**
@@ -556,9 +667,15 @@ function capScale(w, h, maxCols, maxRows) {
 // ── Colour quantisation ───────────────────────────────────────────────────────
 // Map each pixel to 0 (transparent), 1, 2, or 3.
 // With an explicit palette, each pixel maps to the nearest given colour.
-// Otherwise the 3 most frequent colours across ALL the given images are
-// ranked by luminance (brightest → 1 primary, mid → 2 secondary, darkest → 3
-// accent), so every stage of a species shares one palette.
+// Otherwise near-identical shades are merged into groups and three clearly
+// different groups are picked, most common first, then ranked by luminance
+// (brightest → 1 primary, mid → 2 secondary, darkest → 3 accent). Every
+// image passed in shares the result.
+
+var MERGE_DIST    = 1200;   // squared RGB distance: shades closer than this are one colour
+var POCKET_SHARE  = 0.002;  // enclosed background pockets at least this share of the image are removed
+var DISTINCT_DIST = 4800;   // picked colours must be at least this far apart
+var MIN_SHARE     = 0.01;   // ignore groups under 1% of pixels while picking distinct ones
 
 function normaliseHex(hex) { return rgbToHex(hexToRgb(hex)); }
 
@@ -605,14 +722,46 @@ function buildColourMapper(images, alphaThresh, explicit) {
     }
   });
 
-  // Most frequent first; ties broken by key so the output is deterministic.
-  var sorted = Object.keys(freq).sort(function (a, b) {
-    return (freq[b] - freq[a]) || (a < b ? -1 : a > b ? 1 : 0);
-  });
-  var top3 = sorted.slice(0, 3).map(function (k) {
+  var total = 0;
+  var exact = Object.keys(freq).map(function (k) {
     var parts = k.split(",");
-    return { r: parseInt(parts[0], 10), g: parseInt(parts[1], 10), b: parseInt(parts[2], 10) };
+    total += freq[k];
+    return { key: k, n: freq[k], r: +parts[0], g: +parts[1], b: +parts[2] };
   });
+  // Most frequent first; ties broken by key so the output is deterministic.
+  exact.sort(function (a, b) { return (b.n - a.n) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });
+
+  // 1. Merge near-identical shades into groups (pixel art uses many of them).
+  var groups = [];
+  exact.forEach(function (c) {
+    for (var gi = 0; gi < groups.length; gi++) {
+      if (rgbDist(c, groups[gi].seed) <= MERGE_DIST) {
+        var g = groups[gi];
+        g.r += c.r * c.n; g.g += c.g * c.n; g.b += c.b * c.n; g.n += c.n;
+        return;
+      }
+    }
+    groups.push({ seed: c, r: c.r * c.n, g: c.g * c.n, b: c.b * c.n, n: c.n });
+  });
+  groups = groups.map(function (g) {
+    return { r: Math.round(g.r / g.n), g: Math.round(g.g / g.n), b: Math.round(g.b / g.n), n: g.n };
+  }).sort(function (a, b) { return b.n - a.n; });
+
+  // 2. Pick the most common group, then the most common groups that are
+  //    clearly different from those already picked; relax if there aren't 3.
+  function minDist(c, picked) {
+    return picked.reduce(function (m, p) { return Math.min(m, rgbDist(c, p)); }, Infinity);
+  }
+  var top3 = [];
+  var minCount = total * MIN_SHARE;
+  [DISTINCT_DIST, MERGE_DIST, 0].forEach(function (needed) {
+    groups.forEach(function (g) {
+      if (top3.length >= 3 || top3.indexOf(g) !== -1) { return; }
+      if (needed > 0 && g.n < minCount) { return; }
+      if (top3.length === 0 || minDist(g, top3) > needed) { top3.push(g); }
+    });
+  });
+  top3 = top3.map(function (g) { return { r: g.r, g: g.g, b: g.b }; });
 
   if (top3.length === 0) {
     log("Warning: no non-transparent pixels found in source image");
@@ -644,6 +793,123 @@ function buildColourMapper(images, alphaThresh, explicit) {
       accent:    ranked[2] ? rgbToHex(ranked[2]) : "#222222",
     },
   };
+}
+
+/** Highest colour count buildMultiColourMapper accepts: indices 1-3, then 6-35. */
+var MAX_COLOURS = 33;
+
+/** Grid index of the i-th colour (0-based) of a multi-colour palette: 1-3, then 6+ (4/5 are gold). */
+function multiColourIndex(i) { return i < 3 ? i + 1 : i + 3; }
+
+/**
+ * Quantise images to up to n colours (median cut, refined by a few k-means
+ * passes; deterministic). The three most common colours become indices 1-3
+ * (lightest first, like buildColourMapper), so sick/sleep tinting of index 2
+ * still works; the rest become indices 6, 7, ... (palette.extra), most common
+ * first. Indices 4 and 5 stay reserved for gold.
+ * @returns {{ fn: function({r,g,b,a}): number, palette: {primary, secondary, accent, extra: string[]} }}
+ */
+function buildMultiColourMapper(images, alphaThresh, n) {
+  if (!(Number.isInteger(n) && n >= 3 && n <= MAX_COLOURS)) {
+    throw new Error("colors must be a whole number from 3 to " + MAX_COLOURS);
+  }
+  var freq = {};
+  images.forEach(function (img) {
+    for (var row = 0; row < img.height; row++) {
+      for (var col = 0; col < img.width; col++) {
+        var px = img.pixels[row][col];
+        if (px.a < alphaThresh) { continue; }
+        var key = px.r + "," + px.g + "," + px.b;
+        freq[key] = (freq[key] || 0) + 1;
+      }
+    }
+  });
+  var colours = Object.keys(freq).sort().map(function (k) {
+    var p = k.split(",");
+    return { r: +p[0], g: +p[1], b: +p[2], n: freq[k] };
+  });
+  if (colours.length === 0) {
+    log("Warning: no non-transparent pixels found in source image");
+    return { fn: function () { return 0; }, palette: { primary: "#888888", secondary: "#444444", accent: "#222222", extra: [] } };
+  }
+
+  // Median cut: split the box with the widest channel range at its weighted median.
+  function range(box, ch) {
+    var lo = 255, hi = 0;
+    box.forEach(function (c) { lo = Math.min(lo, c[ch]); hi = Math.max(hi, c[ch]); });
+    return hi - lo;
+  }
+  var boxes = [colours];
+  while (boxes.length < n) {
+    var best = -1, bestCh = "r", bestRange = 0;
+    boxes.forEach(function (box, bi) {
+      if (box.length < 2) { return; }
+      ["r", "g", "b"].forEach(function (ch) {
+        var rg = range(box, ch);
+        if (rg > bestRange) { bestRange = rg; best = bi; bestCh = ch; }
+      });
+    });
+    if (best === -1) { break; }
+    var box = boxes[best].slice().sort(function (a, b) { return (a[bestCh] - b[bestCh]) || (a.r - b.r) || (a.g - b.g) || (a.b - b.b); });
+    var total = box.reduce(function (s, c) { return s + c.n; }, 0), acc = 0, cut = 1;
+    for (var i = 0; i < box.length - 1; i++) {
+      acc += box[i].n;
+      if (acc >= total / 2) { cut = i + 1; break; }
+    }
+    boxes.splice(best, 1, box.slice(0, cut), box.slice(cut));
+  }
+  function mean(box) {
+    var r = 0, g = 0, b = 0, t = 0;
+    box.forEach(function (c) { r += c.r * c.n; g += c.g * c.n; b += c.b * c.n; t += c.n; });
+    return { r: Math.round(r / t), g: Math.round(g / t), b: Math.round(b / t), n: t };
+  }
+  var centres = boxes.map(mean);
+
+  // k-means refinement
+  function nearest(px, cs) {
+    var bi = 0, bd = Infinity;
+    for (var ci = 0; ci < cs.length; ci++) {
+      var d = rgbDist(px, cs[ci]);
+      if (d < bd) { bd = d; bi = ci; }
+    }
+    return bi;
+  }
+  for (var pass = 0; pass < 6; pass++) {
+    var sums = centres.map(function () { return { r: 0, g: 0, b: 0, n: 0 }; });
+    colours.forEach(function (c) {
+      var s = sums[nearest(c, centres)];
+      s.r += c.r * c.n; s.g += c.g * c.n; s.b += c.b * c.n; s.n += c.n;
+    });
+    centres = sums.map(function (s, ci) {
+      return s.n === 0 ? centres[ci]
+        : { r: Math.round(s.r / s.n), g: Math.round(s.g / s.n), b: Math.round(s.b / s.n), n: s.n };
+    });
+  }
+  centres = centres.filter(function (c) { return c.n > 0; });
+
+  // Order: the three most common (lightest first) are indices 1-3, the rest by count.
+  var byCount = centres.slice().sort(function (a, b) { return (b.n - a.n) || (luminance(b) - luminance(a)); });
+  var top = byCount.slice(0, 3).sort(function (a, b) { return luminance(b) - luminance(a); });
+  var ordered = top.concat(byCount.slice(3));
+  log("Quantised to " + ordered.length + " colours: " + ordered.map(rgbToHex).join(" "));
+
+  return {
+    fn: function (px) {
+      if (px.a < alphaThresh) { return 0; }
+      return multiColourIndex(nearest(px, ordered));
+    },
+    palette: {
+      primary:   rgbToHex(ordered[0]),
+      secondary: ordered[1] ? rgbToHex(ordered[1]) : "#444444",
+      accent:    ordered[2] ? rgbToHex(ordered[2]) : "#222222",
+      extra:     ordered.slice(3).map(rgbToHex),
+    },
+  };
+}
+
+/** One grid row as DEFS text: each index as one base-36 character (0-9, then a-z). */
+function gridRowText(row) {
+  return row.map(function (v) { return v.toString(36); }).join("");
 }
 
 // ── Grid helpers ──────────────────────────────────────────────────────────────
@@ -700,7 +966,7 @@ function printPreview(grid) {
   var border = "+" + "-".repeat(cols) + "+";
   console.log(border);
   grid.forEach(function (row) {
-    console.log("|" + row.map(function (v) { return PREVIEW_CHARS[v] || "?"; }).join("") + "|");
+    console.log("|" + row.map(function (v) { return PREVIEW_CHARS[v] || (v >= 6 ? "▒" : "?"); }).join("") + "|");
   });
   console.log(border);
 }
@@ -713,7 +979,7 @@ function buildDefsEntry(spriteType, stage, grid) {
   lines.push('  DEFS["' + spriteType + '"]["' + stage + '"] = [');
   for (var row = 0; row < grid.length; row++) {
     var comma = (row < grid.length - 1) ? "," : "";
-    lines.push('    "' + grid[row].join("") + '"' + comma + ' //' + row);
+    lines.push('    "' + gridRowText(grid[row]) + '"' + comma + ' //' + row);
   }
   lines.push("  ];");
   return lines.join("\n");
@@ -794,6 +1060,11 @@ module.exports = {
   removeAutoBackground: removeAutoBackground,
   capScale: capScale,
   resample: resample,
+  resampleArea: resampleArea,
+  MAX_COLOURS: MAX_COLOURS,
+  multiColourIndex: multiColourIndex,
+  buildMultiColourMapper: buildMultiColourMapper,
+  gridRowText: gridRowText,
   buildColourMapper: buildColourMapper,
   mapGrid: mapGrid,
   flipGrid: flipGrid,

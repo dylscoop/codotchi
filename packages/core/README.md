@@ -2,10 +2,22 @@
 
 The only place to edit the TypeScript code shared by the codotchi plugins.
 
+The `TARGETS` table in `scripts/sync-core.mjs` says which plugin gets which
+file. The main ones:
+
 | File | Copied into |
 |------|-------------|
-| `src/gameEngine.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/` |
+| `src/gameEngine.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/`, `mobile/src/` |
 | `src/asciiArt.ts` | `opencode-codotchi/src/`, `claude-codotchi/src/`, `claude-desktop-codotchi/src/` |
+| `src/integrity.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-desktop-codotchi/src/` (never mobile: Node `crypto` and the leaderboard key) |
+| `src/integrityFlags.ts` | `vscode/src/`, `opencode-codotchi/src/`, `claude-desktop-codotchi/src/`, `mobile/src/` |
+| `src/commandRouter.ts`, `src/stateView.ts`, `src/stageHeight.ts` | `vscode/src/`, `mobile/src/` |
+| `src/afterlife.ts`, `cravingItem.ts`, `giftItem.ts`, `customCharacters.ts` | `vscode/src/`, `mobile/src/` |
+| `src/attentionNotification.ts` | `vscode/src/` |
+| `src/safeStateFile.ts` | `vscode/src/`, `opencode-codotchi/src/` (Node-only) |
+
+Browser-safe: everything except `integrity.ts` (Node `crypto`) and
+`safeStateFile.ts` (`fs`). See the `shared-base` skill.
 
 `node scripts/sync-core.mjs` (from the repo root) writes the copies. Each
 plugin's `build` / `compile` / `test` script runs it first, so a normal build
@@ -18,6 +30,19 @@ runs it on every push.
 Plugin-specific behaviour lives behind config or options, not in forks:
 
 - `GameConfig.immortal` / `LOCAL_PET_GAME_CONFIG`: the Claude Code pet can't die.
+- `MOBILE_GAME_CONFIG`: the mobile app's preset. `buildGameConfig(settings)` turns
+  host settings into a `GameConfig`, and `catchUp(state, savedAtMs)` applies the
+  offline decay every host runs on load. `isDevModeActive(enabled, passcode)`
+  is the one developer-mode check.
+- `projectOffline(state, seconds)` / `catchUpOffline(state, savedAtMs)`: the
+  phone's offline rule (idle-rate decay, floor 20). `offlineLowStatTimes(state)`
+  says when each stat will reach 30 under that rule, for the phone's
+  notifications, and `lowStatNotification` / `checkInNotification` give their text.
+- `phoneLink.ts` (VS Code and mobile): linking IDE pets with the phone through
+  one secret gist. `buildSyncEntry` / `parseSyncEntry`, `publishSyncEntry`
+  (an IDE writes only its own file), `readSyncEntries` (the phone, GET only)
+  and the GitHub device flow (`requestDeviceCode` / `pollDeviceToken`).
+  PyCharm's port is `PhoneLink.kt`.
 - `buildContextualSpeech(..., { costStyle: "hourlyRate" })`: Claude Code's
   cost wording (🟢/🟡/🔴 lights and a `$X/hr` suffix). OpenCode uses the default
   `"lastHour"` wording.

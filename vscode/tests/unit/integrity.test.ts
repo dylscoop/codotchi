@@ -52,6 +52,10 @@ describe("verifySeal", () => {
     });
   }
 
+  it("a build without the key never marks a real save tampered", () => {
+    assert.equal(verifySeal(pet, sealState(pet, KEY), "").leaderboardIneligible, "");
+  });
+
   it("marks a save from before seals existed as unverified", () => {
     assert.equal(verifySeal(pet, undefined, KEY).leaderboardIneligible, "unverified");
   });

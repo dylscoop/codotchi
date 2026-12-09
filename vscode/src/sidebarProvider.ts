@@ -15,30 +15,23 @@ import * as os from "os";
 import {
   PetState,
   HighScore,
-  createPet,
-  feedMeal,
-  startSnack,
-  consumeSnack,
-  play,
-  applyMinigameResult,
-  pat,
+  bossAccessFor,
+  type BossAccess,
   applyTokenCostView,
-  sleep,
-  wake,
-  clean,
-  giveMedicine,
-  scold,
-  praise,
+  resetFloorSnacks,
   pause,
   resume,
-  resetFloorSnacks,
+  isDeathlessPet,
 } from "./gameEngine";
 
-import { getCustomCharacterByPasscode, getCustomCharacterBySpriteType } from "./customCharacters";
-import { leaderboardBlockedReason, signSubmission } from "./integrity";
-import { cravingItemFor } from "./cravingItem";
+import { getCustomCharacterByPasscode } from "./customCharacters";
+import { loadTrainer, loadAfterlife, saveAfterlife } from "./persistence";
+import { leaderboardBlockedReason, leaderboardKeyAvailable, signSubmission } from "./integrity";
+import { routeCommand, type CommandMessage } from "./commandRouter";
+import { buildStateUpdate, buildNoGameUpdate } from "./stateView";
 import { StatusBarManager } from "./statusBar";
 import { stageHeightPx } from "./stageHeight";
+import { PetHost, PetHostSet } from "./petHosts";
 import { getCachedCopilotQuota, type CopilotQuotaOutcome } from "./copilotQuota";
 import { tokenCostBubbleMessage } from "./tokenCostBubble";
 import {
@@ -60,7 +53,7 @@ function scanOpenCodeDailyUsage(): DailyUsage {
   let costUsd = 0, hourlyCostUsd = 0, tokens = 0, messageCount = 0;
 
   try {
-    const xdgConfig = process.env["XDG_CONFIG_HOME"] ?? path.join(os.homedir(), ".config");
+    const xdgConfig = process.env["XDG_CONFIG_HOME"] || path.join(os.homedir(), ".config");
     const ocDailyPath = path.join(xdgConfig, "opencode", "codotchi-daily.json");
     if (fs.existsSync(ocDailyPath)) {
       const ocData = JSON.parse(fs.readFileSync(ocDailyPath, "utf8"));
@@ -81,31 +74,19 @@ function scanOpenCodeDailyUsage(): DailyUsage {
 export type StateUpdateCallback = (state: PetState) => void;
 
 /** Messages the webview JS can post to the extension host. */
-interface WebviewMessage {
-  command: string;
-  feedType?: "meal" | "snack";
-  /** Snacks on the webview's floor when Snack was pressed (the truth for the floor cap). */
-  floorSnacks?: number;
-  game?: string;
-  result?: string;
-  name?: string;
-  petType?: string;
-  color?: string;  // deprecated — ignored, kept for message back-compat only
-}
+type WebviewMessage = CommandMessage & { color?: string };
 
 export class SidebarProvider
   implements vscode.WebviewViewProvider, vscode.Disposable
 {
   public static readonly VIEW_ID = "codotchiView";
+  /** viewType of the editor-tab pet (codotchi.openInEditor). */
+  public static readonly EDITOR_PANEL_TYPE = "codotchi.pet";
 
-  private webviewView: vscode.WebviewView | undefined;
+  /** Every webview showing the pet: the sidebar view and/or the editor tab. */
+  private readonly hosts = new PetHostSet();
+  private editorPanel: vscode.WebviewPanel | undefined;
   private readonly disposables: vscode.Disposable[] = [];
-
-  /**
-   * Tracks meals given in the current wake cycle (resets on sleep).
-   * This must be held here because PetState is immutable.
-   */
-  private mealsGivenThisCycle: number = 0;
 
   /**
    * Whether the "no GitHub session" hint has already been shown once this
@@ -120,6 +101,7 @@ export class SidebarProvider
   // Cached GitHub username for the leaderboard — resolved on sign-in or subscribe.
   // Persisted to globalState so restart doesn't break the self-exclusion rank filter.
   private leaderboardGithubUsername: string | null = null;
+  private readonly withdrawalsInFlight = new Set<number>();
   private setLeaderboardUsername(username: string | null): void {
     this.leaderboardGithubUsername = username;
     void this.context.globalState.update("leaderboardGithubUsername", username ?? undefined);
@@ -189,16 +171,71 @@ export class SidebarProvider
     _resolveContext: vscode.WebviewViewResolveContext,
     _token: vscode.CancellationToken
   ): void {
-    this.webviewView = webviewView;
+    this.attachHost(
+      webviewView.webview,
+      () => webviewView.visible,
+      webviewView.onDidChangeVisibility,
+      webviewView.onDidDispose
+    );
+  }
 
-    webviewView.webview.options = {
+  /**
+   * Open the pet in an editor tab beside the current editor, or reveal it if
+   * it is already open.  Cursor reserves its secondary sidebar for its own
+   * agent, so a tab dragged into a right-hand editor group is the best home
+   * there.
+   */
+  openInEditor(): void {
+    if (this.editorPanel) {
+      this.editorPanel.reveal();
+      return;
+    }
+    const panel = vscode.window.createWebviewPanel(
+      SidebarProvider.EDITOR_PANEL_TYPE,
+      "Codotchi",
+      vscode.ViewColumn.Beside,
+      { retainContextWhenHidden: true }
+    );
+    this.attachEditorPanel(panel);
+  }
+
+  /** Wire up an editor-tab pet — a fresh one, or one VS Code restored after a reload. */
+  attachEditorPanel(panel: vscode.WebviewPanel): void {
+    this.editorPanel = panel;
+    panel.iconPath = vscode.Uri.file(path.join(this.context.extensionPath, "media", "icon_128.png"));
+    panel.onDidDispose(() => {
+      if (this.editorPanel === panel) { this.editorPanel = undefined; }
+    });
+    this.attachHost(
+      panel.webview,
+      () => panel.visible,
+      panel.onDidChangeViewState,
+      panel.onDidDispose
+    );
+  }
+
+  /** Load the pet UI into a webview and route its messages, visibility and disposal. */
+  private attachHost(
+    webview: vscode.Webview,
+    isVisible: () => boolean,
+    onDidChangeVisibility: vscode.Event<unknown>,
+    onDidDispose: vscode.Event<void>
+  ): void {
+    const host: PetHost = {
+      postMessage: (message) => { void webview.postMessage(message); },
+      get visible() { return isVisible(); },
+    };
+    this.hosts.add(host);
+    const hostDisposables: vscode.Disposable[] = [];
+
+    webview.options = {
       enableScripts: true,
       localResourceRoots: [
         vscode.Uri.file(path.join(this.context.extensionPath, "media")),
       ],
     };
 
-    webviewView.webview.html = this.buildHtml(webviewView.webview);
+    webview.html = this.buildHtml(webview);
 
     // The webview starts with an empty snackItems[] — zero out the engine's
     // floor counter so it stays in sync (BUGFIX-NNN).
@@ -221,55 +258,46 @@ export class SidebarProvider
     const bootstrapDefaultPetName = bootstrapCustomChar?.defaultName ?? "Codotchi";
     if (bootstrapState !== null) {
       this.postState(bootstrapState, bootstrapHs, bootstrapDevMode, bootstrapUnlockedChar, bootstrapDefaultPetName);
-    } else if (bootstrapHs !== null) {
-      // No active pet but we have a high score — push it so the setup screen
-      // can display it.
-      void webviewView.webview.postMessage({
-        type: "stateUpdate",
-        state: { needs_new_game: true },
-        mealsGivenThisCycle: 0,
-        highScore: bootstrapHs,
-        devMode: false,
-        unlockedCharacter: bootstrapUnlockedChar,
-        defaultPetName: bootstrapDefaultPetName,
-      });
     } else {
-      // No pet and no high score — still push defaultPetName so setup screen
-      // can pre-fill the name input correctly.
-      void webviewView.webview.postMessage({
-        type: "stateUpdate",
-        state: { needs_new_game: true },
-        mealsGivenThisCycle: 0,
-        highScore: null,
-        devMode: false,
+      // No pet: push the high score (if any) and defaultPetName so the setup
+      // screen can show the score and pre-fill the name input.
+      host.postMessage(buildNoGameUpdate({
+        highScore: bootstrapHs,
+        afterlife: loadAfterlife(this.context),
+        afterlifeName: this.afterlifeName(),
         unlockedCharacter: bootstrapUnlockedChar,
         defaultPetName: bootstrapDefaultPetName,
-      });
+      }));
     }
 
-    const messageListener = webviewView.webview.onDidReceiveMessage(
+    const messageListener = webview.onDidReceiveMessage(
       (message: WebviewMessage) => {
         this.handleWebviewMessage(message);
       }
     );
-    this.disposables.push(messageListener);
+    hostDisposables.push(messageListener);
 
-    // When the sidebar panel is hidden (collapsed, tab switched away, etc.)
-    // immediately force deep idle so the pet enters the protected low-decay
-    // state without waiting 10 minutes of inactivity.  When the panel is
-    // re-opened, reset activity so the pet exits deep idle right away.
-    const visibilityListener = webviewView.onDidChangeVisibility(() => {
-      if (webviewView.visible) {
+    // When the pet is hidden everywhere (sidebar collapsed, tab switched away,
+    // etc.) immediately force deep idle so the pet enters the protected
+    // low-decay state without waiting 10 minutes of inactivity.  When any
+    // host is shown again, reset activity so the pet exits deep idle right away.
+    const visibilityListener = onDidChangeVisibility(() => {
+      host.postMessage({ type: "panelVisibility", visible: host.visible });
+      if (this.hosts.anyVisible()) {
         this.markActivity();
       } else {
         this.markDeepIdle();
       }
     });
-    this.disposables.push(visibilityListener);
+    hostDisposables.push(visibilityListener);
 
     // BUGFIX-001: hot-reload the webview HTML when the font-size setting changes.
     // Also reload on stageHeight, petSize or reducedMotion changes.
     const configListener = vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("codotchi.leaderboardModeByDefault")) {
+        const enabled = vscode.workspace.getConfiguration("codotchi").get<boolean>("leaderboardModeByDefault", true);
+        host.postMessage({ type: "hatchDefaults", leaderboardModeByDefault: enabled });
+      }
       if (
         e.affectsConfiguration("codotchi.fontSize") ||
         e.affectsConfiguration("codotchi.background") ||
@@ -281,13 +309,22 @@ export class SidebarProvider
         e.affectsConfiguration("codotchi.reducedMotion") ||
         e.affectsConfiguration("codotchi.idleResetOnMouseMovement")
       ) {
-        webviewView.webview.html = this.buildHtml(webviewView.webview);
+        webview.html = this.buildHtml(webview);
         // Webview reloaded — snackItems[] reset to empty (BUGFIX-NNN).
         const s = this.getCurrentState();
         if (s !== null) { this.onStateUpdate(resetFloorSnacks(s)); }
       }
     });
-    this.disposables.push(configListener);
+    hostDisposables.push(configListener);
+
+    // Disposed webviews reject postMessage, so drop the host and its
+    // listeners.  Closing the last visible host puts the pet into deep idle.
+    hostDisposables.push(onDidDispose(() => {
+      this.hosts.remove(host);
+      for (const d of hostDisposables) { d.dispose(); }
+      if (!this.hosts.anyVisible()) { this.markDeepIdle(); }
+    }));
+    this.disposables.push(...hostDisposables);
   }
 
   /** Build the HTML content for the webview. */
@@ -316,6 +353,9 @@ export class SidebarProvider
     const minigameArtUri = webview.asWebviewUri(
       vscode.Uri.file(path.join(mediaPath, "minigameArt.js"))
     );
+    const bossArtUri = webview.asWebviewUri(
+      vscode.Uri.file(path.join(mediaPath, "bossArt.js"))
+    );
     const backgroundArtUri = webview.asWebviewUri(
       vscode.Uri.file(path.join(mediaPath, "backgroundArt.js"))
     );
@@ -330,6 +370,7 @@ export class SidebarProvider
     html = html.replace("{{spritesGeneratedUri}}", spritesGeneratedUri.toString());
     html = html.replace("{{spritesUri}}", spritesUri.toString());
     html = html.replace("{{minigameArtUri}}", minigameArtUri.toString());
+    html = html.replace("{{bossArtUri}}", bossArtUri.toString());
     html = html.replace("{{backgroundArtUri}}", backgroundArtUri.toString());
     html = html.replace("{{spriteConstantsUri}}", spriteConstantsUri.toString());
     html = html.replace("{{customCharactersUri}}", customCharactersUri.toString());
@@ -372,6 +413,7 @@ export class SidebarProvider
 
     const idleResetOnMouseMovement = cfg.get<boolean>("idleResetOnMouseMovement", true);
     html = html.replace("{{idleResetOnMouseMovement}}", idleResetOnMouseMovement ? "true" : "false");
+    html = html.replace("{{leaderboardModeByDefault}}", String(cfg.get<boolean>("leaderboardModeByDefault", true)));
 
     return html;
   }
@@ -386,166 +428,42 @@ export class SidebarProvider
     // reset the idle timer immediately (BUGFIX-015).
     this.markActivity();
 
-    // Extension host does not hold the current state directly; the canonical
-    // copy lives in extension.ts via currentState.  We retrieve it via the
-    // onStateUpdate callback pattern: if we need to read state we must ask
-    // extension.ts to give it to us.  For simplicity, the sidebar re-requests
-    // the state through the extension's exported getter (injected via context).
-    const state = this.getCurrentState();
+    // The canonical state lives in extension.ts; read it through the injected getter.
+    const result = routeCommand(this.getCurrentState(), message, {
+      bossAccess: () => this.bossAccess(),
+      characterPasscode: () => vscode.workspace.getConfiguration("codotchi").get<string>("characterPasscode", ""),
+      loadTrainer: () => loadTrainer(this.context),
+      afterlife: {
+        load: () => loadAfterlife(this.context),
+        save: (a) => saveAfterlife(this.context, a),
+      },
+    });
 
-    // reset_high_score is handled independently of pet state
-    if (message.command === "reset_high_score") {
-      this.onResetHighScore();
-      return;
+    switch (result.kind) {
+      case "ignored":
+        return;
+      case "no_game":
+        this.postNoGame(this.getHighScore());
+        return;
+      case "state":
+        this.onStateUpdate(result.next);
+        if (result.withdrawLeaderboard) { void this.withdrawLeaderboard(result.next, false); }
+        return;
+      case "host":
+        this.handleHostCommand(message.command, result.state);
+        return;
     }
+  }
 
-    if (state === null && message.command !== "new_game") {
-      // No pet yet — nothing to do until a new game is started.
-      return;
-    }
+  /** Commands that need VS Code itself: the high score, leaderboard and token cost. */
+  private handleHostCommand(command: string, state: PetState | null): void {
+    switch (command) {
+      case "reset_high_score":
+        this.onResetHighScore();
+        return;
 
-  // BUGFIX-002: block care actions while the pet is sleeping
-  const SLEEP_BLOCKED: readonly string[] = ["feed", "play", "pat", "clean", "medicine", "scold", "praise", "token_cost"];
-    if (state !== null && state.sleeping && SLEEP_BLOCKED.includes(message.command)) {
-      return;
-    }
-
-    // Block all actions while paused, except the pause toggle itself and new_game
-    const PAUSE_BLOCKED: readonly string[] = ["feed", "snack_consumed", "play", "pat", "sleep", "wake", "clean", "medicine", "scold", "praise", "reset_high_score", "token_cost"];
-    if (state !== null && state.paused && PAUSE_BLOCKED.includes(message.command)) {
-      return;
-    }
-
-    let nextState: PetState | null = null;
-
-    switch (message.command) {
-      case "feed":
-        if (state === null) {
-          return;
-        }
-        if (message.feedType === "snack") {
-          const _cc = getCustomCharacterBySpriteType(state.spriteType);
-          // The webview reports the snacks really on its floor, so a stale counter
-          // can't let a 4th snack through (Stu's cycle cap is 10, so only the floor cap stops him).
-          const floor = typeof message.floorSnacks === "number" ? message.floorSnacks : state.snacksOnFloor;
-          nextState = startSnack({ ...state, snacksOnFloor: floor }, { maxPerCycle: _cc?.feedSnackMaxPerCycle });
-        } else {
-          const _cc = getCustomCharacterBySpriteType(state.spriteType);
-          nextState = feedMeal(state, this.mealsGivenThisCycle, {
-            maxPerCycle: _cc?.feedMealMaxPerCycle,
-            hungerMult:  _cc?.feedHungerMult,
-            weightGain:  _cc?.feedMealWeightGain,
-          });
-          if (nextState.events.includes("fed_meal")) {
-            this.mealsGivenThisCycle += 1;
-          }
-        }
-        break;
-
-      case "snack_consumed":
-        if (state === null) {
-          return;
-        }
-        nextState = consumeSnack(state, {
-          hungerMult:    getCustomCharacterBySpriteType(state.spriteType)?.feedHungerMult,
-          sickThreshold: getCustomCharacterBySpriteType(state.spriteType)?.snackSickThreshold,
-          weightGain:    getCustomCharacterBySpriteType(state.spriteType)?.feedSnackWeightGain,
-        });
-        break;
-
-      case "play":
-        if (state === null) {
-          return;
-        }
-        nextState = play(state, {
-          weightLoss: getCustomCharacterBySpriteType(state.spriteType)?.playWeightLoss,
-        });
-        if (message.game !== undefined && message.result !== undefined) {
-          // Only apply minigame happiness delta if play wasn't refused
-          if (!nextState.events.some((e) => e === "play_refused_no_energy" || e === "play_refused_sick")) {
-            nextState = applyMinigameResult(nextState, message.game, message.result);
-          }
-        }
-        break;
-
-      case "sleep":
-        if (state === null) {
-          return;
-        }
-        nextState = sleep(state);
-        if (nextState.events.includes("fell_asleep")) {
-          this.mealsGivenThisCycle = 0;
-        }
-        break;
-
-      case "wake":
-        if (state === null) {
-          return;
-        }
-        nextState = wake(state);
-        break;
-
-      case "clean":
-        if (state === null) {
-          return;
-        }
-        nextState = clean(state);
-        break;
-
-      case "medicine":
-        if (state === null) {
-          return;
-        }
-        nextState = giveMedicine(state);
-        break;
-
-      case "scold":
-        if (state === null) {
-          return;
-        }
-        nextState = scold(state);
-        break;
-
-      case "praise":
-        if (state === null) {
-          return;
-        }
-        nextState = praise(state);
-        break;
-
-      case "pat":
-        if (state === null) {
-          return;
-        }
-        nextState = pat(state);
-        break;
-
-      case "pause":
-        if (state === null) {
-          return;
-        }
-        nextState = state.paused ? resume(state) : pause(state);
-        break;
-
-      case "new_game": {
-        const cfg = vscode.workspace.getConfiguration("codotchi");
-        const passcode = cfg.get<string>("characterPasscode", "");
-        const customChar = getCustomCharacterByPasscode(passcode);
-        const defaultName = customChar?.defaultName ?? "Codotchi";
-        const isTimChar   = customChar?.spriteType === "tim";
-        const userTyped   = message.name?.trim() ?? "";
-        const petName     = (isTimChar && userTyped.toLowerCase() === "codotchi")
-                            ? defaultName
-                            : (userTyped || defaultName);
-        const petType = message.petType ?? "codeling";
-        const unlockedCharacter = customChar?.spriteType ?? null;
-        nextState = createPet(petName, petType, unlockedCharacter);
-        this.mealsGivenThisCycle = 0;
-        break;
-      }
-
-      case "user_activity":
-        // Idle timer already reset above; no state change needed.
+      case "retry_leaderboard_withdrawal":
+        if (state !== null && this.isWithdrawalPending(state)) { void this.withdrawLeaderboard(state, true); }
         return;
 
       case "submit_leaderboard":
@@ -592,10 +510,11 @@ export class SidebarProvider
       default:
         return;
     }
+  }
 
-    if (nextState !== null) {
-      this.onStateUpdate(nextState);
-    }
+  /** The user's chosen name for the afterlife. */
+  private afterlifeName(): string {
+    return vscode.workspace.getConfiguration("codotchi").get<string>("afterlifeName", "Afterlife");
   }
 
   /**
@@ -681,9 +600,7 @@ export class SidebarProvider
     }
 
     const text = segments.length > 0 ? segments.join(" | ") : "Today's Token Cost: no sources selected";
-    if (this.webviewView) {
-      void this.webviewView.webview.postMessage(tokenCostBubbleMessage(text));
-    }
+    this.hosts.broadcast(tokenCostBubbleMessage(text));
   }
 
   /**
@@ -695,47 +612,37 @@ export class SidebarProvider
    * @param unlockedCharacter - spriteType of the unlocked custom character, or null.
    */
   postState(state: PetState, highScore: HighScore | null, devMode: boolean, unlockedCharacter: string | null = null, defaultPetName: string = "Codotchi"): void {
-    if (!this.webviewView) { return; }
+    if (this.hosts.size === 0) { return; }
 
-    const liveSubscribed = this.context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
+    const liveSubscribed = !isDeathlessPet(state) && this.context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
     const liveLastPushedAt = this.context.globalState.get<number>("leaderboardLastPushedAt", 0);
 
     // Fetch rank whenever subscribed and alive (showing rank = opt-in via subscribe button).
-    if (liveSubscribed && state.alive) { void this.fetchLiveRank(state.ageDays, state.stage, this.leaderboardGithubUsername, state.spawnedAt); }
+    if (liveSubscribed && state.alive) { void this.fetchLiveRank(state.ageDays, state.stage, state.spawnedAt); }
 
     const cached = this.rankCache;
 
-    void this.webviewView.webview.postMessage({
-      type: "stateUpdate",
-      state,
-      mealsGivenThisCycle: this.mealsGivenThisCycle,
+    this.hosts.broadcast(buildStateUpdate(state, {
       highScore,
       devMode,
       unlockedCharacter,
       defaultPetName,
-      cravingItem: cravingItemFor(state),
-      leaderboardAvailable: true,
-      leaderboardBlockedReason: leaderboardBlockedReason(state, devMode),
-      liveRank: (liveSubscribed && state.alive && cached) ? cached.rank : null,
-      liveTotalScores: (liveSubscribed && state.alive && cached) ? cached.total : null,
-      liveSubscribed,
-      liveLastPushedAt,
-      leaderboardGithubUsername: this.leaderboardGithubUsername,
-      leaderboardAuthExpired: this.isLeaderboardAuthExpired(),
-    });
-  }
-
-  /**
-   * Reset the per-cycle meal counter.
-   *
-   * Called whenever state is reloaded from the shared file (cross-window or
-   * cross-IDE sync) so that the meal cap is not carried over from a stale
-   * in-memory snapshot.  Resetting to 0 is conservative: the reloaded state
-   * may already reflect meals given by another window, so we cannot know the
-   * correct counter value — 0 allows the full cycle quota from this window.
-   */
-  resetMealCycle(): void {
-    this.mealsGivenThisCycle = 0;
+      levelsEnabled: vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", false),
+      bossAccess: this.bossAccess(),
+      socialEnabled: this.socialPreviewActive(),
+      afterlife: loadAfterlife(this.context),
+      afterlifeName: this.afterlifeName(),
+      leaderboard: {
+        keyAvailable: leaderboardKeyAvailable(),
+        liveSubscribed,
+        liveLastPushedAt,
+        liveRank: cached?.rank ?? null,
+        liveTotalScores: cached?.total ?? null,
+        githubUsername: this.leaderboardGithubUsername,
+        authExpired: this.isLeaderboardAuthExpired(),
+        withdrawalPending: this.isWithdrawalPending(state),
+      },
+    }));
   }
 
   /**
@@ -745,21 +652,28 @@ export class SidebarProvider
    * @param highScore - The high score value to show (null to clear it).
    */
   postNoGame(highScore: HighScore | null): void {
-    if (this.webviewView) {
-      void this.webviewView.webview.postMessage({
-        type: "stateUpdate",
-        state: { needs_new_game: true },
-        mealsGivenThisCycle: 0,
-        highScore,
-        devMode: false,
-      });
-    }
+    this.hosts.broadcast(buildNoGameUpdate({
+      highScore,
+      afterlife: loadAfterlife(this.context),
+      afterlifeName: this.afterlifeName(),
+    }));
   }
 
   /** True when dev mode is on right now (enabled + correct passcode). */
   private isDevModeActive(): boolean {
     const cfg = vscode.workspace.getConfiguration("codotchi");
     return cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234";
+  }
+
+  /** Friends, marriage and generations: a dev-mode preview behind codotchi.devModeSocial. */
+  private socialPreviewActive(): boolean {
+    return this.isDevModeActive() && vscode.workspace.getConfiguration("codotchi").get<boolean>("devModeSocial", false);
+  }
+
+  /** Boss Battle access: a dev-mode preview behind codotchi.devModeBossBattle(Always). */
+  private bossAccess(): BossAccess {
+    const cfg = vscode.workspace.getConfiguration("codotchi");
+    return bossAccessFor(this.isDevModeActive(), cfg.get<boolean>("devModeBossBattle", false), cfg.get<boolean>("devModeBossBattleAlways", false));
   }
 
   /** This extension's version, signed into every leaderboard submission. */
@@ -799,9 +713,7 @@ export class SidebarProvider
   /** Submit the current dead pet's score to the public GitHub leaderboard. */
   private async handleLeaderboardSubmit(): Promise<void> {
     const postResult = (status: string, message?: string): void => {
-      if (this.webviewView) {
-        void this.webviewView.webview.postMessage({ type: "leaderboard_submit_result", status, message });
-      }
+      this.hosts.broadcast({ type: "leaderboard_submit_result", status, message });
     };
 
     try {
@@ -852,7 +764,7 @@ export class SidebarProvider
               "Content-Type": "application/json",
               "User-Agent": "Codotchi-VSCode",
             },
-            body: JSON.stringify({ title: issueTitle, body: issueBody, labels: ["leaderboard-submission"] }),
+            body: JSON.stringify({ title: issueTitle, body: issueBody }),
           }
         );
         if (issueRes.status === 201) {
@@ -872,20 +784,38 @@ export class SidebarProvider
     }
   }
 
-  /** Silently submit the dead pet to the leaderboard using the existing GitHub session.
-   *  Called automatically on first death tick when the user is subscribed to the live board.
+  /** On the death tick of a pet that was on the live board, ask before submitting its final score.
+   *  Nothing is sent unless the user clicks Submit; the death screen's button still works later. */
+  async offerLeaderboardSubmit(): Promise<void> {
+    const state = this.getCurrentState();
+    if (state === null || state.alive) { return; }
+    if (leaderboardBlockedReason(state, this.isDevModeActive()) !== null) { return; }
+    const choice = await vscode.window.showInformationMessage(
+      `${state.name} has died. Submit this run to the Codotchi leaderboard?`,
+      "Submit",
+      "Not now"
+    );
+    if (choice !== "Submit") { return; }
+    const ok = await this.autoSubmitLeaderboard();
+    void (ok
+      ? vscode.window.showInformationMessage(`${state.name} was submitted. It will appear on the leaderboard in a few minutes.`)
+      : vscode.window.showWarningMessage("Couldn't submit to the leaderboard. Sign in from the sidebar and use Submit to Leaderboard on the death screen."));
+  }
+
+  /** Submit the dead pet to the leaderboard using the existing GitHub session.
+   *  Only called after the user agrees in offerLeaderboardSubmit().
    *  Uses createIfNone:false so no auth popup is shown. */
-  async autoSubmitLeaderboard(): Promise<void> {
+  async autoSubmitLeaderboard(): Promise<boolean> {
     try {
       const state = this.getCurrentState();
-      if (state === null || state.alive) { return; }
-      if (leaderboardBlockedReason(state, this.isDevModeActive()) !== null) { return; }
+      if (state === null || state.alive) { return false; }
+      if (leaderboardBlockedReason(state, this.isDevModeActive()) !== null) { return false; }
 
       const user = await this.resolveLeaderboardUser(false).catch(() => null);
-      if (!user) { return; }
+      if (!user) { return false; }
       if (!user.ok) {
         if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(true); }
-        return;
+        return false;
       }
       const { session, username } = user;
       this.setLeaderboardUsername(username);
@@ -903,21 +833,20 @@ export class SidebarProvider
             "Content-Type": "application/json",
             "User-Agent": "Codotchi-VSCode",
           },
-          body: JSON.stringify({ title: issueTitle, body: issueBody, labels: ["leaderboard-submission"] }),
+          body: JSON.stringify({ title: issueTitle, body: issueBody }),
         }
       );
       if (isAuthFailure(issueRes)) { this.markLeaderboardAuthExpired(true); }
+      return issueRes.ok;
     } catch {
-      // Auto-submit is best-effort; only an expired sign-in is surfaced
+      return false;
     }
   }
 
   private static readonly STAGE_ORDER: Record<string, number> = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
 
-  /** Fetch scores.json and compute current rank; result is cached for 5 minutes.
-   *  Pass username so the user's own live entry is excluded from the pool —
-   *  the unconditional +1 at the end already accounts for the current user. */
-  async fetchLiveRank(ageDays: number, stage: string, username: string | null = null, spawnedAt: number | null = null): Promise<void> {
+  /** Fetch leaderboard entries and compute current rank; result is cached for 5 minutes. */
+  async fetchLiveRank(ageDays: number, stage: string, spawnedAt: number): Promise<void> {
     const now = Date.now();
     if (this.rankCache && (now - this.rankCache.at) < SidebarProvider.RANK_CACHE_TTL_MS) {
       return; // still fresh
@@ -932,14 +861,13 @@ export class SidebarProvider
       if (!scoresRes.ok) { return; }
       const scoresJson = await scoresRes.json() as { scores?: Array<{ ageDays: number; stage?: string }> } | Array<{ ageDays: number; stage?: string }>;
       const scores: Array<{ ageDays: number; stage?: string }> = Array.isArray(scoresJson) ? scoresJson : (scoresJson.scores ?? []);
-      const liveJson: Array<{ ageDays?: number; stage?: string; updatedAt?: number; username?: string; petRunId?: string; spawnedAt?: number }> = liveRes?.ok
-        ? await liveRes.json().catch(() => []) as Array<{ ageDays?: number; stage?: string; updatedAt?: number; username?: string; petRunId?: string; spawnedAt?: number }> : [];
-      const staleMs = 48 * 60 * 60 * 1000;
-      const selfRunId = vscode.env.machineId;
-      // Exclude own entry by petRunId or spawnedAt — username exclusion was too broad.
+      const liveJson: Array<{ ageDays?: number; stage?: string; updatedAt?: number; spawnedAt?: number }> = liveRes?.ok
+        ? await liveRes.json().catch(() => []) as typeof liveJson : [];
+      const staleMs = 7 * 24 * 60 * 60 * 1000; // matches leaderboard/index.html (7 days)
+      // The +1 below counts this hatch. Installation IDs can be shared by different pets.
       const freshLive = liveJson
         .filter(e => e.updatedAt && (now - e.updatedAt) < staleMs)
-        .filter(e => e.petRunId !== selfRunId && !(spawnedAt && e.spawnedAt === spawnedAt))
+        .filter(e => e.spawnedAt !== spawnedAt)
         .map(e => ({
           ageDays: e.ageDays ?? 0,
           stage: e.stage,
@@ -960,9 +888,7 @@ export class SidebarProvider
   /** Sign in to GitHub for the leaderboard and cache the resolved username. */
   async handleSignInLeaderboard(): Promise<void> {
     const postResult = (username: string | null, error?: string): void => {
-      if (this.webviewView) {
-        void this.webviewView.webview.postMessage({ type: "leaderboard_sign_in_result", username, error });
-      }
+      this.hosts.broadcast({ type: "leaderboard_sign_in_result", username, error });
     };
     try {
       const user = await this.resolveLeaderboardUser(true);
@@ -996,6 +922,8 @@ export class SidebarProvider
         if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(!promptAuth); }
         return;
       }
+      const current = this.getCurrentState();
+      if (!current?.alive || current.spawnedAt !== state.spawnedAt || leaderboardBlockedReason(current, this.isDevModeActive()) !== null) { return; }
       const { session, username } = user;
       this.setLeaderboardUsername(username);
 
@@ -1034,7 +962,6 @@ export class SidebarProvider
           body: JSON.stringify({
             title: `[Live] ${username} — ${state.name} (${state.ageDays}d ${state.stage})`,
             body:  JSON.stringify(entry),
-            labels: ["leaderboard-live"],
           }),
         }
       );
@@ -1055,67 +982,99 @@ export class SidebarProvider
     }
   }
 
-  /** Request deletion of the user's leaderboard entry via a GitHub issue. */
+  private isWithdrawalPending(state: PetState): boolean {
+    return isDeathlessPet(state) && this.context.globalState.get(`leaderboardWithdrawal:${state.spawnedAt}`, false);
+  }
+
+  private async withdrawLeaderboard(state: PetState, interactive: boolean): Promise<void> {
+    if (this.withdrawalsInFlight.has(state.spawnedAt)) { return; }
+    this.withdrawalsInFlight.add(state.spawnedAt);
+    const key = `leaderboardWithdrawal:${state.spawnedAt}`;
+    const report = (status: string, message: string): void => {
+      this.hosts.broadcast({ type: "leaderboard_withdrawal_result", spawnedAt: state.spawnedAt, status, message });
+    };
+    try {
+      await this.context.globalState.update(key, true);
+      report("pending", "Requesting leaderboard removal…");
+      const message = await this.requestLeaderboardDelete(state, interactive, true);
+      if (message) {
+        report("error", message);
+      } else {
+        await this.context.globalState.update(key, undefined);
+        report("success", "Removal requested. The leaderboard may take a moment to update.");
+      }
+    } catch {
+      report("error", "Could not request leaderboard removal. Please retry.");
+    } finally {
+      this.withdrawalsInFlight.delete(state.spawnedAt);
+      const current = this.getCurrentState();
+      if (current !== null) { this.onStateUpdate(current); }
+    }
+  }
+
+  /** Request deletion of the user's finished leaderboard entry via a GitHub issue. */
   private async handleLeaderboardDelete(): Promise<void> {
     const postResult = (status: string, message?: string): void => {
-      if (this.webviewView) {
-        void this.webviewView.webview.postMessage({ type: "leaderboard_delete_result", status, message });
-      }
+      this.hosts.broadcast({ type: "leaderboard_delete_result", status, message });
     };
-
+    const state = this.getCurrentState();
+    if (state === null || state.alive) {
+      postResult("error", "No finished run state available.");
+      return;
+    }
     try {
-      const state = this.getCurrentState();
-      if (state === null || state.alive) {
-        postResult("error", "No finished run state available.");
-        return;
-      }
-
-      const user = await this.resolveLeaderboardUser(true);
-      if (!user.ok) {
-        if (user.reason === "no_session") { postResult("cancelled"); return; }
-        if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(false); }
-        postResult("error", describeGithubUserFailure(user));
-        return;
-      }
-      const { session, username } = user;
-      this.setLeaderboardUsername(username);
-      this.clearLeaderboardAuthExpired();
-
-      const deleteData = {
-        schemaVersion: 1,
-        githubUsername: username,
-        petRunId: state.spawnedAt,
-        petName: state.name,
-      };
-      const issueBody =
-        `Leaderboard deletion request.\n\n\`\`\`json\n${JSON.stringify(deleteData, null, 2)}\n\`\`\``;
-      const issueTitle = `[Leaderboard Delete] ${state.name} — @${username}`;
-
-      const issueRes = await fetch(
-        `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `token ${session.accessToken}`,
-            "Accept": "application/vnd.github+json",
-            "Content-Type": "application/json",
-            "User-Agent": "Codotchi-VSCode",
-          },
-          body: JSON.stringify({ title: issueTitle, body: issueBody, labels: ["leaderboard-delete"] }),
-        }
-      );
-      if (issueRes.status === 201) {
-        postResult("success");
-      } else if (isAuthFailure(issueRes)) {
-        this.markLeaderboardAuthExpired(false);
-        postResult("error", "GitHub sign-in expired or lacks access — try again and accept the GitHub sign-in prompt.");
-      } else {
-        const errBody = await issueRes.text().catch(() => "");
-        postResult("error", `Failed to create issue (HTTP ${issueRes.status}): ${errBody.slice(0, 120)}`);
-      }
+      const message = await this.requestLeaderboardDelete(state, true, false);
+      if (message === "sign_in_required") { postResult("cancelled"); }
+      else if (message) { postResult("error", message); }
+      else { postResult("success"); }
     } catch {
       postResult("error", "Unexpected error during deletion request.");
     }
+  }
+
+  private async requestLeaderboardDelete(state: PetState, interactive: boolean, withdraw: boolean): Promise<string | null> {
+    const user = await this.resolveLeaderboardUser(interactive);
+    if (!user.ok) {
+      if (user.reason === "no_session") {
+        return withdraw ? "If this pet was listed, retry with the GitHub account that posted it." : "sign_in_required";
+      }
+      if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(false); }
+      return describeGithubUserFailure(user);
+    }
+    const { session, username } = user;
+    this.setLeaderboardUsername(username);
+    this.clearLeaderboardAuthExpired();
+
+    const deleteData = {
+      schemaVersion: 1,
+      githubUsername: username,
+      petRunId: state.spawnedAt,
+      ...(withdraw ? { withdraw: true } : { petName: state.name }),
+    };
+    const issueBody =
+      `Leaderboard deletion request.\n\n\`\`\`json\n${JSON.stringify(deleteData, null, 2)}\n\`\`\``;
+    const issueTitle = `[Leaderboard Delete] ${withdraw ? "Withdraw pet run" : state.name} — @${username}`;
+
+    const issueRes = await fetch(
+      `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `token ${session.accessToken}`,
+          "Accept": "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": "Codotchi-VSCode",
+        },
+        body: JSON.stringify({ title: issueTitle, body: issueBody }),
+      }
+    );
+    if (issueRes.status === 201) { return null; }
+    if (isAuthFailure(issueRes)) {
+      this.markLeaderboardAuthExpired(false);
+      return "GitHub sign-in expired or lacks access — try again and accept the GitHub sign-in prompt.";
+    }
+    const errBody = await issueRes.text().catch(() => "");
+    return `Failed to create issue (HTTP ${issueRes.status}): ${errBody.slice(0, 120)}`;
   }
 
   dispose(): void {

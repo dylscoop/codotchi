@@ -1,5 +1,285 @@
 # Changelog
 
+## [2.40.2] - Unreleased
+
+- New mascot, Scout, and a simpler README: pet types and mini-games first,
+  fewer features, plain action descriptions, and Levels & Achievements as a
+  short beta note under More.
+- The sidebar leaderboard rank now counts every live pet, including pets that
+  share an installation ID.
+- A pet revived by Claude Desktop's dev mode can no longer be submitted to the
+  leaderboard.
+
+## [2.40.0] - Unreleased
+
+- New pets hatch Deathless by default. Opt into Leaderboard mode at hatch or
+  preselect it in Codotchi settings. Existing pets keep their mode.
+- Removed the Deathless banner. Switching a current pet to Deathless now
+  requests removal of that run from the public leaderboard.
+- Added a quick start and a dedicated Deathless mode section, shortened the
+  public documentation, and refreshed the header sprites.
+- Removed the dev-mode Boss Battle preview from the public README.
+
+## [2.39.2] - Unreleased
+
+- Stu gains 10 hunger per meal and 2 per snack. Normal food hunger, all weight
+  gains and food allowances stay unchanged.
+- Every successful Praise resets consecutive snacks, even without an attention
+  call or break nap. It does not refill food or cure existing sickness.
+- Deep idle protects hunger, happiness and energy even for healthy pets.
+  Already-low stats stop decaying without being automatically restored.
+  Regular idle and offline decay are unchanged.
+
+## [2.39.1] - Unreleased
+
+- Meals add 5 weight and snacks add 3; every mini-game costs 5 weight and
+  25 energy. A full normal allowance is 3 meals and 7 snacks.
+- Stu keeps 5/8 weight loss for standard/vigorous games, gains 4 weight per
+  meal and 2 per snack, and has allowances of 10 meals and 15 snacks.
+- Both allowances refill only when normal sleep finishes at 100 energy.
+  Starting sleep, waking early, break naps and refreshing/restarting do not
+  refill them. Elapsed normal sleep can finish while the application is closed.
+- Enforce at most three snacks on the floor, including for Stu.
+
+## [2.39.0] - Unreleased
+
+- Add a tiny, step-synchronised contact dip to the body, with leg compensation
+  that keeps supporting paws grounded. Ease ordinary floor wandering starts,
+  braking and turns; keep safety/scripted stops immediate. No head/tail wobble.
+- Reduce exaggerated paw travel/lift and move front/hind legs together in
+  alternating diagonal pairs at both speeds. Two visible legs move together.
+  Map visible legs per species/stage, including raised paws, rather than guessing
+  from the bottom image row. No hidden limbs or source-sprite edits.
+- Dogs, cats and sheep walk with small forward/backward paw movement and
+  coordinated diagonal pairs. The gait follows distance travelled
+  and keeps leg roots anchored, without changing the base sprite images.
+- The shared CLI renderer uses the selected sourced rotation-pet silhouettes.
+  Classic and people art stay unchanged. Software-redistribution permissions for
+  the sourced art must be resolved before publishing the CLI/Desktop packages.
+
+## [2.38.4] - 2026-11-20
+
+- **Stugotchi and Timagotchi had a rework.**
+
+## [2.38.3] - 2026-11-20
+
+- **Stugotchi had a rework.**
+
+- **Sleep only when tired.** Manual sleep is available below 40 energy. The button stays clickable at 40 or above and shows "Name is not tired enough to sleep yet" instead of greying out. Waking and automatic break naps are unchanged.
+
+## [2.38.2] - 2026-11-19
+
+- Attention-based calls now always allow 10 active minutes to answer; need-based calls still allow 1 active minute. Removed the response-time setting.
+- Old-age deaths now show `Care score: N`, with no tier or explanation. Deathless pets retain normal senior old-age chances.
+
+## [2.38.0] - 2026-11-13
+
+### Added
+
+- **Stugotchi had a rework.**
+
+### Fixed
+
+- **Your pet's save can't go backwards any more.** If two copies of the IDE are open (for example two PyCharm installs), the one with an older copy of your pet can no longer overwrite the newer save. It picks up the newer pet instead.
+- **Saves survive a crash or forced restart.** The save file is written to a temporary file and swapped in, so a crash mid-save can't leave it broken. The last 3 saves are kept as backups (`state.json.bak1`-`bak3`, refreshed at most every 10 minutes) and used if the save file is ever missing or damaged.
+
+## [2.37.0] - 2026-11-12
+
+### Added
+
+- **Pets age a little every day.** The first time Codotchi runs on a new day, your pet gains a day of age, rounded down to a whole day (8.5 days becomes 9). This happens even if the pet was idle, asleep or the IDE was closed. It only counts once, however many days you were away. The pet then says "*Name* aged a day whilst you were gone".
+- **New dog art for the teen, adult and senior stages.** The teen is a borzoi, the adult a kelpie and the senior a German shepherd. They are drawn with up to 24 colours instead of 3, so their fur keeps its shading. Every stage faces the right way.
+
+## [2.35.2] - 2026-11-09
+
+### Fixed
+
+- **A deathless pet stays deathless for life.** The health floor now follows the pet, not just the setting. A pet that has ever been deathless can no longer die from sickness or neglect after the setting is turned off. Only a senior can still pass away, randomly, of old age.
+
+## [2.35.1] - 2026-11-09
+
+### Changed
+
+- **The Afterlife keeps every pet you cremate.** The death screen now has a single **⚱ Cremate** button (Bury is gone). Each cremated pet is listed in your Afterlife with its name, age and how long it lived in real time. A pet you don't cremate is cremated when you hatch the next one. Click **Edit** in the Afterlife to remove a pet, or **Clear Afterlife** to empty it.
+
+### Fixed
+
+- **No more line under the adult and senior cat.** A well-fed pet's sagging belly no longer draws a pale line across the gap between the cat's legs.
+
+## [2.35.0] - 2026-11-06
+
+### Added
+
+- **Deathless mode.** Tick **♾ Deathless** when you hatch a new pet, or turn on **Deathless** at the top of the settings. Your pet's health never drops below 1, so it can't die from neglect or sickness. It still gets sick and can still pass away of old age. A pet that has ever been deathless can't go on the leaderboard and doesn't count towards your high score, even if you turn deathless off later.
+- **The Afterlife.** When a pet dies you can **Bury** it in your Afterlife or **Cremate** it. Buried pets are listed with their age, stage and cause of death; cremated pets add to an urn count. A pet you don't choose for is cremated when you hatch the next one. Open it with **View Afterlife** on the Menu screen, and give it your own name with the **Afterlife name** setting. It's kept locally in each IDE.
+
+## [2.34.4] - 2026-11-06
+
+### Fixed
+
+- **The speech bubble no longer covers the cat on its cat tree.** When there's no room above the pet's head, such as a cat up on the perch in a short panel, the bubble now sits beside the pet with its tail pointing at it, instead of on top of it.
+
+## [2.34.3] - 2026-11-04
+
+### Added
+
+- **Your pet in an editor tab.** Run **Codotchi: Open Pet in Editor Tab** (or click ↗ on the pet panel) to open your pet in a tab beside your code. Drag it into its own editor group to keep it on screen. The tab and the sidebar stay in sync, and the tab comes back after a reload. This is the best home for your pet in Cursor, which keeps its right-hand sidebar for its own agent.
+
+## [2.34.2] - 2026-11-02
+
+### Changed
+
+- **The catnap is on the cat tree.** A cat's break message and speech bubble now say it has curled up on the cat tree, where it actually naps, instead of in a sunbeam.
+
+## [2.34.1] - 2026-11-02
+
+### Changed
+
+- **Cats take their break on the cat tree.** When a cat of any age goes on its 5-minute break nap, it walks over to its cat tree, climbs up and naps on the perch, then hops down when the break is over. Opened during the break, it's already up there. Without a cat tree (the legacy background) it naps on the floor as before. Normal sleep stays on the floor.
+- **The senior cat lounges.** It spends most of its time lying down, getting up now and then for a short stroll. It eases down and back up instead of switching pose in a single frame. Being fed, patted, praised or played with no longer flops it over: it stays in whatever pose it was in. In Laser Pointer it stands watching the dot, jumps for it, and lies down as it lands. A senior cat also climbs the cat tree more often and naps up there for a while.
+- **A cat moves on instead of dying.** When a cat runs out of health or reaches the end of its life, it has gone back to its original owners or gone off hunting. It trots off the stage instead of floating up under a halo, and the game over screen says it has moved on.
+
+### Fixed
+
+- **No more teleporting on Sleep.** A pet that falls asleep while it's up off the floor (on the cat tree, climbing or mid-hop) now settles down to the ground instead of jumping there.
+- **The lying senior cat no longer floats.** Its body lies on the ground, with its front legs and tail running down through the stage. On the cat tree it lies on the perch, with its legs and tail hanging over the edge.
+- **Tim, Stu, the cat and the dog are smaller.** They were too big for the stage. Each is now one size smaller at every pet size setting: Large is the old Medium, Medium is the old Small, and Small is smaller again. The cat and dog are also laid out at the size they are drawn, so their floor and reaction positions line up.
+
+## [2.34.0] - 2026-11-02
+
+### Added
+
+- **The senior cat lies down.** A senior cat lies down whenever it rests: standing still, asleep, or up on the cat tree, which seniors can now climb too. It gets up and walks like the adult.
+
+### Changed
+
+- **New cat art.** The cat has new art for every stage, all facing the same way and centred on the stage. The terminal pets' ASCII art is centred too.
+
+### Fixed
+
+- **OpenCode announces an IDE pet's evolution once.** OpenCode used to repeat the "I evolved" toast for a VS Code or PyCharm pet on every reload. It now only announces it once the IDE has saved the new stage.
+
+## [2.33.7] - 2026-11-02
+
+### Changed
+
+- **Autumn weather is calmer.** Thunderstorms and the V of geese now turn up half as often, and morning fog less than a third as often.
+
+### Fixed
+
+- **A sick pet can't go on a break.** Praise is greyed out while the pet is sick, like Feed, Snack and Play, so a "take a break" call can't send a sick pet off on its 5-minute nap instead of getting medicine.
+
+## [2.33.6] - 2026-11-02
+
+### Fixed
+
+- **The dog walks properly.** A happy dog, for example after a pat, used to rock back and forth while walking instead of stepping. It now only wags its tail while standing still. The teen dog's four legs also step in diagonal pairs like the other dogs.
+
+## [2.33.5] - 2026-10-30
+
+### Added
+
+- **The cat plays Laser Pointer.** Every cat plays **Laser Pointer** instead of Left / Right: a big, pulsing red laser dot (with a faint beam from the top of the stage) darts back and forth and you press **Pounce!** when it's right under the cat. Three tries, first to two catches wins, and the dot gets quicker each try. Rewards are the same as Left / Right.
+- **The cat brings you presents.** When the cat has a gift for you it trots off the stage, comes back with a mouse or a bird in its mouth and drops it at your feet. Sometimes it's smug about it ("You're welcome."), sometimes proud ("I am a mighty hunter."), and praising it gets a reply.
+- **The cat has a cat tree.** With the scenic background, the cat's edge tree is replaced by a cat tree. An energetic cat climbs it now and then, sits on the top perch for a while and hops back down.
+- **Cat voice.** The cat demands chin scratches, says "Hmph. Fine." when ignored, craves tuna or a saucer of milk, and takes a catnap in a sunbeam for its break.
+
+## [2.33.4] - 2026-10-30
+
+### Fixed
+
+- **PyCharm notifications hide after 10 seconds.** Attention calls, achievements, rescue and critical-stat popups used to stay on screen until you closed them. They now hide after 10 seconds, like in VS Code, and stay in the Notifications sidebar until the call is answered or expires.
+
+## [2.33.3] - 2026-10-29
+
+### Added
+
+- **Autumn weather.** Now and then a thunderstorm rolls in: the sky darkens, heavy rain blows sideways, leaves whip off the trees and lightning flashes across the scene. Some dawns and mornings bring drifting fog, and on a rare day a V of geese flies south.
+
+## [2.33.2] - 2026-10-29
+
+### Changed
+
+- **Skippy actually goes on smoko.** On its 5-minute break the kangaroo hops off the stage instead of lying down for a nap, and hops back in when the break's over. Its speech bubble stays behind: "Gone for smoko 🚬" or "Off to Bunnings for a snag 🌭".
+
+## [2.33.1] - 2026-10-29
+
+### Added
+
+- **Skippy the kangaroo boxes.** Every kangaroo plays **Boxing** instead of Left / Right: another kangaroo hops onto the stage and the two square up. Each round pick **Jab** (lands half the time) or **Dodge** (wins if the other roo jabs). First to two rounds wins the bout. Rewards are the same as Left / Right.
+- **Bounce is a real bounce.** Patting the kangaroo no longer shows the patting hand and hearts: it does three big hops and kicks up dust on each landing.
+- **Skippy talks Aussie.** New Bounce lines ("Good on ya, mate!", "She'll be right."), a gift that's either a beer or some Tim Tams (praise the Tim Tams and it tells you they're better than Penguins), "Skippy's keen as for a bounce!" calls, and its 5-minute break is smoko: off to get a Bunnings snag.
+
+### Changed
+
+- **Attention-call notifications hide after 10 seconds** instead of staying on screen until you answer. The call is still active: answer it from the sidebar or status bar.
+
+## [2.32.2] - 2026-10-29
+
+### Changed
+
+- **No more leaderboard emails.** Codotchi updates the leaderboard by opening GitHub issues from your account, and GitHub emailed you every time one was closed (every live push). The leaderboard now deletes each issue after processing it instead of closing it, so there is nothing to email about.
+- **Attention-call notifications close themselves** once you answer the call, it expires or another call replaces it. They now appear as progress notifications (the only kind VS Code can close from code), so they no longer have an "Open Codotchi" button.
+
+## [2.32.1] - 2026-10-26
+
+### Changed
+
+- **Fetch and Tug-of-War play out on the pet's stage** with your actual dog:
+  - **Fetch**: throw the ball Left or Right and it flies off that side of the stage. The dog picks a side and runs off after it. Right side, and it trots back with the ball; wrong side, and it comes back empty-handed. One throw decides the game, and the dog trots instead of dashing.
+  - **Tug-of-War**: the dog holds a rope that runs to your side of the stage. Each round it either pulls or rests. **Hold** when it pulls and **Pull** when it rests to drag it towards you. The game is scored for the dog: when it wins, your pet gets the winner's happiness.
+
+- The dog's gift on the floor is now a tennis ball instead of a gift box.
+- The dog's bone-chewing break adds 5 weight, and the log no longer says it "fell asleep" on its break.
+
+### Fixed
+
+- An old attention-call message could pop up in the pet's speech bubble partway through Fetch. Queued call bubbles are now dropped once the call is answered or has expired, and when a dog game starts.
+
+## [2.32.0] - 2026-10-26
+
+### Added
+
+- **Dog actions** - every dog now has its own games and habits:
+  - **Fetch** replaces Coin Flip: throw the ball Short or Long and guess which bush the dog is waiting behind. Three throws, win with two catches. On a miss it runs over and fetches the ball anyway.
+  - **Tug-of-War** replaces Left / Right: Pull when it eases off, ease off when it pulls. Three rounds, win two. Higher or Lower stays the same.
+  - Snacks are biscuit bones and meals are a meaty bone.
+  - The dog's gift is a ball: "brought you a ball and wants to play fetch! 🎾". Accepting it (Praise) starts a game of Fetch.
+  - New pat bubbles ("*tail wags intensify*", "Much code. Very wow.", "Who's a good boy?") and a "*sad whimper*… fine." when a call goes unanswered.
+  - A happy dog wags its tail, and an energetic one sometimes chases it.
+  - The 5-minute break is a bone chew instead of a nap: the dog stays awake gnawing a big bone that gets smaller as the break runs down. Same timer and rules as the nap.
+
+## [2.30.1] - 2026-10-21
+
+### Changed
+
+- **Lighter on your laptop** - the pet animation now runs at 30 fps (60 fps for a few seconds whenever you interact or the pet reacts) and stops completely while the Codotchi panel is hidden, on the menu screens or after the pet dies. Previously it redrew at your screen's refresh rate all the time.
+- **OpenCode** - idle windows write the companion pet's save file every 30 s instead of every 3 s, and only refresh the sidebar when something on it changes.
+
+## [2.29.0] — 2026-10-14
+
+### Added
+
+- **Levels are in beta and off by default** - turn them on with `codotchi.enableLevels` (PyCharm: Settings → Tools → Codotchi; OpenCode / Claude Code: `"levelsEnabled": true` in `codotchi-config.json`; Claude Desktop: `CODOTCHI_LEVELS=true`). Progress is tracked while they're off.
+- **XP, levels and achievements** - coding, committing, answering your pet's calls and winning mini-games earn XP. Care buttons only earn XP when they answer a call. You have a **trainer level** that you keep when a pet dies, and each pet has its own **pet level**. Both show under the pet with an XP bar. Code activity, commits, calls and mini-game wins are capped per hour and per day, so XP can't be farmed.
+- **Achievement paths** - click the level line to see achievements split into 🧑‍💻 Coder and 🐾 Keeper tabs (trainer-level milestones in both), each with a progress bar and a "How:" hint. Detective, First Blood, Exterminator and Champion are shown as *Coming soon*. Caretaker is now **On Call** (answer 100 calls).
+- **Daily challenges** - three a day per pet (one Coder, one Keeper, one wildcard), reset at local midnight. 25 XP each plus 25 for all three. Finishing all three on consecutive weekdays builds a 🔥 streak; weekends don't break it, and it's lost when the pet dies.
+- Unlocks, level-ups and finished challenges get a notification, a speech bubble and (for level-ups) a little hop.
+
+### Fixed
+
+- **OpenCode spend was under-reported for GitHub Copilot Claude models** - OpenCode prices Copilot cache writes at $0, so a heavy day could show ~$34 instead of ~$80. The OpenCode plugin now works out each reply's cost from its tokens at [GitHub's published Copilot rates](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing). Rates can be overridden with `"pricing"` in `codotchi-config.json`.
+
+## [2.28.0] — 2026-10-13
+
+- Removed the sponsor section from the extension page.
+
+## [2.27.4] — 2026-10-09
+
+### Fixed
+
+- **Break reminder** — the 30-minute timer no longer restarts when you go idle or ignore the reminder. It only restarts once you actually take the break (praise the call). An ignored reminder comes back every few minutes.
+
 ## [2.27.3] — 2026-10-07
 
 ### Fixed
@@ -14,7 +294,7 @@
 
 ### Fixed
 
-- **Push live progress** — pets hatched before 2.27 can push live progress and go on the leaderboard again. When a pet can't (dev mode, an edited save), the button now says why instead of doing nothing.
+- **Push live progress** — pets hatched before 2.27 can push live progress and go on the leaderboard again. When a pet can't be submitted, the button now says why instead of doing nothing.
 - **Notifications** — a pet's call (a craving, a pat, a poop) no longer pops up two or three times when you toggle or push live progress.
 
 ## [2.27.1] — 2026-10-07
@@ -33,7 +313,7 @@
 
 ### Changed
 
-- **Fair leaderboard** — only scores sent by the Codotchi plugin are accepted now; hand-written GitHub issues are turned away. A pet that ever ran in dev mode, or whose save file was edited outside Codotchi, can't be submitted or pushed live, even after dev mode is turned off. The sidebar greys out the buttons and says why. Pets hatched before this version can't be submitted either, but your next one can. Older scores stay on the board marked *legacy*.
+- **Fair leaderboard** — only scores sent by the Codotchi plugin are accepted now; hand-written GitHub issues are turned away. A pet whose save file was edited outside Codotchi can't be submitted or pushed live. The sidebar greys out the buttons and says why. Pets hatched before this version can't be submitted either, but your next one can. Older scores stay on the board marked *legacy*.
 
 ## [2.26.3] — 2026-10-05
 
@@ -79,7 +359,7 @@
 - **Break naps** — when you praise your pet to answer a break reminder, it naps for 3 minutes. During the nap its stats are frozen (no hunger, happiness or energy changes) but it keeps aging, and it wakes up on its own when the time is up. Waking it yourself ends the nap early.
 - **Meals** — a meal now fills 15 hunger instead of 20.
 - **Legacy background** — `codotchi.backgroundStyle`: set it to Legacy to bring back the original look from before 2.25 (a flat time-of-day tint, a ground strip and a few seasonal props). Scenic stays the default, and both follow your Background season choice.
-- **Settings** — the main settings are now under **Codotchi › General**, and the developer-mode settings are in their own **Codotchi › Developer** group instead of the main list.
+- **Settings** — the main settings are now under **Codotchi › General**.
 - **Preview screenshot** — the README and marketplace listing now show a cat Codotchi in the winter scene.
 
 ## [2.25.1] — 2026-10-01
@@ -90,7 +370,6 @@
 - **Weather and visitors** — now and then a spring shower passes (followed by a rainbow), snow falls in winter, and birds, butterflies, bees or fireflies drift by.
 - **Background opacity** — `codotchi.backgroundOpacity`: Subtle, Medium (default, lightly softened) or Vivid, so your pet stands out against the scene. Vivid is full strength.
 - **Background animations** — `codotchi.backgroundAnimations`: turn off the moving clouds, lights, weather and critters for a still scene (reduced motion does this too).
-- **Background preview (developer mode)** — the Sprite Preview panel can show any season at any hour and canvas size.
 
 ### Changed
 
@@ -125,7 +404,6 @@
 ### Changed
 
 - **Lighter download** — the pet art is stored more compactly, so the extension is smaller and the roo is quicker to draw. The roo is drawn from a smaller grid, so its outline may look very slightly different.
-- **New sprite pipeline (for contributors)** — sprites are now built from images in `sprites/<species>/` with one command (`node scripts/import_sprites_bulk.js`), which opens the door to the remaining zodiac animals and new species.
 
 ## [2.24.0] — 2026-10-01
 
@@ -146,7 +424,7 @@
 
 ### Changed
 
-- **Tidier settings** — settings are grouped: general options first, then AI mode, display (stage height, token cost sources, background, font size), idle timers and the leaderboard. Developer-mode settings moved to their own **Developer** section.
+- **Tidier settings** — settings are grouped: general options first, then AI mode, display (stage height, token cost sources, background, font size), idle timers and the leaderboard.
 
 ### Fixed
 

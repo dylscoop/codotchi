@@ -40,10 +40,12 @@ import {
   tierFromCareScore,
   characterForStage,
   computeCareScore,
+  oldAgeCareScore,
   careTierLabel,
   happinessDeltaForMinigame,
   serialiseState,
   deserialiseState,
+  markDeathless,
   resetFloorSnacks,
   TICK_INTERVAL_SECONDS,
   CODE_ACTIVITY_THROTTLE_SECONDS,
@@ -59,19 +61,27 @@ import {
   OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE,
   OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE,
   OLD_AGE_SICK_CHANCE_MULTIPLIER,
+  OLD_AGE_SICK_DAY_DEATH_MULTIPLIER,
+  computeOldAgeDeathChance,
   CARE_MISTAKE_OLD_AGE_SATURATE,
   MAX_FLOOR_SNACKS,
+  STU_MAX_FLOOR_SNACKS,
+  SNACK_MAX_PER_CYCLE,
   VALID_PET_TYPES,
   STAGE_ORDER,
   DEFAULT_GAME_CONFIG,
+  evolutionBlocked,
   ATTENTION_ANSWER_COOLDOWN_TICKS,
   ATTENTION_EXPIRY_COOLDOWN_TICKS,
+  ATTENTION_CALL_EXPIRY_TICKS,
+  ATTENTION_CALL_RESPONSE_TICKS,
   BREAK_CALL_INTERVAL_TICKS,
   BREAK_NAP_TICKS,
   GIFT_PRAISE_HAPPINESS_BOOST,
   PetState,
   GameConfig,
   AttentionCallType,
+  minigameStatsKey,
 } from "../../src/gameEngine";
 
 /** Config with attention calls off, so random calls don't perturb deterministic tick tests. */
@@ -603,7 +613,7 @@ describe("tick — whim attention calls (play / pat / craving)", () => {
   });
 
   it("defaults to the standard 10-minute expiry and the fast (3.0) rate divisor", () => {
-    assert.equal(DEFAULT_GAME_CONFIG.attentionCallExpiryTicks, 200);
+    assert.equal(ATTENTION_CALL_EXPIRY_TICKS, 200);
     assert.equal(DEFAULT_GAME_CONFIG.attentionCallRateDivisor, 3.0);
   });
 
@@ -672,7 +682,7 @@ describe("tick — whim attention calls (play / pat / craving)", () => {
     const afterSnacks = withRandom(0, () => tick(contentPet([], { consecutiveSnacks: 2 })));
     assert.equal(afterSnacks.cravingFood, "meal");
     assert.ok(afterSnacks.events.includes("attention_call_craving_meal"));
-    const capped = withRandom(0, () => tick(contentPet([], { snacksGivenThisCycle: 3 })));
+    const capped = withRandom(0, () => tick(contentPet([], { snacksGivenThisCycle: SNACK_MAX_PER_CYCLE })));
     assert.equal(capped.cravingFood, "meal");
   });
 
@@ -764,14 +774,14 @@ describe("tick — whim attention calls (play / pat / craving)", () => {
   });
 
   for (const type of ["play", "pat", "craving"] as const) {
-    it(`an ignored ${type} call costs 10 health and a care mistake, using the configurable expiry`, () => {
-      const cfg: GameConfig = { ...DEFAULT_GAME_CONFIG, attentionCallExpiryTicks: 50 };
+    it(`an ignored ${type} call costs 10 health and a care mistake after 10 minutes`, () => {
+      const cfg: GameConfig = { ...DEFAULT_GAME_CONFIG };
       const pet = makePet({
         activeAttentionCall: type, cravingFood: type === "craving" ? "meal" : null,
-        attentionCallActiveTicks: 48, health: 100, careMistakes: 0, nextPoopIntervalTicks: 99999,
+        attentionCallActiveTicks: 198, health: 100, careMistakes: 0, nextPoopIntervalTicks: 99999,
       });
       const stillOpen = tick(pet, false, false, cfg);
-      assert.equal(stillOpen.activeAttentionCall, type, "tick 49 of 50 — still open");
+      assert.equal(stillOpen.activeAttentionCall, type, "tick 199 of 200 — still open");
       const expired = tick(stillOpen, false, false, cfg);
       assert.ok(expired.events.includes(`attention_call_expired_${type}`));
       assert.equal(expired.health, 90);
@@ -828,7 +838,7 @@ describe("tick — no health loss while idle (BUG-S02)", () => {
       // ticksAlive 59 → 60, divisible by AGING_TICK_INTERVAL (3) and IDLE_DECAY_TICK_DIVISOR (20),
       // so aging advances even in regular idle and dayTimer crosses into the next whole day.
       const age = SENIOR_NATURAL_DEATH_AGE_DAYS + 10;
-      const pet = makePet({ stage: "senior", ticksAlive: 59, ageDays: age, dayTimer: age + 0.99999 });
+      const pet = makePet({ stage: "senior", ticksAlive: 59, ageDays: age, dayTimer: age + 0.99999, wasSickToday: true });
       const idleNext = tick(pet, true, false, NO_CALLS);
       assert.equal(idleNext.ageDays, age + 1, "precondition: day boundary crossed");
       assert.equal(idleNext.alive, true);
@@ -998,6 +1008,44 @@ describe("tick — sickness health drain and death", () => {
 // ---------------------------------------------------------------------------
 // tick — idle safety floor (sick or losing health while idle)
 // ---------------------------------------------------------------------------
+
+describe("tick — deep-idle floor (BUGFIX-229)", () => {
+  for (const isIdle of [true, false]) {
+    it(`protects a healthy pet overnight, including after a save/reload (isIdle=${isIdle})`, () => {
+      let pet = makePet({ hunger: 24, happiness: 26, energy: 28, health: 100 });
+      for (let i = 0; i < 10000; i++) {
+        if (i === 5000) pet = deserialiseState(serialiseState(pet))!;
+        pet = tick(pet, isIdle, true, NO_CALLS);
+        assert.ok(pet.hunger >= 20 && pet.happiness >= 20 && pet.energy >= 20, `stats fell below 20 on tick ${i}`);
+      }
+      assert.deepEqual([pet.hunger, pet.happiness, pet.energy, pet.health], [20, 20, 20, 100]);
+      assert.ok(pet.alive && !pet.sick);
+    });
+  }
+
+  for (const sick of [false, true]) {
+    it(`holds each already-low stat at its own value without healing (sick=${sick})`, () => {
+      let pet = makePet({ hunger: 5, happiness: 12, energy: 19, health: 100, sick });
+      for (let i = 0; i < 1000; i++) pet = tick(pet, true, true, NO_CALLS);
+      assert.deepEqual([pet.hunger, pet.happiness, pet.energy, pet.health], [5, 12, 19, 100]);
+    });
+  }
+
+  it("preserves an existing zero without letting the other stats decay", () => {
+    let pet = makePet({ hunger: 0, happiness: 12, energy: 19, health: 100 });
+    for (let i = 0; i < 1000; i++) pet = tick(pet, true, true, NO_CALLS);
+    assert.deepEqual([pet.hunger, pet.happiness, pet.energy, pet.health], [0, 12, 19, 100]);
+  });
+
+  it("leaves healthy regular-idle decay unchanged and resumes decay on activity", () => {
+    const pet = makePet({ hunger: 20, happiness: 20, energy: 20, health: 100, ticksAlive: 119 });
+    const idle = tick(pet, true, false, NO_CALLS);
+    assert.deepEqual([idle.hunger, idle.happiness, idle.energy], [19, 19, 19]);
+    const protectedPet = tick(pet, true, true, NO_CALLS);
+    const active = tick({ ...protectedPet, ticksAlive: 125 }, false, false, NO_CALLS);
+    assert.deepEqual([active.hunger, active.happiness, active.energy], [19, 19, 19]);
+  });
+});
 
 describe("tick — idle safety floor for sick/losing-health pets", () => {
   it("does not raise health already below IDLE_STAT_FLOOR when starving pet takes damage while idle", () => {
@@ -1202,6 +1250,71 @@ describe("tick — stage progression", () => {
 });
 
 // ---------------------------------------------------------------------------
+// tick — evolution held while sick or a stat is at 0
+// ---------------------------------------------------------------------------
+
+describe("tick — evolution held while unwell", () => {
+  // A baby past its threshold (5.988) on an ordinary active tick.
+  const ready = (overrides: Partial<PetState> = {}): PetState =>
+    makePet({ stage: "baby", ticksAlive: 100, dayTimer: 6.5, ...overrides });
+
+  it("evolutionBlocked: sick or any of hunger, happiness, energy, health at 0", () => {
+    const well = { stage: "baby", sick: false, hunger: 50, happiness: 50, energy: 50, health: 50 };
+    assert.equal(evolutionBlocked(well), false);
+    assert.equal(evolutionBlocked({ ...well, sick: true }), true);
+    for (const stat of ["hunger", "happiness", "energy", "health"] as const) {
+      assert.equal(evolutionBlocked({ ...well, [stat]: 0 }), true, stat);
+    }
+  });
+
+  it("evolutionBlocked: the egg always hatches", () => {
+    assert.equal(evolutionBlocked({ stage: "egg", sick: true, hunger: 0, happiness: 0, energy: 0, health: 0 }), false);
+  });
+
+  it("a sick pet does not evolve and is held until the next whole day", () => {
+    const next = tick(ready({ sick: true }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 7);
+    assert.ok(next.events.includes("evolution_held"));
+    assert.ok(!next.events.some((e) => e.startsWith("evolved_to_")));
+  });
+
+  it("a starving pet does not evolve", () => {
+    const next = tick(ready({ hunger: 0 }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 7);
+  });
+
+  it("recovering the same day is not enough: it waits for the next day", () => {
+    const next = tick(ready({ dayTimer: 6.6, evolutionHeldUntilDay: 7 }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 7);
+    assert.ok(!next.events.includes("evolution_held"));
+  });
+
+  it("evolves at the next day once well, and clears the hold", () => {
+    const next = tick(ready({ dayTimer: 7, evolutionHeldUntilDay: 7 }), false, false, NO_CALLS);
+    assert.equal(next.stage, "child");
+    assert.equal(next.evolutionHeldUntilDay, null);
+    assert.ok(next.events.includes("evolved_to_child"));
+  });
+
+  it("still unwell at the next day: held one more day", () => {
+    const next = tick(ready({ dayTimer: 7, evolutionHeldUntilDay: 7, sick: true }), false, false, NO_CALLS);
+    assert.equal(next.stage, "baby");
+    assert.equal(next.evolutionHeldUntilDay, 8);
+  });
+
+  it("the hold survives a save and old saves load with none", () => {
+    const held = { ...ready(), evolutionHeldUntilDay: 7 };
+    assert.equal(deserialiseState(serialiseState(held)).evolutionHeldUntilDay, 7);
+    const old = { ...serialiseState(ready()) };
+    delete old["evolutionHeldUntilDay"];
+    assert.equal(deserialiseState(old).evolutionHeldUntilDay, null);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // feedMeal
 // ---------------------------------------------------------------------------
 
@@ -1212,10 +1325,10 @@ describe("feedMeal", () => {
     assert.equal(next.hunger, 45);
   });
 
-  it("increases weight by 2 (FEED_MEAL_WEIGHT_GAIN)", () => {
+  it("increases weight by 5 (FEED_MEAL_WEIGHT_GAIN)", () => {
     const pet = makePet({ weight: 10 });
     const next = feedMeal(pet, 0);
-    assert.equal(next.weight, 12);
+    assert.equal(next.weight, 15);
   });
 
   it("resets consecutiveSnacks to 0", () => {
@@ -1302,7 +1415,7 @@ describe("startSnack", () => {
   });
 
   it("emits snack_refused when cap reached", () => {
-    const pet = makePet({ snacksGivenThisCycle: 3 });
+    const pet = makePet({ snacksGivenThisCycle: SNACK_MAX_PER_CYCLE });
     const next = startSnack(pet);
     assert.ok(next.events.includes("snack_refused"));
   });
@@ -1311,6 +1424,14 @@ describe("startSnack", () => {
     const pet = makePet({ snacksOnFloor: MAX_FLOOR_SNACKS });
     const next = startSnack(pet);
     assert.ok(next.events.includes("snack_refused"));
+  });
+
+  it("lets Stugotchi have 5 snacks on the floor at once", () => {
+    const stu = makePet({ spriteType: "stu", snacksOnFloor: MAX_FLOOR_SNACKS });
+    assert.ok(startSnack(stu).events.includes("snack_placed"));
+    const full = makePet({ spriteType: "stu", snacksOnFloor: STU_MAX_FLOOR_SNACKS });
+    assert.equal(STU_MAX_FLOOR_SNACKS, 5);
+    assert.ok(startSnack(full).events.includes("snack_refused"));
   });
 
   it("does not increment snacksGivenThisCycle when floor is full", () => {
@@ -1333,10 +1454,10 @@ describe("consumeSnack", () => {
     assert.equal(next.happiness, 45);
   });
 
-  it("increases weight by 5 (FEED_SNACK_WEIGHT_GAIN)", () => {
+  it("increases weight by 3 (FEED_SNACK_WEIGHT_GAIN)", () => {
     const pet = makePet({ weight: 10, snacksOnFloor: 1 });
     const next = consumeSnack(pet);
-    assert.equal(next.weight, 15);
+    assert.equal(next.weight, 13);
   });
 
   it("triggers sickness on 3rd consecutive snack consumed", () => {
@@ -1550,10 +1671,10 @@ describe("play", () => {
     assert.equal(next.energy, 25);
   });
 
-  it("decreases weight by 3 (PLAY_WEIGHT_LOSS)", () => {
+  it("decreases weight by 5 (PLAY_WEIGHT_LOSS)", () => {
     const pet = makePet({ weight: 10, energy: 50 });
     const next = play(pet);
-    assert.equal(next.weight, 7);
+    assert.equal(next.weight, 5);
   });
 
   it("resets consecutiveSnacks to 0", () => {
@@ -1778,28 +1899,28 @@ describe("applyMinigameResult", () => {
     assert.equal(next.happiness, 100);
   });
 
-  // ── BUGFIX-034: vigorous mini-games apply extra weight loss ───────────────
+  // Stu retains the vigorous-game bonus; normal games now have a flat cost.
 
-  it("left_right win reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
-    const pet = makePet({ happiness: 50, weight: 40 });
+  it("Stu left_right win reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
+    const pet = makePet({ spriteType: "stu", happiness: 50, weight: 40 });
     const next = applyMinigameResult(pet, "left_right", "win");
     assert.equal(next.weight, 37);
   });
 
-  it("left_right lose reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
-    const pet = makePet({ happiness: 50, weight: 40 });
+  it("Stu left_right lose reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
+    const pet = makePet({ spriteType: "stu", happiness: 50, weight: 40 });
     const next = applyMinigameResult(pet, "left_right", "lose");
     assert.equal(next.weight, 37);
   });
 
-  it("higher_lower win reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
-    const pet = makePet({ happiness: 50, weight: 40 });
+  it("Stu higher_lower win reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
+    const pet = makePet({ spriteType: "stu", happiness: 50, weight: 40 });
     const next = applyMinigameResult(pet, "higher_lower", "win");
     assert.equal(next.weight, 37);
   });
 
-  it("higher_lower lose reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
-    const pet = makePet({ happiness: 50, weight: 40 });
+  it("Stu higher_lower lose reduces weight by 3 (PLAY_WEIGHT_LOSS_BONUS)", () => {
+    const pet = makePet({ spriteType: "stu", happiness: 50, weight: 40 });
     const next = applyMinigameResult(pet, "higher_lower", "lose");
     assert.equal(next.weight, 37);
   });
@@ -1824,6 +1945,62 @@ describe("applyMinigameResult", () => {
       assert.equal(next.weight, 40, result);
       assert.ok(next.events.includes(`minigame_blackjack_${result}`), result);
     }
+  });
+
+  it("fetch (the dog's Coin Flip) uses Coin Flip's rewards and no weight change", () => {
+    const pet = makePet({ happiness: 50, weight: 40 });
+    const won = applyMinigameResult(pet, "fetch", "win");
+    const lost = applyMinigameResult(pet, "fetch", "lose");
+    assert.equal(won.happiness, 50);
+    assert.equal(lost.happiness, 40);
+    assert.equal(won.weight, 40);
+    assert.equal(lost.weight, 40);
+    assert.ok(won.events.includes("minigame_fetch_win"));
+    assert.ok(lost.events.includes("minigame_fetch_lose"));
+  });
+
+  it("tug_of_war uses Left / Right's rewards without an extra weight charge", () => {
+    const pet = makePet({ happiness: 50, weight: 40 });
+    const won = applyMinigameResult(pet, "tug_of_war", "win");
+    const lost = applyMinigameResult(pet, "tug_of_war", "lose");
+    assert.ok(won.happiness >= 55 && won.happiness <= 65, `got ${won.happiness}`);
+    assert.equal(lost.happiness, 45);
+    assert.equal(won.weight, 40);
+    assert.equal(lost.weight, 40);
+    assert.ok(won.events.includes("minigame_tug_of_war_win"));
+    assert.ok(lost.events.includes("minigame_tug_of_war_lose"));
+  });
+
+  it("boxing uses Left / Right's rewards without an extra weight charge", () => {
+    assert.equal(minigameStatsKey("boxing"), "left_right");
+    const pet = makePet({ happiness: 50, weight: 40 });
+    const won = applyMinigameResult(pet, "boxing", "win");
+    const lost = applyMinigameResult(pet, "boxing", "lose");
+    assert.ok(won.happiness >= 55 && won.happiness <= 65, `got ${won.happiness}`);
+    assert.equal(lost.happiness, 45);
+    assert.equal(won.weight, 40);
+    assert.equal(lost.weight, 40);
+    assert.ok(won.events.includes("minigame_boxing_win"));
+    assert.ok(lost.events.includes("minigame_boxing_lose"));
+    assert.ok(won.petXp > 0);
+  });
+
+  it("laser uses Left / Right's rewards without an extra weight charge", () => {
+    assert.equal(minigameStatsKey("laser"), "left_right");
+    const pet = makePet({ happiness: 50, weight: 40 });
+    const won = applyMinigameResult(pet, "laser", "win");
+    const lost = applyMinigameResult(pet, "laser", "lose");
+    assert.ok(won.happiness >= 55 && won.happiness <= 65, `got ${won.happiness}`);
+    assert.equal(lost.happiness, 45);
+    assert.equal(won.weight, 40);
+    assert.ok(won.events.includes("minigame_laser_win"));
+    assert.ok(lost.events.includes("minigame_laser_lose"));
+    assert.ok(won.petXp > 0);
+  });
+
+  it("fetch and tug_of_war wins award minigame XP", () => {
+    assert.ok(applyMinigameResult(makePet(), "fetch", "win").petXp > 0);
+    assert.ok(applyMinigameResult(makePet(), "tug_of_war", "win").petXp > 0);
   });
 
   it("left_right clamps weight at WEIGHT_MIN (1) (BUGFIX-034)", () => {
@@ -1911,6 +2088,11 @@ describe("happinessDeltaForMinigame", () => {
     assert.equal(happinessDeltaForMinigame("blackjack", "push"), 0);
     assert.equal(happinessDeltaForMinigame("blackjack", "lose"), -10);
   });
+
+  it("boss_battle win → +10, lose → −5", () => {
+    assert.equal(happinessDeltaForMinigame("boss_battle", "win"), 10);
+    assert.equal(happinessDeltaForMinigame("boss_battle", "lose"), -5);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1919,13 +2101,13 @@ describe("happinessDeltaForMinigame", () => {
 
 describe("sleep", () => {
   it("sets sleeping to true", () => {
-    const pet = makePet({ sleeping: false });
+    const pet = makePet({ sleeping: false, energy: 39 });
     const next = sleep(pet);
     assert.equal(next.sleeping, true);
   });
 
   it("emits fell_asleep event", () => {
-    const pet = makePet({ sleeping: false });
+    const pet = makePet({ sleeping: false, energy: 39 });
     const next = sleep(pet);
     assert.ok(next.events.includes("fell_asleep"));
   });
@@ -1935,6 +2117,32 @@ describe("sleep", () => {
     const next = sleep(pet);
     assert.equal(next.sleeping, true);
     assert.ok(next.events.includes("already_sleeping"));
+  });
+
+  it("allows sleep at zero and just below 40 energy", () => {
+    for (const energy of [0, 39, 39.9]) {
+      const next = sleep(makePet({ energy, consecutiveSnacks: 2 }));
+      assert.equal(next.sleeping, true);
+      assert.equal(next.energy, energy);
+      assert.equal(next.consecutiveSnacks, 0);
+    }
+  });
+
+  it("refuses sleep at 40 or above without resetting care or granting XP", () => {
+    for (const energy of [40, 41, 100]) {
+      const pet = makePet({ energy, consecutiveSnacks: 2, careMistakes: 3,
+        activeAttentionCall: "low_energy", attentionCallActiveTicks: 7 });
+      const next = sleep(pet);
+      assert.equal(next.sleeping, false);
+      assert.deepEqual(next.events, ["sleep_refused_high_energy"]);
+      assert.equal(next.energy, energy);
+      assert.equal(next.consecutiveSnacks, 2);
+      assert.equal(next.careMistakes, 3);
+      assert.equal(next.activeAttentionCall, "low_energy");
+      assert.equal(next.attentionCallActiveTicks, 7);
+      assert.equal(next.petXp, pet.petXp);
+      assert.deepEqual(next.trainer, pet.trainer);
+    }
   });
 });
 
@@ -2096,6 +2304,16 @@ describe("praise", () => {
     const next = praise(pet);
     assert.ok(next.events.includes("praised"));
   });
+
+  it("refuses while sick, so a sick pet can't start a break nap", () => {
+    const pet = makePet({ sick: true, discipline: 40, activeAttentionCall: "break" });
+    const next = praise(pet);
+    assert.deepEqual(next.events, ["praise_refused_sick"]);
+    assert.equal(next.discipline, 40);
+    assert.equal(next.activeAttentionCall, "break");
+    assert.equal(next.breakNapTicksRemaining, 0);
+    assert.equal(next.sleeping, false);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -2209,47 +2427,55 @@ describe("promoteToSenior", () => {
 // ---------------------------------------------------------------------------
 
 describe("rollOldAgeDeath", () => {
+  // Death is only rolled after a day with sickness, at K × the base chance (capped at 1).
+  const K = OLD_AGE_SICK_DAY_DEATH_MULTIPLIER;
+  const sickSenior = (over: Partial<PetState>) => makePet({ stage: "senior", wasSickToday: true, ...over });
+  const perfectStats = { discipline: 100, weight: 40, careScoreHappinessSum: 10000, careScoreTicks: 100 };
+  const worstStats = { discipline: 0, weight: 1, careScoreHappinessSum: 0, careScoreTicks: 1,
+    lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE };
+
   it("returns unchanged state for non-senior pets", () => {
-    const pet = makePet({ stage: "adult", ageDays: 400 });
+    const pet = makePet({ stage: "adult", ageDays: 400, wasSickToday: true });
     const next = rollOldAgeDeath(pet, 0);          // random=0 guarantees a hit if guards pass
     assert.equal(next, pet);                        // same reference = no-op
   });
 
   it("returns unchanged state when ageDays < 365", () => {
-    const pet = makePet({ stage: "senior", ageDays: 364 });
-    const next = rollOldAgeDeath(pet, 0);
-    assert.equal(next, pet);
+    const pet = sickSenior({ ageDays: 364 });
+    assert.equal(rollOldAgeDeath(pet, 0), pet);
+  });
+
+  it("never rolls when the pet was not sick at any point in the day", () => {
+    const pet = makePet({ stage: "senior", ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS, wasSickToday: false, ...worstStats });
+    assert.equal(rollOldAgeDeath(pet, 0), pet);
   });
 
   it("kills the pet when random < chance", () => {
-    const pet = makePet({ stage: "senior", ageDays: 365 });
-    // Pass random=0, which is always < any positive chance
-    const next = rollOldAgeDeath(pet, 0);
+    const next = rollOldAgeDeath(sickSenior({ ageDays: 365 }), 0);
     assert.equal(next.alive, false);
     assert.ok(next.events.includes("died_of_old_age"));
   });
 
   it("spares the pet when random >= chance", () => {
-    const pet = makePet({ stage: "senior", ageDays: 365 });
-    // Pass random=0.9999, which is always >= any chance <= 0.01
-    const next = rollOldAgeDeath(pet, 0.9999);
-    assert.equal(next.alive, true);
-    assert.equal(next, pet);                        // same reference = no-op
+    const pet = sickSenior({ ageDays: 365 });
+    assert.equal(rollOldAgeDeath(pet, 0.9999), pet);   // same reference = no-op
+  });
+
+  it("death chance is K × computeOldAgeDeathChance", () => {
+    const pet = sickSenior({ ageDays: 730, discipline: 70, weight: 40,
+      careScoreHappinessSum: 6000, careScoreTicks: 100 });
+    const chance = K * computeOldAgeDeathChance(pet);
+    assert.ok(chance > 0 && chance < 1);
+    assert.equal(rollOldAgeDeath(pet, chance * 0.999).alive, false);
+    assert.equal(rollOldAgeDeath(pet, chance * 1.001), pet);
   });
 
   it("higher average happiness produces lower death chance than lower average happiness", () => {
-    const happyPet = makePet({ stage: "senior", ageDays: 365,
-      careScoreHappinessSum: 9000, careScoreTicks: 100,   // avg = 90
-      discipline: 50, weight: 40 });
-    const sadPet   = makePet({ stage: "senior", ageDays: 365,
-      careScoreHappinessSum: 1000, careScoreTicks: 100,   // avg = 10
-      discipline: 50, weight: 40 });
-    // happinessFactor(90) = 0.10, happinessFactor(10) = 0.90
-    // disciplineFactor(50) = 0.50, weightFactor(40) = 0
-    const happyChance = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * ((100 - 90) / 100 + 0 + 0.5) / 3);
-    const sadChance   = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * ((100 - 10) / 100 + 0 + 0.5) / 3);
+    const base = { ageDays: 365, discipline: 50, weight: 40, careScoreTicks: 100 };
+    const happyPet = sickSenior({ ...base, careScoreHappinessSum: 9000 });   // avg = 90
+    const sadPet   = sickSenior({ ...base, careScoreHappinessSum: 1000 });   // avg = 10
+    const happyChance = K * computeOldAgeDeathChance(happyPet);
+    const sadChance   = K * computeOldAgeDeathChance(sadPet);
     assert.ok(sadChance > happyChance);
     const midRandom = (happyChance + sadChance) / 2;
     assert.equal(rollOldAgeDeath(happyPet, midRandom), happyPet);
@@ -2257,62 +2483,45 @@ describe("rollOldAgeDeath", () => {
   });
 
   it("weight outside healthy zone increases death chance vs inside zone", () => {
-    const healthyPet = makePet({ stage: "senior", ageDays: 365,
-      weight: 40, discipline: 50,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });  // avg = 50
-    const thinPet    = makePet({ stage: "senior", ageDays: 365,
-      weight: 1,  discipline: 50,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });
-    const fatPet     = makePet({ stage: "senior", ageDays: 365,
-      weight: 99, discipline: 50,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });
-    // weightFactor inside zone = 0; outside = 1 at extremes → higher chance
-    // healthy chance: BASE*(1+9*(0.5+0+0.5)/3) = 0.001*4 = 0.004
-    // thin/fat chance: BASE*(1+9*(0.5+1+0.5)/3) = 0.001*7 = 0.007
-    // use r=0.005 — above healthy threshold (0.004) but below thin/fat threshold (0.007)
-    assert.equal(rollOldAgeDeath(healthyPet, 0.005), healthyPet);
-    assert.equal(rollOldAgeDeath(thinPet,    0.005).alive, false);
-    assert.equal(rollOldAgeDeath(fatPet,     0.005).alive, false);
+    const base = { ageDays: 365, discipline: 50, careScoreHappinessSum: 5000, careScoreTicks: 100 };
+    const healthyPet = sickSenior({ ...base, weight: 40 });
+    const thinPet    = sickSenior({ ...base, weight: 1 });
+    const fatPet     = sickSenior({ ...base, weight: 99 });
+    const healthyChance = K * computeOldAgeDeathChance(healthyPet);
+    const extremeChance = K * computeOldAgeDeathChance(thinPet);
+    assert.ok(extremeChance > healthyChance);
+    const midRandom = (healthyChance + extremeChance) / 2;
+    assert.equal(rollOldAgeDeath(healthyPet, midRandom), healthyPet);
+    assert.equal(rollOldAgeDeath(thinPet,    midRandom).alive, false);
+    assert.equal(rollOldAgeDeath(fatPet,     midRandom).alive, false);
   });
 
   it("higher discipline produces lower death chance than lower discipline", () => {
-    const disciplined = makePet({ stage: "senior", ageDays: 365,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });  // avg = 50
-    const unruly      = makePet({ stage: "senior", ageDays: 365,
-      discipline: 0,   weight: 40,
-      careScoreHappinessSum: 5000, careScoreTicks: 100 });
-    // disciplineFactor(100)=0, disciplineFactor(0)=1; happinessFactor=0.5, weightFactor=0
-    const disciplinedChance = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * (0.5 + 0 + 0) / 3);
-    const unrulyChance      = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY *
-      (1 + OLD_AGE_DEATH_RISK_MULTIPLIER * (0.5 + 0 + 1) / 3);
+    const base = { ageDays: 365, weight: 40, careScoreHappinessSum: 5000, careScoreTicks: 100 };
+    const disciplined = sickSenior({ ...base, discipline: 100 });
+    const unruly      = sickSenior({ ...base, discipline: 0 });
+    const disciplinedChance = K * computeOldAgeDeathChance(disciplined);
+    const unrulyChance      = K * computeOldAgeDeathChance(unruly);
     assert.ok(unrulyChance > disciplinedChance);
     const midRandom = (disciplinedChance + unrulyChance) / 2;
     assert.equal(rollOldAgeDeath(disciplined, midRandom), disciplined);
     assert.equal(rollOldAgeDeath(unruly,      midRandom).alive, false);
   });
 
-  it("chance is exactly BASE when all factors are 0 (perfect stats)", () => {
-    const perfect = makePet({ stage: "senior", ageDays: 365,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });  // avg = 100
-    // riskScore = 0, chance = BASE × 1 = 0.001
-    assert.equal(rollOldAgeDeath(perfect, 0.0009).alive, false);   // 0.0009 < 0.001 → dies
-    assert.equal(rollOldAgeDeath(perfect, 0.001),  perfect);       // 0.001 >= 0.001 → spares
+  it("base chance is exactly BASE when all factors are 0; the roll uses K × BASE", () => {
+    const perfect = sickSenior({ ageDays: 365, ...perfectStats });
+    assert.equal(computeOldAgeDeathChance(perfect), OLD_AGE_DEATH_BASE_CHANCE_PER_DAY);
+    const chance = K * OLD_AGE_DEATH_BASE_CHANCE_PER_DAY;   // 0.01
+    assert.equal(rollOldAgeDeath(perfect, chance - 0.0001).alive, false);
+    assert.equal(rollOldAgeDeath(perfect, chance + 0.0001), perfect);
   });
 
-  it("chance is BASE × (1 + MULTIPLIER) when all factors are 1 (worst stats)", () => {
-    const worst = makePet({ stage: "senior", ageDays: 365,
-      discipline: 0, weight: 1,
-      careScoreHappinessSum: 0, careScoreTicks: 1,
-      lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE });         // mistakesFactor=1
-    // happinessFactor=1, weightFactor=1, disciplineFactor=1 → riskScore=1
-    // At ageFactor=0 (day 365) the chance equals BASE × (1 + MULTIPLIER) ≈ 0.010
-    const maxChance = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY * (1 + OLD_AGE_DEATH_RISK_MULTIPLIER);
-    assert.equal(rollOldAgeDeath(worst, maxChance - 0.0001).alive, false);
-    // Use maxChance + small epsilon to stay safely above the floating-point threshold
-    assert.equal(rollOldAgeDeath(worst, maxChance + 0.0001), worst);
+  it("base chance is BASE × (1 + MULTIPLIER) when all factors are 1; the roll uses K × that", () => {
+    const worst = sickSenior({ ageDays: 365, ...worstStats });
+    const baseMax = OLD_AGE_DEATH_BASE_CHANCE_PER_DAY * (1 + OLD_AGE_DEATH_RISK_MULTIPLIER);
+    assert.ok(Math.abs(computeOldAgeDeathChance(worst) - baseMax) < 1e-12);
+    assert.equal(rollOldAgeDeath(worst, K * baseMax - 0.001).alive, false);
+    assert.equal(rollOldAgeDeath(worst, K * baseMax + 0.001), worst);
   });
 
   it("SENIOR_NATURAL_DEATH_AGE_DAYS is 365", () => {
@@ -2320,50 +2529,134 @@ describe("rollOldAgeDeath", () => {
   });
 
   it("chance at mid-range age (day 1095) is greater than at onset (day 365) for perfect stats", () => {
-    const onsetPerfect = makePet({ stage: "senior", ageDays: 365,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });  // chance = 0.001
-    const midAgePerfect = makePet({ stage: "senior", ageDays: 1095,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });  // ageFactor=0.5 → chance ≈ 0.0255
-    // A value between the two thresholds: spares at onset but kills at mid-age
-    const midRandom = 0.002;
+    const onsetPerfect  = sickSenior({ ageDays: 365,  ...perfectStats });   // K × 0.001  = 0.01
+    const midAgePerfect = sickSenior({ ageDays: 1095, ...perfectStats });   // K × 0.0255 = 0.255
+    const midRandom = 0.02;
     assert.equal(rollOldAgeDeath(onsetPerfect,  midRandom), onsetPerfect);
     assert.equal(rollOldAgeDeath(midAgePerfect, midRandom).alive, false);
   });
 
-  it("at peak age (day 1825) with perfect stats, chance equals OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE", () => {
-    const perfect = makePet({ stage: "senior", ageDays: 1825,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });
-    // ageFactor=1, riskScore=0 → chance = OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE = 0.05
-    assert.equal(rollOldAgeDeath(perfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE - 0.001).alive, false);
-    assert.equal(rollOldAgeDeath(perfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE), perfect);
+  it("at peak age (day 1825) with perfect stats, base chance equals OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE", () => {
+    const perfect = sickSenior({ ageDays: 1825, ...perfectStats });
+    assert.ok(Math.abs(computeOldAgeDeathChance(perfect) - OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE) < 1e-12);
+    const chance = K * OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE;   // 0.5
+    assert.equal(rollOldAgeDeath(perfect, chance - 0.001).alive, false);
+    assert.equal(rollOldAgeDeath(perfect, chance + 0.001), perfect);
   });
 
-  it("at peak age (day 1825) with worst stats, chance equals OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE", () => {
-    const worst = makePet({ stage: "senior", ageDays: 1825,
-      discipline: 0, weight: 1,
-      careScoreHappinessSum: 0, careScoreTicks: 1,
-      lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE });  // mistakesFactor=1 → riskScore=1
-    // ageFactor=1, riskScore=1 → chance = OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE = 0.10
-    assert.equal(rollOldAgeDeath(worst, OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE - 0.001).alive, false);
-    assert.equal(rollOldAgeDeath(worst, OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE), worst);
+  it("at peak age (day 1825) with worst stats, the roll is capped at certain death", () => {
+    const worst = sickSenior({ ageDays: 1825, ...worstStats });
+    assert.ok(Math.abs(computeOldAgeDeathChance(worst) - OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE) < 1e-12);
+    assert.equal(rollOldAgeDeath(worst, 0.9999).alive, false);
   });
 
   it("chance is capped at peak values for ageDays beyond OLD_AGE_DEATH_PEAK_AGE_DAYS", () => {
-    const peakPerfect   = makePet({ stage: "senior", ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });
-    const beyondPerfect = makePet({ stage: "senior", ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS + 200,
-      discipline: 100, weight: 40,
-      careScoreHappinessSum: 10000, careScoreTicks: 100 });
-    // Both have ageFactor=1 → same chance (0.05); a value just below 0.05 kills both
-    assert.equal(rollOldAgeDeath(peakPerfect,   OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE - 0.001).alive, false);
-    assert.equal(rollOldAgeDeath(beyondPerfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE - 0.001).alive, false);
-    // A value at 0.05 spares both (same threshold)
-    assert.equal(rollOldAgeDeath(peakPerfect,   OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE), peakPerfect);
-    assert.equal(rollOldAgeDeath(beyondPerfect, OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE), beyondPerfect);
+    const peakPerfect   = sickSenior({ ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS, ...perfectStats });
+    const beyondPerfect = sickSenior({ ageDays: OLD_AGE_DEATH_PEAK_AGE_DAYS + 200, ...perfectStats });
+    assert.equal(computeOldAgeDeathChance(beyondPerfect), computeOldAgeDeathChance(peakPerfect));
+  });
+
+  it("perfect care survives from day 365 to day 730 about 50% of the time (old-age sickness only)", () => {
+    // Each boundary: death roll if sick the day before, then the 3x sickness roll.
+    // The illness is cured within the day, so only a fresh old-age illness opens the gate.
+    let survival = 1;
+    let sickChancePrevDay = 0;
+    for (let day = 365; day < 730; day++) {
+      const base = computeOldAgeDeathChance(makePet({ stage: "senior", ageDays: day, ...perfectStats }));
+      survival *= 1 - sickChancePrevDay * Math.min(1, K * base);
+      sickChancePrevDay = OLD_AGE_SICK_CHANCE_MULTIPLIER * base;
+    }
+    assert.ok(Math.abs(survival - 0.5) < 0.01, `survival ${survival}`);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// wasSickToday — the old-age death gate
+// ---------------------------------------------------------------------------
+
+describe("wasSickToday", () => {
+  it("is set when a tick runs while the pet is sick", () => {
+    const next = tick(makePet({ sick: true, wasSickToday: false, ticksAlive: 1 }), false, false, NO_CALLS);
+    assert.equal(next.wasSickToday, true);
+  });
+
+  it("stays false for a healthy pet within the same day", () => {
+    const next = tick(makePet({ sick: false, wasSickToday: false, ticksAlive: 1 }), false, false, NO_CALLS);
+    assert.equal(next.wasSickToday, false);
+  });
+
+  it("is set when snacks make the pet sick", () => {
+    const pet = makePet({ snacksOnFloor: 1, consecutiveSnacks: 100, wasSickToday: false });
+    const next = consumeSnack(pet);
+    assert.equal(next.sick, true);
+    assert.equal(next.wasSickToday, true);
+  });
+
+  it("stays set after medicine cures the pet", () => {
+    let pet = makePet({ sick: true, wasSickToday: true });
+    for (let i = 0; i < 3; i++) { pet = giveMedicine(pet); }
+    assert.equal(pet.sick, false);
+    assert.equal(pet.wasSickToday, true);
+  });
+
+  // ticksAlive 59 → 60 is an aging tick; dayTimer crosses into the next whole day.
+  const atBoundary = (over: Partial<PetState>) => {
+    const age = SENIOR_NATURAL_DEATH_AGE_DAYS + 10;
+    return makePet({ stage: "senior", ticksAlive: 59, ageDays: age, dayTimer: age + 0.99999,
+      discipline: 100, weight: 40, careScoreHappinessSum: 10000, careScoreTicks: 100, ...over });
+  };
+  const withRandom = <T>(value: number, fn: () => T): T => {
+    const original = Math.random;
+    Math.random = () => value;
+    try { return fn(); } finally { Math.random = original; }
+  };
+
+  it("a healthy senior is never killed at a day boundary, even with random = 0", () => {
+    const next = withRandom(0, () => tick(atBoundary({ wasSickToday: false }), false, false, NO_CALLS));
+    assert.equal(next.alive, true);
+  });
+
+  it("a senior that was sick earlier in the day can die at the boundary", () => {
+    const next = withRandom(0, () => tick(atBoundary({ wasSickToday: true }), false, false, NO_CALLS));
+    assert.equal(next.alive, false);
+    assert.ok(next.events.includes("died_of_old_age"));
+  });
+
+  it("resets to the current sick state at a day boundary", () => {
+    const healthy = withRandom(0.9999, () => tick(atBoundary({ wasSickToday: true, sick: false }), false, false, NO_CALLS));
+    assert.equal(healthy.alive, true);
+    assert.equal(healthy.wasSickToday, false);
+    const stillSick = withRandom(0.9999, () => tick(atBoundary({ wasSickToday: true, sick: true }), false, false, NO_CALLS));
+    assert.equal(stillSick.wasSickToday, true);
+  });
+
+  it("an old-age illness rolled at the boundary counts for the new day", () => {
+    // No death roll (flag false). Worst care at day 375 has base ≈ 0.0106, so the
+    // sickness chance is ≈ 0.032 and random = 0.02 makes the pet sick.
+    const pet = atBoundary({ wasSickToday: false, discipline: 0, weight: 1, careScoreHappinessSum: 0,
+      careScoreTicks: 1, lifetimeCareMistakes: CARE_MISTAKE_OLD_AGE_SATURATE });
+    const next = withRandom(0.02, () => tick(pet, false, false, NO_CALLS));
+    assert.equal(next.alive, true);
+    assert.equal(next.sick, true);
+    assert.ok(next.events.includes("became_sick_old_age"));
+    assert.equal(next.wasSickToday, true);
+  });
+
+  it("an idle day boundary skips the rolls but still resets the flag", () => {
+    const next = withRandom(0, () => tick(atBoundary({ wasSickToday: true, sick: false }), true, false, NO_CALLS));
+    assert.equal(next.alive, true);
+    assert.equal(next.wasSickToday, false);
+  });
+
+  it("round-trips through save/load, and old saves default to the sick state", () => {
+    const pet = makePet({ wasSickToday: true, sick: false });
+    assert.equal(deserialiseState(serialiseState(pet)).wasSickToday, true);
+    const legacy = serialiseState(makePet({ sick: true }));
+    delete legacy["wasSickToday"];
+    assert.equal(deserialiseState(legacy).wasSickToday, true);
+    const legacyHealthy = serialiseState(makePet({ sick: false }));
+    delete legacyHealthy["wasSickToday"];
+    assert.equal(deserialiseState(legacyHealthy).wasSickToday, false);
   });
 });
 
@@ -2572,11 +2865,194 @@ describe("serialiseState / deserialiseState", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Integration: sleep-scoped food allowances and weight balance
+// ---------------------------------------------------------------------------
+
+describe("integration — food and sleep balance", () => {
+  for (const [spriteType, mealHunger, snackHunger] of [["cat", 15, 5], ["stu", 10, 2]] as const) {
+    it(`${spriteType}: meal and snack hunger gains persist, with unchanged weights and allowances`, () => {
+      const original = makePet({ spriteType, hunger: 20, weight: 10 });
+      const meal = deserialiseState(serialiseState(feedMeal(original)));
+      assert.equal(meal.hunger, 20 + mealHunger);
+      assert.equal(meal.weight, spriteType === "stu" ? 14 : 15);
+      assert.equal(meal.mealsGivenThisCycle, 1);
+      const snack = deserialiseState(serialiseState(consumeSnack(startSnack(meal))));
+      assert.equal(snack.hunger, 20 + mealHunger + snackHunger);
+      assert.equal(snack.weight, spriteType === "stu" ? 16 : 18);
+      assert.equal(snack.snacksGivenThisCycle, 1);
+      assert.equal(feedMeal({ ...original, hunger: 99 }).hunger, 100);
+      assert.equal(consumeSnack(startSnack({ ...original, hunger: 99 })).hunger, 100);
+    });
+
+    it(`${spriteType}: two snacks then ordinary Praise avoids sickness without replenishing snacks`, () => {
+      let pet = makePet({ spriteType, mealsGivenThisCycle: 1 });
+      const snackCap = spriteType === "stu" ? 15 : 7;
+      for (let i = 1; i <= snackCap; i++) {
+        pet = consumeSnack(startSnack(pet));
+        assert.equal(pet.sick, false, `snack ${i}`);
+        assert.equal(pet.snacksGivenThisCycle, i);
+        if (i % 2 === 0) {
+          const energy = pet.energy;
+          const weight = pet.weight;
+          pet = deserialiseState(serialiseState(praise(pet)));
+          assert.equal(pet.consecutiveSnacks, 0);
+          assert.equal(pet.snacksGivenThisCycle, i);
+          assert.equal(pet.mealsGivenThisCycle, 1);
+          assert.equal(pet.energy, energy);
+          assert.equal(pet.weight, weight);
+        }
+      }
+      assert.ok(startSnack(pet).events.includes("snack_refused"));
+    });
+  }
+
+  for (const activeAttentionCall of [null, "gift", "unhappiness", "break"] as const) {
+    it(`Praise resets the streak with ${activeAttentionCall ?? "no"} call and does not refill food`, () => {
+      const next = praise(makePet({ activeAttentionCall, consecutiveSnacks: 2,
+        mealsGivenThisCycle: 3, snacksGivenThisCycle: 7 }));
+      assert.ok(next.events.includes("praised"));
+      assert.equal(next.consecutiveSnacks, 0);
+      assert.equal(next.mealsGivenThisCycle, 3);
+      assert.equal(next.snacksGivenThisCycle, 7);
+      assert.equal(next.sleeping, activeAttentionCall === "break");
+    });
+  }
+
+  it("Praise refused while sick preserves the streak and does not cure sickness", () => {
+    const next = praise(makePet({ sick: true, consecutiveSnacks: 3 }));
+    assert.deepEqual(next.events, ["praise_refused_sick"]);
+    assert.equal(next.consecutiveSnacks, 3);
+    assert.equal(next.sick, true);
+  });
+
+  for (const [spriteType, mealCap, snackCap, mealGain, snackGain] of [
+    ["cat", 3, 7, 5, 3], ["stu", 10, 15, 4, 2],
+  ] as const) {
+    it(`${spriteType}: persists meal usage and refuses the next meal, including legacy zero`, () => {
+      let pet = makePet({ spriteType, weight: 10 });
+      for (let i = 1; i <= mealCap; i++) {
+        pet = feedMeal(pet);
+        assert.ok(pet.events.includes("fed_meal"));
+        pet = deserialiseState(serialiseState(pet));
+        assert.equal(pet.mealsGivenThisCycle, i);
+      }
+      const refused = feedMeal(pet, 0);
+      assert.deepEqual(refused.events, ["meal_refused"]);
+      assert.equal(refused.mealsGivenThisCycle, mealCap);
+      assert.equal(refused.weight, 10 + mealCap * mealGain);
+    });
+
+    it(`${spriteType}: full food allowance exceeds 100 energy of vigorous games by a wide margin`, () => {
+      let fed = makePet({ spriteType, weight: 10 });
+      for (let i = 0; i < mealCap; i++) { fed = feedMeal(fed); }
+      for (let i = 0; i < snackCap; i++) {
+        fed = consumeSnack(startSnack(fed));
+        assert.ok(fed.events.includes("fed_snack"));
+        // Existing sickness rules remain: medicine allows the rest of the ration.
+        while (fed.sick) { fed = giveMedicine(fed); }
+      }
+      const refused = startSnack(fed);
+      assert.deepEqual(refused.events, ["snack_refused"]);
+      assert.equal(refused.snacksGivenThisCycle, snackCap);
+      const foodWeight = mealCap * mealGain + snackCap * snackGain;
+      assert.equal(fed.weight - 10, foodWeight);
+      let played = makePet({ spriteType, energy: 100, weight: 90 });
+      for (let i = 0; i < 4; i++) { played = applyMinigameResult(play(played), "higher_lower", "lose"); }
+      assert.equal(played.energy, 0);
+      const burned = 90 - played.weight;
+      assert.equal(burned, spriteType === "stu" ? 32 : 20);
+      assert.ok(foodWeight >= burned * 1.75, `${foodWeight} food vs ${burned} games`);
+    });
+
+    it(`${spriteType}: floor snack cap holds, but eating one frees a slot without refilling quota`, () => {
+      const floorCap = spriteType === "stu" ? 5 : 3;
+      let pet = makePet({ spriteType });
+      for (let i = 0; i < floorCap; i++) { pet = startSnack(pet); }
+      assert.equal(pet.snacksOnFloor, floorCap);
+      pet = startSnack(pet);
+      assert.deepEqual(pet.events, ["snack_refused"]);
+      assert.equal(pet.snacksGivenThisCycle, floorCap);
+      pet = startSnack(consumeSnack(pet));
+      assert.ok(pet.events.includes("snack_placed"));
+      assert.equal(pet.snacksOnFloor, floorCap);
+      assert.equal(pet.snacksGivenThisCycle, floorCap + 1);
+    });
+  }
+
+  it("only completed normal sleep refills both allowances, and allows food again", () => {
+    let pet = sleep(makePet({ stage: "child", energy: 20, mealsGivenThisCycle: 3, snacksGivenThisCycle: 7 }));
+    assert.equal(pet.mealsGivenThisCycle, 3, "sleep entry does not refill meals");
+    assert.equal(pet.snacksGivenThisCycle, 7);
+    pet = tick(pet, false, false, NO_CALLS);
+    assert.equal(pet.sleeping, true);
+    assert.equal(pet.mealsGivenThisCycle, 3, "partial sleep does not refill meals");
+    const early = deserialiseState(serialiseState(wake(pet)));
+    assert.equal(early.mealsGivenThisCycle, 3);
+    assert.equal(early.snacksGivenThisCycle, 7);
+    assert.ok(feedMeal(early).events.includes("meal_refused"));
+    assert.ok(startSnack(early).events.includes("snack_refused"));
+    for (let i = 0; i < 100 && pet.sleeping; i++) { pet = tick(pet, false, false, NO_CALLS); }
+    assert.ok(pet.events.includes("auto_woke_up"));
+    assert.equal(pet.energy, 100);
+    assert.equal(pet.mealsGivenThisCycle, 0);
+    assert.equal(pet.snacksGivenThisCycle, 0);
+    assert.ok(feedMeal(pet).events.includes("fed_meal"));
+    assert.ok(startSnack(pet).events.includes("snack_placed"));
+  });
+
+  it("break naps preserve both allowances even at full energy and after offline expiry", () => {
+    const pet = makePet({ stage: "child", sleeping: true, energy: 100, breakNapTicksRemaining: 1,
+      mealsGivenThisCycle: 3, snacksGivenThisCycle: 7 });
+    for (const next of [tick(pet, false, false, NO_CALLS), applyOfflineDecay(pet, 600)]) {
+      assert.equal(next.sleeping, false);
+      assert.equal(next.mealsGivenThisCycle, 3);
+      assert.equal(next.snacksGivenThisCycle, 7);
+    }
+  });
+
+  it("elapsed normal sleep refills only once fully recovered, including tool-driven hosts", () => {
+    const sleeping = sleep(makePet({ energy: 20, mealsGivenThisCycle: 3, snacksGivenThisCycle: 7 }));
+    const partial = applyOfflineDecay(sleeping, 3);
+    assert.equal(partial.sleeping, true);
+    assert.equal(partial.mealsGivenThisCycle, 3);
+    assert.equal(partial.snacksGivenThisCycle, 7);
+    const full = applyOfflineDecay(sleeping, 90);
+    assert.equal(full.energy, 100);
+    assert.equal(full.sleeping, false);
+    assert.equal(full.mealsGivenThisCycle, 0);
+    assert.equal(full.snacksGivenThisCycle, 0);
+    const awake = applyOfflineDecay(wake(sleeping), 90);
+    assert.equal(awake.mealsGivenThisCycle, 3, "awake offline time doesn't refill");
+    assert.equal(applyOfflineDecay({ ...sleeping, paused: true }, 90).mealsGivenThisCycle, 3);
+  });
+
+  it("old saves default to zero meals, and sick refusals don't use an allowance", () => {
+    const raw = serialiseState(makePet());
+    delete raw.mealsGivenThisCycle;
+    assert.equal(deserialiseState(raw).mealsGivenThisCycle, 0);
+    const pet = makePet({ sick: true, mealsGivenThisCycle: 1 });
+    assert.equal(feedMeal(pet).mealsGivenThisCycle, 1);
+    assert.equal(feedMeal(makePet({ weight: 98 })).weight, 99);
+    assert.equal(consumeSnack(makePet({ weight: 98, snacksOnFloor: 1 })).weight, 99);
+  });
+
+  for (const game of ["left_right", "higher_lower", "coin_flip", "blackjack", "fetch", "tug_of_war", "boxing", "laser", "guess", "memory", "boss_battle"]) {
+    for (const result of ["win", "lose"]) {
+      it(`${game} ${result}: normal pet loses exactly 5 weight and 25 energy`, () => {
+        const next = applyMinigameResult(play(makePet({ weight: 40, energy: 100 })), game, result, "always");
+        assert.equal(next.weight, 35);
+        assert.equal(next.energy, 75);
+      });
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Integration: full action sequence
 // ---------------------------------------------------------------------------
 
 describe("integration — action sequence", () => {
-  it("new pet can be fed, played with, and put to sleep", () => {
+  it("new pet can be fed, played with until tired, and put to sleep", () => {
     let pet = createPet("Gotchi", "codeling");
     pet = feedMeal(pet, 0);
     assert.ok(pet.events.includes("fed_meal"));
@@ -2584,11 +3060,28 @@ describe("integration — action sequence", () => {
     pet = play(pet);
     assert.ok(pet.events.includes("played"));
 
+    assert.equal(sleep(pet).sleeping, false, "one game leaves too much energy for sleep");
+    pet = play(play(pet));
+    assert.equal(pet.energy, 25);
+
     pet = sleep(pet);
     assert.ok(pet.sleeping);
 
     pet = wake(pet);
     assert.equal(pet.sleeping, false);
+  });
+
+  it("two pats from 80 reach the blocked boundary; a game then permits sleep and regeneration", () => {
+    let pet = pat(pat(makePet({ energy: 80 })));
+    assert.equal(pet.energy, 40);
+    assert.ok(sleep(pet).events.includes("sleep_refused_high_energy"));
+    pet = sleep(play(pet));
+    assert.equal(pet.energy, 15);
+    assert.equal(pet.sleeping, true);
+    for (let i = 0; i < 10; i++) { pet = tick(pet); }
+    assert.ok(pet.energy >= 40, "already sleeping may recharge above the entry threshold");
+    assert.equal(pet.sleeping, true);
+    assert.equal(wake(pet).sleeping, false);
   });
 
   it("consecutive snacks → sick → medicine → cured", () => {
@@ -2767,14 +3260,108 @@ describe("integration — play + coin_flip minigame", () => {
   });
 });
 
+describe("integration — play + boss_battle minigame", () => {
+  it("play then boss_battle win: +25 happiness, boss XP, a mini-game win and Champion", () => {
+    const pet = makePet({ happiness: 50, energy: 80, pendingBosses: ["syntax_wraith", "nullpointer_demon"] });
+    const afterGame = applyMinigameResult(play(pet), "boss_battle", "win");
+    assert.deepEqual(afterGame.pendingBosses, ["nullpointer_demon"], "the beaten boss leaves the queue");
+    assert.equal(afterGame.happiness, 75);
+    assert.equal(afterGame.energy, 55);
+    assert.equal(afterGame.weight, play(pet).weight, "no extra weight loss on top of play()");
+    assert.ok(afterGame.events.includes("minigame_boss_battle_win"));
+    assert.equal(afterGame.trainer.counters.bossBattleWins, 1);
+    assert.equal(afterGame.trainer.counters.minigameWins, 1);
+    assert.ok(afterGame.trainer.achievements.includes("champion"));
+  });
+
+  it("play then boss_battle lose: +10 happiness, no boss win, the boss stays for a retry", () => {
+    const pet = makePet({ happiness: 50, energy: 80, pendingBosses: ["syntax_wraith"] });
+    const afterGame = applyMinigameResult(play(pet), "boss_battle", "lose");
+    assert.deepEqual(afterGame.pendingBosses, ["syntax_wraith"]);
+    assert.equal(afterGame.happiness, 60);
+    assert.ok(afterGame.events.includes("minigame_boss_battle_lose"));
+    assert.equal(afterGame.trainer.counters.bossBattleWins, undefined);
+    assert.ok(!afterGame.trainer.achievements.includes("champion"));
+  });
+
+  it("ignores a boss_battle result when no boss is unlocked", () => {
+    const pet = makePet({ happiness: 50, energy: 80, pendingBosses: [], activeAttentionCall: "play" });
+    const afterPlay = play(pet);
+    const afterGame = applyMinigameResult(afterPlay, "boss_battle", "win");
+    assert.equal(afterGame.happiness, afterPlay.happiness);
+    assert.equal(afterGame.petXp, afterPlay.petXp);
+    assert.equal(afterGame.trainer.counters.bossBattleWins, undefined);
+    assert.ok(afterGame.events.includes("boss_battle_no_boss"));
+    assert.ok(afterGame.events.includes("attention_call_answered_play"));
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Developer mode
 // ---------------------------------------------------------------------------
 
+describe("integration — fixed attention response windows", () => {
+  for (const type of ["poop", "misbehaviour", "gift", "play", "pat", "craving", "break",
+    "hunger", "unhappiness", "sick", "low_energy", "critical_health"] as AttentionCallType[]) {
+    it(`${type} expires at its fixed boundary, with idle time excluded`, () => {
+      const needs = ["hunger", "unhappiness", "sick", "low_energy", "critical_health"];
+      const limit = needs.includes(type) ? 20 : 200;
+      assert.equal(needs.includes(type) ? ATTENTION_CALL_RESPONSE_TICKS : ATTENTION_CALL_EXPIRY_TICKS, limit);
+      let pet = makePet({ stage: "adult", activeAttentionCall: type,
+        attentionCallActiveTicks: limit - 2, nextPoopIntervalTicks: 99999 });
+      pet = tick(pet, true);
+      assert.equal(pet.attentionCallActiveTicks, limit - 2);
+      pet = tick(pet);
+      assert.equal(pet.activeAttentionCall, type);
+      assert.equal(pet.attentionCallActiveTicks, limit - 1);
+      pet = tick(pet);
+      assert.ok(pet.events.includes(`attention_call_expired_${type}`));
+    });
+  }
+});
+
+describe("integration — hatch mode persistence", () => {
+  it("keeps new Deathless pets protected and existing unmarked pets mortal after loading", () => {
+    const pet = makePet({ stage: "adult", health: 0.5, sick: true, happiness: 0, energy: 0 });
+    const legacy = serialiseState(pet) as Record<string, unknown>;
+    delete legacy.leaderboardIneligible;
+    const existingPet = deserialiseState(legacy);
+    const deathless = deserialiseState(serialiseState(markDeathless(pet)));
+
+    const protectedPet = tick(deathless, false, false, DEFAULT_GAME_CONFIG);
+    assert.equal(protectedPet.health, 1);
+    assert.equal(protectedPet.alive, true);
+    assert.equal(protectedPet.leaderboardIneligible, "deathless");
+    const mortalPet = tick(existingPet, false, false, DEFAULT_GAME_CONFIG);
+    assert.equal(mortalPet.health, 0);
+    assert.equal(mortalPet.alive, false);
+  });
+});
+
+describe("integration — old-age care score", () => {
+  it("shows the existing rounded care score after death and save/load, not a risk score", () => {
+    const senior = makePet({ stage: "senior", ageDays: 365, careScoreTicks: 10,
+      careScoreHungerSum: 730, careScoreHappinessSum: 810, careScoreHealthSum: 920,
+      discipline: 67, poops: 1, wasSickToday: true });
+    assert.equal(oldAgeCareScore(senior), null);
+    const dead = rollOldAgeDeath(senior, 0);
+    assert.equal(oldAgeCareScore(dead), Math.round(computeCareScore(dead) * 100));
+    const restored = deserialiseState(serialiseState(dead));
+    assert.deepEqual(restored.events, []);
+    assert.equal(oldAgeCareScore(restored), oldAgeCareScore(dead));
+  });
+
+  it("has no score for other deaths or living pets, and uses the neutral fallback", () => {
+    assert.equal(oldAgeCareScore(makePet({ alive: false, recentEventLog: ["died"] })), null);
+    assert.equal(oldAgeCareScore(makePet({ recentEventLog: ["died_of_old_age"] })), null);
+    const dead = rollOldAgeDeath(makePet({ stage: "senior", ageDays: 365, careScoreTicks: 0, wasSickToday: true }), 0);
+    assert.equal(oldAgeCareScore(dead), 50);
+  });
+});
+
 describe("developer mode — health floor", () => {
   const devConfig: GameConfig = {
     attentionCallsEnabled: false,
-    attentionCallExpiryTicks: 50,
     attentionCallRateDivisor: 1.0,
     devMode: true,
     devModeAgingMultiplier: 1,
@@ -2803,7 +3390,6 @@ describe("developer mode — health floor", () => {
   it("pet still dies normally when devMode is false", () => {
     const normalConfig: GameConfig = {
       attentionCallsEnabled: false,
-      attentionCallExpiryTicks: 50,
       attentionCallRateDivisor: 1.0,
       devMode: false,
       devModeAgingMultiplier: 1,
@@ -2821,7 +3407,6 @@ describe("developer mode — health floor", () => {
   it("devModeHealthFloor=0 allows pet to die in dev mode", () => {
     const floorZeroConfig: GameConfig = {
       attentionCallsEnabled: false,
-      attentionCallExpiryTicks: 50,
       attentionCallRateDivisor: 1.0,
       devMode: true,
       devModeAgingMultiplier: 1,
@@ -2839,7 +3424,6 @@ describe("developer mode — health floor", () => {
   it("devModeHealthFloor=25 keeps health at 25 when damage would push it below", () => {
     const floor25Config: GameConfig = {
       attentionCallsEnabled: false,
-      attentionCallExpiryTicks: 50,
       attentionCallRateDivisor: 1.0,
       devMode: true,
       devModeAgingMultiplier: 1,
@@ -2858,7 +3442,6 @@ describe("developer mode — aging multiplier", () => {
   it("devModeAgingMultiplier=10 advances dayTimer 10x faster than normal", () => {
     const normal: GameConfig = {
       attentionCallsEnabled: false,
-      attentionCallExpiryTicks: 50,
       attentionCallRateDivisor: 1.0,
       devMode: false,
       devModeAgingMultiplier: 1,
@@ -2866,7 +3449,6 @@ describe("developer mode — aging multiplier", () => {
     };
     const fast: GameConfig = {
       attentionCallsEnabled: false,
-      attentionCallExpiryTicks: 50,
       attentionCallRateDivisor: 1.0,
       devMode: true,
       devModeAgingMultiplier: 10,
@@ -2893,7 +3475,6 @@ describe("developer mode — aging multiplier", () => {
   it("devModeAgingMultiplier=1 produces the same dayTimer delta as devMode=false", () => {
     const nodev: GameConfig = {
       attentionCallsEnabled: false,
-      attentionCallExpiryTicks: 50,
       attentionCallRateDivisor: 1.0,
       devMode: false,
       devModeAgingMultiplier: 1,
@@ -2901,7 +3482,6 @@ describe("developer mode — aging multiplier", () => {
     };
     const dev1: GameConfig = {
       attentionCallsEnabled: false,
-      attentionCallExpiryTicks: 50,
       attentionCallRateDivisor: 1.0,
       devMode: true,
       devModeAgingMultiplier: 1,
@@ -2923,21 +3503,33 @@ describe("break reminder attention call", () => {
   // Every random call (whims, gift, misbehaviour) on cooldown so only the break can fire
   const RANDOM_CALLS: AttentionCallType[] = ["craving", "play", "pat", "gift", "misbehaviour", "poop"];
 
-  it("fires after 30 active, awake minutes and restarts its timer", () => {
+  it("fires after 30 active, awake minutes and doesn't restart its timer just by firing", () => {
     assert.equal(BREAK_CALL_INTERVAL_TICKS * 3, 30 * 60, "600 ticks × 3 s = 30 min");
     const almost = withRandom(0.99, () => tick(contentPet(RANDOM_CALLS, { ticksSinceLastBreakCall: BREAK_CALL_INTERVAL_TICKS - 2 })));
     assert.equal(almost.activeAttentionCall, null);
     const due = withRandom(0.99, () => tick(almost));
     assert.equal(due.activeAttentionCall, "break");
     assert.ok(due.events.includes("attention_call_break"));
-    assert.equal(due.ticksSinceLastBreakCall, 0);
+    assert.ok(due.ticksSinceLastBreakCall >= BREAK_CALL_INTERVAL_TICKS, "timer keeps running until the break is taken");
   });
 
-  it("only counts active, awake time; deep idle (the user is away) restarts it", () => {
+  it("only counts active, awake time; idle and deep idle pause it without restarting", () => {
     const start = contentPet(RANDOM_CALLS, { ticksSinceLastBreakCall: 100 });
     assert.equal(withRandom(0.99, () => tick(start, true, false)).ticksSinceLastBreakCall, 100, "idle doesn't count");
     assert.equal(withRandom(0.99, () => tick({ ...start, sleeping: true })).ticksSinceLastBreakCall, 100, "asleep doesn't count");
-    assert.equal(withRandom(0.99, () => tick(start, false, true)).ticksSinceLastBreakCall, 0, "deep idle is a break");
+    assert.equal(withRandom(0.99, () => tick(start, false, true)).ticksSinceLastBreakCall, 100, "deep idle is not a break");
+  });
+
+  it("an ignored break call fires again as soon as its expiry cooldown clears", () => {
+    const ignored = contentPet(RANDOM_CALLS, { ticksSinceLastBreakCall: BREAK_CALL_INTERVAL_TICKS + 50 });
+    const next = withRandom(0.99, () => tick(ignored));
+    assert.equal(next.activeAttentionCall, "break");
+  });
+
+  it("praise on a break call restarts the break timer", () => {
+    const calling = makePet({ activeAttentionCall: "break", ticksSinceLastBreakCall: 900 });
+    assert.equal(praise(calling).ticksSinceLastBreakCall, 0);
+    assert.equal(praise(makePet({ ticksSinceLastBreakCall: 900 })).ticksSinceLastBreakCall, 900, "praise without a break call doesn't reset it");
   });
 
   it("doesn't fire while asleep or idle, and a real need wins", () => {
@@ -2981,6 +3573,11 @@ describe("break reminder attention call", () => {
 });
 
 describe("break nap", () => {
+  it("adds breakWeightGain only when a break call is answered (the dog's big bone)", () => {
+    assert.equal(praise(makePet({ activeAttentionCall: "break", weight: 25 }), { breakWeightGain: 5 }).weight, 30);
+    assert.equal(praise(makePet({ activeAttentionCall: "gift", weight: 25 }), { breakWeightGain: 5 }).weight, 25);
+    assert.equal(praise(makePet({ weight: 25 }), { breakWeightGain: 5 }).weight, 25);
+  });
   const napping = (): PetState => praise(makePet({
     activeAttentionCall: "break", sleeping: false, hunger: 40, happiness: 30, energy: 20,
     health: 70, weight: 25, poops: 2, sick: false, nextPoopIntervalTicks: 1,
@@ -2989,6 +3586,7 @@ describe("break nap", () => {
   it("praising a break call starts a 5-minute nap", () => {
     assert.equal(BREAK_NAP_TICKS * 3, 5 * 60, "100 ticks × 3 s = 5 min");
     const pet = napping();
+    assert.equal(pet.weight, 25, "no weight change by default");
     assert.equal(pet.sleeping, true);
     assert.equal(pet.breakNapTicksRemaining, BREAK_NAP_TICKS);
     assert.ok(pet.events.includes("break_nap_started"));

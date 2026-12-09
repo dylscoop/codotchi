@@ -1,3 +1,5 @@
+// GENERATED from packages/core/src/cravingItem.ts by scripts/sync-core.mjs — do not edit here.
+// Edit packages/core/src/cravingItem.ts, then run: node scripts/sync-core.mjs
 /**
  * cravingItem.ts — which item a custom character's snack craving asks for.
  *
@@ -7,8 +9,8 @@
  * matching floor item) all name the same thing. A reload mid-craving re-rolls.
  */
 
-import { PetState } from "./gameEngine";
-import { getCustomCharacterBySpriteType } from "./customCharacters";
+import { PetState } from "./gameEngine.js";
+import { getCustomCharacterBySpriteType } from "./customCharacters.js";
 
 let current: string | null = null;
 

@@ -1,7 +1,7 @@
 ﻿package com.codotchi.engine
 
 // ---------------------------------------------------------------------------
-// Constants — ported 1:1 from vscode/src/gameEngine.ts
+// Constants — ported 1:1 from packages/core/src/gameEngine.ts (the TS source of truth)
 // ---------------------------------------------------------------------------
 
 const val TICK_INTERVAL_SECONDS: Int = 3
@@ -55,33 +55,40 @@ const val MAX_UNCLEANED_POOPS_BEFORE_SICK: Int = 5
  */
 const val POOP_SICK_GRACE_TICKS: Int = 20
 /** Maximum snacks allowed per wake cycle before further snacks are refused. */
-const val SNACK_MAX_PER_CYCLE: Int = 3
+const val SNACK_MAX_PER_CYCLE: Int = 7
 /** Maximum snacks allowed on the stage floor simultaneously before further snacks are refused. */
 const val MAX_FLOOR_SNACKS: Int = 3
+/** Stugotchi can have this many snacks out on the floor at once. */
+const val STU_MAX_FLOOR_SNACKS: Int = 5
+/** How many snacks this character may have on the floor at once. */
+fun maxFloorSnacks(spriteType: String): Int = if (spriteType == "stu") STU_MAX_FLOOR_SNACKS else MAX_FLOOR_SNACKS
 /** Maximum number of events kept in recentEventLog. */
 const val RECENT_EVENT_LOG_MAX: Int = 20
 const val POOP_TICKS_INTERVAL: Int = 20 * TICKS_PER_MINUTE
 
 const val FEED_MEAL_HUNGER_BOOST: Int = 15
-const val FEED_MEAL_WEIGHT_GAIN: Int = 2
+const val STU_MEAL_HUNGER_BOOST: Int = 10
+const val FEED_MEAL_WEIGHT_GAIN: Int = 5
 const val FEED_MEAL_MAX_PER_CYCLE: Int = 3
 
 const val FEED_SNACK_HAPPINESS_BOOST: Int = 5
 const val FEED_SNACK_HUNGER_BOOST: Int = 5
-const val FEED_SNACK_WEIGHT_GAIN: Int = 5
+const val STU_SNACK_HUNGER_BOOST: Int = 2
+const val FEED_SNACK_WEIGHT_GAIN: Int = 3
 
 const val PLAY_HAPPINESS_BOOST: Int = 15
 const val PLAY_ENERGY_COST: Int = 25
-const val PLAY_WEIGHT_LOSS: Int = 3
+const val PLAY_WEIGHT_LOSS: Int = 5
 
 const val PAT_HAPPINESS_BOOST: Int = 10
 const val PAT_ENERGY_COST: Int = 20
+/** Manual sleep is allowed only below this energy (currently two pats). */
+const val SLEEP_ENERGY_THRESHOLD: Int = 40
 /** Weight lost when pat() is called (BUGFIX-034). */
 const val PAT_WEIGHT_LOSS: Int = 3
 const val POOP_WEIGHT_LOSS: Int = 5
 
-/** Extra weight lost in applyMinigameResult() for left_right and higher_lower (BUGFIX-034).
- *  coin_flip only loses the PLAY_WEIGHT_LOSS (3) from play(); no bonus here. */
+/** Stu alone retains the extra loss for vigorous games: 5 + 3 = 8. */
 const val PLAY_WEIGHT_LOSS_BONUS: Int = 3
 
 /** Ticks between passive weight decay pulses (1 weight per interval = 1 per minute). */
@@ -133,7 +140,7 @@ const val COMMIT_ACTIVITY_THROTTLE_SECONDS: Int = 300
  * pet is considered "idle" and hunger/happiness decay drops to
  * 1/IDLE_DECAY_TICK_DIVISOR of the normal rate.
  */
-const val IDLE_THRESHOLD_MS: Long = 60 * 1000L // 1 minute
+const val IDLE_THRESHOLD_MS: Long = 2 * 60 * 1000L // 2 minutes
 
 /**
  * Milliseconds of sustained idle before entering "deep idle": stats are floored
@@ -192,6 +199,9 @@ const val MINIGAME_COIN_FLIP_LOSE: Int = -10
 const val MINIGAME_BLACKJACK_WIN: Int = 10
 const val MINIGAME_BLACKJACK_PUSH: Int = 0
 const val MINIGAME_BLACKJACK_LOSE: Int = -10
+/** Boss Battle: play baseline +15; delta win +10, lose −5 → totals: win 25, lose 10. */
+const val MINIGAME_BOSS_BATTLE_WIN: Int = 10
+const val MINIGAME_BOSS_BATTLE_LOSE: Int = -5
 
 const val CARE_SCORE_HUNGER_WEIGHT: Double = 0.30
 const val CARE_SCORE_HAPPINESS_WEIGHT: Double = 0.25
@@ -224,6 +234,14 @@ const val OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE: Double = 0.10
  * chance for senior pets.  Seniors are 3× more likely to fall ill than to die.
  */
 const val OLD_AGE_SICK_CHANCE_MULTIPLIER: Int = 3
+/**
+ * A senior can only die of old age at a day boundary if it was sick at some
+ * point in the game day just ended (`wasSickToday`). That roll uses
+ * `min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state))`.
+ * Tuned so a perfect-care pet that only falls ill from the old-age sickness
+ * roll survives from day 365 to day 730 about 50% of the time (50.2%).
+ */
+const val OLD_AGE_SICK_DAY_DEATH_MULTIPLIER: Int = 10
 
 /** Ticks elapsed while awake before the day timer advances by 1.0 (1 game day = 5 real minutes awake). */
 const val TICKS_PER_GAME_DAY_AWAKE: Int = 5 * TICKS_PER_MINUTE
@@ -342,7 +360,6 @@ data class GameConfig(
      * Response-window in ticks for poop, misbehaviour, and gift calls.
      * needy=80 (4 min), standard=200 (10 min), chilled=400 (20 min).
      */
-    val attentionCallExpiryTicks: Int = 200,
     /**
      * Divisor applied to the base and max logChance probabilities for all
      * probabilistic call spawns (poop, misbehaviour, gift).
@@ -368,6 +385,19 @@ data class GameConfig(
      * Set to 0 to allow the pet to die normally even in dev mode.
      */
     val devModeHealthFloor: Int = 1,
+    /**
+     * Deathless mode (user setting): health is floored at 1 so the pet can't die
+     * from neglect or sickness, but it still gets sick and can still die of old age.
+     * Any tick with it on marks the pet "deathless" — off the leaderboard and high
+     * score for life.
+     */
+    val deathless: Boolean = false,
+    /**
+     * Social features (v2.36.0): CPU friends visit, the matchmaker arrives for
+     * unmarried seniors. When false, no visits or proposals start and an
+     * ongoing visit ends.
+     */
+    val socialEnabled: Boolean = false, // dev-mode preview until release
 )
 
 /** Sensible defaults used when no explicit config is provided. */
@@ -375,6 +405,8 @@ val DEFAULT_GAME_CONFIG = GameConfig()
 
 /** Active (non-idle) ticks the player has to respond before a call expires (20 × 3 s = 1 min). */
 const val ATTENTION_CALL_RESPONSE_TICKS: Int = 20
+/** Fixed response window for attention-based calls: 10 active minutes at 3 s/tick. */
+const val ATTENTION_CALL_EXPIRY_TICKS: Int = 200
 
 /** Hunger stat at or below which a hunger attention call fires. */
 const val ATTENTION_HUNGER_THRESHOLD: Int = 25
@@ -400,8 +432,8 @@ const val GIFT_PRAISE_HAPPINESS_BOOST: Int = 15
 
 /**
  * Active (non-idle, awake) ticks between "take a break" calls: 600 × 3 s = 30 min.
- * The timer restarts when the call fires and whenever the user goes deep-idle
- * (they have taken a break on their own).
+ * The timer only restarts when the break is actually taken (call answered via
+ * praise()). Idle time pauses it; an ignored call re-fires after its expiry cooldown.
  */
 const val BREAK_CALL_INTERVAL_TICKS: Int = 600
 /** Happiness boost when a break call is answered via praise() — same as a gift. */
@@ -416,7 +448,7 @@ const val BREAK_NAP_TICKS: Int = 100
 /** neglectCount decrements by 1 every this many ticks (600 × 3 s = 30 min). */
 const val NEGLECT_DECAY_TICK_INTERVAL: Int = 600
 
-// Care-mistake thresholds — mirror of vscode/src/gameEngine.ts
+// Care-mistake thresholds — mirror of packages/core/src/gameEngine.ts
 /** Per-stage mistakes allowed before tier is penalised (equivalent of CARE_MISTAKE_BEST_MAX in TS). */
 const val CARE_MISTAKE_BEST_MAX: Int = 3
 /** Above this per-stage count, tier is capped at "low". */
@@ -454,3 +486,72 @@ const val CRAVING_CALL_BASE_CHANCE: Double = 0.003
 const val CRAVING_CALL_MAX_CHANCE: Double = 0.04
 /** A craving never asks for a meal when hunger is already at or above this. */
 const val CRAVING_MEAL_MAX_HUNGER: Int = 90
+
+// ---------------------------------------------------------------------------
+// Social — CPU friends, gifts, marriage, heir egg, matchmaker (v2.36.0)
+// Keep identical to the Social section of packages/core/src/gameEngine.ts.
+// ---------------------------------------------------------------------------
+
+/** How long a friend's visit lasts, in ticks (3 min). Counts down even while idle. */
+const val VISIT_TICKS: Int = 60
+/** Active ticks after a visit starts before another can start (~1 h). */
+const val VISIT_MIN_GAP_TICKS: Int = 1200
+/** Chance per active tick, once the gap is over, that the friend visits (~50 min on average). */
+const val VISIT_CHANCE_PER_TICK: Double = 0.001
+/** Friendship gained just by visiting. */
+const val FRIENDSHIP_PER_VISIT: Int = 2
+/** Chance a visit brings a gift for the pet. */
+const val FRIEND_GIFT_CHANCE: Double = 0.3
+/** Friendship gained when the friend brings a gift. */
+const val FRIENDSHIP_PER_RECEIVED_GIFT: Int = 5
+/** Friendship gained by playing together (once per visit). */
+const val FRIENDSHIP_PER_PLAY: Int = 10
+/** Happiness gained by playing together. */
+const val FRIEND_PLAY_HAPPINESS: Int = 10
+/** Energy spent playing together. */
+const val FRIEND_PLAY_ENERGY_COST: Int = 5
+/** Friendship gained by giving the friend a toy (once per visit); food is a little less, decor more (FRIENDSHIP_PER_GIFT_KIND). */
+const val FRIENDSHIP_PER_GIVEN_GIFT: Int = 15
+/** Friendship lost per game-day boundary without a visit. */
+const val FRIENDSHIP_DECAY_PER_DAY: Int = 1
+/** Senior game-days without a marriage before the matchmaker arrives. */
+const val MATCHMAKER_SENIOR_DAYS: Int = 3
+/** Most friends a pet can have at once (the visiting / last friend plus otherFriends). */
+const val MAX_FRIENDS: Int = 3
+/** Chance a visit, with a friend slot free, is from someone new rather than an old friend. */
+const val NEW_FRIEND_CHANCE: Double = 0.25
+/** Game-days without a visit, at 0 friendship, before a friend drifts away. */
+const val FRIEND_DRIFT_DAYS: Int = 5
+/** Active ticks after a declined proposal before another can be made (~1 game day). */
+const val PROPOSAL_DECLINE_COOLDOWN_TICKS: Int = 300
+/** Happiness gained on marriage. */
+const val MARRIAGE_HAPPINESS: Int = 20
+/** Custom-character sprites an heir egg never inherits from its parent. */
+val HEIR_EXCLUDED_SPRITES: List<String> = listOf("tim", "stu", "testsprite")
+
+/** A friendship level: reached once friendship is at least [min]. */
+data class FriendshipLevel(val name: String, val min: Int)
+
+/** Friendship levels, lowest first: the level is the last one whose `min` is reached. */
+val FRIENDSHIP_LEVELS: List<FriendshipLevel> = listOf(
+    FriendshipLevel("Acquaintance", 0),
+    FriendshipLevel("Buddy",        15),
+    FriendshipLevel("Friend",       35),
+    FriendshipLevel("Good Friend",  55),
+    FriendshipLevel("Best Friend",  75),
+    FriendshipLevel("Partner",      90),
+)
+
+/** Friendship needed for the "best_friends" event and achievement. */
+const val BEST_FRIEND_FRIENDSHIP: Int = 75
+/** Friendship needed before the friend proposes. */
+const val PARTNER_FRIENDSHIP: Int = 90
+
+/** Names CPU friends and matchmaker matches are drawn from. */
+val FRIEND_NAMES: List<String> = listOf(
+    "Pixel", "Biscuit", "Noodle", "Widget", "Sprocket", "Mochi",
+    "Gizmo", "Pebble", "Rusty", "Clover", "Byte", "Waffle",
+)
+
+/** Pet types a CPU friend can have. */
+val FRIEND_PET_TYPES: List<String> = listOf("codeling", "bytebug", "pixelpup", "shellscript")

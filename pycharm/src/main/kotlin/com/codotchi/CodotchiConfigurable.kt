@@ -30,23 +30,29 @@ import javax.swing.SpinnerNumberModel
  */
 class CodotchiConfigurable : Configurable {
 
+    private var leaderboardModeByDefaultCheck: JCheckBox? = null
+    private var afterlifeNameField:        JTextField?         = null
     private var fontSizeCombo:             JComboBox<String>? = null
     private var colorPanel:                ColorPanel?         = null
     private var enableAttentionCallsCheck: JCheckBox?          = null
     private var osNotificationsCheck:      JCheckBox?          = null
     private var statusBarEnabledCheck:     JCheckBox?          = null
+    private var phoneLinkCheck:            JCheckBox?          = null
     private var idleThresholdSpinner:      JSpinner?           = null
     private var idleDeepThresholdSpinner:  JSpinner?           = null
-    private var attentionCallExpiryCombo:  JComboBox<String>?  = null
     private var attentionCallRateCombo:    JComboBox<String>?  = null
     private var stageHeightCombo:          JComboBox<String>?  = null
     private var reducedMotionCheck:        JCheckBox?          = null
+    private var enableLevelsCheck:         JCheckBox?          = null
     private var petSizeCombo:              JComboBox<String>?  = null
     private var devModeEnabledCheck:        JCheckBox?          = null
     private var developerPasscodeField:    JTextField?         = null
     private var characterPasscodeField:    JTextField?         = null
     private var devModeAgingSpinner:       JSpinner?           = null
     private var devModeHealthFloorSpinner: JSpinner?           = null
+    private var devBossCheck:                   JCheckBox?          = null
+    private var devBossAlwaysCheck:             JCheckBox?          = null
+    private var devSocialCheck:                 JCheckBox?          = null
     private var aiModeCheck:                    JCheckBox?          = null
     private var idleResetOnDocumentChangeCheck: JCheckBox?          = null
     private var idleResetOnCursorMovementCheck: JCheckBox?          = null
@@ -68,23 +74,36 @@ class CodotchiConfigurable : Configurable {
     override fun getDisplayName(): String = "Codotchi"
 
     override fun createComponent(): JComponent {
+        val leaderboardDefaultCheckbox = JCheckBox("Leaderboard mode by default")
+        leaderboardDefaultCheckbox.toolTipText = "Preselect for new pets, which die if health reaches 0. Existing pets and score sharing are unaffected."
+        leaderboardModeByDefaultCheck = leaderboardDefaultCheckbox
+        val afterlifeNameTextField = JTextField(16)
+        afterlifeNameField = afterlifeNameTextField
         val combo   = JComboBox(arrayOf("Small", "Normal", "Large"))
         val cp      = ColorPanel()
         val attentionCheck  = JCheckBox("Enable attention calls")
-        val osNotificationsCheckbox = JCheckBox("Desktop notification when hunger, happiness or energy hits 0, or health drops below 25")
+        val osNotificationsCheckbox = JCheckBox("Desktop notification when your pet falls sick, hunger, happiness or energy hits 0, or health drops below 25 or gets critical")
         val statusBarEnabledCheckbox = JCheckBox("Show the pet in the status bar (⚠ while it has an attention call)")
-        val idleSpinner     = JSpinner(SpinnerNumberModel(60, 10, 3600, 10))
+        val phoneLinkCheckbox = JCheckBox("(Beta) Show this pet in the Codotchi phone app (view-only, via a secret GitHub gist)")
+        phoneLinkCheckbox.toolTipText = "After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account. " +
+            "Asks for a GitHub sign-in with the gist scope only. Nothing is read back into PyCharm, so your pet can't be changed by the link."
+        val idleSpinner     = JSpinner(SpinnerNumberModel(120, 10, 3600, 10))
         val deepIdleSpinner = JSpinner(SpinnerNumberModel(600, 30, 7200, 30))
-        val expiryCombo     = JComboBox(arrayOf("Needy (4 min)", "Standard (10 min)", "Chilled (20 min)"))
         val rateCombo       = JComboBox(arrayOf("Fast", "Medium", "Slow"))
         val stageHeightDropdown = JComboBox(arrayOf("Compact (150 px)", "Normal (180 px)", "Tall (210 px)", "Extra tall (240 px)"))
         val reducedMotionCheckbox = JCheckBox("Reduced motion (disable animation)")
+        val enableLevelsCheckbox = JCheckBox("Levels, achievements and daily challenges (beta)")
+        enableLevelsCheckbox.toolTipText = "Progress is tracked even while this is off."
         val petSizeDropdown = JComboBox(arrayOf("Small", "Medium", "Large"))
         val devModeEnabledCheckbox = JCheckBox("Enable developer mode")
         val devPasscodeField = JTextField(10)
         val charPasscodeField = JTextField(10)
         val devAgingSpinner = JSpinner(SpinnerNumberModel(10, 1, 1000, 1))
         val devHealthFloorSpinner = JSpinner(SpinnerNumberModel(1, 0, 100, 1))
+        val devBossCheckbox = JCheckBox("Show Boss Battle (preview, dev mode only)")
+        val devBossAlwaysCheckbox = JCheckBox("Boss Battle always available (for testing)")
+        val devSocialCheckbox = JCheckBox("Friends, marriage & generations (preview)")
+        devSocialCheckbox.toolTipText = "A CPU friend visits pets from the child stage; at Partner friendship an adult can marry; the matchmaker visits unmarried seniors. Needs developer mode."
         val aiModeCheckbox = JCheckBox("AI mode (suppress doc-change / cursor / tab-switch idle resets)")
         val idleResetDocChangeCheckbox = JCheckBox("Reset idle timer on document changes")
         val idleResetCursorCheckbox = JCheckBox("Reset idle timer on cursor movement")
@@ -128,18 +147,22 @@ class CodotchiConfigurable : Configurable {
         enableAttentionCallsCheck = attentionCheck
         osNotificationsCheck     = osNotificationsCheckbox
         statusBarEnabledCheck    = statusBarEnabledCheckbox
+        phoneLinkCheck           = phoneLinkCheckbox
         idleThresholdSpinner     = idleSpinner
         idleDeepThresholdSpinner = deepIdleSpinner
-        attentionCallExpiryCombo = expiryCombo
         attentionCallRateCombo   = rateCombo
         stageHeightCombo         = stageHeightDropdown
         reducedMotionCheck       = reducedMotionCheckbox
+        enableLevelsCheck        = enableLevelsCheckbox
         petSizeCombo             = petSizeDropdown
         devModeEnabledCheck      = devModeEnabledCheckbox
         developerPasscodeField   = devPasscodeField
         characterPasscodeField   = charPasscodeField
         devModeAgingSpinner      = devAgingSpinner
         devModeHealthFloorSpinner = devHealthFloorSpinner
+        devBossCheck              = devBossCheckbox
+        devBossAlwaysCheck        = devBossAlwaysCheckbox
+        devSocialCheck            = devSocialCheckbox
         aiModeCheck                    = aiModeCheckbox
         idleResetOnDocumentChangeCheck = idleResetDocChangeCheckbox
         idleResetOnCursorMovementCheck = idleResetCursorCheckbox
@@ -181,14 +204,18 @@ class CodotchiConfigurable : Configurable {
             row++
         }
 
+        addFull(panel, leaderboardDefaultCheckbox)
+        addLabeled(panel, "Afterlife name:", afterlifeNameTextField)
+
         // General
         addFull(panel, attentionCheck)
-        addLabeled(panel, "Attention call expiry:", expiryCombo)
         addLabeled(panel, "Attention call rate:", rateCombo)
         addFull(panel, osNotificationsCheckbox)
         addFull(panel, statusBarEnabledCheckbox)
+        addFull(panel, phoneLinkCheckbox)
         addLabeled(panel, "Pet size:", petSizeDropdown)
         addFull(panel, reducedMotionCheckbox)
+        addFull(panel, enableLevelsCheckbox)
         addFull(panel, perWorkspacePetCheckbox)
         addLabeled(panel, "Character passcode:", charPasscodeField)
 
@@ -235,6 +262,9 @@ class CodotchiConfigurable : Configurable {
         addLabeled(devContent, "Developer passcode:", devPasscodeField)
         addLabeled(devContent, "Dev mode aging multiplier:", devAgingSpinner)
         addLabeled(devContent, "Dev mode health floor:", devHealthFloorSpinner)
+        addFull(devContent, devBossCheckbox)
+        addFull(devContent, devBossAlwaysCheckbox)
+        addFull(devContent, devSocialCheckbox)
         val devSection = JPanel(BorderLayout())
         HideableDecorator(devSection, "Developer settings", false).apply {
             setContentComponent(devContent)
@@ -255,17 +285,23 @@ class CodotchiConfigurable : Configurable {
 
     override fun isModified(): Boolean {
         val settings = service<CodotchiSettings>()
+        return (leaderboardModeByDefaultCheck?.isSelected == true) != settings.leaderboardModeByDefault
+            || (phoneLinkCheck?.isSelected == true) != settings.phoneLinkEnabled
+            || otherSettingsModified(settings)
+    }
+
+    private fun otherSettingsModified(settings: CodotchiSettings): Boolean {
         val uiFont       = fontSizeCombo?.selectedItem?.toString()?.lowercase() ?: "normal"
         val uiColor      = colorPanel?.selectedColor?.let { colorToHex(it) } ?: "#cccccc"
         val uiAttention  = enableAttentionCallsCheck?.isSelected ?: true
         val uiOsNotifications = osNotificationsCheck?.isSelected ?: true
         val uiStatusBarEnabled = statusBarEnabledCheck?.isSelected ?: true
-        val uiIdle       = (idleThresholdSpinner?.value as? Int) ?: 60
+        val uiIdle       = (idleThresholdSpinner?.value as? Int) ?: 120
         val uiDeepIdle   = (idleDeepThresholdSpinner?.value as? Int) ?: 600
-        val uiExpiry     = expiryIndexToKey(attentionCallExpiryCombo?.selectedIndex ?: 1)
         val uiRate       = rateIndexToKey(attentionCallRateCombo?.selectedIndex ?: 0)
         val uiStageHeight = stageHeightIndexToKey(stageHeightCombo?.selectedIndex ?: 1)
         val uiReducedMotion = reducedMotionCheck?.isSelected ?: false
+        val uiEnableLevels = enableLevelsCheck?.isSelected ?: false
         val uiPetSize = petSizeIndexToKey(petSizeCombo?.selectedIndex ?: 1)
         val uiDevModeEnabled = devModeEnabledCheck?.isSelected ?: false
         val uiDevPasscode = developerPasscodeField?.text ?: ""
@@ -286,23 +322,27 @@ class CodotchiConfigurable : Configurable {
         val uiTokenCostClaudeCode = tokenCostIncludeClaudeCodeCheck?.isSelected ?: true
         val uiTokenCostOpenCode = tokenCostIncludeOpenCodeCheck?.isSelected ?: true
         val uiTokenCostCopilot = tokenCostIncludeCopilotCheck?.isSelected ?: false
-        return uiFont != settings.fontSize
+        return (afterlifeNameField?.text ?: "Afterlife") != settings.afterlifeName
+            || uiFont != settings.fontSize
             || uiColor != settings.textColor
             || uiAttention != settings.enableAttentionCalls
             || uiOsNotifications != settings.osNotifications
             || uiStatusBarEnabled != settings.statusBarEnabled
             || uiIdle != settings.idleThresholdSeconds
             || uiDeepIdle != settings.idleDeepThresholdSeconds
-            || uiExpiry != settings.attentionCallExpiry
             || uiRate != settings.attentionCallRate
             || uiStageHeight != settings.stageHeight
             || uiReducedMotion != settings.reducedMotion
+            || uiEnableLevels != settings.enableLevels
             || uiPetSize != settings.petSize
             || uiDevModeEnabled != settings.devModeEnabled
             || uiDevPasscode != settings.developerPasscode
             || uiCharPasscode != settings.characterPasscode
             || uiDevAging != settings.devModeAgingMultiplier
             || uiDevHealthFloor != settings.devModeHealthFloor
+            || (devBossCheck?.isSelected ?: false) != settings.devModeBossBattle
+            || (devBossAlwaysCheck?.isSelected ?: false) != settings.devModeBossBattleAlways
+            || (devSocialCheck?.isSelected ?: false) != settings.devModeSocial
             || uiAiMode != settings.aiMode
             || uiIdleResetDocChange != settings.idleResetOnDocumentChange
             || uiIdleResetCursor != settings.idleResetOnCursorMovement
@@ -321,23 +361,44 @@ class CodotchiConfigurable : Configurable {
 
     override fun apply() {
         val settings = service<CodotchiSettings>()
+        settings.leaderboardModeByDefault = leaderboardModeByDefaultCheck?.isSelected == true
+        val plugin = ApplicationManager.getApplication().service<CodotchiPlugin>()
+        // Phone link: applied on its own (it doesn't need the webview reloaded).
+        val uiPhoneLink = phoneLinkCheck?.isSelected == true
+        if (uiPhoneLink != settings.phoneLinkEnabled) {
+            settings.phoneLinkEnabled = uiPhoneLink
+            if (uiPhoneLink) {
+                val persistence = service<CodotchiPersistence>()
+                PhoneLinkService.turnedOn(persistence.petStateJson, persistence.lastSaveTimestamp)
+            } else {
+                PhoneLinkService.stop()
+            }
+        }
+        if (!otherSettingsModified(settings)) {
+            plugin.updateHatchDefaults()
+            return
+        }
+        settings.afterlifeName          = afterlifeNameField?.text ?: "Afterlife"
         settings.fontSize               = fontSizeCombo?.selectedItem?.toString()?.lowercase() ?: "normal"
         settings.textColor              = colorPanel?.selectedColor?.let { colorToHex(it) } ?: "#cccccc"
         settings.enableAttentionCalls   = enableAttentionCallsCheck?.isSelected ?: true
         settings.osNotifications        = osNotificationsCheck?.isSelected ?: true
         settings.statusBarEnabled       = statusBarEnabledCheck?.isSelected ?: true
-        settings.idleThresholdSeconds   = (idleThresholdSpinner?.value as? Int) ?: 60
+        settings.idleThresholdSeconds   = (idleThresholdSpinner?.value as? Int) ?: 120
         settings.idleDeepThresholdSeconds = (idleDeepThresholdSpinner?.value as? Int) ?: 600
-        settings.attentionCallExpiry    = expiryIndexToKey(attentionCallExpiryCombo?.selectedIndex ?: 1)
         settings.attentionCallRate      = rateIndexToKey(attentionCallRateCombo?.selectedIndex ?: 0)
         settings.stageHeight            = stageHeightIndexToKey(stageHeightCombo?.selectedIndex ?: 1)
         settings.reducedMotion          = reducedMotionCheck?.isSelected ?: false
+        settings.enableLevels           = enableLevelsCheck?.isSelected ?: false
         settings.petSize                = petSizeIndexToKey(petSizeCombo?.selectedIndex ?: 1)
         settings.devModeEnabled         = devModeEnabledCheck?.isSelected ?: false
         settings.developerPasscode      = developerPasscodeField?.text ?: ""
         settings.characterPasscode      = characterPasscodeField?.text ?: ""
         settings.devModeAgingMultiplier = (devModeAgingSpinner?.value as? Int) ?: 10
         settings.devModeHealthFloor     = (devModeHealthFloorSpinner?.value as? Int) ?: 1
+        settings.devModeBossBattle       = devBossCheck?.isSelected ?: false
+        settings.devModeBossBattleAlways = devBossAlwaysCheck?.isSelected ?: false
+        settings.devModeSocial           = devSocialCheck?.isSelected ?: false
         settings.aiMode                    = aiModeCheck?.isSelected ?: false
         settings.idleResetOnDocumentChange = idleResetOnDocumentChangeCheck?.isSelected ?: true
         settings.idleResetOnCursorMovement = idleResetOnCursorMovementCheck?.isSelected ?: true
@@ -355,7 +416,6 @@ class CodotchiConfigurable : Configurable {
         val prevPerWorkspace = settings.perWorkspacePet
         settings.perWorkspacePet           = newPerWorkspace
         // Reload the webview immediately so the change is visible without a restart
-        val plugin = ApplicationManager.getApplication().service<CodotchiPlugin>()
         if (newPerWorkspace && !prevPerWorkspace) {
             // First enable: copy shared state to project file then restart watcher
             plugin.onPerWorkspacePetEnabled()
@@ -369,23 +429,29 @@ class CodotchiConfigurable : Configurable {
 
     override fun reset() {
         val settings = service<CodotchiSettings>()
+        leaderboardModeByDefaultCheck?.isSelected = settings.leaderboardModeByDefault
+        afterlifeNameField?.text           = settings.afterlifeName
         fontSizeCombo?.selectedItem        = settings.fontSize.replaceFirstChar { it.uppercaseChar() }
         colorPanel?.selectedColor          = hexToColor(settings.textColor)
         enableAttentionCallsCheck?.isSelected = settings.enableAttentionCalls
         osNotificationsCheck?.isSelected      = settings.osNotifications
         statusBarEnabledCheck?.isSelected     = settings.statusBarEnabled
+        phoneLinkCheck?.isSelected            = settings.phoneLinkEnabled
         idleThresholdSpinner?.value        = settings.idleThresholdSeconds
         idleDeepThresholdSpinner?.value    = settings.idleDeepThresholdSeconds
-        attentionCallExpiryCombo?.selectedIndex = expiryKeyToIndex(settings.attentionCallExpiry)
         attentionCallRateCombo?.selectedIndex   = rateKeyToIndex(settings.attentionCallRate)
         stageHeightCombo?.selectedIndex         = stageHeightKeyToIndex(settings.stageHeight)
         reducedMotionCheck?.isSelected          = settings.reducedMotion
+        enableLevelsCheck?.isSelected           = settings.enableLevels
         petSizeCombo?.selectedIndex             = petSizeKeyToIndex(settings.petSize)
         devModeEnabledCheck?.isSelected         = settings.devModeEnabled
         developerPasscodeField?.text            = settings.developerPasscode
         characterPasscodeField?.text            = settings.characterPasscode
         devModeAgingSpinner?.value              = settings.devModeAgingMultiplier
         devModeHealthFloorSpinner?.value        = settings.devModeHealthFloor
+        devBossCheck?.isSelected                = settings.devModeBossBattle
+        devBossAlwaysCheck?.isSelected          = settings.devModeBossBattleAlways
+        devSocialCheck?.isSelected              = settings.devModeSocial
         aiModeCheck?.isSelected                    = settings.aiMode
         idleResetOnDocumentChangeCheck?.isSelected = settings.idleResetOnDocumentChange
         idleResetOnCursorMovementCheck?.isSelected = settings.idleResetOnCursorMovement
@@ -404,8 +470,6 @@ class CodotchiConfigurable : Configurable {
 
     // ── Enum helpers ───────────────────────────────────────────────────────
 
-    private fun expiryIndexToKey(index: Int) = when (index) { 0 -> "needy"; 2 -> "chilled"; else -> "standard" }
-    private fun expiryKeyToIndex(key: String) = when (key) { "needy" -> 0; "chilled" -> 2; else -> 1 }
     private fun rateIndexToKey(index: Int)  = when (index) { 1 -> "medium"; 2 -> "slow"; else -> "fast" }
     private fun rateKeyToIndex(key: String) = when (key) { "medium" -> 1; "slow" -> 2; else -> 0 }
     private fun petSizeIndexToKey(index: Int) = when (index) { 0 -> "small"; 2 -> "large"; else -> "medium" }

@@ -119,6 +119,12 @@ class IntegrityTest {
     }
 
     @Test
+    fun `a build without the key never marks a real save tampered`() {
+        val p = pet()
+        assertEquals("", Integrity.verifySeal(p, Integrity.sealState(p, key), "").leaderboardIneligible)
+    }
+
+    @Test
     fun `missing seal is unverified`() {
         assertEquals("unverified", Integrity.verifySeal(pet(), null, key).leaderboardIneligible)
         assertEquals("unverified", Integrity.verifySeal(pet(), "", key).leaderboardIneligible)
@@ -179,6 +185,17 @@ class IntegrityTest {
         val expected = Integrity.signSubmission(Integrity.SignedSubmission(
             "score", "Stuart-Mac", p.name, 12.0, "adult", p.petType, p.spawnedAt, 1_790_100_000_000L, "", "2.27.0"), key)
         assertEquals(expected, json["sig"].asString)
+    }
+
+    @Test
+    fun `withdrawal targets the authenticated user's pet run by spawn time`() {
+        val p = pet()
+        val body = buildWithdrawalIssueBody(p, "Stuart-Mac")
+        val json = JsonParser.parseString(body.substringAfter("```json\n").substringBeforeLast("\n```")).asJsonObject
+        assertEquals(1, json["schemaVersion"].asInt)
+        assertEquals("Stuart-Mac", json["githubUsername"].asString)
+        assertEquals(p.spawnedAt, json["petRunId"].asLong)
+        assertTrue(json["withdraw"].asBoolean)
     }
 
     @Test

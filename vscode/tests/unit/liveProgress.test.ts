@@ -38,7 +38,7 @@ describe("live progress button (shared webview)", () => {
   const sidebar = read("vscode/media/sidebar.js");
 
   it("the button exists and a click sends toggle_live_subscribe", () => {
-    assert.match(read("vscode/media/sidebar.html"), /<button id="btn-live-subscribe"/);
+    assert.match(read("vscode/media/sidebar.html"), /<button data-host-feature="leaderboard" id="btn-live-subscribe"/);
     assert.match(sidebar, /btnLiveSubscribe\.addEventListener\("click", function \(\) \{\n\s*vscode\.postMessage\(\{ command: "toggle_live_subscribe" \}\);/);
   });
 
@@ -52,7 +52,9 @@ describe("live progress button (shared webview)", () => {
 
   it("the blocked reason comes from the stateUpdate payload in both IDEs", () => {
     assert.match(sidebar, /leaderboardBlocked = message\.leaderboardBlockedReason \|\| null;/);
-    assert.match(read("vscode/src/sidebarProvider.ts"), /leaderboardBlockedReason: leaderboardBlockedReason\(state, devMode\)/);
+    assert.match(read("packages/core/src/stateView.ts"),
+      /leaderboardBlockedReason: leaderboardBlockedReasonFor\(state, o\.devMode, lb\?\.keyAvailable \?\? false\)/);
+    assert.match(read("vscode/src/sidebarProvider.ts"), /keyAvailable: leaderboardKeyAvailable\(\)/);
     assert.match(read("pycharm/src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt"),
       /"leaderboardBlockedReason":\$\{jsonStringOrNull\(leaderboardBlockedReason\)\}/);
   });
@@ -86,6 +88,14 @@ describe("live progress host handlers", () => {
     assert.match(src, /if \(freshEvents && state\.events\.includes\("died_of_old_age"\)\)/);
   });
 
+  it("VS Code attention popups hide themselves after 10 seconds", () => {
+    const src = read("vscode/src/extension.ts");
+    assert.match(src, /const ATTENTION_NOTIFY_HIDE_MS = 10_000;/);
+    const fn = src.slice(src.indexOf("function showAttentionNotification"), src.indexOf("export function activate"));
+    assert.match(fn, /setTimeout\([\s\S]*ATTENTION_NOTIFY_HIDE_MS\)/);
+    assert.match(fn, /clearTimeout\(hideTimer\)/);
+  });
+
   it("PyCharm only fires notifications for an events list it hasn't seen", () => {
     const src = read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt");
     assert.match(src, /state\.events !== lastNotifiedEvents/);
@@ -93,11 +103,12 @@ describe("live progress host handlers", () => {
     assert.match(src, /if \(state != null && freshEvents && state\.events\.contains\("died_of_old_age"\)\)/);
   });
 
-  it("PyCharm posts a signed leaderboard-live issue and records the sync", () => {
+  it("PyCharm posts a signed [Live] issue (no labels) and records the sync", () => {
     const src = read("pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt");
     const push = src.slice(src.indexOf("private fun pushLiveScoreAsync"), src.indexOf("private fun submitLeaderboardAsync"));
     assert.match(push, /buildLiveEntryJson\(/);
-    assert.match(push, /"labels" to listOf\("leaderboard-live"\)/);
+    assert.match(push, /"title" to "\[Live\] /);
+    assert.doesNotMatch(push, /"labels"/);
     assert.match(push, /URL\(GITHUB_ISSUES_API\)/);
     assert.match(push, /responseCode == 201/);
     assert.match(push, /setValue\("codotchi\.liveLastPushedAt"/);

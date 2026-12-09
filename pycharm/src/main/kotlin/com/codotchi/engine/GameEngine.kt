@@ -64,9 +64,10 @@ private fun logChance(ticksSinceLast: Int, base: Double, max: Double): Double =
 private fun pickCravingFood(state: PetState, hunger: Int, sick: Boolean): String? {
     if (sick || hunger >= STAT_MAX) return null
     val snackBlocked = state.consecutiveSnacks >= 2 ||
-        state.snacksGivenThisCycle >= SNACK_MAX_PER_CYCLE ||
-        state.snacksOnFloor >= MAX_FLOOR_SNACKS
-    val mealPointless = hunger >= CRAVING_MEAL_MAX_HUNGER
+        state.snacksGivenThisCycle >= (if (state.spriteType == "stu") 15 else SNACK_MAX_PER_CYCLE) ||
+        state.snacksOnFloor >= maxFloorSnacks(state.spriteType)
+    val mealPointless = hunger >= CRAVING_MEAL_MAX_HUNGER ||
+        state.mealsGivenThisCycle >= (if (state.spriteType == "stu") 10 else FEED_MEAL_MAX_PER_CYCLE)
     if (snackBlocked) return if (mealPointless) null else "meal"
     if (mealPointless) return "snack"
     return if (Random.nextDouble() < 0.5) "snack" else "meal"
@@ -168,6 +169,12 @@ fun characterForStage(
     return EVOLUTION_CHARACTERS[petType]?.get(stage)?.get(tier) ?: ""
 }
 
+/** Plain post-mortem care score, only for an old-age death (including reloaded saves). */
+fun oldAgeCareScore(state: PetState): Int? {
+    if (state.alive || "died_of_old_age" !in state.recentEventLog) return null
+    return kotlin.math.floor(computeCareScore(state) * 100 + 0.5).toInt()
+}
+
 fun computeCareScore(state: PetState): Double {
     if (state.careScoreTicks == 0L) return 0.5
     val avgHunger    = state.careScoreHungerSum.toDouble() / state.careScoreTicks
@@ -182,7 +189,7 @@ fun computeCareScore(state: PetState): Double {
            CARE_SCORE_HEALTH_WEIGHT     * (avgHealth    / STAT_MAX)
 }
 
-private fun withDerivedFields(s: PetState): PetState {
+internal fun withDerivedFields(s: PetState): PetState {
     val careScore = computeCareScore(s)
     val mood      = moodFromStats(s.hunger, s.happiness, s.health, s.sleeping)
     val sprite    = "${s.stage}_${mood}"
@@ -243,7 +250,13 @@ private fun answerCraving(state: PetState, food: String): AnsweredCall? =
 // Factory
 // ---------------------------------------------------------------------------
 
-fun createPet(name: String, petType: String, color: String, unlockedCharacter: String? = null): PetState {
+/**
+ * @param lineage - Family line for an heir (see hatchHeir): the generation number; null starts generation 1.
+ */
+fun createPet(
+    name: String, petType: String, color: String, unlockedCharacter: String? = null,
+    trainer: TrainerProgress? = null, lineage: Int? = null,
+): PetState {
     val modifiers = PET_TYPE_MODIFIERS[petType] ?: PET_TYPE_MODIFIERS["codeling"]!!
     val resolvedSprite = unlockedCharacter ?: randomSpriteType()
     return withDerivedFields(
@@ -252,6 +265,7 @@ fun createPet(name: String, petType: String, color: String, unlockedCharacter: S
             petType            = petType,
             color              = color,
             spriteType         = resolvedSprite,
+            companion          = newCompanionFor(resolvedSprite),
             hunger             = 50,
             happiness          = 50,
             discipline         = 50,
@@ -259,6 +273,7 @@ fun createPet(name: String, petType: String, color: String, unlockedCharacter: S
             health             = modifiers.baseHealth,
             weight             = 40,
             ageDays            = 0,
+            lastAgeBumpDate    = localDateKey(System.currentTimeMillis()),
             stage              = "egg",
             character          = "",
             alive              = true,
@@ -295,20 +310,87 @@ fun createPet(name: String, petType: String, color: String, unlockedCharacter: S
             ticksWithUncleanedPoop    = 0,
             ticksSinceLastMisbehaviour = 0,
             ticksSinceLastGift        = 0,
+            trainer                   = trainer ?: TrainerProgress(),
+            generation                = max(1, lineage ?: 1),
         )
     )
 }
 
 // ---------------------------------------------------------------------------
+// Deathless mode
+// ---------------------------------------------------------------------------
+
+/** True once this pet has lived in deathless mode (it can't reach the leaderboard or high score). */
+fun isDeathlessPet(state: PetState): Boolean = state.leaderboardIneligible == "deathless"
+
+/** Mark a pet as having used deathless mode. Sticky; a "tampered" mark wins. */
+fun markDeathless(state: PetState): PetState =
+    if (state.leaderboardIneligible == "deathless" || state.leaderboardIneligible == "tampered") state
+    else state.copy(leaderboardIneligible = "deathless")
+
+// ---------------------------------------------------------------------------
 // Tick
 // ---------------------------------------------------------------------------
 
-fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, config: GameConfig = DEFAULT_GAME_CONFIG): PetState {
+/** Local calendar date of a timestamp as YYYY-MM-DD. Mirrors localDateKey() in gameEngine.ts. */
+fun localDateKey(ms: Long): String =
+    java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+
+/**
+ * Daily age bump: the first tick on a new local calendar day adds one day to dayTimer and
+ * drops the fraction (8.5 → 9.0). One bump however many days were missed; older saves
+ * (lastAgeBumpDate null) just record today. Emits "aged_overnight". Mirrors gameEngine.ts.
+ */
+fun applyDailyAgeBump(state: PetState, nowMs: Long = System.currentTimeMillis()): PetState {
+    if (!state.alive || state.paused) return state
+    val today = localDateKey(nowMs)
+    if (state.lastAgeBumpDate == today) return state
+    if (state.lastAgeBumpDate == null) return state.copy(lastAgeBumpDate = today)
+    val dayTimer = floor(state.dayTimer + 1)
+    val careMistakes = if (floor(dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS) >
+                           floor(state.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS))
+        max(0.0, state.careMistakes - 1) else state.careMistakes
+    return state.copy(
+        dayTimer        = dayTimer,
+        ageDays         = dayTimer.toInt(),
+        careMistakes    = careMistakes,
+        lastAgeBumpDate = today,
+        events          = state.events + "aged_overnight",
+    )
+}
+
+/**
+ * Advance the pet by one tick: tickCore(), then the social step, then XP for
+ * evolving, making a friend and becoming best friends. Mirrors tick() in gameEngine.ts.
+ *
+ * @param rand - Random source for the social step (visits, gifts, CPU identities);
+ *   tests stub it the way the TS tests stub Math.random.
+ */
+fun tick(
+    state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, config: GameConfig = DEFAULT_GAME_CONFIG,
+    rand: () -> Double = { Random.nextDouble() },
+    nowMs: Long = System.currentTimeMillis(),
+): PetState {
+    val bumped = applyDailyAgeBump(state, nowMs)
+    var next = tickCompanion(tickSocial(bumped, tickCore(bumped, isIdle, isDeepIdle, config), isIdle, isDeepIdle, config, rand), isIdle, isDeepIdle)
+    if (bumped.dayTimer != state.dayTimer && "aged_overnight" !in next.events) {
+        next = next.copy(events = next.events + "aged_overnight")
+    }
+    if (next.events.any { it.startsWith("evolved_to_") }) next = awardXp(next, "evolve")
+    if ("friend_made" in next.events) next = awardXp(next, "befriend")
+    if ("best_friends" in next.events) next = awardXp(next, "best_friend")
+    return next
+}
+
+private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, config: GameConfig): PetState {
     if (!state.alive) return state
     if (state.paused) return if (state.events.isNotEmpty()) state.copy(events = emptyList()) else state
     // Any tick in dev mode (faster aging, health floor) bars this pet from the leaderboard for life.
     if (config.devMode && !state.devModeEverUsed) {
-        return tick(state.copy(devModeEverUsed = true), isIdle, isDeepIdle, config)
+        return tickCore(state.copy(devModeEverUsed = true), isIdle, isDeepIdle, config)
+    }
+    if (config.deathless && !isDeathlessPet(state) && state.leaderboardIneligible != "tampered") {
+        return tickCore(markDeathless(state), isIdle, isDeepIdle, config)
     }
 
     val modifiers = PET_TYPE_MODIFIERS[state.petType] ?: PET_TYPE_MODIFIERS["codeling"]!!
@@ -401,8 +483,6 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
         ticksSinceLastCraving += 1
         if (!sleeping) ticksSinceLastBreakCall += 1
     }
-    // Away from the keyboard counts as a break
-    if (isDeepIdle) ticksSinceLastBreakCall = 0
 
     } // end Step 0
 
@@ -544,8 +624,7 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
     if (config.attentionCallsEnabled) {
     if (activeAttentionCall != null && !isIdle) {
         attentionCallActiveTicks += 1
-        // poop / misbehaviour / gift and the whim calls (play / pat / craving) use the
-        // configurable expiry window; all other call types use the fixed 1-minute (20-tick) window.
+        // Attention-based calls get 10 active minutes; need-based calls get 1 active minute.
         val expiryTicks = if (activeAttentionCall == "poop" ||
                               activeAttentionCall == "misbehaviour" ||
                               activeAttentionCall == "gift" ||
@@ -553,7 +632,7 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
                               activeAttentionCall == "pat" ||
                               activeAttentionCall == "craving" ||
                               activeAttentionCall == "break")
-            config.attentionCallExpiryTicks
+            ATTENTION_CALL_EXPIRY_TICKS
         else
             ATTENTION_CALL_RESPONSE_TICKS
         if (attentionCallActiveTicks >= expiryTicks) {
@@ -642,7 +721,6 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
             ticksSinceLastBreakCall >= BREAK_CALL_INTERVAL_TICKS) {
             activeAttentionCall = "break"
             attentionCallActiveTicks = 0
-            ticksSinceLastBreakCall = 0
             events.add("attention_call_break")
         // Whim calls — random, at any stat level, after every need-based call so a
         // real need always wins. Not while idle: nobody is there to answer them.
@@ -686,7 +764,7 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
     // above, so a same-tick damage source can never slip through.
     //  • Health never falls below its value entering this tick while idle
     //    (BUG-S02) — the damage blocks above are already gated, this is the net.
-    //  • When sick or in any other damage state (starving, miserable, exhausted),
+    //  • Always in deep idle, or when sick/in any damage state during regular idle,
     //    hunger/happiness/energy stop decaying at IDLE_STAT_FLOOR. The damage
     //    blocks are skipped while idle, so this keys off inDamageState rather
     //    than damage actually taken. The floor is capped at each stat's value
@@ -694,7 +772,7 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
     //    raised back up.
     if (isIdle || isDeepIdle) {
         health = maxOf(health, state.health)
-        if (inDamageState || tookDamageThisTick) {
+        if (isDeepIdle || inDamageState || tookDamageThisTick) {
             hunger    = maxOf(hunger,    minOf(state.hunger,    IDLE_STAT_FLOOR))
             happiness = maxOf(happiness, minOf(state.happiness, IDLE_STAT_FLOOR))
             energy    = maxOf(energy,    minOf(state.energy,    IDLE_STAT_FLOOR))
@@ -709,6 +787,12 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
     // when devModeHealthFloor > 0 (default 1). Set floor to 0 to allow death in dev mode.
     if (config.devMode && health <= config.devModeHealthFloor) {
         health = config.devModeHealthFloor
+    }
+
+    // Deathless (setting on, or a pet that has ever been deathless — it stays
+    // deathless for life): health never drops below 1; the old-age roll still applies.
+    if ((config.deathless || isDeathlessPet(state)) && health < 1) {
+        health = 1
     }
 
     // Death check
@@ -755,6 +839,7 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
         ticksSinceLastPoop = ticksSinceLastPoop,
         nextPoopIntervalTicks = nextPoopIntervalTicks,
         hungerZeroTicks = hungerZeroTicks, sick = sick,
+        wasSickToday = state.wasSickToday || state.sick || sick,
         alive = alive, ticksAlive = ticksAlive,
         sleeping = sleeping, ageDays = ageDays, dayTimer = dayTimer,
         careScoreHungerSum = careScoreHungerSum,
@@ -762,6 +847,7 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
         careScoreHealthSum = careScoreHealthSum,
         careScoreTicks = careScoreTicks,
         events = events,
+        mealsGivenThisCycle = if (events.contains("auto_woke_up")) 0 else state.mealsGivenThisCycle,
         snacksGivenThisCycle = if (events.contains("auto_woke_up")) 0 else state.snacksGivenThisCycle,
         wasIdle = isIdle,
         wasDeepIdle = isDeepIdle,
@@ -787,10 +873,15 @@ fun tick(state: PetState, isIdle: Boolean = false, isDeepIdle: Boolean = false, 
     // reached while idle the promotion is simply deferred — not lost — to the next active tick.
     val afterStage = if (isIdle) withDerivedFields(afterDecay) else checkStageProgression(afterDecay)
     // Skipped while idle so a senior can never die of old age while the user is away.
-    return if (afterDecay.ageDays > state.ageDays && !isIdle && !isDeepIdle) {
-        val afterDeath = rollOldAgeDeath(afterStage)
-        if (afterDeath.alive) rollOldAgeSickness(afterDeath) else afterDeath
-    } else afterStage
+    // The death roll only fires if the pet was sick during the day just ended
+    // (wasSickToday). Every boundary, rolled or not, starts the new day's flag
+    // from the current sick state, so an illness still running carries over.
+    if (afterDecay.ageDays <= state.ageDays) return afterStage
+    if (isIdle || isDeepIdle) return afterStage.copy(wasSickToday = afterStage.sick)
+    val afterDeath = rollOldAgeDeath(afterStage)
+    if (!afterDeath.alive) return afterDeath
+    val afterSick = rollOldAgeSickness(afterDeath)
+    return afterSick.copy(wasSickToday = afterSick.sick)
 }
 
 // ---------------------------------------------------------------------------
@@ -804,7 +895,30 @@ private fun checkStageProgression(state: PetState): PetState {
     val effectiveThreshold = baseThreshold + min(rawDelay, CARE_MISTAKE_DELAY_MAX_DAYS)
     if (state.dayTimer < effectiveThreshold) return withDerivedFields(state)
     val nextStage = NEXT_STAGE_MAP[state.stage] ?: return withDerivedFields(state)
+    // A held evolution waits for the day boundary it was pushed to.
+    val held = state.evolutionHeldUntilDay
+    if (held != null && state.dayTimer < held) return withDerivedFields(state)
+    // Sick or a stat at 0: no evolving today. Try again at the next day boundary.
+    if (evolutionBlocked(state)) {
+        return withDerivedFields(state.copy(
+            evolutionHeldUntilDay = floor(state.dayTimer) + 1.0,
+            events = state.events + "evolution_held",
+        ))
+    }
     return evolveTo(state, nextStage)
+}
+
+/**
+ * True when a pet that has reached its evolution threshold must not evolve
+ * yet: it is sick, or hunger, happiness, energy or health is at 0. The egg
+ * has no needs, so it always hatches on time. Mirrors evolutionBlocked in
+ * packages/core/src/gameEngine.ts.
+ */
+fun evolutionBlocked(state: PetState): Boolean {
+    if (state.stage == "egg") return false
+    return state.sick ||
+        state.hunger == STAT_MIN || state.happiness == STAT_MIN ||
+        state.energy == STAT_MIN || state.health == STAT_MIN
 }
 
 private fun evolveTo(state: PetState, nextStage: String): PetState {
@@ -823,6 +937,7 @@ private fun evolveTo(state: PetState, nextStage: String): PetState {
             careScoreHealthSum    = 0L,
             careScoreTicks        = 0L,
             careMistakes          = 0.0,
+            evolutionHeldUntilDay = null,
             // lifetimeCareMistakes intentionally preserved
             events             = state.events + "evolved_to_$nextStage",
         )
@@ -833,14 +948,16 @@ private fun evolveTo(state: PetState, nextStage: String): PetState {
 // Actions
 // ---------------------------------------------------------------------------
 
-fun feedMeal(state: PetState, mealsGivenThisCycle: Int, feedMealMaxPerCycle: Int? = null, feedHungerMult: Double? = null, feedMealWeightGain: Int? = null): PetState {
-    val cap = feedMealMaxPerCycle ?: FEED_MEAL_MAX_PER_CYCLE
-    val hungerBoost = (FEED_MEAL_HUNGER_BOOST * (feedHungerMult ?: 1.0)).roundToInt()
+fun feedMeal(state: PetState, mealsGivenThisCycle: Int = state.mealsGivenThisCycle, feedMealMaxPerCycle: Int? = null, feedHungerMult: Double? = null, feedMealWeightGain: Int? = null): PetState {
+    val cap = feedMealMaxPerCycle ?: if (state.spriteType == "stu") 10 else FEED_MEAL_MAX_PER_CYCLE
+    val mealsUsed = max(state.mealsGivenThisCycle, mealsGivenThisCycle)
+    val baseHungerBoost = if (state.spriteType == "stu") STU_MEAL_HUNGER_BOOST else FEED_MEAL_HUNGER_BOOST
+    val hungerBoost = (baseHungerBoost * (feedHungerMult ?: 1.0)).roundToInt()
     if (state.sick)
         return withDerivedFields(state.copy(events = listOf("meal_refused_sick")))
-    if (mealsGivenThisCycle >= cap)
+    if (mealsUsed >= cap)
         return withDerivedFields(state.copy(events = listOf("meal_refused")))
-    val newWeight = clampWeight(state.weight + (feedMealWeightGain ?: FEED_MEAL_WEIGHT_GAIN))
+    val newWeight = clampWeight(state.weight + (feedMealWeightGain ?: if (state.spriteType == "stu") 4 else FEED_MEAL_WEIGHT_GAIN))
     val events = mutableListOf("fed_meal")
     checkWeightTierEvents(state.weight, newWeight, events)
 
@@ -855,6 +972,8 @@ fun feedMeal(state: PetState, mealsGivenThisCycle: Int, feedMealMaxPerCycle: Int
             hunger            = clampStat(state.hunger + hungerBoost),
             weight            = newWeight,
             consecutiveSnacks = 0,
+            mealsGivenThisCycle = mealsUsed + 1,
+            companion         = careForCompanion(state.companion, COMPANION_MEAL_HUNGER, 0),
             careMistakes      = max(0.0, state.careMistakes - if (pick != null) CARE_MISTAKE_ANSWER_CREDIT else 0.0),
             events            = events,
             activeAttentionCall      = if (pick != null) pick.activeAttentionCall else state.activeAttentionCall,
@@ -862,7 +981,7 @@ fun feedMeal(state: PetState, mealsGivenThisCycle: Int, feedMealMaxPerCycle: Int
             attentionCallCooldowns   = pick?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
             cravingFood              = if (pick != null && state.activeAttentionCall == "craving") null else state.cravingFood,
         )
-    )
+    ).let { awardXp(it, "care", answeredCall = pick != null) }
 }
 
 /**
@@ -879,9 +998,9 @@ fun feedMeal(state: PetState, mealsGivenThisCycle: Int, feedMealMaxPerCycle: Int
 fun startSnack(state: PetState, feedSnackMaxPerCycle: Int? = null): PetState {
     if (state.sick)
         return withDerivedFields(state.copy(events = listOf("snack_refused_sick")))
-    if (state.snacksOnFloor >= MAX_FLOOR_SNACKS)
+    if (state.snacksOnFloor >= maxFloorSnacks(state.spriteType))
         return withDerivedFields(state.copy(events = listOf("snack_refused")))
-    val cap = feedSnackMaxPerCycle ?: SNACK_MAX_PER_CYCLE
+    val cap = feedSnackMaxPerCycle ?: if (state.spriteType == "stu") 15 else SNACK_MAX_PER_CYCLE
     if (state.snacksGivenThisCycle >= cap)
         return withDerivedFields(state.copy(events = listOf("snack_refused")))
 
@@ -904,7 +1023,7 @@ fun startSnack(state: PetState, feedSnackMaxPerCycle: Int? = null): PetState {
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
             cravingFood              = if (answered != null && state.activeAttentionCall == "craving") null else state.cravingFood,
         )
-    )
+    ).let { if (answered != null) awardXp(it, "call") else it }
 }
 
 /**
@@ -922,7 +1041,8 @@ fun consumeSnack(state: PetState, feedHungerMult: Double? = null, snackSickThres
     if (state.snacksOnFloor <= 0) {
         return withDerivedFields(state.copy(events = emptyList()))
     }
-    val hungerBoost = (FEED_SNACK_HUNGER_BOOST * (feedHungerMult ?: 1.0)).roundToInt()
+    val baseHungerBoost = if (state.spriteType == "stu") STU_SNACK_HUNGER_BOOST else FEED_SNACK_HUNGER_BOOST
+    val hungerBoost = (baseHungerBoost * (feedHungerMult ?: 1.0)).roundToInt()
     val sickAt = snackSickThreshold ?: MAX_CONSECUTIVE_SNACKS_BEFORE_SICK
     val events = mutableListOf<String>()
     var sick = state.sick
@@ -932,7 +1052,7 @@ fun consumeSnack(state: PetState, feedHungerMult: Double? = null, snackSickThres
         events.add("became_sick")
     }
     events.add("fed_snack")
-    val newWeight = clampWeight(state.weight + (feedSnackWeightGain ?: FEED_SNACK_WEIGHT_GAIN))
+    val newWeight = clampWeight(state.weight + (feedSnackWeightGain ?: if (state.spriteType == "stu") 2 else FEED_SNACK_WEIGHT_GAIN))
     checkWeightTierEvents(state.weight, newWeight, events)
 
     return withDerivedFields(
@@ -942,10 +1062,12 @@ fun consumeSnack(state: PetState, feedHungerMult: Double? = null, snackSickThres
             weight            = newWeight,
             consecutiveSnacks = consecutiveSnacks,
             snacksOnFloor     = max(0, state.snacksOnFloor - 1),
+            companion         = careForCompanion(state.companion, COMPANION_SNACK_HUNGER, COMPANION_SNACK_HAPPINESS),
             sick              = sick,
+            wasSickToday      = state.wasSickToday || sick,
             events            = events,
         )
-    )
+    ).let { awardXp(it, "snack") }
 }
 
 fun play(state: PetState, playWeightLoss: Int? = null): PetState {
@@ -966,13 +1088,14 @@ fun play(state: PetState, playWeightLoss: Int? = null): PetState {
             energy            = clampStat(state.energy    - PLAY_ENERGY_COST),
             weight            = newWeight,
             consecutiveSnacks = 0,
+            companion         = careForCompanion(state.companion, 0, COMPANION_PLAY_HAPPINESS),
             careMistakes      = max(0.0, state.careMistakes - if (answered != null) CARE_MISTAKE_ANSWER_CREDIT else 0.0),
             events            = events,
             activeAttentionCall      = if (answered != null) answered.activeAttentionCall else state.activeAttentionCall,
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    )
+    ).let { awardXp(it, "care", answeredCall = answered != null) }
 }
 
 /**
@@ -1001,7 +1124,7 @@ fun pat(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    )
+    ).let { awardXp(it, "care", answeredCall = answered != null) }
 }
 
 /**
@@ -1023,11 +1146,12 @@ fun applyTokenCostView(state: PetState): PetState {
 /**
  * Return the happiness delta for a mini-game outcome.
  *
- * @param game   "left_right", "higher_lower", "coin_flip", "blackjack", "guess", or "memory"
+ * @param game   "left_right", "higher_lower", "coin_flip", "blackjack", "fetch", "tug_of_war", "boxing", "laser", "guess", or "memory"
  * @param result "win" or "lose" ("push" too for blackjack)
  * @return An integer delta applied on top of the play baseline (+15); net totals: LR win 20–30, LR lose 10, HL win 25–35, HL lose 10, coin_flip win 15, coin_flip lose 5.
  */
 fun happinessDeltaForMinigame(game: String, result: String): Int {
+    val game = minigameStatsKey(game)
     if (game == "left_right") {
         if (result == "win") return Random.nextInt(MINIGAME_LR_WIN_MIN, MINIGAME_LR_WIN_MAX + 1) // +5–+15
         return MINIGAME_LR_LOSE_DELTA // −5
@@ -1042,33 +1166,68 @@ fun happinessDeltaForMinigame(game: String, result: String): Int {
         "push" -> MINIGAME_BLACKJACK_PUSH  // 0
         else   -> MINIGAME_BLACKJACK_LOSE  // −10
     }
+    if (game == "boss_battle") return if (result == "win") MINIGAME_BOSS_BATTLE_WIN else MINIGAME_BOSS_BATTLE_LOSE // +10 win, −5 lose
     if (game == "memory" && result == "win") return MINIGAME_MEMORY_WIN_HAPPINESS_BOOST
     if (result == "win") return MINIGAME_WIN_HAPPINESS_BOOST
     return MINIGAME_LOSE_HAPPINESS_BOOST
 }
 
-fun applyMinigameResult(state: PetState, game: String, result: String): PetState {
-    val delta = happinessDeltaForMinigame(game, result)
-    // BUGFIX-034: left_right and higher_lower lose an extra 3 weight on top of the
-    // 3 already lost in play(). coin_flip and blackjack keep total weight loss at 3 (no bonus here).
-    val weightBonus = if (game == "left_right" || game == "higher_lower") PLAY_WEIGHT_LOSS_BONUS else 0
-    val newWeight = clampWeight(state.weight - weightBonus)
+/**
+ * The game whose stats a mini-game uses. The dog's Fetch replaces Coin Flip and
+ * its Tug-of-War replaces Left / Right, as do the kangaroos' Boxing and the cat's
+ * Laser Pointer, so they share those games' rewards.
+ */
+fun minigameStatsKey(game: String): String = when (game) {
+    "fetch"      -> "coin_flip"
+    "tug_of_war" -> "left_right"
+    "boxing"     -> "left_right"
+    "laser"      -> "left_right"
+    else         -> game
+}
+
+fun applyMinigameResult(state: PetState, game: String, result: String, bossAccess: String = "queue"): PetState {
     // Hosts call this straight after play(): carry over any attention call that
     // play() answered, otherwise its answered event (and notification / log line) is lost.
-    val events = state.events.filter { it.startsWith("attention_call_answered_") }.toMutableList()
+    val answered = state.events.filter { it.startsWith("attention_call_answered_") }
+    // bossAccess "always" with nothing queued fights a stand-in boss that is never stored.
+    val pending = if (game == "boss_battle" && bossAccess == "always" && state.pendingBosses.isEmpty())
+        listOf(bossIdForLevel(state.petLevel)) else state.pendingBosses
+    if (game == "boss_battle" && (bossAccess == "off" || pending.isEmpty())) {
+        // No boss unlocked: ignore the result so the webview can't farm boss XP.
+        return withDerivedFields(state.copy(events = answered + "boss_battle_no_boss"))
+    }
+    val delta = happinessDeltaForMinigame(game, result)
+    // All normal games lose 5 in play(); only Stu keeps the vigorous-game bonus.
+    val statsGame = minigameStatsKey(game)
+    val weightBonus = if (state.spriteType == "stu" && (statsGame == "left_right" || statsGame == "higher_lower")) PLAY_WEIGHT_LOSS_BONUS else 0
+    val newWeight = clampWeight(state.weight - weightBonus)
+    val events = answered.toMutableList()
     events.add("minigame_${game}_${result}")
     if (weightBonus > 0) checkWeightTierEvents(state.weight, newWeight, events)
+    val won = result == "win"
     return withDerivedFields(
         state.copy(
             happiness = clampStat(state.happiness + delta),
             weight    = newWeight,
             events    = events,
+            pendingBosses = if (game == "boss_battle" && won) state.pendingBosses.drop(1) else state.pendingBosses,
         )
-    )
+    ).let { if (won) awardXp(it, if (game == "boss_battle") "boss_battle" else "minigame") else it }
+        .let { s ->
+            // Every MINIGAME_WINS_PER_ITEM wins finds an item, cycling through the catalogue
+            val found = if (won && s.items.size < MAX_ITEMS) minigameItemFor(s.trainer.counters["minigameWins"] ?: 0) else null
+            if (found == null) s else s.copy(
+                items = withItem(s.items, found),
+                events = s.events + "item_found_$found",
+                recentEventLog = (s.recentEventLog + "item_found_$found").takeLast(RECENT_EVENT_LOG_MAX),
+            )
+        }
 }
 
 fun sleep(state: PetState): PetState {
     if (state.sleeping) return withDerivedFields(state.copy(events = listOf("already_sleeping")))
+    if (state.energy >= SLEEP_ENERGY_THRESHOLD)
+        return withDerivedFields(state.copy(events = listOf("sleep_refused_high_energy")))
     val answered = answerAttentionCall(state, "low_energy")
     val events = mutableListOf("fell_asleep")
     if (answered != null) events.add("attention_call_answered_low_energy")
@@ -1082,7 +1241,7 @@ fun sleep(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    )
+    ).let { if (answered != null) awardXp(it, "call") else it }
 }
 
 /**
@@ -1116,7 +1275,6 @@ private fun tickBreakNap(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, 
             energy                 = energy,
             breakNapTicksRemaining = breakNapTicksRemaining,
             sleeping               = if (napOver) false else state.sleeping,
-            snacksGivenThisCycle   = if (napOver) 0 else state.snacksGivenThisCycle,
             wasIdle                = isIdle,
             wasDeepIdle            = isDeepIdle,
             events                 = events,
@@ -1154,7 +1312,7 @@ fun clean(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    )
+    ).let { awardXp(it, "clean", answeredCall = answered != null) }
 }
 
 fun giveMedicine(state: PetState): PetState {
@@ -1168,14 +1326,14 @@ fun giveMedicine(state: PetState): PetState {
         events.add("cured")
         withDerivedFields(
             state.copy(
-                sick = false, medicineDosesGiven = 0, consecutiveSnacks = 0,
+                sick = false, wasSickToday = true, medicineDosesGiven = 0, consecutiveSnacks = 0,
                 careMistakes = max(0.0, state.careMistakes - if (answered != null) CARE_MISTAKE_ANSWER_CREDIT else 0.0),
                 events = events,
                 activeAttentionCall      = if (answered != null) answered.activeAttentionCall else state.activeAttentionCall,
                 attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
                 attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
             )
-        )
+        ).let { awardXp(it, "cure", answeredCall = answered != null) }
     } else {
         withDerivedFields(
             state.copy(
@@ -1186,7 +1344,7 @@ fun giveMedicine(state: PetState): PetState {
                 attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
                 attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
             )
-        )
+        ).let { awardXp(it, "care", answeredCall = answered != null) }
     }
 }
 
@@ -1203,16 +1361,22 @@ fun scold(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    )
+    // Scold / praise cost nothing, so they only earn XP when they answer a call.
+    ).let { if (answered != null) awardXp(it, "care", answeredCall = true) else it }
 }
 
 /**
  * Praise the pet. Answers a gift call (+GIFT_PRAISE_HAPPINESS_BOOST), a break call
  * (+BREAK_PRAISE_HAPPINESS_BOOST, and the pet takes a BREAK_NAP_TICKS (5-minute) nap
  * while you rest: stats frozen except energy, aging continues, can't be woken early), or an
- * unhappiness call, in that order.
+ * unhappiness call, in that order. breakWeightGain is added to weight when a break
+ * call is answered (the dog's big bone). Refused while sick ("praise_refused_sick").
  */
-fun praise(state: PetState): PetState {
+fun praise(state: PetState, breakWeightGain: Int = 0): PetState {
+    // Successful praise always resets the snack streak, never food allowances.
+    if (state.sick) {
+        return withDerivedFields(state.copy(events = listOf("praise_refused_sick")))
+    }
     val answeredGift        = answerAttentionCall(state, "gift")
     val answeredBreak       = if (answeredGift == null) answerAttentionCall(state, "break") else null
     val answeredUnhappiness = if (answeredGift == null && answeredBreak == null) answerAttentionCall(state, "unhappiness") else null
@@ -1234,7 +1398,9 @@ fun praise(state: PetState): PetState {
         state.copy(
             sleeping    = state.sleeping || goesToSleep,
             breakNapTicksRemaining = if (answeredBreak != null) BREAK_NAP_TICKS else state.breakNapTicksRemaining,
-            consecutiveSnacks = if (goesToSleep) 0 else state.consecutiveSnacks,
+            ticksSinceLastBreakCall = if (answeredBreak != null) 0 else state.ticksSinceLastBreakCall,
+            consecutiveSnacks = 0,
+            weight      = if (answeredBreak != null) clampWeight(state.weight + breakWeightGain) else state.weight,
             discipline  = clampStat(state.discipline + DISCIPLINE_BOOST_PER_ACTION),
             happiness   = clampStat(state.happiness  + happinessBonus),
             careMistakes = max(0.0, state.careMistakes - if (answered != null) CARE_MISTAKE_ANSWER_CREDIT else 0.0),
@@ -1243,7 +1409,7 @@ fun praise(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    )
+    ).let { if (answered != null) awardXp(it, "care", answeredCall = true) else it }
 }
 
 fun applyCodeActivity(state: PetState): PetState {
@@ -1254,7 +1420,7 @@ fun applyCodeActivity(state: PetState): PetState {
             discipline = clampStat(state.discipline + CODE_ACTIVITY_DISCIPLINE_BOOST),
             events     = listOf("code_activity_rewarded"),
         )
-    )
+    ).let { awardXp(it, "code") }
 }
 
 /** Freeze all tick-based progression (decay, aging, code activity). */
@@ -1273,7 +1439,7 @@ fun applyCommitActivity(state: PetState): PetState {
             discipline = clampStat(state.discipline + COMMIT_DISCIPLINE_BOOST),
             events     = listOf("commit_activity_rewarded"),
         )
-    )
+    ).let { awardXp(it, "commit") }
 }
 
 // ---------------------------------------------------------------------------
@@ -1293,10 +1459,11 @@ fun promoteToSenior(state: PetState): PetState {
             careScoreHealthSum    = 0L,
             careScoreTicks        = 0L,
             careMistakes          = 0.0,
+            evolutionHeldUntilDay = null,
             // lifetimeCareMistakes intentionally preserved
             events                = listOf("evolved_to_senior"),
         )
-    )
+    ).let { awardXp(it, "evolve") }
 }
 
 /**
@@ -1311,6 +1478,9 @@ fun promoteToSenior(state: PetState): PetState {
  *   minChance = lerp(0.001, 0.05,  ageFactor)
  *   maxChance = lerp(0.010, 0.10,  ageFactor)
  *   chance    = lerp(minChance, maxChance, riskScore)
+ *
+ * This is the base chance. The old-age sickness roll uses 3× it; the death
+ * roll uses 10× it (capped at 1) and only after a day with sickness.
  */
 fun computeOldAgeDeathChance(state: PetState): Double {
     val avgHappiness = if (state.careScoreTicks > 0)
@@ -1353,11 +1523,13 @@ fun computeOldAgeDeathChance(state: PetState): Double {
  * Roll for natural old-age death once per game-day boundary for a senior pet.
  * Returns state with alive=false and event "died_of_old_age" if the roll hits.
  */
-fun rollOldAgeDeath(state: PetState): PetState {
+fun rollOldAgeDeath(state: PetState, random: Double = Math.random()): PetState {
     if (state.stage != "senior") return state
     if (state.ageDays < SENIOR_NATURAL_DEATH_AGE_DAYS) return state
-    val chance = computeOldAgeDeathChance(state)
-    if (Math.random() >= chance) return state
+    // Only after a day in which the pet was sick at some point.
+    if (!state.wasSickToday) return state
+    val chance = minOf(1.0, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER * computeOldAgeDeathChance(state))
+    if (random >= chance) return state
     return withDerivedFields(state.copy(alive = false, diedAt = System.currentTimeMillis(), events = listOf("died_of_old_age")))
 }
 
@@ -1389,6 +1561,11 @@ fun applyOfflineDecay(state: PetState, elapsedSeconds: Int): PetState {
     val breakNapTicksRemaining = state.breakNapTicksRemaining - napTicksUsed
     val napEnded = state.breakNapTicksRemaining > 0 && breakNapTicksRemaining == 0
     val elapsedTicks = max(0.0, elapsedSeconds.toDouble() / TICK_INTERVAL_SECONDS - napTicksUsed)
+    // Tool-driven hosts have no continuous ticker; elapsed normal sleep can finish.
+    val normalSleep = state.sleeping && state.breakNapTicksRemaining == 0
+    val energy = if (normalSleep) clampStat(state.energy + (elapsedSeconds / TICK_INTERVAL_SECONDS) *
+        ceil(ENERGY_REGEN_PER_TICK_SLEEPING * modifiers.energyRegenMultiplier).toInt()) else state.energy
+    val fullSleep = normalSleep && energy >= STAT_MAX
 
     val hungerDecayTotal    = ceil(elapsedTicks * HUNGER_DECAY_PER_TICK    * modifiers.hungerDecayMultiplier).toInt()
     val happinessDecayTotal = ceil(elapsedTicks * HAPPINESS_DECAY_PER_TICK * modifiers.happinessDecayMultiplier).toInt()
@@ -1403,8 +1580,521 @@ fun applyOfflineDecay(state: PetState, elapsedSeconds: Int): PetState {
             dayTimer  = state.dayTimer,
             ageDays   = state.ageDays,
             breakNapTicksRemaining = breakNapTicksRemaining,
-            sleeping  = if (napEnded) false else state.sleeping,
-            events    = emptyList(),
+            energy    = energy,
+            sleeping  = if (napEnded || fullSleep) false else state.sleeping,
+            mealsGivenThisCycle = if (fullSleep) 0 else state.mealsGivenThisCycle,
+            snacksGivenThisCycle = if (fullSleep) 0 else state.snacksGivenThisCycle,
+            events    = if (fullSleep) listOf("auto_woke_up") else emptyList(),
         )
     )
 }
+
+// ---------------------------------------------------------------------------
+// Social — CPU friends, gifts, marriage, heir egg, matchmaker (v2.36.0)
+// Mirrors the Social section of packages/core/src/gameEngine.ts.
+// ---------------------------------------------------------------------------
+
+/** The friendship level name for a friendship score. */
+fun friendshipLevel(friendship: Int): String {
+    var name = FRIENDSHIP_LEVELS[0].name
+    for (lvl in FRIENDSHIP_LEVELS) {
+        if (friendship >= lvl.min) name = lvl.name
+    }
+    return name
+}
+
+/** A random CPU pet, never sharing a name with the ones in [avoid]. */
+fun randomFriendIdentity(avoid: List<String> = emptyList(), rand: () -> Double = { Random.nextDouble() }): PetIdentity {
+    val pool = FRIEND_NAMES.filter { it !in avoid }
+    val names = if (pool.isNotEmpty()) pool else FRIEND_NAMES
+    return PetIdentity(
+        name = names[floor(rand() * names.size).toInt()],
+        spriteType = ROTATION_ANIMALS[floor(rand() * ROTATION_ANIMALS.size).toInt()],
+        petType = FRIEND_PET_TYPES[floor(rand() * FRIEND_PET_TYPES.size).toInt()],
+    )
+}
+
+/** Add friendship (clamped to 0–100), adding "best_friends" when it first crosses BEST_FRIEND_FRIENDSHIP. */
+private fun withFriendship(friend: FriendPet, delta: Int, events: MutableList<String>): FriendPet {
+    val friendship = max(0, min(100, friend.friendship + delta))
+    if (friend.friendship < BEST_FRIEND_FRIENDSHIP && friendship >= BEST_FRIEND_FRIENDSHIP) {
+        events.add("best_friends")
+    }
+    return friend.copy(friendship = friendship)
+}
+
+/**
+ * Finish a social change on a state that already has its derived fields:
+ * recompute mood and sprite, and append the new events to [original]'s
+ * `events` and event log (like awardXp). [merged] is [original] with the changes.
+ */
+private fun withSocialPatch(merged: PetState, original: PetState, events: List<String>): PetState {
+    val mood = moodFromStats(merged.hunger, merged.happiness, merged.health, merged.sleeping)
+    return merged.copy(
+        mood = mood,
+        sprite = "${merged.stage}_$mood",
+        events = original.events + events,
+        recentEventLog = if (events.isNotEmpty()) (original.recentEventLog + events).takeLast(RECENT_EVENT_LOG_MAX)
+                         else original.recentEventLog,
+    )
+}
+
+/** True when the pet could marry: adult or senior, single, no egg waiting and no offer pending. */
+private fun canMarry(state: PetState): Boolean =
+    (state.stage == "adult" || state.stage == "senior") &&
+        state.partner == null && state.heirEgg == null && state.proposal == null
+
+/**
+ * The social step of a tick, run after tickCore(): visits start and end,
+ * friendship decays, the friend proposes and the matchmaker arrives.
+ * Visits and proposals only start on active, awake ticks.
+ *
+ * @param prev - State entering the tick.
+ * @param next - State after tickCore().
+ */
+/**
+ * Visit pacing as (minGapTicks, chancePerTick). In dev mode the friend comes
+ * devModeAgingMultiplier times faster so visits can be tested; a visit itself
+ * still lasts VISIT_TICKS. Mirrors visitPacing() in gameEngine.ts.
+ */
+fun visitPacing(config: GameConfig): Pair<Int, Double> {
+    val mult = if (config.devMode) maxOf(1.0, config.devModeAgingMultiplier) else 1.0
+    return Pair(ceil(VISIT_MIN_GAP_TICKS / mult).toInt(), minOf(1.0, VISIT_CHANCE_PER_TICK * mult))
+}
+
+private fun tickSocial(
+    prev: PetState, next: PetState, isIdle: Boolean, isDeepIdle: Boolean, config: GameConfig, rand: () -> Double,
+): PetState {
+    if (!next.alive || next.paused) return next
+    if (!config.socialEnabled) {
+        return if (next.visit != null) withSocialPatch(next.copy(visit = null), next, listOf("friend_visit_ended")) else next
+    }
+    val events = mutableListOf<String>()
+    val active = !isIdle && !isDeepIdle
+    val napping = next.breakNapTicksRemaining > 0
+    var friend = next.friend
+    var otherFriends = next.otherFriends
+    var visit = next.visit
+    var proposal = next.proposal
+    var items = next.items
+    var ticksSinceLastVisit = next.ticksSinceLastVisit
+    var proposalCooldownTicks = next.proposalCooldownTicks
+    var seniorSinceDay = next.seniorSinceDay
+
+    if (next.stage == "senior" && seniorSinceDay == null) seniorSinceDay = next.dayTimer
+    if (active && !napping) {
+        ticksSinceLastVisit += 1
+        proposalCooldownTicks = max(0, proposalCooldownTicks - 1)
+    }
+    if (floor(next.dayTimer) > floor(prev.dayTimer)) {
+        if (friend != null && visit == null) friend = withFriendship(friend, -FRIENDSHIP_DECAY_PER_DAY, events)
+        otherFriends = otherFriends.map { withFriendship(it, -FRIENDSHIP_DECAY_PER_DAY, events) }
+        // Friends at 0 friendship who haven't visited for FRIEND_DRIFT_DAYS drift away (never the partner)
+        val drifting = { f: FriendPet ->
+            f.friendship <= 0 && next.dayTimer - (f.lastVisitDay ?: next.dayTimer) >= FRIEND_DRIFT_DAYS &&
+                next.partner?.name != f.name
+        }
+        if (otherFriends.any(drifting)) {
+            otherFriends = otherFriends.filterNot(drifting)
+            events.add("friend_drifted_away")
+        }
+        if (friend != null && visit == null && drifting(friend)) {
+            friend = otherFriends.firstOrNull()
+            otherFriends = otherFriends.drop(1)
+            events.add("friend_drifted_away")
+        }
+    }
+
+    if (visit != null) {
+        val pausedForGame = (visit.gameTicks ?: 0) > 0
+        val ticksLeft = if (pausedForGame) visit.ticksLeft else visit.ticksLeft - 1
+        if (ticksLeft <= 0 || next.sleeping) {
+            visit = null
+            events.add("friend_visit_ended")
+        } else if (pausedForGame) {
+            visit = visit.copy(gameTicks = (visit.gameTicks ?: 0) - 1)
+        } else {
+            visit = visit.copy(ticksLeft = ticksLeft)
+        }
+    } else if (active && !napping && !next.sleeping && next.stage != "egg" && next.stage != "baby" &&
+               next.activeAttentionCall == null && proposal == null &&
+               ticksSinceLastVisit >= visitPacing(config).first && rand() < visitPacing(config).second) {
+        val roster = if (friend != null) listOf(friend) + otherFriends else emptyList()
+        var f = pickVisitor(roster, rand())
+        if (f == null) {
+            val avoid = listOf(next.name) + roster.map { it.name } + listOfNotNull(next.partner?.name)
+            val id = randomFriendIdentity(avoid, rand)
+            f = FriendPet(id.name, id.spriteType, id.petType, friendship = 0, visits = 0)
+            events.add("friend_made")
+        }
+        val visitorName = f.name
+        otherFriends = roster.filter { it.name != visitorName }.take(MAX_FRIENDS - 1)
+        f = withFriendship(f.copy(visits = f.visits + 1, lastVisitDay = next.dayTimer), FRIENDSHIP_PER_VISIT, events)
+        visit = FriendVisit(ticksLeft = VISIT_TICKS, played = false, gifted = false)
+        ticksSinceLastVisit = 0
+        events.add("friend_visit_started")
+        if (rand() < FRIEND_GIFT_CHANCE) {
+            val broughtItem = randomItemId(rand)
+            f = withFriendship(f, FRIENDSHIP_PER_RECEIVED_GIFT, events)
+            visit = visit.copy(broughtItem = broughtItem)
+            items = withItem(items, broughtItem)
+            events.add("friend_gift_received")
+            events.add("friend_gift_item_$broughtItem")
+        }
+        if (f.friendship >= PARTNER_FRIENDSHIP && proposalCooldownTicks == 0 && canMarry(next)) {
+            proposal = Proposal(from = "friend", name = f.name, spriteType = f.spriteType, petType = f.petType)
+            events.add("proposal_received")
+        }
+        friend = f
+    }
+
+    if (active && !napping && !next.sleeping && proposal == null && proposalCooldownTicks == 0 &&
+        next.stage == "senior" && seniorSinceDay != null &&
+        next.dayTimer - seniorSinceDay >= MATCHMAKER_SENIOR_DAYS && canMarry(next)) {
+        val match = randomFriendIdentity(listOf(next.name) + listOfNotNull(friend?.name) + otherFriends.map { it.name }, rand)
+        proposal = Proposal(from = "matchmaker", name = match.name, spriteType = match.spriteType, petType = match.petType)
+        events.add("matchmaker_arrived")
+    }
+
+    if (events.isEmpty() && friend == next.friend && otherFriends == next.otherFriends && visit == next.visit && proposal == next.proposal &&
+        ticksSinceLastVisit == next.ticksSinceLastVisit && proposalCooldownTicks == next.proposalCooldownTicks &&
+        seniorSinceDay == next.seniorSinceDay) {
+        return next
+    }
+    return withSocialPatch(
+        next.copy(
+            friend = friend, otherFriends = otherFriends, visit = visit, proposal = proposal, items = items,
+            ticksSinceLastVisit = ticksSinceLastVisit, proposalCooldownTicks = proposalCooldownTicks,
+            seniorSinceDay = seniorSinceDay,
+        ),
+        next, events,
+    )
+}
+
+/**
+ * Who visits, from the pet's friends (the last visitor first): with a slot
+ * free, a NEW_FRIEND_CHANCE share of [r] means someone new (null); the rest
+ * picks a friend weighted by friendship + 10. Mirrors pickVisitor() in gameEngine.ts.
+ */
+fun pickVisitor(roster: List<FriendPet>, r: Double): FriendPet? {
+    if (roster.isEmpty()) return null
+    val oldShare = if (roster.size < MAX_FRIENDS) 1.0 - NEW_FRIEND_CHANCE else 1.0
+    if (r >= oldShare) return null
+    val weights = roster.map { it.friendship + 10 }
+    var target = (r / oldShare) * weights.sum()
+    for (i in roster.indices) {
+        target -= weights[i]
+        if (target < 0) return roster[i]
+    }
+    return roster.last()
+}
+
+/** Friendship from playing a minigame with the visiting friend, by result. A plain play counts as a draw. */
+val FRIENDSHIP_PER_PLAY_RESULT: Map<String, Int> = mapOf("win" to 12, "draw" to FRIENDSHIP_PER_PLAY, "lose" to 6)
+/** Most ticks a minigame with the friend holds the visit open (the visit timer is paused meanwhile). */
+const val FRIEND_GAME_PAUSE_TICKS: Int = 20
+
+/**
+ * The pet starts a minigame with the visiting friend: the visit timer pauses
+ * for up to FRIEND_GAME_PAUSE_TICKS. No events; unchanged when there is no
+ * visit, it already played, or the pet sleeps. Mirrors startFriendGame() in gameEngine.ts.
+ */
+fun startFriendGame(state: PetState): PetState {
+    val visit = state.visit
+    if (!state.alive || visit == null || visit.played || state.sleeping) return state
+    return state.copy(visit = visit.copy(gameTicks = FRIEND_GAME_PAUSE_TICKS))
+}
+
+/**
+ * Play with the visiting friend: friendship and happiness up, a little energy
+ * spent. Once per visit. With a minigame [result] ("win", "lose", or "draw" /
+ * "push") the friendship gain follows FRIENDSHIP_PER_PLAY_RESULT and a loss
+ * gives half the happiness; it also emits `friend_game_<win|draw|lose>`.
+ * Refused (event `friend_play_refused`) with no visit, when already played
+ * this visit, while asleep, or with too little energy.
+ */
+fun playWithFriend(state: PetState, result: String? = null): PetState {
+    val visit = state.visit
+    val friend = state.friend
+    if (!state.alive || visit == null || friend == null || visit.played || state.sleeping ||
+        state.energy < FRIEND_PLAY_ENERGY_COST) {
+        return withDerivedFields(state.copy(events = listOf("friend_play_refused")))
+    }
+    val outcome = when (result) {
+        "win" -> "win"
+        "lose" -> "lose"
+        "draw", "push" -> "draw"
+        else -> null
+    }
+    val events = mutableListOf("friend_played")
+    if (outcome != null) events.add("friend_game_$outcome")
+    val newFriend = withFriendship(friend, FRIENDSHIP_PER_PLAY_RESULT.getValue(outcome ?: "draw"), events)
+    val joy = if (outcome == "lose") Math.round(FRIEND_PLAY_HAPPINESS / 2.0).toInt() else FRIEND_PLAY_HAPPINESS
+    val next = withDerivedFields(state.copy(
+        friend = newFriend,
+        visit = visit.copy(played = true, gameTicks = null),
+        happiness = clampStat(state.happiness + joy),
+        energy = clampStat(state.energy - FRIEND_PLAY_ENERGY_COST),
+        events = events.toList(),
+    ))
+    val xp = awardXp(next, "friend_play")
+    return if ("best_friends" in events) awardXp(xp, "best_friend") else xp
+}
+
+/**
+ * Give the visiting friend an item the pet owns: friendship up by
+ * FRIENDSHIP_PER_GIFT_KIND for its kind, and the item is gone. Without
+ * [itemId] the pet gives its oldest item. Once per visit. Emits
+ * `friend_gift_given` and `friend_gift_item_<id>`. Refused (event
+ * `friend_gift_refused`) with no visit, when already gifted this visit,
+ * while asleep, or when the pet has no such item.
+ */
+fun giveFriendGift(state: PetState, itemId: String? = null): PetState {
+    val visit = state.visit
+    val friend = state.friend
+    val item = (itemId ?: state.items.firstOrNull())?.let(::itemById)
+    if (!state.alive || visit == null || friend == null || visit.gifted || state.sleeping ||
+        item == null || item.id !in state.items) {
+        return withDerivedFields(state.copy(events = listOf("friend_gift_refused")))
+    }
+    val events = mutableListOf("friend_gift_given", "friend_gift_item_${item.id}")
+    val newFriend = withFriendship(friend, FRIENDSHIP_PER_GIFT_KIND.getValue(item.kind), events)
+    val next = withDerivedFields(state.copy(
+        friend = newFriend,
+        visit = visit.copy(gifted = true),
+        items = withoutItem(state.items, item.id),
+        events = events.toList(),
+    ))
+    val xp = awardXp(next, "friend_gift")
+    return if ("best_friends" in events) awardXp(xp, "best_friend") else xp
+}
+
+/**
+ * Say goodbye to the visiting friend: the visit ends early. Emits
+ * `friend_waved_goodbye` then `friend_visit_ended`. Refused (event
+ * `friend_goodbye_refused`) when no friend is visiting.
+ */
+fun sayGoodbyeToFriend(state: PetState): PetState {
+    if (!state.alive || state.visit == null) {
+        return withDerivedFields(state.copy(events = listOf("friend_goodbye_refused")))
+    }
+    return withDerivedFields(state.copy(visit = null, events = listOf("friend_waved_goodbye", "friend_visit_ended")))
+}
+
+/**
+ * Use an item the pet owns: food raises hunger, a toy raises happiness and a
+ * decoration goes on the floor (the oldest goes back when MAX_DECOR are out)
+ * for a little happiness. Emits `item_used_<id>`. Refused (event
+ * `item_refused`) when the pet doesn't own it, is asleep or has died.
+ * Mirrors useItem() in gameEngine.ts; the catalogue is in Items.kt.
+ */
+fun useItem(state: PetState, itemId: String): PetState {
+    val item = itemById(itemId)
+    if (!state.alive || state.sleeping || item == null || itemId !in state.items) {
+        return withDerivedFields(state.copy(events = listOf("item_refused")))
+    }
+    val items = withoutItem(state.items, itemId)
+    val events = listOf("item_used_$itemId")
+    return withDerivedFields(when (item.kind) {
+        "food" -> state.copy(items = items, hunger = clampStat(state.hunger + ITEM_FOOD_HUNGER), events = events)
+        "toy" -> state.copy(items = items, happiness = clampStat(state.happiness + ITEM_TOY_HAPPINESS), events = events)
+        else -> state.copy(
+            items = items,
+            decor = (state.decor + itemId).takeLast(MAX_DECOR),
+            happiness = clampStat(state.happiness + ITEM_DECOR_HAPPINESS),
+            events = events,
+        )
+    })
+}
+
+/**
+ * Accept the pending proposal: the pet marries. Emits `married`. Refused
+ * (event `proposal_refused`) when there is no offer.
+ *
+ * Marriage does not lay an heir egg while offspring are being redesigned
+ * (backlog); `heirEgg` and `hatchHeir` stay for that redesign and old saves.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun acceptProposal(state: PetState, rand: () -> Double = { Random.nextDouble() }): PetState {
+    val p = state.proposal
+    if (!state.alive || p == null) {
+        return withDerivedFields(state.copy(events = listOf("proposal_refused")))
+    }
+    val partner = PetIdentity(name = p.name, spriteType = p.spriteType, petType = p.petType)
+    return awardXp(withDerivedFields(state.copy(
+        partner = partner,
+        proposal = null,
+        happiness = clampStat(state.happiness + MARRIAGE_HAPPINESS),
+        events = listOf("married"),
+    )), "marriage")
+}
+
+/** Decline the pending proposal; no new offer for PROPOSAL_DECLINE_COOLDOWN_TICKS active ticks. */
+fun declineProposal(state: PetState): PetState {
+    if (state.proposal == null) {
+        return withDerivedFields(state.copy(events = listOf("proposal_refused")))
+    }
+    return withDerivedFields(state.copy(
+        proposal = null,
+        proposalCooldownTicks = PROPOSAL_DECLINE_COOLDOWN_TICKS,
+        events = listOf("proposal_declined"),
+    ))
+}
+
+/**
+ * Hatch the heir egg a married parent left behind, as a new egg one
+ * generation on. Returns null when the parent has no heir egg.
+ * The heir keeps the parent's colour (the Kotlin createPet takes a colour; the TS one has none).
+ *
+ * @param parent - The previous pet (normally dead), carrying `heirEgg`.
+ * @param name - The new pet's name.
+ * @param trainer - Trainer progress to carry over (defaults to the parent's).
+ */
+fun hatchHeir(parent: PetState, name: String, trainer: TrainerProgress? = null): PetState? {
+    val egg = parent.heirEgg ?: return null
+    val pet = createPet(name, egg.petType, parent.color, egg.spriteType, trainer ?: parent.trainer,
+        lineage = parent.generation + 1)
+    return awardXp(pet, "heir")
+}
+
+/** The social fields of a PetState, as loaded from a save. */
+data class SocialFields(
+    val generation: Int = 1,
+    val friend: FriendPet? = null,
+    val otherFriends: List<FriendPet> = emptyList(),
+    val visit: FriendVisit? = null,
+    val ticksSinceLastVisit: Int = 0,
+    val partner: PetIdentity? = null,
+    val heirEgg: HeirEgg? = null,
+    val seniorSinceDay: Double? = null,
+    val proposal: Proposal? = null,
+    val proposalCooldownTicks: Int = 0,
+    val items: List<String> = emptyList(),
+    val decor: List<String> = emptyList(),
+    val companion: CompanionPet? = null,
+)
+
+/** Copy [fields] onto [state]. */
+fun withSocialFields(state: PetState, fields: SocialFields): PetState = state.copy(
+    companion = fields.companion,
+    generation = fields.generation,
+    friend = fields.friend,
+    otherFriends = fields.otherFriends,
+    visit = fields.visit,
+    ticksSinceLastVisit = fields.ticksSinceLastVisit,
+    partner = fields.partner,
+    heirEgg = fields.heirEgg,
+    seniorSinceDay = fields.seniorSinceDay,
+    proposal = fields.proposal,
+    proposalCooldownTicks = fields.proposalCooldownTicks,
+    items = fields.items,
+    decor = fields.decor,
+)
+
+/** Parse a PetIdentity from a Gson-decoded value; null when it is missing or malformed. */
+private fun identityFromRaw(raw: Any?): PetIdentity? {
+    val r = raw as? Map<*, *> ?: return null
+    val name = r["name"] as? String ?: return null
+    val spriteType = r["spriteType"] as? String ?: return null
+    val petType = r["petType"] as? String ?: return null
+    return PetIdentity(name, if (spriteType == "goat") "sheep" else spriteType, petType)
+}
+
+/**
+ * Parse the social fields from a Gson-decoded save (keys as in serialiseState),
+ * filling in defaults: saves before schemaVersion 2 have none. Malformed values
+ * load as null, and a visit without a friend is dropped. Mirrors deserialiseSocial in gameEngine.ts.
+ */
+fun socialFromRaw(data: Map<String, Any?>): SocialFields {
+    fun num(v: Any?, fallback: Double): Double =
+        if (v is Number && v.toDouble().isFinite()) v.toDouble() else fallback
+
+    // Saves from before several friends have no lastVisitDay: count from today.
+    val today = num(data["dayTimer"], 0.0)
+    fun friendFromRaw(raw: Any?): FriendPet? {
+        val id = identityFromRaw(raw) ?: return null
+        val r = raw as Map<*, *>
+        return FriendPet(
+            id.name, id.spriteType, id.petType,
+            friendship = max(0.0, min(100.0, num(r["friendship"], 0.0))).toInt(),
+            visits = max(0.0, num(r["visits"], 0.0)).toInt(),
+            lastVisitDay = num(r["lastVisitDay"], today),
+        )
+    }
+    val friend = friendFromRaw(data["friend"])
+    val otherFriends = mutableListOf<FriendPet>()
+    if (friend != null) {
+        for (raw in (data["otherFriends"] as? List<*>).orEmpty()) {
+            val f = friendFromRaw(raw) ?: continue
+            if (f.name != friend.name && otherFriends.none { it.name == f.name } && otherFriends.size < MAX_FRIENDS - 1) {
+                otherFriends.add(f)
+            }
+        }
+    }
+    val visitRaw = data["visit"] as? Map<*, *>
+    val visit = if (visitRaw != null && friend != null && num(visitRaw["ticksLeft"], 0.0) > 0) FriendVisit(
+        ticksLeft = min(VISIT_TICKS.toDouble(), num(visitRaw["ticksLeft"], 0.0)).toInt(),
+        played = visitRaw["played"] == true,
+        gifted = visitRaw["gifted"] == true,
+        broughtItem = (visitRaw["broughtItem"] as? String)?.takeIf { itemById(it) != null },
+        gameTicks = num(visitRaw["gameTicks"], 0.0).takeIf { it > 0 }?.let { min(FRIEND_GAME_PAUSE_TICKS.toDouble(), floor(it)).toInt() },
+    ) else null
+    fun itemIds(key: String, max: Int): List<String> =
+        (data[key] as? List<*>).orEmpty().filterIsInstance<String>().filter { itemById(it) != null }.take(max)
+    val eggRaw = data["heirEgg"] as? Map<*, *>
+    val eggSprite = eggRaw?.get("spriteType") as? String
+    val eggType = eggRaw?.get("petType") as? String
+    val heirEgg = if (eggSprite != null && eggType != null)
+        HeirEgg(if (eggSprite == "goat") "sheep" else eggSprite, eggType) else null
+    val propId = identityFromRaw(data["proposal"])
+    val from = (data["proposal"] as? Map<*, *>)?.get("from")
+    val proposal = if (propId != null && (from == "friend" || from == "matchmaker"))
+        Proposal(from as String, propId.name, propId.spriteType, propId.petType) else null
+    return SocialFields(
+        generation = max(1.0, floor(num(data["generation"], 1.0))).toInt(),
+        friend = friend,
+        otherFriends = otherFriends,
+        visit = visit,
+        ticksSinceLastVisit = max(0.0, num(data["ticksSinceLastVisit"], 0.0)).toInt(),
+        partner = identityFromRaw(data["partner"]),
+        heirEgg = heirEgg,
+        seniorSinceDay = (data["seniorSinceDay"] as? Number)?.toDouble(),
+        proposal = proposal,
+        proposalCooldownTicks = max(0.0, num(data["proposalCooldownTicks"], 0.0)).toInt(),
+        items = itemIds("items", MAX_ITEMS),
+        decor = itemIds("decor", MAX_DECOR).filter { itemById(it)!!.kind == "decor" },
+        companion = companionFromRaw(data["companion"], (data["spriteType"] as? String) ?: "classic"),
+    )
+}
+
+/** A friend as a JSON-ready map (lastVisitDay left out while unknown). */
+private fun friendToRaw(f: FriendPet): Map<String, Any?> =
+    mapOf("name" to f.name, "spriteType" to f.spriteType, "petType" to f.petType,
+          "friendship" to f.friendship, "visits" to f.visits) +
+        (if (f.lastVisitDay != null) mapOf("lastVisitDay" to f.lastVisitDay) else emptyMap())
+
+/** The social fields as JSON-ready values, with the keys and shapes serialiseState() in gameEngine.ts uses. */
+fun socialToRaw(s: PetState): Map<String, Any?> = mapOf(
+    "generation" to s.generation,
+    "friend" to s.friend?.let(::friendToRaw),
+    "otherFriends" to s.otherFriends.map(::friendToRaw),
+    "visit" to s.visit?.let {
+        mapOf("ticksLeft" to it.ticksLeft, "played" to it.played, "gifted" to it.gifted) +
+            (if (it.broughtItem != null) mapOf("broughtItem" to it.broughtItem) else emptyMap()) +
+            (if (it.gameTicks != null) mapOf("gameTicks" to it.gameTicks) else emptyMap())
+    },
+    "ticksSinceLastVisit" to s.ticksSinceLastVisit,
+    "partner" to s.partner?.let { mapOf("name" to it.name, "spriteType" to it.spriteType, "petType" to it.petType) },
+    "heirEgg" to s.heirEgg?.let { mapOf("spriteType" to it.spriteType, "petType" to it.petType) },
+    "seniorSinceDay" to s.seniorSinceDay,
+    "proposal" to s.proposal?.let {
+        mapOf("from" to it.from, "name" to it.name, "spriteType" to it.spriteType, "petType" to it.petType)
+    },
+    "proposalCooldownTicks" to s.proposalCooldownTicks,
+    "items" to s.items,
+    "decor" to s.decor,
+    "companion" to s.companion?.let {
+        mapOf("spriteType" to it.spriteType, "hunger" to it.hunger, "happiness" to it.happiness,
+              "petCooldownTicks" to it.petCooldownTicks)
+    },
+)

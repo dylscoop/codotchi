@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="{{cssUri}}" />
   <title>Codotchi</title>
 </head>
-<body class="{{fontSizeClass}}" data-reduced-motion="{{reducedMotion}}" data-idle-reset-mouse="{{idleResetOnMouseMovement}}" data-pet-size="{{petSize}}" data-background="{{background}}" data-background-style="{{backgroundStyle}}" data-background-opacity="{{backgroundOpacity}}" data-background-animations="{{backgroundAnimations}}">
+<body class="{{fontSizeClass}}" data-reduced-motion="{{reducedMotion}}" data-idle-reset-mouse="{{idleResetOnMouseMovement}}" data-pet-size="{{petSize}}" data-background="{{background}}" data-background-style="{{backgroundStyle}}" data-background-opacity="{{backgroundOpacity}}" data-background-animations="{{backgroundAnimations}}" data-leaderboard-mode-by-default="{{leaderboardModeByDefault}}">
   <!-- ── New-game setup screen ── -->
   <section id="setup-screen" class="screen" aria-label="New game setup">
     <button id="btn-continue" class="action-btn primary hidden">Continue</button>
@@ -49,7 +49,47 @@
       <button class="opt-btn" data-value="shellscript">Shellscript</button>
     </div>
 
+    <label data-host-feature="leaderboard" class="deathless-option" for="setup-leaderboard-mode">
+      <input type="checkbox" id="setup-leaderboard-mode" aria-describedby="leaderboard-mode-hint" />
+      Leaderboard mode for this hatch
+    </label>
+    <p data-host-feature="leaderboard" id="leaderboard-mode-hint" class="deathless-hint">In Leaderboard mode, your pet will die if its health reaches 0 at any point. Leave this off for Deathless mode: your pet can still get sick or die of old age, but can't die from neglect and won't count toward the leaderboard or high score.</p>
+
+    <div id="heir-option" class="heir-option hidden">
+      <label class="deathless-option" for="setup-heir">
+        <input type="checkbox" id="setup-heir" checked />
+        <span id="heir-label">🥚 Hatch the heir egg</span>
+      </label>
+      <p id="heir-hint" class="deathless-hint"></p>
+    </div>
+
     <button id="start-btn" class="action-btn primary">Hatch!</button>
+
+    <button data-host-feature="leaderboard" id="btn-make-deathless" class="link-btn hidden">Make current pet Deathless</button>
+    <div id="deathless-confirm" class="reset-hs-confirm hidden">
+      <span id="deathless-confirm-text" class="reset-hs-question"></span>
+      <button id="btn-deathless-yes" class="action-btn danger-btn">Switch to Deathless</button>
+      <button id="btn-deathless-cancel" class="link-btn">Cancel</button>
+    </div>
+    <button data-host-feature="leaderboard" id="btn-retry-withdrawal" class="link-btn hidden">Retry leaderboard removal</button>
+    <p data-host-feature="leaderboard" id="leaderboard-withdrawal-status" class="deathless-hint hidden" role="status"></p>
+
+    <button id="btn-view-afterlife" class="link-btn hidden" aria-expanded="false" aria-controls="afterlife-section">View Afterlife</button>
+    <div id="afterlife-section" class="afterlife-section hidden">
+      <p id="afterlife-title" class="high-score-title">Afterlife</p>
+      <p id="afterlife-urns" class="afterlife-urns"></p>
+      <ul id="afterlife-list" class="afterlife-list" aria-label="Cremated pets"></ul>
+      <p id="afterlife-empty" class="afterlife-urns hidden">No pets here yet.</p>
+      <button id="btn-afterlife-edit" class="link-btn">Edit</button>
+      <div id="afterlife-edit-controls" class="hidden">
+        <button id="btn-afterlife-clear" class="link-btn delete-link">Clear Afterlife</button>
+        <div id="afterlife-clear-confirm" class="reset-hs-confirm hidden">
+          <span class="reset-hs-question">Are you sure?</span>
+          <button id="btn-afterlife-clear-yes" class="action-btn danger-btn">Yes, clear</button>
+          <button id="btn-afterlife-clear-cancel" class="link-btn">Cancel</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ── Main game screen ── -->
@@ -99,8 +139,47 @@
 
     <!-- Info line -->
     <div id="info-line" class="info-line">Age: 0d  |  egg  |  wt:5  |  0 poops</div>
+    <!-- Companion animal that lives with the pet (Stugotchi's cat) -->
+    <div id="companion-panel" class="social-panel hidden" aria-label="Companion">
+      <p id="companion-line" class="social-line"></p>
+    </div>
+    <!-- Social: friend / partner / heir egg, visit actions and proposals (v2.36.0) -->
+    <div id="social-panel" class="social-panel hidden" aria-label="Friends and family">
+      <p id="social-line" class="social-line"></p>
+      <div id="visit-actions" class="social-actions hidden">
+        <button class="action-btn" id="btn-friend-play">🤝 Play together</button>
+        <button class="action-btn" id="btn-friend-gift">🎁 Give gift</button>
+        <button class="action-btn" id="btn-friend-goodbye">👋 Goodbye</button>
+      </div>
+      <div id="items-bar" class="items-bar hidden">
+        <p id="items-hint" class="social-line"></p>
+        <div id="items-list" class="social-actions"></div>
+      </div>
+      <div id="proposal-bar" class="proposal-bar hidden">
+        <p id="proposal-text" class="social-line"></p>
+        <div class="social-actions">
+          <button class="action-btn primary" id="btn-proposal-accept">💍 Accept</button>
+          <button class="action-btn" id="btn-proposal-decline">Not yet</button>
+        </div>
+      </div>
+    </div>
+    <!-- Trainer / pet levels; click to show achievements -->
+    <button id="level-line" class="level-line hidden" aria-expanded="false" aria-controls="achievements-panel" title="Show achievements"></button>
+    <div class="bar-track xp-track hidden" role="progressbar" aria-label="Trainer XP">
+      <div id="bar-xp" class="bar-fill xp"></div>
+    </div>
+    <div id="achievements-panel" class="achievements-panel hidden" aria-label="Achievements">
+      <p id="daily-heading" class="achievements-summary daily-heading">Today</p>
+      <ul id="daily-list" class="achievements-list daily-list" aria-label="Daily challenges"></ul>
+      <div class="ach-tabs" role="tablist">
+        <button class="ach-tab active" role="tab" data-tab="coder" aria-selected="true">🧑‍💻 Coder</button>
+        <button class="ach-tab" role="tab" data-tab="keeper" aria-selected="false">🐾 Keeper</button>
+      </div>
+      <p id="achievements-summary" class="achievements-summary"></p>
+      <ul id="achievements-list" class="achievements-list"></ul>
+    </div>
     <div id="rank-display" class="rank-display hidden"></div>
-    <a id="btn-view-leaderboard-live" class="link-btn hidden" href="#">View Leaderboard</a>
+    <a data-host-feature="leaderboard" id="btn-view-leaderboard-live" class="link-btn hidden" href="#">View Leaderboard</a>
 
     <!-- Action area: shows btn-grid normally; swaps to game-panels while playing -->
     <div id="action-area">
@@ -122,11 +201,14 @@
 
         <!-- Panel 0: game select -->
         <div id="mg-select" class="mg-panel">
+          <p id="mg-friend-hint" class="social-line hidden"></p>
           <button class="action-btn mg-game-btn" id="btn-mg-lr">Left / Right</button>
           <button class="action-btn mg-game-btn" id="btn-mg-hl">Higher or Lower</button>
           <button class="action-btn mg-game-btn" id="btn-mg-cf">Coin Flip</button>
+          <button class="action-btn mg-game-btn hidden" id="btn-mg-boss">Boss Battle</button>
           <button class="action-btn mg-game-btn" id="btn-mg-pat">Pat</button>
-          <button class="action-btn mg-game-btn" id="btn-mg-cost">Today's Token Cost</button>
+          <button class="action-btn mg-game-btn hidden" id="btn-pet-companion">🐾 Pet cat</button>
+          <button data-host-feature="tokenCost" class="action-btn mg-game-btn" id="btn-mg-cost">Today's Token Cost</button>
           <button class="link-btn mg-cancel-btn" id="btn-mg-cancel">Cancel</button>
         </div>
 
@@ -177,6 +259,65 @@
           <p id="bj-feedback" class="mg-feedback"></p>
         </div>
 
+        <!-- Panel 3d: Fetch — replaces Coin Flip for the dog (played on the pet stage) -->
+        <div id="mg-fetch" class="mg-panel hidden">
+          <p class="mg-title">Fetch</p>
+          <p class="mg-subtitle">Throw the ball - will the dog run the right way?</p>
+          <div class="mg-btn-row">
+            <button class="action-btn mg-dir-btn" id="btn-fetch-left">Left</button>
+            <button class="action-btn mg-dir-btn" id="btn-fetch-right">Right</button>
+          </div>
+          <p id="fetch-feedback" class="mg-feedback" aria-live="polite"></p>
+        </div>
+
+        <!-- Panel 3e: Tug-of-War — replaces Left / Right for the dog (played on the pet stage) -->
+        <div id="mg-tug" class="mg-panel hidden">
+          <p class="mg-title">Tug-of-War</p>
+          <p class="mg-subtitle">Hold when it pulls, pull when it rests!</p>
+          <div class="mg-btn-row">
+            <button class="action-btn mg-dir-btn" id="btn-tug-pull">Pull</button>
+            <button class="action-btn mg-dir-btn" id="btn-tug-hold">Hold</button>
+          </div>
+          <p id="tug-feedback" class="mg-feedback" aria-live="polite"></p>
+          <p id="tug-score" class="mg-score"></p>
+        </div>
+
+        <!-- Panel 3f: Boxing — replaces Left / Right for the kangaroos (played on the pet stage) -->
+        <div id="mg-boxing" class="mg-panel hidden">
+          <p class="mg-title">Boxing</p>
+          <p class="mg-subtitle">Jab or dodge - first to two wins!</p>
+          <div class="mg-btn-row">
+            <button class="action-btn mg-dir-btn" id="btn-box-jab" title="Lands half the time">Jab</button>
+            <button class="action-btn mg-dir-btn" id="btn-box-dodge" title="Wins if the other roo jabs">Dodge</button>
+          </div>
+          <p id="box-feedback" class="mg-feedback" aria-live="polite"></p>
+          <p id="box-score" class="mg-score"></p>
+        </div>
+
+        <!-- Panel 3g: Laser Pointer — replaces Left / Right for the cat (played on the pet stage) -->
+        <div id="mg-laser" class="mg-panel hidden">
+          <p class="mg-title">Laser Pointer</p>
+          <p class="mg-subtitle">Pounce when the dot's under the cat - two catches wins!</p>
+          <div class="mg-btn-row">
+            <button class="action-btn mg-dir-btn" id="btn-laser-pounce" title="Catches the dot if it's right under the cat">Pounce!</button>
+          </div>
+          <p id="laser-feedback" class="mg-feedback" aria-live="polite"></p>
+          <p id="laser-score" class="mg-score"></p>
+        </div>
+
+        <!-- Panel 3c: Boss Battle (scene drawn on #mg-canvas by bossArt.js) -->
+        <div id="mg-boss" class="mg-panel hidden">
+          <p id="boss-title" class="mg-title">Boss Battle</p>
+          <p id="boss-hp" class="mg-subtitle"></p>
+          <p id="boss-history" class="mg-subtitle"></p>
+          <div class="mg-btn-row">
+            <button class="action-btn mg-dir-btn" id="btn-boss-attack" title="Beats Patch">Attack</button>
+            <button class="action-btn mg-dir-btn" id="btn-boss-guard" title="Beats Attack">Guard</button>
+            <button class="action-btn mg-dir-btn" id="btn-boss-patch" title="Beats Guard">Patch</button>
+          </div>
+          <p id="boss-log" class="mg-feedback" aria-live="polite"></p>
+        </div>
+
         <!-- Panel 4: Result (stays open until player taps OK) -->
         <div id="mg-result" class="mg-panel hidden">
           <p id="mg-result-text" class="mg-result-text"></p>
@@ -190,10 +331,10 @@
     <ul id="event-log" class="event-log" aria-label="Event log" aria-live="polite"></ul>
 
     <!-- Live leaderboard subscribe toggle (above Menu) -->
-    <p id="lb-sign-in-status" class="live-push-status hidden"></p>
-    <button id="btn-sign-in-leaderboard" class="link-btn hidden">Sign in to GitHub (Leaderboard)</button>
-    <button id="btn-live-subscribe" class="link-btn hidden"></button>
-    <p id="live-push-status" class="live-push-status hidden"></p>
+    <p data-host-feature="leaderboard" id="lb-sign-in-status" class="live-push-status hidden"></p>
+    <button data-host-feature="leaderboard" id="btn-sign-in-leaderboard" class="link-btn hidden">Sign in to GitHub (Leaderboard)</button>
+    <button data-host-feature="leaderboard" id="btn-live-subscribe" class="link-btn hidden"></button>
+    <p data-host-feature="leaderboard" id="live-push-status" class="live-push-status hidden"></p>
 
     <!-- New-game link -->
     <button id="btn-new-game" class="link-btn">Menu</button>
@@ -205,27 +346,42 @@
     <p class="dead-title">Your Codotchi passed away.</p>
     <p id="dead-stats" class="dead-stats"></p>
     <p id="dead-time" class="dead-time"></p>
+    <p id="dead-heir" class="dead-time hidden"></p>
     <ul id="dead-event-log" class="dead-event-log" aria-label="Final event log"></ul>
+    <div id="afterlife-choice" class="afterlife-choice hidden" aria-label="Lay your pet to rest">
+      <p id="afterlife-choice-title" class="high-score-title">Lay your pet to rest</p>
+      <button id="btn-afterlife-cremate" class="action-btn" title="Cremate this pet into your Afterlife">⚱ Cremate</button>
+    </div>
+    <p id="afterlife-choice-done" class="leaderboard-status hidden"></p>
     <div id="high-score-section" class="high-score-section hidden">
       <p class="high-score-title">High Score</p>
       <p id="high-score-stats" class="high-score-stats"></p>
     </div>
-    <div id="leaderboard-section" class="hidden">
+    <div data-host-feature="leaderboard" id="leaderboard-section" class="hidden">
       <button id="btn-submit-leaderboard" class="action-btn secondary">Submit to Leaderboard</button>
       <p id="leaderboard-status" class="leaderboard-status hidden"></p>
     </div>
-    <div id="leaderboard-delete-section" class="hidden">
+    <div data-host-feature="leaderboard" id="leaderboard-delete-section" class="hidden">
       <button id="btn-delete-leaderboard" class="link-btn delete-link">Delete my entry</button>
       <p id="leaderboard-delete-status" class="leaderboard-status hidden"></p>
     </div>
-    <a id="btn-view-leaderboard" class="link-btn hidden" href="#">View Leaderboard</a>
+    <a data-host-feature="leaderboard" id="btn-view-leaderboard" class="link-btn hidden" href="#">View Leaderboard</a>
     <button id="btn-restart" class="action-btn primary">New Game</button>
   </section>
+
+  <!-- Evolution reveal: covers every control until the user clicks to watch the pet evolve -->
+  <div id="evolution-overlay" class="evolution-overlay hidden">
+    <button id="btn-evolve" class="evolution-prompt" type="button">
+      <span id="evolution-prompt-title" class="evolution-prompt-title">✨ Your pet is evolving!</span>
+      <span class="evolution-prompt-hint">Click to evolve</span>
+    </button>
+  </div>
 
   <script src="{{spriteConstantsUri}}"></script>
   <script src="{{spritesGeneratedUri}}"></script>
   <script src="{{spritesUri}}"></script>
   <script src="{{minigameArtUri}}"></script>
+  <script src="{{bossArtUri}}"></script>
   <script src="{{backgroundArtUri}}"></script>
   <script src="{{customCharactersUri}}"></script>
   <script src="{{jsUri}}"></script>

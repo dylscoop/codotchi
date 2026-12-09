@@ -7,10 +7,11 @@ Custom characters are unlocked by entering a passcode in **Settings → Characte
 | spriteType | Passcode | Default name | Pat action | Special behaviour |
 |------------|----------|--------------|------------|-------------------|
 | `tim` | `teawtim` | Timagotchi | Go for a Run | Tea-themed snacks; custom gift message ("Timagotchi wants a tea break!"); "Codotchi" (case-insensitive) name auto-replaces with "Timagotchi" |
-| `kangaroo` | `straya` | Skippy | Bounce | Also in the random rotation pool |
-| `dog` | `shiba` | Shibagotchi | Pat | Imported Shiba dog sprite; passcode maps to the built-in dog sprite type |
+| `kangaroo` | `straya` | Skippy | Bounce | Also in the random rotation pool. Every kangaroo boxes instead of playing Left / Right, bounces (three big hops, no hand or hearts) when patted, speaks Aussie, brings a beer or some Tim Tams as its gift and takes smoko for its break, hopping off the stage until it's over (v2.33.2) |
+| `cat` | `blackcat` | Codotchi | Pat | Built-in cat sprite. Every cat plays Laser Pointer instead of Left / Right, fetches a mouse or a bird as its gift (trots off stage and drops it at your feet), climbs a cat tree that replaces the edge tree on the scenic background (v2.34.0: a senior cat lies down whenever it rests, on the perch too), demands chin scratches, craves tuna or milk and takes a catnap for its break (v2.33.5) |
+| `dog` | `shiba` | Shibagotchi | Pat | Imported Shiba dog sprite; passcode maps to the built-in dog sprite type. Every dog (passcode or rotation) plays Fetch instead of Coin Flip and Tug-of-War instead of Left / Right, eats biscuit-bone snacks and meaty-bone meals, brings a ball as its gift (accepting opens Fetch), whimpers when a call is ignored, wags when happy and standing still, chases its tail when energetic, and chews a shrinking big bone through its 5-minute break instead of napping |
 | `testsprite` | `pixel` | Pixel | Pat | Dev/test sprite; 700-column grid; single adult stage only |
-| `stu` | `rubylovessalmon` | Stugotchi | Collect Stickers | 10 meals/snacks per cycle; hunger mult 0.25×; meal weight gain 1; snack weight gain 2; play weight loss 5; snack-sick threshold 5 |
+| `stu` | `rubylovessalmon` | Stugotchi | Collect Stickers | 10 meals / 15 snacks per full normal sleep; hunger +10 / +2, weight +4 / +2; base game loss 5 (8 vigorous); snack-sick threshold 5; every successful Praise resets the streak without refilling allowances; companion cat (`COMPANION_BY_SPRITE` in core `gameEngine.ts`) |
 
 Defined in `vscode/src/customCharacters.ts` (`CUSTOM_CHARACTERS` array). Mirrored to:
 - `pycharm/src/main/kotlin/com/codotchi/CustomCharacters.kt`
@@ -154,6 +155,14 @@ in game days. The real-world clock time depends on `agingMultiplier`:
 | Adult  | 95.988 → 287.988       | ~192d                | ~288d          |
 | Senior | 287.988 → ∞            | Indefinite           | Natural death ≥ 365d |
 
+**Evolution needs a well pet.** If the pet reaches a threshold (any stage after
+the egg) while sick or with hunger, happiness, energy or health at 0, it does
+not evolve. `evolutionHeldUntilDay` is set to `floor(dayTimer) + 1` and an
+`evolution_held` event fires. From that day boundary it evolves on the first
+active tick where it is well; if it is still unwell it is held another day.
+See `evolutionBlocked` / `checkStageProgression` in
+`packages/core/src/gameEngine.ts` (mirrored in the PyCharm `GameEngine.kt`).
+
 #### Consolidated stage duration table — all pet types (active awake time)
 
 | Stage | dayTimer span | Codeling (1×) | Bytebug (1.5×) | Pixelpup (1.25×) | Shellscript (0.75×) |
@@ -284,10 +293,32 @@ Example — codeling child stage (1 game day = 15 min awake):
 `lifetimeCareMistakes ≥ 10` → always evolves to `secret_worst` regardless of
 careScore or per-stage mistakes.
 
-#### Care factor and senior old-age death risk
+## Senior Old-age Chances and Deathless Mode
 
-For senior pets (≥ day 365), a per-day death probability is computed from four
-longevity risk factors (each 0 = safest, 1 = riskiest):
+### Eligibility and timing
+
+Only seniors aged at least **365 game days** can die of old age, and only at
+a day boundary that follows a day in which the pet was **sick at some point**
+(`wasSickToday`, from any cause — old-age illness, poop or snacks — and still
+counted if medicine cured it). A senior that stayed healthy all day cannot die
+of old age that night.
+
+The engine rolls once when an eligible tick crosses a game-day boundary, not
+on every tick and not per real day: first the death roll (if the day had
+sickness), then the old-age sickness roll. The flag then restarts from the
+pet's current sick state, so an illness still running (or one just rolled)
+counts for the new day. Idle/deep-idle ticks skip death and sickness rolls
+but still restart the flag; missed boundaries are not replayed. Break naps
+return before these rolls. `immortal` skips both rolls. Deathless mode does
+**not** skip them.
+
+The baseline is 5 active, awake minutes per game day, modified by pet type,
+sleep and developer aging settings; see [aging rates](#aging-rates).
+
+### Base old-age chance
+
+`computeOldAgeDeathChance` gives a per-day **base chance** from four longevity
+risk factors (each 0 = safest, 1 = riskiest):
 
 | Factor | Formula |
 |--------|---------|
@@ -296,30 +327,114 @@ longevity risk factors (each 0 = safest, 1 = riskiest):
 | `disciplineFactor` | `(100 − discipline) / 100` |
 | `mistakesFactor` | `min(1, lifetimeCareMistakes / 20)` — saturates at 20 mistakes |
 
-```
+```text
 riskScore = (happinessFactor + weightFactor + disciplineFactor + mistakesFactor) / 4
 ```
 
-Death chance ramps linearly from onset (day 365) to peak (day 1825 = 5 in-game
-years), then stays at peak:
+The base chance ramps linearly from onset (day 365) to peak (day 1825 = 5
+in-game years), then stays at peak:
 
-```
+```text
 ageFactor = clamp((ageDays − 365) / (1825 − 365), 0, 1)
 minChance = lerp(0.001, 0.05, ageFactor)   ← best care  (riskScore = 0)
 maxChance = lerp(0.010, 0.10, ageFactor)   ← worst care (riskScore = 1)
-chance    = lerp(minChance, maxChance, riskScore)
+base      = lerp(minChance, maxChance, riskScore)
+
+sickness chance          = 3 × base               (only if not already sick)
+death chance after a sick day = min(1, 10 × base)
 ```
 
-| Age | Best care (riskScore = 0) | Worst care (riskScore = 1) |
-|-----|--------------------------|---------------------------|
-| Day 365 (onset) | 0.1% / game day | 1.0% / game day |
-| Day 1825 (peak, capped) | 5.0% / game day | 10.0% / game day |
+`avgHappiness` is the current stage's accumulated average, falling back to
+current happiness when there are no samples. Weight and discipline are current
+values; care mistakes are lifetime. The displayed care score is a different
+calculation, not `1 − riskScore`.
 
-Sickness chance for seniors = `3 × death chance` per game day.
+The ×10 (`OLD_AGE_SICK_DAY_DEATH_MULTIPLIER`) is tuned so a perfect-care pet
+that only falls ill from the old-age sickness roll survives from day 365 to
+day 730 about **50%** of the time.
 
-**Practical note:** A perfectly cared-for senior at peak age has a 5% daily
-death chance. A neglected one has 10%. Care matters but cannot make a senior
-immortal — longevity is ultimately a function of age.
+### Per-day chances
+
+| Age (game days) | Old-age sickness: best / mid (0.5) / worst | Death after a sick day: best / mid / worst |
+|----------------|-------------------------------------------|-------------------------------------------|
+| Under 365, or not senior | 0% | 0% |
+| 365 (onset) | 0.3% / 1.65% / 3% | 1% / 5.5% / 10% |
+| 730 | 3.98% / 6.86% / 9.75% | 13.3% / 22.9% / 32.5% |
+| 1095 | 7.65% / 12.1% / 16.5% | 25.5% / 40.3% / 55% |
+| 1460 | 11.3% / 17.3% / 23.3% | 37.8% / 57.6% / 77.5% |
+| 1825 and older (peak, capped) | 15% / 22.5% / 30% | 50% / 75% / 100% |
+
+All percentages are **per eligible game-day roll**. Midpoint risk is an
+example, not a population average.
+
+### Survival
+
+Assuming the pet only falls ill from the old-age roll and is cured within the
+day (sickness from poop or snacks makes it worse; an illness left untreated
+for several days gives a death roll after each of them):
+
+| riskScore | Survives day 365 → 730 | Survives day 365 → 1095 | Median death age |
+|-----------|------------------------|-------------------------|------------------|
+| 0 (perfect) | 50.2% | 0.71% | day 730 |
+| 0.25 | 23.7% | 0.015% | day 634 |
+| 0.5 | 8.4% | ~0% | day 568 |
+| 0.75 | 2.2% | ~0% | day 520 |
+| 1 (worst) | 0.44% | ~0% | day 485 |
+
+At peak age with perfect care the daily death risk is about 15% × 50% = 7.5%
+(30-roll survival ≈ 9.6%); with worst care it is about 30% (every sick day is
+fatal).
+
+**Practical note:** a healthy day is a safe day. Old age only kills through
+illness, so keeping a senior well — cleaning poop, not over-snacking, curing
+it quickly — matters as much as its care factors. Both chances still climb
+with age, so almost no pet lives past 3 in-game years.
+
+### Deathless and the post-mortem care score
+
+- Deathless pets keep at least 1 health: neglect and sickness cannot kill them.
+- They still get sick. Only seniors at day 365 or later can die, after a sick
+  day, using exactly the normal old-age probabilities above.
+- The deathless mark is permanent for the pet and excludes leaderboard/high
+  scores; disabling the setting does not remove its health protection.
+- After an old-age death, the death screen/message adds only `Care score: N`.
+  There is no tier, explanation, risk breakdown or probability beside it.
+- `N = round(computeCareScore(state) × 100)`, using the existing current-stage
+  care score (hunger, happiness, discipline, cleanliness, health), not lifetime
+  care or the old-age risk score. With no samples, the score is 50. Other deaths
+  do not show it. The saved event log preserves the old-age cause across reloads.
+
+### Attention-call response windows
+
+Both windows are fixed; the former `attentionCallExpiry` setting is ignored.
+Only active ticks count (3 seconds each).
+
+| Calls | Window | On expiry |
+|-------|--------|-----------|
+| Hunger / unhappiness / sick / low energy / critical health | 20 ticks = 1 minute | Hunger −10 / happiness −10 / health −10 / happiness −10 / health and happiness −10 respectively; +1 care mistake |
+| Poop | 200 ticks = 10 minutes | +1 care mistake; sickness only if at least 5 poops |
+| Misbehaviour | 200 ticks = 10 minutes | Health −10; +1 care mistake |
+| Gift | 200 ticks = 10 minutes | Happiness −5; +1 care mistake |
+| Play / pat / craving | 200 ticks = 10 minutes | Health −10; +1 care mistake |
+| Break | 200 ticks = 10 minutes | No penalty or care mistake |
+
+### Source references
+
+- `packages/core/src/gameEngine.ts`: `computeOldAgeDeathChance`,
+  `rollOldAgeDeath`, `rollOldAgeSickness`, `oldAgeCareScore`, `computeCareScore`;
+  the `wasSickToday` flag is set in `tick`, `consumeSnack` and `giveMedicine` and
+  restarted at each day boundary in `tick`.
+- Constants: `SENIOR_NATURAL_DEATH_AGE_DAYS = 365`,
+  `OLD_AGE_DEATH_BASE_CHANCE_PER_DAY = 0.001`,
+  `OLD_AGE_DEATH_RISK_MULTIPLIER = 9`, `OLD_AGE_DEATH_PEAK_AGE_DAYS = 1825`,
+  `OLD_AGE_DEATH_PEAK_BEST_CARE_CHANCE = 0.05`,
+  `OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE = 0.10`,
+  `CARE_MISTAKE_OLD_AGE_SATURATE = 20`, `OLD_AGE_SICK_CHANCE_MULTIPLIER = 3`,
+  `OLD_AGE_SICK_DAY_DEATH_MULTIPLIER = 10`,
+  `ATTENTION_CALL_RESPONSE_TICKS = 20`, `ATTENTION_CALL_EXPIRY_TICKS = 200`.
+- Kotlin equivalents: `pycharm/src/main/kotlin/com/codotchi/engine/GameEngine.kt`
+  and `Constants.kt`. TypeScript client copies are generated with
+  `node scripts/sync-core.mjs`.
 
 ---
 
@@ -359,11 +474,12 @@ active to idle, showing "IDE idle — decay and aging slowed." in the event log.
 | Energy    | 1 pt / 6 min     | ~600 min (~10 hr) |
 | Aging     | 1/20 normal rate | 20× longer        |
 
-### Deep idle (no IDE activity for ≥ 10 minutes)
+### Deep idle (no IDE activity for the deep-idle threshold, default 10 minutes)
 
-When the IDE has been idle for ≥ **10 minutes** (`IDLE_DEEP_THRESHOLD_SECONDS = 600`),
+When the IDE has been idle for the deep-idle threshold (setting `idleDeepThresholdSeconds`,
+default **600 s**; `IDLE_DEEP_THRESHOLD_SECONDS = 600`),
 the engine enters deep-idle mode. A `"went_deep_idle"` event fires once on
-transition, showing "IDE idle 10 min — stats protected, aging stopped." in the
+transition, showing "IDE deep idle — stats protected, aging stopped." in the
 event log.
 
 In deep-idle mode:
@@ -382,11 +498,13 @@ but takes no damage. The following are also suspended while idle:
 - attention-call expiry timers (they only advance on active ticks)
 
 **Idle safety floor:** applied last in `tick()`, after every stat-decay and
-damage block. Health is clamped to `max(health, previousHealth)`. When the pet
-is also sick or took damage that tick, hunger, happiness and energy are each
-prevented from decaying below `IDLE_STAT_FLOOR = 20`. That floor is capped at
+damage block. Health is clamped to `max(health, previousHealth)`. In deep idle,
+hunger, happiness and energy are always prevented from decaying below
+`IDLE_STAT_FLOOR = 20`, even for healthy pets (BUGFIX-229). During regular idle,
+the stat floor still applies only when sick or in a damage state. It is capped at
 `min(previousStat, 20)`, so a stat already below 20 from earlier neglect is
-never raised back up (BUGFIX-149). Any `_damage` events are stripped from idle
+never raised back up and cannot decay further in deep idle (BUGFIX-149/229).
+Any `_damage` events are stripped from idle
 ticks so logging/notifications never report the pet as losing health while
 the user is away (BUGFIX-150).
 
@@ -406,6 +524,16 @@ preserves `dayTimer` and `ageDays` exactly as saved. Only hunger and
 happiness are subject to offline decay; energy and health are left as saved.
 
 ### Sleep decay
+
+Manual `sleep()` requires `energy < SLEEP_ENERGY_THRESHOLD` (fixed at **40**,
+currently twice the 20-energy pat cost). At 40 or above it emits
+`sleep_refused_high_energy` without resetting the snack streak, answering a call
+or granting care/XP credit. Both IDEs keep Sleep clickable at that boundary and
+show "Name is not tired enough to sleep yet", substituting the pet's name;
+terminal/Desktop actions use the same refusal text. Pause and uninterruptible
+break naps still disable the button.
+Already sleeping pets keep regenerating past 40 to full energy; normal Wake
+and automatic break naps are unchanged.
 
 While sleeping, hunger and happiness each lose **1 point every 5th sleeping
 tick** (`ticksAlive % SLEEP_DECAY_TICK_INTERVAL === 0`). At 3 s/tick that is
@@ -932,7 +1060,7 @@ and TS and Kotlin share the same values (BUGFIX-166).
   sleep or wake to increment.
 
 - **No network.** All state is local. No telemetry, no sync, no leaderboard
-  (the leaderboard idea in DESIGN.md is a future aspiration).
+  (the leaderboard idea in history/DESIGN.md is a future aspiration).
 
 ---
 

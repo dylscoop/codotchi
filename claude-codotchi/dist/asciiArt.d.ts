@@ -12,6 +12,7 @@
  *   - buildStatusBlock() — compact stat bar for the /codotchi status command, returned as string
  *   - buildToast()       — one-line notification string
  */
+import { DailyChallenges, type SocialView } from "./gameEngine.js";
 /** Wrap text in an ANSI colour code and reset. */
 export declare function colour(text: string, ansiCode: string): string;
 /**
@@ -42,7 +43,23 @@ export declare function buildBubble(message: string, maxWidth?: number, bubbleCo
  * @param message - The speech bubble text.
  * @param name    - Pet's name (used as a label above the art).
  */
-export declare function buildSpeechBubble(stage: string, mood: string, message: string, name: string, spriteType?: string, ideLabel?: string, bubbleColor?: string, tierEmoji?: string): string;
+export declare function buildSpeechBubble(stage: string, mood: string, message: string, name: string, spriteType?: string, ideLabel?: string, bubbleColor?: string, tierEmoji?: string, companion?: {
+    spriteType: string;
+    hunger: number;
+    happiness: number;
+} | null): string;
+/** Human-readable sprite name, e.g. "stu" → "Stugotchi", "cat" → "Cat". */
+export declare function spriteLabel(spriteType: string): string;
+/** The companion's art mood: sleeping with the pet, sad when hungry or unhappy, else happy. */
+export declare function companionMood(c: {
+    hunger: number;
+    happiness: number;
+}, sleeping: boolean): string;
+/**
+ * Put two pieces of art next to each other, feet on the same line: the
+ * shorter one is padded at the top. Used for the pet and its companion.
+ */
+export declare function sideBySideArt(left: readonly string[], right: readonly string[], gap?: number): string[];
 /**
  * Build a full status readout for the pet and return as a string.
  *
@@ -64,6 +81,33 @@ export declare function buildStatusBlock(state: {
     sleeping: boolean;
     poops: number;
     spriteType?: string;
+    petLevel?: number;
+    trainer?: {
+        xp: number;
+        achievements: readonly string[];
+        counters?: Readonly<Record<string, number>>;
+    };
+    /** With dailies and spawnedAt, today's challenges and the streak are listed too. */
+    spawnedAt?: number;
+    dailies?: DailyChallenges;
+    /** Levels, achievements and daily challenges are a beta feature: shown only when true. */
+    levels?: boolean;
+    /** Social fields (v2.36.0): friend, visit, partner, heir egg, offer and generation lines. */
+    generation?: number;
+    friend?: SocialView["friend"];
+    otherFriends?: SocialView["otherFriends"];
+    visit?: SocialView["visit"];
+    partner?: SocialView["partner"];
+    heirEgg?: SocialView["heirEgg"];
+    proposal?: SocialView["proposal"];
+    /** How commands are written in the social lines (default "/codotchi "). */
+    socialCmd?: string;
+    /** The animal living with the pet (Stugotchi's cat): drawn beside the pet with its own bars. */
+    companion?: {
+        spriteType: string;
+        hunger: number;
+        happiness: number;
+    } | null;
 }): string;
 /**
  * Format a token count as a human-readable string.
@@ -85,7 +129,35 @@ export declare function formatCost(usd: number): string;
 export interface ContextualSpeechOptions {
     /** "lastHour" (default, OpenCode wording) or "hourlyRate" (Claude Code wording). */
     costStyle?: "lastHour" | "hourlyRate";
+    /** Keep the cost-tier remarks and colours but leave out the $ / token figures (shown elsewhere). */
+    remarksOnly?: boolean;
+    /** Clock used for time-of-day lines (remarksOnly only). Defaults to now. */
+    now?: Date;
 }
+/** Extra situational bubble lines used when remarksOnly is set. */
+export declare const SITUATION_LINES: {
+    readonly chat10: readonly ["We're deep in the weeds now.", "Still with you. Mostly."];
+    readonly chat25: readonly ["Is this still the same task?", "I've lost count. Kidding. Mostly."];
+    readonly files15: readonly ["That's a lot of files. Commit soon?", "Big diff energy."];
+    readonly files30: readonly ["Are we rewriting everything?", "The reviewer is going to need a coffee."];
+    readonly session1h: readonly ["An hour in. Stretch?"];
+    readonly session3h: readonly ["Three hours. Water break?"];
+    readonly session5h: readonly ["I'm tired and I'm just a pixel."];
+    readonly quiet: readonly ["Thinking or snacking?", "Planning the next move?"];
+    readonly prod: readonly ["Main branch. Tread lightly.", "Careful, this one ships."];
+    readonly morning: readonly ["Coffee first?"];
+    readonly midday: readonly ["Lunch break yet?", "Post-lunch slump? Push through."];
+    readonly evening: readonly ["Clocking off soon?", "Overtime? Bold.", "Dinner first, bugs later."];
+    readonly general: readonly ["I believe in this code.", "Ship it? Maybe after a test.", "Have you tried turning it off and on?", "I'm just here for moral support."];
+};
+/** Spend remarks (no figures) per cost tier, used when remarksOnly is set. */
+export declare const SPEND_REMARKS: {
+    readonly green: readonly ["Running a tab.", "Ticking along.", "Tokens well spent so far.", "Meter's running, but we're fine.", "Spending like a sensible adult.", "The wallet barely noticed.", "Still in snack money territory."];
+    readonly yellow: readonly ["Getting spendy.", "The tab's adding up.", "Easy on the tokens.", "The meter's spinning a bit fast.", "Is this worth the tokens? Probably. Maybe.", "Your wallet just sighed."];
+    readonly red: readonly ["CHECK YOUR USAGE!", "THIS IS GETTING EXPENSIVE!", "WHO'S PAYING FOR ALL THIS?!", "THE METER IS ON FIRE!", "I CAN HEAR THE CREDIT CARD CRYING!", "THIS COSTS MORE THAN MY FOOD!", "ARE WE BUILDING A ROCKET?!"];
+};
+/** Lines that fit the current files / session length / time of day, plus the any-time lines. */
+export declare function situationalLines(filesEdited: number, sessionMs: number, now: Date): string[];
 /**
  * Build a contextual speech line combining pet mood and coding session activity.
  *

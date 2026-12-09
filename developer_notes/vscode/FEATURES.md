@@ -48,6 +48,10 @@ bytebug reaches adult in ~2.8 hr real time vs ~4.2 hr for codeling and ~5.6 hr
 for shellscript.
 See `DEV_NOTES.md` for the full per-type breakdown.
 
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Daily age bump | `[x]` | v2.37.0: the first tick on a new local calendar day adds one day and drops the fraction (8.5 → 9.0), even while idle, deep idle or asleep. One bump however many days were missed; saves from before 2.37.0 start counting from the first day they load. Shows "*Name* aged a day whilst you were gone" (`aged_overnight` event). `applyDailyAgeBump()`, `PetState.lastAgeBumpDate` |
+
 ### 2.2 Evolution
 
 | Feature | Status | Notes |
@@ -58,6 +62,9 @@ See `DEV_NOTES.md` for the full per-type breakdown.
 | Tamagotchi-style sprite redesign | `[x]` | Redesigned (v1.4.0): rabbit, pig, sheep, dog — Redesigned (v1.6.0): monkey — Redesigned (v1.7.0): rooster — Redesigned (v1.8.0): dragon (Chinese imperial, floating, 5-coil serpentine body, gold pearl) — Redesigned (v1.9.0): cat (Tamagotchi-style generic house cat, pointy ears, whiskers, upward-curling tail, tabby stripes teen+) — Redesigned (v1.10.0): rat (low-slung elongated body, small round ears none on baby, pointed snout, whiskers teen+, long thin diagonal tail) — Redesigned (v1.11.0): horse (arched neck, diagonal mane cascade, long muzzle, flowing tail, tapered body, colour-3 hooves) — Tiger redesigned later; ox never redesigned. Ox, tiger and the other zodiac sprites have since been archived (`media/archived_sprites/`). New art for them is tracked under bulk sprite upload (see `developer_notes/FEATURES_SEPTEMBER_2026.md` §2.2) |
 | In-IDE sprite preview gallery | `[x]` | `codotchi.openSpritePreview` (dev mode) — uses real `renderSpriteGrid()` with mood/color/weight/facing/animate controls |
 | Evolution notification in event log | `[x]` | `evolved_to_*` event queues the `evolved` reaction (scale 1.0→1.3→1.0 with gold flash, 900 ms); no sound |
+| Click to evolve | `[x]` | Every evolution except the egg hatching: the webview keeps drawing the old form with a pulsing gold glow and covers the sidebar with "✨ <Name> is evolving! Click to evolve" (`#evolution-overlay`, game screen `inert`), so no button works until the click. The click plays the `evolved` reaction on the latest state. The engine has already evolved the pet; only the display waits (`holdForEvolutionReveal` in `sidebar.js`). A death, new game or no-game message drops the prompt |
+| Evolution held while unwell | `[x]` | A pet that reaches its threshold while sick or with hunger, happiness, energy or health at 0 does not evolve: `evolutionHeldUntilDay` is set to the next whole day and `evolution_held` is logged ("<Name> is ready to grow up, but has to be well first. Try again tomorrow."). It evolves on the first active tick of that day if well, or is held another day. The egg always hatches on time (`evolutionBlocked`, mirrored in the PyCharm engine) |
+| Egg keeps its animal secret | `[x]` | While the pet is an egg the info line shows `???` instead of the animal and pet type, and the VS Code status bar tooltip leaves out `Sprite:` |
 | Egg-hatch animation | `[x]` | v2.22.0: the rocking widens 5°→12° as `dayTimer` nears the hatch threshold, with a faster wobble from 50% and shake bursts from 80%; cracks at 50% and 80%; `hatched` burst reaction on `evolved_to_baby` |
 
 ### 2.3 Pet Types
@@ -75,15 +82,15 @@ See `DEV_NOTES.md` for the full per-type breakdown.
 
 | Action      | Effect                                           | Constraint                               | Status |
 |-------------|--------------------------------------------------|------------------------------------------|--------|
-| Feed Meal   | Hunger +20, Weight +2                            | Max 3 meals per wake cycle (configurable per custom character) | `[x]`  |
-| Feed Snack  | Happiness +10, Hunger +5, Weight +5              | Max 3 snacks per cycle (configurable per custom character); max 3 snacks on floor simultaneously — 4th refused with toast; streak resets on meal, play, pat, or sleep | `[x]`  |
-| Play        | Happiness +15, Energy −25, Weight −3             | Requires Energy ≥ 25; resets snack streak | `[x]`  |
+| Feed Meal   | Hunger +15 (Stu +10), Weight +5 (Stu +4) | Max 3 meals, Stu 10; persisted allowance refills only after full normal sleep at 100 energy | `[x]` |
+| Feed Snack  | Happiness +5, Hunger +5 (Stu +2), Weight +3 (Stu +2) | Max 7 snacks, Stu 15; same full-sleep-only reset. Max 3 on floor; 4th refused, button disabled while full. Streak resets on meal, play, pat, successful Praise or sleep | `[x]` |
+| Play        | Happiness +15, Energy −25, Weight −5 | Flat weight cost for every normal game, win or lose; Stu retains −5 standard / −8 vigorous. Requires Energy ≥ 25; resets snack streak | `[x]` |
 | Pat         | Happiness +10, Energy −20                        | Requires Energy ≥ 20; resets snack streak | `[x]`  |
-| Sleep       | Energy regenerates; 3% per-tick chance to recover from sickness | Resets snack streak | `[x]`  |
+| Sleep       | Energy regenerates; 3% per-tick chance to recover from sickness | Manual sleep requires energy < 40 (fixed threshold, currently 2 × pat cost); Sleep stays clickable and refused clicks show "Name is not tired enough to sleep yet"; refusal preserves snack streak/call/XP; normal Wake and automatic break naps unchanged | `[x]`  |
 | Wake        | Manually end sleep                               | —                                        | `[x]`  |
 | Clean       | Removes all droppings; prevents sickness         | —                                        | `[x]`  |
 | Medicine    | Cures sickness after 3 doses (no health boost)   | —                                        | `[x]`  |
-| Praise      | Discipline +10                                   | —                                        | `[x]`  |
+| Praise      | Discipline +10; always resets consecutive snacks | Any successful Praise, with or without a call/nap. Refused while sick; never refills food or cures sickness | `[x]` |
 | Scold       | Discipline +10                                   | —                                        | `[x]`  |
 | Light off   | Force sleep early (manual bedtime)               | —                                        | `[x]`  |
 
@@ -91,7 +98,13 @@ See `DEV_NOTES.md` for the full per-type breakdown.
 
 The pet fires IDE notifications demanding care, with a **1-minute active
 (non-idle) response window** (the random calls use the configurable
-`codotchi.attentionCallExpiry` window instead). Idle time does NOT count toward the timer.
+fixed 10-minute window instead). Idle time does NOT count toward the timer.
+
+The notification closes itself once the call is answered, expires or is replaced
+(`shouldDismissAttention`, since v2.32.2). VS Code shows it with `withProgress`
+so it can be closed from code; PyCharm calls `Notification.expire()`. Since v2.33.1
+the VS Code popup also hides itself after 10 s (`ATTENTION_NOTIFY_HIDE_MS`) while the
+call stays active; PyCharm's `BALLOON` group already auto-hides.
 
 | Trigger                                            | Attention Type    | Correct Response        | Expiry penalty                         | Status |
 |----------------------------------------------------|-------------------|-------------------------|----------------------------------------|--------|
@@ -106,10 +119,11 @@ The pet fires IDE notifications demanding care, with a **1-minute active
 | Random craving (log-chance, any hunger; not while idle/asleep/sick/full) | `craving` | The craved food: meal (Feed) or snack (Snack). Characters with `snackCravings` name the snack (Tim: a tea; Stu: a pint or some salmon, picked per craving by `cravingItemFor`) | Health −10 | `[x]`  |
 | Random "play with me" (log-chance; energy ≥ 25, not sick) | `play`    | Play (any mini-game)    | Health −10                             | `[x]`  |
 | Random "pat me" (log-chance; energy ≥ 20)         | `pat`             | Pat                     | Health −10                             | `[x]`  |
-| Every 30 active, awake minutes (`BREAK_CALL_INTERVAL_TICKS = 600`; deep idle restarts the timer; after need calls, before whims) | `break` | Praise (+happiness +15, pet takes a 5-minute break nap — `BREAK_NAP_TICKS = 100`; can't be woken early, every stat but energy frozen, still ages) | None — no stat penalty, no care mistake | `[x]`  |
+| Every 30 active, awake minutes (`BREAK_CALL_INTERVAL_TICKS = 600`; only praising the call restarts the timer — idle/deep idle pause it, an ignored call re-fires after its 5-min expiry cooldown; after need calls, before whims) | `break` | Praise (+happiness +15, pet takes a 5-minute break nap — `BREAK_NAP_TICKS = 100`; can't be woken early, every stat but energy frozen, still ages) | None — no stat penalty, no care mistake | `[x]`  |
 
 Notes:
-- Response window: `ATTENTION_CALL_RESPONSE_TICKS = 20` active ticks (1 min) for need-based calls; poop, misbehaviour, gift, play, pat, craving and break use `config.attentionCallExpiryTicks` (Needy 80 / Standard 200 / Chilled 400 ticks = 4 / 10 / 20 min; v2.21.1). The chance counters for random calls only advance on active ticks, and misbehaviour / gift never fire while idle (BUGFIX-169)
+
+- Response window: `ATTENTION_CALL_RESPONSE_TICKS = 20` active ticks (1 min) for need-based calls; poop, misbehaviour, gift, play, pat, craving and break use fixed `ATTENTION_CALL_EXPIRY_TICKS = 200` (10 active min). Neither window is configurable; legacy expiry settings are ignored. The chance counters for random calls only advance on active ticks, and misbehaviour / gift never fire while idle (BUGFIX-169).
 - Post-answer cooldown: `ATTENTION_ANSWER_COOLDOWN_TICKS = 100` ticks (5 min)
 - Post-expiry cooldown: `ATTENTION_EXPIRY_COOLDOWN_TICKS = 100` ticks (5 min)
 - Cooldowns only count down on active (non-idle) ticks. TS and Kotlin share the same values (BUG-S06 / BUGFIX-166)
@@ -123,8 +137,8 @@ Notes:
 
 ## 4. Minigames
 
-Three interactive minigames are implemented: **Left / Right**, **Higher or
-Lower**, and **Coin Flip**. All are launched via a game-select overlay that appears when the
+Four interactive minigames are implemented: **Left / Right**, **Higher or
+Lower**, **Coin Flip** and **Boss Battle**. All are launched via a game-select overlay that appears when the
 player presses the Play button. The **Pat** action is also accessible from this
 same overlay. A non-game **Today's Token Cost** option is also available in the overlay —
 it closes the overlay and fires a speech bubble above the pet showing today's cost, last-1h
@@ -134,7 +148,7 @@ Since v2.24.0 both hosts send the bubble as `{type: "showBubble", text, kind: "u
 (`tokenCostBubbleMessage` in `vscode/src/tokenCostBubble.ts`, `tokenCostBubblePayload` in
 `TokenCostBubble.kt`). While that bubble shows, the pet holds a device from
 `window.spritePat.DEVICES`: a laptop for tim / stu / classic / dragon, a tablet for dog / sheep /
-kangaroo / roo, a phone for cat / snake and anything else. The screen shows three ticking bars. It slides
+kangaroo, a phone for cat / snake and anything else. The screen shows three ticking bars. It slides
 out over `DEVICE_SLIDE_MS` (300 ms) and uses `bubbleAlpha()`, so it holds for `BUBBLE_HOLD_MS` (6 s)
 and fades over `BUBBLE_FADE_MS` (0.5 s) with the bubble. It is hidden while the pet sleeps.
 The overlay no longer has a "Play or Pat" title (the custom-character `mgTitle` field is gone).
@@ -253,9 +267,96 @@ Status: `[ ]`
   three-card 21. Win +10 (`MINIGAME_BLACKJACK_WIN`), push 0, lose −10. Cards are
   drawn by `minigameArt.drawBlackjackTable`; the game id is `blackjack` and the
   result can be `"push"`.
+- **The dog plays Fetch instead** (v2.32.0, redesigned v2.32.1): throw Left or
+  Right. The ball arcs across the pet's own stage and off that edge while the dog
+  picks a side and runs off it. The right side: it comes back with the ball. The
+  wrong side: it comes back empty-handed. Its side is random each throw, and it
+  keeps its current facing until it runs, so facing gives nothing away. One
+  throw: a catch wins, a miss loses (50/50, no hints).
+  The dog trots (about 1.3 s per run across the stage). Game id `fetch`,
+  with Coin Flip's rewards (`minigameStatsKey`). Moves come from
+  `minigameArt.fetchPlan` / `planPose` / `fetchBallPose`, driven by the
+  animation loop (`stageGame`, `stageGamePose`, `drawStageGame` in sidebar.js).
+  Accepting the dog's gift (Praise) opens Fetch straight away.
+- **The dog plays Tug-of-War instead of Left / Right** (v2.32.0, redesigned
+  v2.32.1): a rope runs from the dog's mouth to your (left) edge of the stage.
+  Each round the dog secretly pulls or rests; **Hold** beats a pull and **Pull**
+  beats a rest (`tugWon`). A win drags the dog one step towards you, a loss lets
+  it back one step. 3 rounds. Scored from the dog's side: if the dog takes 2+
+  rounds the result is win (the pet gets the winner's reward); if you take 2+
+  it is lose. Game id `tug_of_war`, with Left /
+  Right's rewards and the normal flat 5-weight game cost. Rope drawn by `minigameArt.drawTugRope`.
+- **The kangaroo boxes instead of Left / Right** (v2.33.1): a second kangaroo
+  hops onto the pet's stage ("Righto, gloves up!") and the two square up nose to
+  nose ("You wouldn't, would ya?"). Each round you pick **Jab** or **Dodge** and
+  the other roo jabs or dodges at random. A jab lands half the time whatever the
+  other roo does; a dodge wins only if the other roo jabs
+  (`minigameArt.boxingRoundWon`). Best of 3: first to 2 round wins takes the
+  bout, then the opponent hops off. Game id `boxing`, with Left / Right's
+  rewards and the normal flat 5-weight game cost. The boxers' positions come from where the
+  kangaroo is actually drawn in its sprite box (`boxerBounds`, measured once
+  per stage), so gloves sit on the paws and moves scale with the sprite
+  (`boxingPx`, `boxingHomes`, `boxingPaw`, `boxingPose`). Reduced motion
+  shows the bout without lunges or hops.
+- **The cat plays Laser Pointer instead of Left / Right** (v2.33.5): a red dot
+  (7×7 art pixels: dark outline, pulsing glow, white-hot centre, with a faint
+  beam from the top of the stage, `drawLaserDot`) sweeps back and forth along
+  the floor of the pet's stage
+  (`minigameArt.laserDotX`) while the cat watches from wherever it was standing
+  (`laserHomeX`, no jump to the middle). **Pounce!**
+  catches it if the dot is within the try's window of the cat's middle
+  (`laserCaught`); a catch pins the dot under the paw with a POW, a miss sends
+  it zipping off. Three tries, first to 2 catches; each try is quicker with a
+  narrower window (`laserRound`), and an untouched dot wanders off after
+  `LASER_ROUND_MS` (10 s). Game id `laser`, with Left / Right's rewards and
+  the normal flat 5-weight game cost. Reduced motion keeps the plain Left / Right.
 - v2.22.2: a pixel-art coin (crown for heads, "T" for tails) tosses and spins
   for about 0.8 s before landing on the result; reduced motion shows the result
   straight away.
+
+Status: `[x]`
+
+### 4.7 Boss Battle
+
+*A short mind-game against a coding boss (v2.30.0). A dev-mode preview: hidden unless dev mode and `codotchi.devModeBossBattle` are on; `devModeBossBattleAlways` makes it playable with no boss unlocked. Hosts pass `bossAccessFor(devMode, enabled, always)` ("off" | "queue" | "always") to `applyMinigameResult` and the webview.*
+
+- Rules and art live in `vscode/media/bossArt.js` (`window.bossArt`), loaded after
+  `minigameArt.js`; PyCharm copies and inlines it like the other webview scripts.
+- **Unlocks** (core `PetState.pendingBosses`): `awardXp` queues one boss per pet-level
+  milestone passed (`isBossMilestone`: 3, 5, 10, then every 5; tier from
+  `bossIdForLevel`; at most `BOSS_QUEUE_MAX` = 3) and emits `boss_unlocked` (bubble +
+  log line, shown even with levels off). The picker button is hidden until a boss
+  is waiting, then shows the count. A win pops the queue; a loss keeps the boss. The
+  host ignores a `boss_battle` result with nothing queued (`boss_battle_no_boss`).
+  Old saves at level 3+ start with one boss of their tier.
+- The battle uses the queued boss (`createBattle(pet, rng, bossId)`); its HP (+3/level)
+  and attack (+0.2/level) scale with the pet's level.
+- Pet stats (`petBattleStats`): level sets base HP (32 + 2/level) and attack
+  (8–12 + 0.5/level). Health scales HP, energy Attack, discipline Guard's reflect
+  (60%) and happiness Patch (25% of max HP), each ×0.8–×1.2 (`careMod`). Care
+  never decides who wins a clash.
+- **Hidden clashes**: each round the pet and the boss secretly pick **Attack**,
+  **Guard** or **Patch**, revealed together. Attack beats Patch (×1.8 hit, cancels
+  the heal), Patch beats Guard (a free heal), Guard beats Attack (blocks and
+  reflects). Ties: Attack/Attack trade half hits, Guard/Guard nothing, Patch/Patch
+  both heal half. 2+ wins in a row make the next win ×1.25 (combo, both sides).
+- **Boss habits** (`bossWeights`, never shown): Syntax Wraith Patches after you
+  Attack, Guards after two Attacks and repeats a stance that lost; NullPointer
+  Demon is Attack-heavy and Patches after you Guard; StackOverflow Behemoth is
+  Guard-heavy and Attacks after it Guards. Below 40% HP each switches to a rage
+  table (Wraith heals, Demon never Patches, Behemoth alternates Guard/Patch).
+  Every boss leans towards countering the stance you used most in the last 4 rounds.
+- **Fights always end**: each Patch heals ×0.75 the last (fatigue; a winning Patch
+  adds none), and from round 12 both sides take 3 (+1 per round) overtime damage.
+  Both at 0 is a loss. Tuned (`bossArt.test.ts`, every milestone) so learning the
+  habits wins ~70–90%, random picks ~25–45% and spamming one stance ≤ ~30%.
+- Placeholder 16×16 sprites with a 1-pixel bob, a white hit flash, a red rage tint,
+  heal sparkles, pixel HP bars, the clash reveal (pet stance left, boss right) and
+  the boss's last 5 stances on `#mg-canvas`, plus a text history line; reduced
+  motion skips the flashes. Imported art will replace the sprites later.
+- Sends `{ command: "play", game: "boss_battle", result: "win"|"lose" }`.
+  **Win**: +10 (net +25), `boss_battle` XP (40, capped 40/h and 80/day),
+  `bossBattleWins` and `minigameWins` +1, unlocks Champion. **Lose**: −5 (net +10).
 
 Status: `[x]`
 
@@ -288,6 +389,12 @@ that fires when Play is pressed. Net totals reflect delta + baseline.
 | Blackjack (Stu) | Win | +10 | +25 | `MINIGAME_BLACKJACK_WIN = 10` |
 | Blackjack (Stu) | Push | 0 | +15 | `MINIGAME_BLACKJACK_PUSH = 0` |
 | Blackjack (Stu) | Lose | −10 | +5 | `MINIGAME_BLACKJACK_LOSE = -10` |
+| Fetch (dog) | Win / Lose | as Coin Flip | +15 / +5 | `minigameStatsKey("fetch") = "coin_flip"` |
+| Tug-of-War (dog) | Win / Lose | as Left / Right | +20–+30 / +10 | `minigameStatsKey("tug_of_war") = "left_right"` |
+| Boxing (kangaroo) | Win / Lose | as Left / Right | +20–+30 / +10 | `minigameStatsKey("boxing") = "left_right"` |
+| Laser Pointer (cat) | Win / Lose | as Left / Right | +20–+30 / +10 | `minigameStatsKey("laser") = "left_right"` |
+| Boss Battle | Win | +10 | +25 | `MINIGAME_BOSS_BATTLE_WIN = 10` |
+| Boss Battle | Lose | −5 | +10 | `MINIGAME_BOSS_BATTLE_LOSE = -5` |
 | Pat | — | +10 (flat total) | +10 | `PAT_HAPPINESS_BOOST = 10` (no play baseline) |
 
 ---
@@ -316,7 +423,11 @@ footprint to make movement readable.
 Replace the current one-shot `drawSprite(state)` call (triggered only on
 `stateUpdate` messages) with a continuous `requestAnimationFrame` loop.
 
-- Loop runs at the display frame rate (~60 fps) and manages its own delta-time.
+- Loop runs at 30 fps when idle and at the display frame rate (~60 fps) for 3 s
+  after user input, reactions and speech bubbles (v2.30.1); it manages its own delta-time.
+- The loop stops entirely while the panel is hidden (`document.hidden` or the
+  host's `panelVisibility` message), off the game screen or once the pet is dead,
+  and restarts on the next state, screen or visibility change (v2.30.1).
 - On each frame: update position → update reaction queue → clear canvas → draw sprite at (x, y).
 - `stateUpdate` messages from the extension host update the stored state snapshot
   and push new reaction animations onto the queue; they do not themselves draw.
@@ -387,7 +498,7 @@ hands control back.
 | `became_sick` | Fast shake: ±4 px random horizontal jitter | 600 ms |
 | `healed` | Brief green colour overlay fading out | 500 ms |
 | `died` | Floats up 40 px and fades out under a gold halo; the dead screen appears when it ends (skipped with reduced motion) | 1200 ms |
-| `patted` | Per-pet motion from `window.spritePat.MOTION` (`sprites.js`), anchored at the feet: dog wag + two hops, cat arch, sheep fleece puff, snake coil + sway, kangaroo/roo two hops, dragon loop, classic double squish (unknown types use classic). A sleeved hand pats the head twice; hearts for every pet, "prr" for the cat, smoke for the dragon (`patParticles`, cap 24). Added v2.24.0. v2.27.1: Tim jogs a lap of the stage (`spritePat.runLap`, dust behind his feet) and Stu opens a sticker binder or pack (`spritePat.drawProp`, sticker particles); neither gets the hand or hearts, both blush | 1400 ms (Tim 2600, Stu 2200) |
+| `patted` | Per-pet motion from `window.spritePat.MOTION` (`sprites.js`), anchored at the feet: dog wag + two hops, cat arch, sheep fleece puff, snake coil + sway, kangaroo two hops, dragon loop, classic double squish (unknown types use classic). A sleeved hand pats the head twice; hearts for every pet, "prr" for the cat, smoke for the dragon (`patParticles`, cap 24). Added v2.24.0. v2.27.1: Tim jogs a lap of the stage (`spritePat.runLap`, dust behind his feet) and Stu opens a sticker binder or pack (`spritePat.drawProp`, sticker particles); neither gets the hand or hearts, both blush. v2.33.1: the kangaroo's Bounce is three big hops (crouch, stretch, squash on landing) with dust puffs on each landing, and no hand or hearts | 1400 ms (Tim 2600, Stu 2200, kangaroo 1800) |
 
 Reactions are stored in a simple queue; if a new one arrives while one is
 playing, it is appended and plays immediately after.
@@ -484,7 +595,7 @@ Features that deepen the existing care actions.
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Manual "Lights Off" button to put pet to sleep early | `[x]` | Covered by the Sleep button: `sleep()` has no energy or time gate. A separate Lights Off control with canvas darkening is not built |
-| Auto-wake after energy reaches 100 | `[x]` | Implemented in BUGFIX-003; snack count resets on auto-wake |
+| Auto-wake after energy reaches 100 | `[x]` | Both persisted food counters reset only on completed normal sleep, including elapsed normal sleep offline. Starting sleep, early wake, break naps, restart and cross-window refresh never refill them. |
 | `[S]` `gotchi.autoWake` (default true) — auto-wake when energy full | `[ ]` | |
 | Sleep schedule: pet refuses to sleep if recently slept | `[ ]` | |
 | Visual night-mode on canvas when sleeping | `[ ]` | Darken canvas background |
@@ -495,14 +606,14 @@ Features that deepen the existing care actions.
 |---------|--------|-------|
 | Show remaining meals allowed this cycle in the UI | `[x]` | Badge on Feed button; counts down from 3 |
 | Disable Feed Meal button when at max meals | `[x]` | Badge disappears and button becomes unavailable |
-| Show snack count remaining in the UI | `[x]` | Badge on Snack button; counts down from 3; button disabled at 0 |
+| Show snack count remaining in the UI | `[x]` | Badge on Snack button; counts down from 7 (Stu 15); button disabled at 0 or when the floor is full (`maxFloorSnacks`: 3, Stu 5) |
 
 ### 6.4 Sickness UX
 
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Medicine doses remaining shown on button | `[x]` | `#medicine-left` badge on the Medicine button, shown only while sick (3 − `medicineDosesGiven`) — v2.26.0 |
-| Disable Feed/Play while sick | `[x]` | v2.26.0 (BUG-S04): `feedMeal` / `startSnack` / `play` return `meal_refused_sick` / `snack_refused_sick` / `play_refused_sick`; Feed, Snack and Play are greyed out in the webview (so Pat and Token Cost in the Play menu wait too); terminal hosts print a "too sick" message |
+| Disable Feed/Play while sick | `[x]` | v2.26.0 (BUG-S04): `feedMeal` / `startSnack` / `play` return `meal_refused_sick` / `snack_refused_sick` / `play_refused_sick`; Feed, Snack and Play are greyed out in the webview (so Pat and Token Cost in the Play menu wait too); terminal hosts print a "too sick" message; v2.33.7: `praise` returns `praise_refused_sick` and Praise is greyed out too, so a sick pet can't start a break nap |
 | Sick animation (canvas shake or flicker) | `[x]` | `became_sick` reaction, constant tremor at 0.05× speed, red "+" indicator |
 
 ---
@@ -517,6 +628,7 @@ Features that deepen the existing care actions.
 | Menu button on game screen → setup/home | `[x]` | `btn-new-game` label changed to "Menu" |
 | Continue button on setup/home screen | `[x]` | Visible only when `hasActiveGame === true`; returns to game screen |
 | UI refresh fix: setup screen not bounced by tick | `[x]` | `currentScreen` tracking suppresses `renderState` while on setup with live pet |
+| Pet in an editor tab (VS Code only) | `[x]` | `codotchi.openInEditor` (palette + view/title ↗) opens a `WebviewPanel` (`codotchi.pet`) beside the editor; for Cursor, whose secondary sidebar is closed to extensions. `PetHostSet` (`vscode/src/petHosts.ts`) broadcasts to the sidebar and the tab; deep idle only when no host is visible; a serializer restores the tab after a reload (v2.34.3) |
 
 ### 7.2 Humanised Event Log
 
@@ -599,10 +711,12 @@ pet stays sick but takes no damage.
 
 **Idle safety floor:** applied after every other stat-decay/damage block in
 `tick()`. On every idle tick, health is clamped to its value entering the
-tick. When the pet is also sick or took damage, hunger, happiness and energy
-are held at `IDLE_STAT_FLOOR = 20`. That floor is capped at the stat's value
+tick. In deep idle, hunger, happiness and energy are always held at
+`IDLE_STAT_FLOOR = 20`, even for healthy pets (BUGFIX-229). Regular idle keeps
+the floor conditional on sickness/a damage state. It is capped at the stat's value
 entering the tick (`min(previousStat, 20)`), so a stat already below 20 is
-never raised back up (BUGFIX-149). `_damage` events are stripped from idle
+never raised back up and cannot decay further in deep idle (BUGFIX-149/229).
+`_damage` events are stripped from idle
 ticks (BUGFIX-150).
 
 Aging does **not** advance while the IDE is closed (`applyOfflineDecay`
@@ -610,10 +724,10 @@ preserves `dayTimer`/`ageDays` exactly).
 
 | Threshold | Constant | Value |
 |-----------|----------|-------|
-| Idle after | `IDLE_THRESHOLD_SECONDS` | 60 s (1 min) |
-| Deep idle after | `IDLE_DEEP_THRESHOLD_SECONDS` | 600 s (10 min) |
+| Idle after | `IDLE_THRESHOLD_SECONDS` | 120 s (2 min) — default of `codotchi.idleThresholdSeconds` |
+| Deep idle after | `IDLE_DEEP_THRESHOLD_SECONDS` | 600 s (10 min) — default of `codotchi.idleDeepThresholdSeconds` |
 | Decay divisor | `IDLE_DECAY_TICK_DIVISOR` | 10 (1 pt/min vs 10 pt/min active) |
-| Stat floor (idle + sick/damage) | `IDLE_STAT_FLOOR` | 20 — hunger, happiness, energy (health never drops while idle) |
+| Stat floor (all deep idle; regular idle + sick/damage) | `IDLE_STAT_FLOOR` | min(previous stat, 20) — hunger, happiness, energy (health never drops while idle) |
 
 Activity is tracked via `onDidChangeTextEditorSelection`, `onDidChangeTextDocument`,
 `onDidChangeWindowState`, and `onDidChangeActiveTextEditor`. Any of these events
@@ -664,11 +778,14 @@ Status: `[x]`
 | Energy stays 0 while awake → health damage (2/tick) | `[x]` | `exhaustion_damage` event; slower than starvation/unhappiness (2 vs 5/tick) |
 | Sleep decay: hunger/happiness lose 1 every 5th sleeping tick | `[x]` | Prevents infinite stat preservation during extended sleep |
 | Sickness health drain message | `[x]` | `sickness_damage` event; humanised in event log |
-| Death screen with age/stage stats | `[x]` | |
-| Senior natural death (age-scaled chance after age ≥ 365d) | `[x]` | Roll fires once per day boundary; chance ramps from 0.1%–1.0%/day at day 365 (best/worst care) to 5%–10%/day at day 1825 (5 in-game years), capped at peak; `ageFactor = clamp((ageDays−365)/(1825−365),0,1)`; `minChance = lerp(0.001, 0.05, ageFactor)`; `maxChance = lerp(0.010, 0.10, ageFactor)`; `chance = lerp(minChance, maxChance, riskScore)`; riskScore = avg of happiness, weight, and discipline factors; fires `died_of_old_age` event with message "passed away of unforeseen natural causes due to old age." and IDE popup notification |
-| Senior age-related random sickness (after age ≥ 365d) | `[x]` | Fires `became_sick_old_age` event once per day boundary; chance = `3 × computeOldAgeDeathChance(state)` (`OLD_AGE_SICK_CHANCE_MULTIPLIER = 3`); skipped if already sick; message: "came down with an age-related illness." |
+| Death screen with age/stage stats | `[x]` | Old-age deaths also show only `Care score: N` (existing current-stage score, rounded 0–100), including after reload; other deaths do not show it. |
+| Cat moves on instead of dying | `[x]` | v2.34.1: a cat's `died` / `died_of_old_age` reads "has gone back to its original owners" or "has gone off hunting" and moved on (picked from `spawnedAt`); trots off instead of the halo; game over title "<name> has moved on."; toast in both IDEs |
+| Senior natural death (age-scaled chance after age ≥ 365d) | `[x]` | Roll fires once per eligible active day boundary, **only if the pet was sick at some point in the day just ended** (`wasSickToday`, any cause, even if cured); chance is `min(1, 10 × base)`, where the base ramps from 0.1%–1.0%/day at day 365 (best/worst care) to 5%–10%/day at day 1825, capped there. Tuned so perfect care survives day 365 → 730 about 50% of the time. Risk averages happiness, weight, discipline and lifetime care-mistake factors. Same probabilities for deathless pets. See [Developer Notes](../DEV_NOTES.md#senior-old-age-chances-and-deathless-mode) for the full table and formulas. |
+| Senior age-related random sickness (after age ≥ 365d) | `[x]` | Fires `became_sick_old_age` event once per day boundary; chance = `3 × computeOldAgeDeathChance(state)` (`OLD_AGE_SICK_CHANCE_MULTIPLIER = 3`); skipped if already sick; the illness opens the next night's old-age death roll; message: "came down with an age-related illness." |
 | Peaceful death animation | `[x]` | Covered by `died` reaction in section 5.6 (v2.22.0) |
 | `[S]` `gotchi.offlineDecayMaxFraction` (default 0.60) | `[ ]` | Cap offline stat loss; value hardcoded, expose as setting |
+| Deathless mode (default for new pets) | `[x]` | Health is floored at 1 for life; sickness, care mistakes and old age still apply. Choose **Leaderboard mode** at hatch to opt into death at 0 health and normal score eligibility. The IDE setting can preselect that option for future hatches. The confirmed menu action permanently switches an existing pet and requests withdrawal of that run from both public lists. A sealed `leaderboardIneligible = "deathless"` mark blocks submission, live push and high scores. |
+| Afterlife: cremation record | `[x]` | v2.35.0, reworked in v2.35.1: the death screen has a single **⚱ Cremate** button; a pet left uncremated when a new one hatches is cremated then. Each cremation adds an entry (name, age, real time alive, date, ♾ marker; stage and cause in the tooltip), newest first, capped at 100. Stored per IDE (`codotchi.afterlife.v1` in VS Code globalState / PyCharm PropertiesComponent). "View Afterlife" toggle on the Menu (setup) screen with **Edit** (✕ per entry, `afterlife_remove`) and **Clear Afterlife** with confirm (`afterlife_clear`); `codotchi.afterlifeName` renames it. Logic in `vscode/src/afterlife.ts` / `pycharm/.../Afterlife.kt` |
 
 ---
 
@@ -699,7 +816,7 @@ Status: `[x]`
 | Manual refresh button (multi-window sync) | `[x]` | `$(refresh)` button in VS Code view/title bar and `AllIcons.Actions.Refresh` in PyCharm tool window title; calls `reloadFromDisk()` — reads shared file, applies offline decay, pushes to UI without saving (inactive window never overwrites active ticker) |
 | Automatic file-watcher sync (multi-window) | `[x]` | VS Code: `fs.watch` on shared state file restarts automatically via 30s health-check; PyCharm: JVM `WatchService` on daemon thread with 200ms debounce; both skip reload when this window is the active ticker |
 | OpenCode `/codotchi` slash command | `[x]` | Renamed from `/gotchi` in v0.10.1; supports `status`, `feed`, `pat`, `sleep`, `clean`, `medicine`, `show`, `hide`, `warnthreshold <amount>`, `shoutthreshold <amount>`, `rename <name>` (OpenCode pet only) |
-| OpenCode npm package (`opencode-codotchi`) | `[x]` | Globally-installable distribution of the OpenCode plugin; add to `~/.config/opencode/opencode.json` and run `npx opencode-codotchi --install` |
+| OpenCode npm package (`opencode-codotchi`) | `[x]` | Globally-installable distribution of the OpenCode plugin; add `"plugins": ["opencode-codotchi"]` (OpenCode 2; `"plugin"` on 1.x) to `~/.config/opencode/opencode.json` (the plugin registers `/codotchi` itself), or run `npx opencode-codotchi --install` for the file-based install |
 | OpenCode ASCII art in every tool response | `[x]` | When enabled via `/codotchi show`, the pet's ASCII sprite + contextual speech bubble (mood + session coding stats + daily cost/token spend) appears in every tool response |
 | OpenCode ASCII sprite redesign | `[x]` | All 6 life stage sprites redesigned with distinct silhouettes (v0.10.3) |
 | OpenCode sprite after every LLM text response | `[x]` | Plain-ASCII speech bubble appended (in fenced code block) to every AI text response when art is enabled; `suppressNextTextArt` flag prevents double-sprite after explicit `/codotchi` calls (v0.10.4) |
@@ -708,7 +825,7 @@ Status: `[x]`
 | claude-codotchi merges identity with IDE pets | `[x]` | `resolveCanonicalPetPath()` in `state.mjs` finds the most-recently-modified VS Code/PyCharm state file (scanning both flat and per-workspace/per-project hash subdirectories); `loadStateFile()`/`saveStateFile()` adopt that pet as claude-codotchi's own — same pattern as claude-desktop-codotchi — instead of keeping a separate local pet, and write edits (feed, pat, etc.) back to it. Falls back to a private local pet (default name "Copilot") only when neither IDE has any state; that fallback pet is never written anywhere discoverable. Any other still-independent IDE pet saved within the last 60 s is still shown as an extra "peek" speech bubble below the primary one (BUGFIX-139) |
 | VSCode "Today's Token Cost" play option | `[x]` | Button in the minigame-select overlay; reads `~/.claude/projects/*.jsonl` via `scanClaudeCodeDailyUsage()` and `~/.config/opencode/codotchi-daily.json` via `scanOpenCodeDailyUsage()` in `sidebarProvider.ts` — each source scanned and reported independently (BUGFIX-148) rather than blended into one average; fires a speech bubble showing one segment per enabled source, e.g. `Claude: $X.XX, Avg Nk tok/msg \| OpenCode: $Y.YY, Avg Mk tok/msg`; applies `applyTokenCostView()` (−20 energy, +10 happiness — same deltas as Pat, but no weight loss, events, or attention-call side effects) |
 | Today's Token Cost — GitHub Copilot quota source | `[x]` | `codotchi.tokenCostSources` (VS Code, multi-select array) / three checkboxes (PyCharm) choose any combination of `claudeCode`, `openCode`, `copilot`. The `copilot` source reports a premium-request quota **percentage**, not a dollar figure — fetched via `vscode.authentication.getSession('github', ['read:user'])` (VS Code) or a manually-implemented GitHub OAuth Device Flow (PyCharm, `CopilotDeviceFlow` in `CopilotQuota.kt`, Tools > Codotchi: Sign in to GitHub (Copilot Quota)); hits the undocumented `api.github.com/copilot_internal/user` endpoint used by VS Code's own Copilot status bar. No PAT, no org billing-admin access needed. 12-minute in-memory cache; failures/no-session degrade silently (base Claude/OpenCode segment always still shows) |
-| "dylscoop" character pool passcode | `[x]` | `CUSTOM_CHARACTER_POOLS` in `customCharacters.ts` maps `"dylscoop"` → the full `ROTATION_ANIMALS` set (cat, dog, snake, sheep, classic, kangaroo, dragon) plus tim, stu, and roo (10 total); entering this passcode randomly forces one of the ten at each new game; mirrored in `CustomCharacters.kt` |
+| "dylscoop" character pool passcode | `[x]` | `CUSTOM_CHARACTER_POOLS` in `customCharacters.ts` maps `"dylscoop"` → the full `ROTATION_ANIMALS` set (cat, dog, snake, sheep, classic, kangaroo, dragon) plus tim and stu (9 total; roo removed in v2.33.0); entering this passcode randomly forces one of the nine at each new game; mirrored in `CustomCharacters.kt` |
 
 ---
 
@@ -716,7 +833,7 @@ Status: `[x]`
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Record best-ever pet (by age) on death | `[x]` | Stored via `saveHighScore()` in `persistence.ts` |
+| Record best-ever pet (by age) on death | `[x]` | Stored via `saveHighScore()` in `persistence.ts`; skipped in dev mode and for deathless pets |
 | Display high score on dead screen | `[x]` | Shows name, age, stage, and real-time duration |
 | Display high score on new-game (setup) screen | `[x]` | `renderSetupHighScore()` called from `showScreen("setup")`; hidden when no record exists |
 
@@ -726,17 +843,18 @@ Status: `[x]`
 
 All settings live under the `gotchi.*` namespace in VS Code settings.
 
-Since v2.23.0 `contributes.configuration` is an array of two categories, each with an explicit `order` per setting: **Codotchi** (general → AI mode → display → idle → leaderboard) and **Developer** (`devModeEnabled`, `developerPasscode`, `devModeAgingMultiplier`, `devModeHealthFloor`), which shows as its own node in the Settings tree. PyCharm's settings page uses the same order and puts the four developer settings in a collapsed **Developer settings** section (`HideableDecorator`).
+Since v2.23.0 `contributes.configuration` is an array of two categories, each with an explicit `order` per setting: **Codotchi** (general → AI mode → display → idle → leaderboard) and **Developer** (`devModeEnabled`, `developerPasscode`, `devModeAgingMultiplier`, `devModeHealthFloor`, `devModeBossBattle`, `devModeBossBattleAlways`), which shows as its own node in the Settings tree. PyCharm's settings page uses the same order and puts the six developer settings in a collapsed **Developer settings** section (`HideableDecorator`).
 
 | Setting | Type | Default | Description | Status |
 |---------|------|---------|-------------|--------|
+| `codotchi.leaderboardModeByDefault` | boolean | `false` | Preselect Leaderboard mode in the hatch menu. Does not change existing pets or sharing preferences. | `[x]` |
 | `gotchi.fontSize` | enum | `normal` | Sidebar font size: `small` / `normal` / `large` | `[x]` |
 | `gotchi.reducedMotion` | boolean | `false` | Disable all pet movement and reaction animations | `[x]` |
 | `gotchi.codingRewards` | boolean | `true` | Enable coding-activity stat rewards | `[ ]` |
 | `gotchi.codingRewardThrottleSeconds` | number | `30` | Minimum seconds between coding rewards | `[ ]` |
 | `gotchi.autoWake` | boolean | `true` | Auto-wake pet when energy reaches 100 | `[ ]` |
 | `gotchi.enableAttentionCalls` | boolean | `true` | Enable/disable the entire attention-call mechanic | `[x]` |
-| `codotchi.osNotifications` | boolean | `true` | Desktop (OS) notification when hunger, happiness or energy hits 0 (`ZERO_ALERT_STATS`) or health < 25 (`HEALTH_ALERT_THRESHOLD`); repeats every 15 min (`CRITICAL_STAT_NOTIFY_REPEAT_MS`) while critical. VS Code: `src/criticalStatNotifier.ts` shells out to a PowerShell toast / osascript / notify-send. PyCharm: `CriticalStatNotifier.kt` runs the same commands via `ProcessBuilder`, plus a "Codotchi Critical Stats" balloon | `[x]` |
+| `codotchi.osNotifications` | boolean | `true` | Desktop (OS) notification when the pet is sick (`SICK_ALERT`), hunger, happiness or energy hits 0 (`ZERO_ALERT_STATS`) or health < 25 (`HEALTH_ALERT_THRESHOLD`) or an open `critical_health` call (health ≤ 50); repeats every 15 min (`CRITICAL_STAT_NOTIFY_REPEAT_MS`) while critical. VS Code: `src/criticalStatNotifier.ts` shells out to a PowerShell toast / osascript / notify-send. PyCharm: `CriticalStatNotifier.kt` runs the same commands via `ProcessBuilder`, plus a "Codotchi Critical Stats" balloon | `[x]` |
 | `gotchi.idleThresholdSeconds` | integer | `60` | Seconds of no activity before idle mode (min 10) | `[x]` |
 | `gotchi.idleDeepThresholdSeconds` | integer | `600` | Seconds of no activity before deep-idle mode (min 30) | `[x]` |
 | `gotchi.alwaysShowGamePicker` | boolean | `false` | Always show game select screen before playing | `[ ]` |
@@ -753,6 +871,8 @@ Since v2.23.0 `contributes.configuration` is an array of two categories, each wi
 | `gotchi.devModeAgingMultiplier` | integer | `10` | Aging speed multiplier when developer mode is active | `[x]` |
 | `gotchi.devModeEnabled` | boolean | `false` | Must be `true` AND passcode must match to activate dev mode | `[x]` |
 | `gotchi.devModeHealthFloor` | integer | `1` | Minimum health in dev mode (0–100); set to 0 to allow pet death in dev mode | `[x]` |
+| `codotchi.devModeBossBattle` | boolean | `false` | Show the Boss Battle preview (dev mode only); off hides the button and boss bubbles, and hosts ignore boss results (`bossAccessFor`) | `[x]` |
+| `codotchi.devModeBossBattleAlways` | boolean | `false` | Boss Battle always available for testing: with no boss queued the pet fights its tier's boss, which is never stored | `[x]` |
 | `gotchi.aiMode` | boolean | `true` | Suppress doc-change / cursor / tab-switch idle resets (the three events AI agents fire). Window focus and mouse movement still work. | `[x]` |
 | `gotchi.idleResetOnDocumentChange` | boolean | `true` | Reset idle timer on text document changes (keystrokes, AI edits). Suppressed by `aiMode`. | `[x]` |
 | `gotchi.idleResetOnCursorMovement` | boolean | `true` | Reset idle timer on cursor/selection changes. Suppressed by `aiMode`. | `[x]` |
@@ -788,6 +908,7 @@ These are lower-priority ideas that require design work before implementation. A
 | Feature | Status | Notes |
 |---------|--------|-------|
 | **— Tamagotchi parity gaps —** | | |
+| CPU partner movement (friends preview) | `[x]` | Dev-mode social only. In the shared VS Code/PyCharm webview, partners use the visitor's independent wander and face-to-face meetings. In-memory presence: stay 30–90 s, away 20–60 s; after a friend's visit, wait 20–60 s before returning. One social guest slot: friends take priority and a new guest waits for the outgoing guest's 700 ms wave + 900 ms exit. Wedding resets the stay; games together defer departure. Hidden while sleeping, an egg, dead, in stage games or social disabled. Reduced motion: static partner, no scheduled absences or animated handoffs. |
 | Potty training | `[-]` | If player presses Clean during the pre-poop warning animation, pet uses a toilet instead of making a mess. Repeating this trains the pet to go automatically. Original Tamagotchi P1/P2 feature. |
 | Care mistakes counter | `[x]` | `careMistakes` (per-stage, resets on evolution) + `lifetimeCareMistakes` (never resets). Incremented on every expired attention call. Caps the achievable evolution tier; delays evolution threshold; feeds old-age risk factor. |
 | Secret / rare characters | `[x]` | `secret_best` (careMistakes=0 + careScore ≥ 0.95) and `secret_worst` (lifetimeCareMistakes ≥ 10) evolution tiers implemented; sprite assets alias existing `_a`/`_c` sprites as placeholders until dedicated art is drawn. |
@@ -799,16 +920,16 @@ These are lower-priority ideas that require design work before implementation. A
 | Sound effects & mute toggle | `[ ]` | Short 8-bit jingles on key events: hatch, evolve, death, sleep, wake, feed, play win/lose. A mute toggle (VS Code command + sidebar button) to silence all sounds. Respect `gotchi.reducedMotion` and the OS system mute. |
 | Visual night-mode on canvas | `[ ]` | Darken canvas background when pet is sleeping (already tracked in §6.2). |
 | Day / night cycle | `[x]` | Seasonal + time-of-day pixel-art backgrounds drawn on canvas by `vscode/media/backgroundArt.js` via the `codotchi.background` setting (`plain` / `ordered` / `spring` / `summer` / `autumn` / `winter`). `ordered` uses real calendar month + clock hour automatically. The sky is 8 opaque bands blended minute by minute between hourly keyframes (night → dawn 6:30 → pastel morning 8–10:30 → midday 12:30 → afternoon 14:30 → golden hour 16:00 → sunset 17:30 → dusk 19:00 → night 20:30; daytime horizons are kept off-white so the pet reads against them). `getTimeOfDay()` buckets: dawn 06–08, morning 08–12, afternoon 12–16, sunset 16–19, dusk 19–21, night 21–06. Pixel sun climbs and sets in an arc (right → left) between 06:00 and 18:30; pixel crescent moon and twinkling stars at night; scenery is shaded toward night ink as it gets dark (v2.25.1). |
-| Background art polish | `[x]` | v2.25.1. Trees at the canvas edges (one on canvases < 220 px wide). **Spring:** blossom trees with drifting petals, tulips / daisies, rare bird or butterflies, a shower 18% of 3-min windows then a 75 s rainbow, puddles. **Summer:** leafy apple trees, sunflowers, tall grass, picnic blanket, beach ball, fluffy clouds, rare bee by day / fireflies at dusk and night. **Autumn:** orange tree + half-bare tree, leaf-and-grass ground, falling leaves, pumpkins, toadstools, leaf pile. **Winter:** snowman, snowy bare tree, pine with fairy lights (on at dawn / morning / dusk / night, off 12–19), icicles, drifts, snow spells in 40% of 4-min windows. Morning is a soft pastel sky (`#a9cdea` → `#c4d4de`) instead of the old 50% tint over `#243444`. Sprite Preview has a background picker (season, hour, size, event) |
+| Background art polish | `[x]` | v2.25.1. Trees at the canvas edges (one on canvases < 220 px wide). **Spring:** blossom trees with drifting petals, tulips / daisies, rare bird or butterflies, a shower 18% of 3-min windows then a 75 s rainbow, puddles. **Summer:** leafy apple trees, sunflowers, tall grass, picnic blanket, beach ball, fluffy clouds, rare bee by day / fireflies at dusk and night. **Autumn:** orange tree + half-bare tree, leaf-and-grass ground, falling leaves, pumpkins, toadstools, leaf pile; v2.33.3: thunderstorms in 10% of 4-min windows (5% from v2.33.7) (dark sky, heavy slanted rain, 3–5 lightning flashes with a bolt, puddles, wind-blown leaves), morning fog in 25% (7.5% from v2.33.7) of 5-min dawn / morning windows (never in a storm), and a rare V of five geese (5%, from v2.33.7 2.5%, of 3-min windows, daytime, not in a storm). **Winter:** snowman, snowy bare tree, pine with fairy lights (on at dawn / morning / dusk / night, off 12–19), icicles, drifts, snow spells in 40% of 4-min windows. Morning is a soft pastel sky (`#a9cdea` → `#c4d4de`) instead of the old 50% tint over `#243444`. Sprite Preview has a background picker (season, hour, size, event) |
 | Generation counter display | `[ ]` | Display current generation number in the info line (requires generation stat from §1). |
 | **— Cosmetics & economy —** | | |
 | Gotchi Points currency | `[ ]` | Earned from minigame wins; spent in an in-game shop. Persisted in `PetState`. |
 | In-game shop | `[ ]` | Buy accessories, background skins, or extra colour palettes using Gotchi Points. |
-| Sprite animation frames | `[x]` | 2-frame leg walk cycle with bob. v2.22.1: happy, sad, sleeping and eating get a 2–3 frame flip-book mood layer (props, squash/stretch, particles) drawn around the unchanged sprite; see FEATURES_2.md §3.1 |
+| Sprite animation frames | `[x]` | v2.39.0: dog/cat/sheep have an eight-pose distance-driven gait (see §17); other callers/species retain the legacy two-frame walk. Happy, sad, sleeping and eating retain their 2–3 frame flip-book mood layer; see FEATURES_2.md §3.1 |
 | Redesign minigame art | `[x]` | v2.22.2: `vscode/media/minigameArt.js` draws the Left / Right doors, the Higher or Lower number card, a spinning Coin Flip coin and a 3×5 bitmap font on the `#mg-canvas` overlay (was `#lr-canvas`), whole-pixel `fillRect` like the mood layer. See §4.1, §4.4, §4.6 |
 | Egg-hatch animation | `[x]` | Wiggle → crack → burst sequence before baby stage (v2.22.0; see §2.2). |
 | Seasonal / holiday characters | `[ ]` | Special evolution paths unlocked on calendar dates (e.g. Christmas, Halloween). |
-| Kangaroo character | `[x]` | Web-image-derived pixel-art sprite type (baby through senior stages) in the existing `sprites.js` pipeline; included in random hatch rotation and unlockable with character passcode `straya`. |
+| Kangaroo character | `[x]` | Web-image-derived pixel-art sprite type (baby through senior stages) in the existing `sprites.js` pipeline; included in random hatch rotation and unlockable with character passcode `straya`. v2.33.1: boxes instead of Left / Right, Bounce is three big hops, and it speaks Aussie (see §14 custom characters). |
 | **— Platform & social —** | | |
 | Multiple simultaneous pets | `[ ]` | Tabbed or scrollable sidebar; pets can interact with each other. Expanded (multi-pet, visiting and emoting with other people's pets): see `developer_notes/FEATURES_SEPTEMBER_2026.md` §2.4 |
 | New pet types via extension pack | `[ ]` | Contribution point so third-party packs can add sprite types. |
@@ -839,13 +960,56 @@ Unlockable via passcode. Stored in `CUSTOM_CHARACTERS` registry in `customCharac
 | `patCall` | `{call, answered, expired, status}?` | — | Replaces "wants a pat!" in the bubble, log, toast and status bar (Tim: a run; Stu: stickers) |
 | `snackCravings` | `string[]?` | — | What a snack craving asks for, picked at random per craving (webview entries are `{label, item}` so the floor snack matches) |
 | `snackType` | `string?` | `"candy"` | Controls snack pixel art drawn in sidebar |
-| `feedMealMaxPerCycle` | `number?` | `3` | Absolute meal cap per wake cycle |
-| `feedSnackMaxPerCycle` | `number?` | `3` | Absolute snack cap per wake cycle |
+| `feedMealMaxPerCycle` | `number?` | `3` | Meal cap between completed normal sleeps (Stu 10) |
+| `feedSnackMaxPerCycle` | `number?` | `7` | Snack cap between completed normal sleeps (Stu 15), separate from 3-floor cap |
 | `feedHungerMult` | `number?` | `1.0` | Hunger gain multiplier per feed event |
 
 ### 16.1 Registered custom characters
 
+Stu and Tim sizing (v2.38.4): adult and senior match at the same preset, with
+0.9 mature stage tuning versus teen's 0.85 stage scale. Both grow from teen,
+while exact-size mature raster scaling avoids whole-cell size jumps.
+
 | Name | Passcode | spriteType | Feed cap | Notes |
 |------|----------|------------|----------|-------|
-| Stugotchi | `rubylovessalmon` | `stu` | 10 meals / 10 snacks | Scottish, 64×48 sprite; Guinness/salmon snacks; kilt palette; "Collect Stickers" (sticker binder or pack) instead of a pat; craves a pint or salmon; Blackjack instead of Coin Flip |
-| Skippy | `straya` | `kangaroo` | default | Kangaroo sprite scraped from a web pixel-art reference; Bounce pat action |
+| Stugotchi | `rubylovessalmon` | `stu` | 10 meals / 15 snacks per full normal sleep | Scottish, 64×48 sprite; Guinness/salmon snacks; kilt palette; "Collect Stickers" (sticker binder or pack) instead of a pat; craves a pint or salmon; Blackjack instead of Coin Flip; lives with a companion cat (own hunger/happiness, grows with him, fed and cheered by his meals/snacks/play (eats its own tuna/milk beside him), 🐾 Pet cat in the Play menu (Stu walks over and strokes it), small cat tree, sleeps in place while he sleeps, joins every game beside him, hisses at visiting dogs). Adult/senior match and exceed teen with 0.9 mature tuning (v2.38.4). Adult/senior companion remains 75% of its former size (scale 0.495 of standalone cat); younger stages unchanged. Cat random turns 4–8 s, facing settles for 350 ms with at least 1 s between turns, held during sleep. |
+| Skippy | `straya` | `kangaroo` | default | Applies to every kangaroo: Boxing instead of Left / Right; Bounce (three big hops, no hand or hearts) as its pat; Aussie voice: a beer or some Tim Tams as its gift (`gifts`, picked per call by `giftFor`; praising the Tim Tams gets "These are better than Penguins!"), "keen as for a bounce" pat call, "Yeah, nah… fair enough." when ignored, and smoko for its break (`breakNap` with a custom `call`, a Bunnings snag and a "Smoko" button). v2.33.2: it hops off the stage for the break and back in after, leaving a "Gone for smoko 🚬" / "Off to Bunnings for a snag 🌭" bubble (`breakNap.bubbles`, `isOnSmoko`) |
+| Any cat | `blackcat` | `cat` | default | Applies to every cat (v2.33.5): Laser Pointer instead of Left / Right; a mouse or a bird as its gift (`gifts` with `kind`, a smug or proud-hunter line each), fetched on stage: it trots off, comes back with the gift in its mouth and drops it (`catErrand`); a cat tree in place of the edge tree on the scenic background (v2.34.0: the senior climbs it too and lies on the perch; v2.34.1: the senior lounges 20–40 s between 4–8 s strolls with no hops, lies down only after 1.5 s still and never mid-reaction, eases between poses over 450 ms (in Laser Pointer it stands watching the dot and through the leap, and lies down as it lands), lies with its belly on the floor via `restRow` (legs and tail through the stage, hanging over the perch), and climbs the cat tree every ~40 s at energy ≥ 30 to nap there for 45 s (z's once settled)), which an awake teen or adult cat at energy ≥ 60 climbs about every 90 s, perching for 6 s (only if it fits under the top of the stage); v2.34.1: any cat on its 5-minute break nap walks over, climbs up and naps on the perch until the break ends, then hops down (already up there when opened during the break); normal sleep stays on the floor, and a pet falling asleep off the floor settles down instead of teleporting; "demands chin scratches" pat call, "Hmph. Fine." when ignored, tuna / saucer-of-milk cravings and snacks, catnap break |
+| Shibagotchi / any dog | `shiba` | `dog` | default | Applies to every dog: Fetch and Tug-of-War instead of Coin Flip and Left / Right; biscuit-bone snacks and a meaty-bone meal; a ball as its gift (opens Fetch); pat bubbles; whimpers when ignored (`ignoredBubble`); wags when happy and standing still, and chases its tail at energy ≥ 70; chews a shrinking big bone through the break nap (`breakNap`) |
+
+## 17. Recognisable ASCII Pets and Natural Quadruped Gaits
+
+Version: **2.39.0** (consolidated development build). Branch: `feat/pet-ascii-and-natural-gaits`.
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Sourced rotation-pet ASCII | `[~]` | Implemented for cat, dog, kangaroo, sheep, snake and dragon in the shared core, consumed by OpenCode, Claude Code and Desktop. Selected silhouettes and signatures are unchanged across non-egg stages/moods. **Software redistribution permission remains a release blocker**; see `packages/core/ASCII_ART_CREDITS.md`. |
+| Classic and people ASCII preservation | `[x]` | Every original stage/mood is protected by baseline SHA-256 snapshots. Eggs and unknown-stage fallbacks remain unchanged. Other zodiac pets keep their existing head overrides. |
+| Natural main-pet walking | `[x]` | Dog/cat/sheep: eight cached poses, phase driven by actual horizontal displacement. Small forward swing/lift and backward stance; front-far + hind-near alternate with front-near + hind-far at both speeds, with 50% swing. Above 1.25× stage base speed, the longer trot stride is retained, not different leg timing. Source reach ≤3/lift ≤2 cells for imported dog/cat; sheep use one cell. Same `vscode/media/` supplies PyCharm at build time. |
+| Explicit visible-leg rigs | `[x]` | Per-stage roots, foot heights, front/hind labels and phase slots; no bottom-row guessing. Baby/child/teen/adult/senior counts: dog 4/2/4/3/4, cat 3/4/2/3/3, sheep 3/3/4/4/4. Two visible legs move together; three keep their mapped diagonal pairing without inventing a fourth leg. |
+| Attached roots and source-image preservation | `[x]` | Lower legs shear forward/back and compress upward in swing. A contact dip moves the rigid torso by at most one displayed pixel; roots follow it while body-motion compensation tapers to zero at each paw. Very short legs suppress the dip. Supporting paws retain their own floor height; fringe pixels cannot sink below the source floor. Adjacent source pixels are bridged through shear. No image/grid pixel data is edited, and no separate head/tail motion is added. |
+| Gentle ordinary wandering | `[x]` | Dog/cat/sheep floor wandering uses a 0.18 s acceleration / 0.12 s braking ramp at nominal speed. Integrated distance drives gait phase; direction follows eased velocity. Bounds, sleep/lying, scripted reactions, snack targets and social/game movement keep immediate safety/target handling, without residual eased drift. |
+| Stationary/reduced-motion behaviour | `[x]` | Neutral standing frame when idle or statically redrawn; no gait while sleeping, lying, dead or showing a different mood grid. Existing climb animation is retained. |
+| Sprite Preview | `[x]` | Animate uses the real distance-driven gait and stage-specific box sizing, rather than the old numeric-frame path. Other species keep their legacy animation. |
+
+Limitations: a flat side-profile sprite with two visible legs still shows two
+legs, not a reconstructed four-legged model. Companions, visitors and minigame
+previews retain their existing numeric-frame animation. Kangaroo hopping,
+dragon floating, snake movement, Classic and people movement are unchanged.
+The gait is procedural pixel articulation, not a hand-drawn skeletal animation
+or perfect world-space foot locking (support compensation is vertical, not a
+horizontal inverse-kinematics solver). Chromium browser coverage and pose contact
+sheets exercise the shared media; live IDE visual acceptance is still pending.
+At the smallest preset, short paired legs may resolve to only two distinct
+displayed positions; offsets are not inflated just to make more unique images.
+
+Tests: `npm test` in `vscode/` exercises rendered cells, gait phase/footfalls,
+cache reuse and both draw paths; `npm run test:rotation` at the root exercises
+both compiled CLI renderers, source fidelity, preservation and layout.
+`scripts/check_walk_browser.py` exercises the real sidebar loop and final display
+pixels for all 15 species/stage combinations at all three sizes, walk/trot and
+both directions, plus Sprite Preview. Use `--output <directory>` (and optional
+`--chromium <executable>`) with `uv run --with playwright --with pillow python`.
+The harness also checks rounded pair timing/amplitude, final-display body-dip
+bounds and floor height. It saves a continuous normal-size, both-direction
+start/walk/stop/restart gallery as `paired-walk-motion.gif`.

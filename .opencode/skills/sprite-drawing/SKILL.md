@@ -231,9 +231,9 @@ All other animals are quadrupeds (48×32).
 
 ## Sprite design reference — Dragon
 
-The full dragon design spec (colour legend, iconic cues, and per-stage ASCII sketches) lives in `sprites/dragon.md`.
+The full dragon design spec (colour legend, iconic cues, and per-stage ASCII sketches) lives in `developer_notes/sprites/dragon.md`.
 
-When implementing or modifying the dragon sprite, write the design to `sprites/dragon.md` (or overwrite it if it already exists) before touching any pixel data in `sprites.js`.
+When implementing or modifying the dragon sprite, write the design to `developer_notes/sprites/dragon.md` (or overwrite it if it already exists) before touching any pixel data in `sprites.js`.
 
 ---
 

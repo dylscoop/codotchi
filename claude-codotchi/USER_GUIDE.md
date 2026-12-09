@@ -4,6 +4,13 @@ A Tamagotchi-style virtual pet that lives inside **Claude Code**. Your pet
 appears in the statusline, reacts to your coding activity, and can be cared
 for via the `/codotchi` slash command.
 
+v2.39.0 uses sourced full-body artwork for the six rotation animals, including
+the coiled snake and upright winged dragon. Classic and people are unchanged.
+The sourced silhouette and artist signature stay the same across stages/moods;
+the stage label, speech and status describe the pet's state instead.
+See [artwork credits and outstanding redistribution permissions](ASCII_ART_CREDITS.md).
+These development packages must not be published until that review is resolved.
+
 ---
 
 ## Prerequisites
@@ -73,11 +80,11 @@ activates the statusline script, registers the event hooks, and makes the
 | Action | Description |
 |--------|-------------|
 | `/codotchi` or `/codotchi status` | Show the pet's ASCII art and speech bubble |
-| `/codotchi feed` | Give a meal — restores hunger (max 3 meals per wake cycle) |
-| `/codotchi snack` | Give a snack — too many in a row makes the pet sick |
+| `/codotchi feed` | Hunger +15, weight +5; 3 meals until full normal sleep. Stu: +10 hunger, +4 weight, 10 meals. |
+| `/codotchi snack` | Hunger +5, weight +3; 7 snacks until full normal sleep. Stu: +2 hunger, +2 weight, 15 snacks. Too many in a row makes the pet sick. |
 | `/codotchi pat` | Pat the pet — gentle happiness boost |
 | `/codotchi play` | Play with the pet — answers its "play with me" calls |
-| `/codotchi sleep` | Put the pet to sleep — energy regenerates 3× faster while sleeping |
+| `/codotchi sleep` | Put the pet to sleep only below 40 energy — energy regenerates 3× faster while sleeping |
 | `/codotchi wake` | Wake the pet up |
 | `/codotchi clean` | Remove droppings — improves mood and cleanliness |
 | `/codotchi medicine` | Give medicine — takes 3 doses to cure sickness |

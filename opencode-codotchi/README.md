@@ -8,82 +8,69 @@ Raises your codotchi in the terminal alongside your coding session.
 - **Tick loop** — pet advances every 6 s via a background timer
 - **Event hooks** — reacts to `file.edited` (coding reward), `session.idle` (idle), `server.connected` (greeting)
 - **`/codotchi` slash command** — 10 actions: `status`, `feed`, `snack`, `play`, `pat`, `sleep`, `wake`, `clean`, `medicine`, `new_game`
-- **ASCII art renderer** — 30 frames (6 stages × 5 moods), ANSI-coloured speech bubbles, status bars, toasts
+- **ASCII art renderer** — sourced full-body cat, dog, kangaroo, sheep, snake and winged-dragon silhouettes; ANSI-coloured speech bubbles, status bars and toasts. Eggs, Classic and people keep their existing art. Species silhouettes/signatures are preserved across moods/stages; stage labels and status convey the pet's condition.
+- **Daily cost & token tracking** — the pet reports today's LLM spend and average
+  tokens per message, and changes tone by cost: normal ($0–$30), warning
+  ($30–$50) and shouting ($50+). Adjust with `warnthreshold` / `shoutthreshold`.
 - **Cross-IDE shared state** — auto-detects and links to the correct VS Code state file, including per-workspace state (`codotchi.perWorkspacePet`). Picks whichever `state.json` under `…/codotchi/vscode/` was written most recently at startup.
 
-## Global install
+## Install
 
-Run the installer once per machine to make your pet available in every OpenCode
-project. Choose the path that matches how you have the package:
+**v2.40.2 development notice:** the selected ASCII art's software-redistribution
+permissions are not yet established. See [sources, credits and release blocker](ASCII_ART_CREDITS.md).
+Do not publish this development package until permissions are resolved.
 
-### Option A — From zip (recommended)
+Pick **one** option. Full guide (update, uninstall, troubleshooting, IDE cost
+sync): [main README](https://github.com/dylscoop/codotchi#opencode).
 
-Download `opencode-codotchi-2.18.0.zip` from the
-[Releases page](https://github.com/dylscoop/codotchi/releases), extract it,
-then run the installer:
+### Option A — npm (recommended)
 
-```bash
-# macOS / Linux
-unzip opencode-codotchi-2.18.0.zip
-cd opencode-codotchi-2.18.0
-node bin/install.js --install
+Add the package to `~/.config/opencode/opencode.json`
+(`$XDG_CONFIG_HOME/opencode/opencode.json` if set):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["opencode-codotchi"]
+}
 ```
 
-```powershell
-# Windows (PowerShell)
-Expand-Archive opencode-codotchi-2.18.0.zip
-cd opencode-codotchi-2.18.0
-node bin/install.js --install
-```
+On OpenCode 1.x the key is `"plugin"` (singular) instead of `"plugins"`.
 
-No npm publish or repository clone required. Node.js is the only prerequisite.
+Restart OpenCode. The plugin registers the `codotchi` tool and the
+`/codotchi` slash command itself, so no files need copying.
 
-### Option B — From source (local clone)
+### Option B — Release zip
 
-Use this if you have already cloned the repository.
+Download the latest `opencode-codotchi-<version>.zip` from the
+[Releases page](https://github.com/dylscoop/codotchi/releases/latest), extract
+it, then run `node bin/install.js --install` inside the extracted folder.
+(`npx opencode-codotchi --install` does the same straight from npm.)
+
+### Option C — From source
 
 ```bash
 cd opencode-codotchi
+npm install
 node bin/install.js --install
 ```
 
-### Option C — From npm (once published)
+### What the installer does (options B and C)
 
-> **Note:** `opencode-codotchi` has not yet been published to the npm registry.
-> This path will not work until `npm publish` has been run from `opencode-codotchi/`.
+1. Copies `commands/codotchi.md` → `~/.config/opencode/commands/codotchi.md`.
+2. Copies the single bundled plugin `dist-plugin/codotchi.js` →
+   `~/.config/opencode/plugins/codotchi/index.js` (plus `tui.tsx` for the
+   sidebar) on OpenCode 2, or `plugins/codotchi.js` on 1.x, and removes leftover `.ts` files
+   from older versions.
+3. Adds `@opencode-ai/plugin` to `~/.config/opencode/package.json`; OpenCode
+   installs it via bun on next startup.
 
-```bash
-npx opencode-codotchi --install
-```
-
----
-
-### What the installer does
-
-All three paths run the same script. It does three things:
-
-1. **Copies the slash command** — `commands/codotchi.md` →
-   `~/.config/opencode/commands/codotchi.md`
-   (`XDG_CONFIG_HOME/opencode/commands/codotchi.md` if `XDG_CONFIG_HOME` is set;
-   on Windows this is `C:\Users\<you>\.config\opencode\commands\codotchi.md`)
-
-2. **Copies the plugin source files** into the global plugin directory:
-   - `src/index.ts` → `~/.config/opencode/plugins/codotchi.ts`
-   - `src/gameEngine.ts` → `~/.config/opencode/plugins/gameEngine.ts`
-   - `src/asciiArt.ts` → `~/.config/opencode/plugins/asciiArt.ts`
-
-   OpenCode loads all files in `~/.config/opencode/plugins/` automatically on
-   every startup — no `"plugin"` config entry needed.
-
-3. **Adds `@opencode-ai/plugin` to `~/.config/opencode/package.json`** (creates
-   the file if it does not exist). OpenCode runs `bun install` on startup to
-   resolve the dependency automatically.
+`~/.config` means `$XDG_CONFIG_HOME` when that variable is set. Don't combine
+option A with B/C, or the plugin loads twice.
 
 ### Open OpenCode
 
-After running the installer, open any project in OpenCode. On first startup,
-OpenCode installs the plugin dependency via bun, then loads the pet — your
-codotchi will greet you in a speech bubble.
+Open any project in OpenCode and run `/codotchi` — your pet's stats appear.
 
 ## Usage
 
@@ -93,14 +80,21 @@ codotchi will greet you in a speech bubble.
 /codotchi snack        — give a snack
 /codotchi play         — play with your pet
 /codotchi pat          — gently pat your pet
-/codotchi sleep        — put your pet to sleep
+/codotchi sleep        — put your pet to sleep (only below 40 energy)
 /codotchi wake         — wake your pet up
 /codotchi clean        — clean up droppings
 /codotchi medicine     — give medicine to cure sickness
 /codotchi show         — enable ASCII art display
 /codotchi hide         — disable ASCII art display
+/codotchi rename <name>           — rename the OpenCode pet
+/codotchi warnthreshold <usd>     — daily cost for the warning tone (default 30)
+/codotchi shoutthreshold <usd>    — daily cost for the shouting tone (default 50)
 /codotchi new_game name=<name> petType=<type>  — start a fresh pet
 ```
+
+Care actions (`feed`, `snack`, `play`, `pat`, `sleep`/`wake`, `clean`,
+`medicine`), `rename` and `new_game` act on the OpenCode pet only. They have no
+effect on VS Code or PyCharm pets — look after those in the IDE sidebar.
 
 Pet types: `codeling` (default), `bytebug`, `pixelpup`, `shellscript`
 
@@ -137,16 +131,6 @@ See the root README for VS Code and PyCharm installation instructions.
 ## Support
 
 **GitHub:** [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi)
-
-### Sponsor this project
-
-<a href="https://buymeacoffee.com/dylscoop"><img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/bmc_qr.png" width="120" alt="Buy Me a Coffee QR code"></a>
-
-[buymeacoffee.com/dylscoop](https://buymeacoffee.com/dylscoop)
-
-[![Liberapay](https://img.shields.io/badge/Liberapay-dylscoop-yellow)](https://liberapay.com/dylscoop)
-
-[liberapay.com/dylscoop](https://liberapay.com/dylscoop)
 
 ### Codotchi Sprites
 

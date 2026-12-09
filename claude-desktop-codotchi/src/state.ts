@@ -12,7 +12,7 @@
  *
  * Because a Claude Desktop MCP server only runs while one of its tools is being
  * called, real time passes "offline" between calls. On every load we apply
- * `applyOfflineDecay` for the elapsed gap so the pet reflects the time away —
+ * `catchUp` (offline decay) for the elapsed gap so the pet reflects the time away —
  * the same rule the VS Code extension uses when the IDE was closed.
  */
 
@@ -25,7 +25,7 @@ import {
   createPet,
   serialiseState,
   deserialiseState,
-  applyOfflineDecay,
+  catchUp,
   VALID_PET_TYPES,
 } from "./gameEngine.js";
 import { sealSerialisedState, verifySeal } from "./integrity.js";
@@ -104,6 +104,8 @@ export interface DesktopConfig {
   petName: string;
   petType: string;
   devMode: boolean;
+  /** Beta: show levels, achievements and daily challenges (CODOTCHI_LEVELS=true). */
+  levels: boolean;
 }
 
 export function readConfig(): DesktopConfig {
@@ -111,10 +113,12 @@ export function readConfig(): DesktopConfig {
   const petType = VALID_PET_TYPES.includes(rawType) ? rawType : "codeling";
   const name = (process.env["CODOTCHI_PET_NAME"] ?? "").trim();
   const rawDev = (process.env["CODOTCHI_DEV_MODE"] ?? "").trim().toLowerCase();
+  const rawLevels = (process.env["CODOTCHI_LEVELS"] ?? "").trim().toLowerCase();
   return {
     petName: name.length > 0 ? name : "Codotchi",
     petType,
     devMode: rawDev === "true" || rawDev === "1",
+    levels: rawLevels === "true" || rawLevels === "1",
   };
 }
 
@@ -131,6 +135,7 @@ interface IDEStateFile {
 
 export interface LoadedPet {
   state: PetState;
+  /** Compatibility view of the counter persisted inside state. */
   mealsGivenThisCycle: number;
 }
 
@@ -154,15 +159,11 @@ export function loadPet(cfg: DesktopConfig): LoadedPet {
   }
 
   let state = verifySeal(deserialiseState(stored.state), stored.seal);
-  const savedAt = typeof stored.savedAt === "number" ? stored.savedAt : Date.now();
-  const elapsedSeconds = Math.max(0, (Date.now() - savedAt) / 1000);
-  if (elapsedSeconds > 0) {
-    state = applyOfflineDecay(state, elapsedSeconds);
-  }
-  return { state, mealsGivenThisCycle: 0 };
+  state = catchUp(state, typeof stored.savedAt === "number" ? stored.savedAt : Date.now());
+  return { state, mealsGivenThisCycle: state.mealsGivenThisCycle };
 }
 
-/** Persist the pet back to the same IDE state file it was loaded from. */
+/** Persist the pet, including food counters, to its IDE file. Legacy counter argument is ignored. */
 export function savePet(state: PetState, _mealsGivenThisCycle: number): void {
   const statePath = resolveIDEStatePath();
   const dir = path.dirname(statePath);

@@ -29,6 +29,12 @@ export declare const ADULT_DURATION_TICKS: number;
 export declare const SNACK_MAX_PER_CYCLE: number;
 /** Maximum snacks allowed on the stage floor simultaneously before further snacks are refused. */
 export declare const MAX_FLOOR_SNACKS: number;
+/** Stugotchi can have this many snacks out on the floor at once. */
+export declare const STU_MAX_FLOOR_SNACKS: number;
+/** How many snacks this character may have on the floor at once. */
+export declare function maxFloorSnacks(spriteType: string): number;
+/** Manual sleep is allowed only below this energy (currently two pats). */
+export declare const SLEEP_ENERGY_THRESHOLD: number;
 /** Weight above which the sprite is drawn 1.25× wider. */
 export declare const WEIGHT_SLIGHTLY_FAT_THRESHOLD: number;
 /** Weight above which the sprite is drawn 1.5× wider. */
@@ -56,6 +62,8 @@ export declare const IDLE_DEEP_THRESHOLD_SECONDS: number;
 export declare const IDLE_STAT_FLOOR: number;
 /** Active (non-idle) ticks the player has to respond before a call expires (20 × 3 s = 1 min). */
 export declare const ATTENTION_CALL_RESPONSE_TICKS: number;
+/** Fixed response window for attention-based calls: 10 active minutes at 3 s/tick. */
+export declare const ATTENTION_CALL_EXPIRY_TICKS: number;
 /** Hunger stat at or below which a hunger attention call fires. */
 export declare const ATTENTION_HUNGER_THRESHOLD: number;
 /** Happiness stat at or below which an unhappiness attention call fires. */
@@ -77,8 +85,8 @@ export declare const ATTENTION_EXPIRY_STAT_PENALTY: number;
 export declare const GIFT_PRAISE_HAPPINESS_BOOST: number;
 /**
  * Active (non-idle, awake) ticks between "take a break" calls: 600 × 3 s = 30 min.
- * The timer restarts when the call fires and whenever the user goes deep-idle
- * (they have taken a break on their own).
+ * The timer only restarts when the break is actually taken (call answered via
+ * praise()). Idle time pauses it; an ignored call re-fires after its expiry cooldown.
  */
 export declare const BREAK_CALL_INTERVAL_TICKS: number;
 /** Happiness boost when a break call is answered via praise() — same as a gift. */
@@ -179,6 +187,14 @@ export declare const OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE: number;
  */
 export declare const OLD_AGE_SICK_CHANCE_MULTIPLIER: number;
 /**
+ * A senior can only die of old age at a day boundary if it was sick at some
+ * point in the game day just ended (`wasSickToday`). That roll uses
+ * `min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state))`.
+ * Tuned so a perfect-care pet that only falls ill from the old-age sickness
+ * roll survives from day 365 to day 730 about 50% of the time (50.2%).
+ */
+export declare const OLD_AGE_SICK_DAY_DEATH_MULTIPLIER: number;
+/**
  * Ticks elapsed while awake before the day timer advances by 1.0 (1 game day = 5 real minutes awake).
  * 5 min × 60 s ÷ 6 s/tick = 50 ticks.
  */
@@ -195,11 +211,6 @@ export declare const TICKS_PER_GAME_DAY_SLEEPING: number;
 export interface GameConfig {
     /** Whether the attention-call mechanic is active at all. */
     attentionCallsEnabled: boolean;
-    /**
-     * Response-window in ticks for poop, misbehaviour, and gift calls.
-     * needy=80 (4 min), standard=200 (10 min), chilled=400 (20 min).
-     */
-    attentionCallExpiryTicks: number;
     /**
      * Divisor applied to the base and max logChance probabilities for all
      * probabilistic call spawns (poop, misbehaviour, gift).
@@ -232,6 +243,21 @@ export interface GameConfig {
      * Optional so existing config literals don't need it; absent means false.
      */
     immortal?: boolean;
+    /**
+     * Deathless mode (user setting): health is floored at 1 so the pet can't die
+     * from neglect or sickness, but it still gets sick and can still die of old age.
+     * Any tick with it on marks the pet "deathless" — off the leaderboard and high
+     * score, and floored at 1 health, for life even if the setting is later
+     * turned off. Optional; absent means false.
+     */
+    deathless?: boolean;
+    /**
+     * Social features (v2.36.0): CPU friends visit, the matchmaker arrives for
+     * unmarried seniors. A dev-mode preview until release: only `true` turns it
+     * on (absent means off). When off, no visits or proposals start and an
+     * ongoing visit ends.
+     */
+    socialEnabled?: boolean;
 }
 /** Sensible defaults used when no explicit config is provided. */
 export declare const DEFAULT_GAME_CONFIG: GameConfig;
@@ -241,6 +267,32 @@ export declare const DEFAULT_GAME_CONFIG: GameConfig;
  * ?? DEFAULT_GAME_CONFIG` — the pet living in Claude's own chat is immortal.
  */
 export declare const LOCAL_PET_GAME_CONFIG: GameConfig;
+/**
+ * Config for the standalone mobile app. Mobile differences belong here, not in
+ * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
+ * covers, so the foreground ticker always passes isIdle = false.
+ */
+export declare const MOBILE_GAME_CONFIG: GameConfig;
+/** The developer passcode (the `developerPasscode` setting). */
+export declare const DEVELOPER_PASSCODE = "1234";
+/** Developer mode is on only when it's enabled *and* the passcode is right. */
+export declare function isDevModeActive(enabled: boolean, passcode: string): boolean;
+/** How often attention calls spawn: the `attentionCallRate` setting. */
+export type AttentionCallRate = "fast" | "medium" | "slow";
+/** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */
+export declare const ATTENTION_CALL_RATE_DIVISORS: Readonly<Record<AttentionCallRate, number>>;
+/** The user settings a host reads to build a GameConfig. */
+export interface GameSettings {
+    attentionCalls: boolean;
+    attentionCallRate: string;
+    /** True only when developer mode is on *and* the passcode is right. */
+    devMode: boolean;
+    devModeAgingMultiplier: number;
+    devModeHealthFloor: number;
+    socialEnabled: boolean;
+}
+/** Build a GameConfig from host settings, clamping out-of-range values. */
+export declare function buildGameConfig(s: GameSettings): GameConfig;
 /** All valid pet type identifiers. */
 export declare const VALID_PET_TYPES: readonly string[];
 /** Life-stage names in order. */
@@ -298,6 +350,19 @@ export interface PetState {
     readonly hungerZeroTicks: number;
     readonly medicineDosesGiven: number;
     /**
+     * True if the pet has been sick at any point in the current game day (from
+     * any cause, even if cured since). Reset to the current `sick` value at each
+     * day boundary. Old-age death is only rolled when this is true.
+     */
+    readonly wasSickToday: boolean;
+    /**
+     * Whole game day the pet must reach before it may evolve, or null when
+     * nothing is held. Set when the pet reaches its evolution threshold while
+     * sick or with a stat at 0 (see evolutionBlocked), so evolution waits for
+     * the next day boundary instead of firing the moment the pet recovers.
+     */
+    readonly evolutionHeldUntilDay: number | null;
+    /**
      * Monotonically-increasing fractional day counter.
      * `ageDays` is derived as `Math.floor(dayTimer)` each tick.
      * Advances by `1 / TICKS_PER_GAME_DAY_SLEEPING` per tick while sleeping,
@@ -322,7 +387,9 @@ export interface PetState {
      * reports the real death time, not the time the IDE was reopened.
      */
     readonly diedAt: number;
-    /** Snacks given in the current wake cycle (resets on wake/createPet). */
+    /** Meals given since the last completed normal sleep; persisted across hosts. */
+    readonly mealsGivenThisCycle: number;
+    /** Snacks placed since the last completed normal sleep. */
     readonly snacksGivenThisCycle: number;
     /** Snacks currently placed on the floor but not yet consumed. Resets to 0 when the webview reloads. */
     readonly snacksOnFloor: number;
@@ -368,14 +435,139 @@ export interface PetState {
     /** True once any tick has run with dev mode on — the pet can never go on the leaderboard. */
     readonly devModeEverUsed: boolean;
     /**
+     * Local calendar date (YYYY-MM-DD) of the last daily age bump; null in saves
+     * from before the feature. See applyDailyAgeBump().
+     */
+    readonly lastAgeBumpDate: string | null;
+    /**
      * Why this pet can't go on the leaderboard, apart from dev mode: "tampered" (the saved
      * state failed its integrity seal) or "unverified" (loaded from a save written before
      * seals existed). "" when eligible.
      */
     readonly leaderboardIneligible: LeaderboardIneligibleReason;
+    /** Save-format version (SCHEMA_VERSION). Old saves without it load as version 0 and are migrated. */
+    readonly schemaVersion: number;
+    /** XP earned by this pet; resets with each new egg. */
+    readonly petXp: number;
+    /** This pet's level (derived from petXp, stored for display). */
+    readonly petLevel: number;
+    /** The player's lifetime progression; carried over to the next pet by createPet(). */
+    readonly trainer: TrainerProgress;
+    /** This pet's daily challenges and streak; a new pet starts afresh. */
+    readonly dailies: DailyChallenges;
+    /** Boss Battles unlocked at level milestones and not yet beaten (boss ids, oldest first). */
+    readonly pendingBosses: readonly string[];
+    /** Family line: 1 for a fresh egg, parent's generation + 1 for an heir. */
+    readonly generation: number;
+    /** The friend visiting now, or the one that visited last; null until the first visit. */
+    readonly friend: FriendPet | null;
+    /** The pet's other friends (MAX_FRIENDS in all, counting `friend`), most recent first. */
+    readonly otherFriends: readonly FriendPet[];
+    /** The friend is on the canvas right now; null otherwise. */
+    readonly visit: FriendVisit | null;
+    /** Active ticks since the last visit started (VISIT_MIN_GAP_TICKS). */
+    readonly ticksSinceLastVisit: number;
+    /** Who this pet married; null while single. */
+    readonly partner: PetIdentity | null;
+    /** The egg left by a marriage; hatches as the next pet once this one dies. */
+    readonly heirEgg: HeirEgg | null;
+    /** dayTimer when the pet became a senior; null before then. Drives the matchmaker. */
+    readonly seniorSinceDay: number | null;
+    /** A marriage offer waiting for acceptProposal() / declineProposal(); null when none. */
+    readonly proposal: Proposal | null;
+    /** Active ticks before another proposal can be made after a decline. */
+    readonly proposalCooldownTicks: number;
+    /** Item ids the pet carries (ITEM_CATALOG), oldest first; at most MAX_ITEMS. */
+    readonly items: readonly string[];
+    /** Decoration item ids placed on the floor, oldest first; at most MAX_DECOR. */
+    readonly decor: readonly string[];
+    /** The animal that lives with this pet (COMPANION_BY_SPRITE); null when the character has none. */
+    readonly companion: CompanionPet | null;
+}
+/** An animal living with the pet. It ages with the pet, never dies and has no buttons except "pet". */
+export interface CompanionPet {
+    readonly spriteType: string;
+    readonly hunger: number;
+    readonly happiness: number;
+    /** Active ticks before petCompanion() works again. */
+    readonly petCooldownTicks: number;
+}
+/** Who another (CPU) pet is: enough to draw it. */
+export interface PetIdentity {
+    readonly name: string;
+    readonly spriteType: string;
+    readonly petType: string;
+}
+/** The CPU friend that visits; friendship 0–100 (see FRIENDSHIP_LEVELS). */
+export interface FriendPet extends PetIdentity {
+    readonly friendship: number;
+    readonly visits: number;
+    /** dayTimer when this friend last visited; drives drifting away (FRIEND_DRIFT_DAYS). */
+    readonly lastVisitDay?: number;
+}
+/** An ongoing visit. Play and gift can each be done once per visit. */
+export interface FriendVisit {
+    readonly ticksLeft: number;
+    readonly played: boolean;
+    readonly gifted: boolean;
+    /** Item id the friend brought this visit, if any (drawn being dropped on arrival). */
+    readonly broughtItem?: string;
+    /** Ticks left of the visit-timer pause while a minigame with the friend runs (startFriendGame). */
+    readonly gameTicks?: number;
+}
+/** The egg a married pet leaves for the next generation. */
+export interface HeirEgg {
+    readonly spriteType: string;
+    readonly petType: string;
+}
+/** A marriage offer: from the friend (at Partner level) or a matchmaker's CPU match. */
+export interface Proposal extends PetIdentity {
+    readonly from: "friend" | "matchmaker";
+}
+/**
+ * The player's lifetime progression. Survives pet death: hosts pass the old
+ * pet's `trainer` into createPet() when a new egg starts.
+ */
+export interface TrainerProgress {
+    readonly xp: number;
+    readonly level: number;
+    /** Ids of unlocked achievements (see ACHIEVEMENTS), in unlock order. */
+    readonly achievements: readonly string[];
+    /** Lifetime counters that drive the achievements (keys: AchievementCounter). */
+    readonly counters: Readonly<Record<string, number>>;
+    /** Local date (YYYY-MM-DD) the daily XP buckets belong to. */
+    readonly xpDay: string;
+    /** XP earned today per daily-capped source (see XP_DAILY_CAPS). */
+    readonly xpToday: Readonly<Record<string, number>>;
+    /** Local clock hour (YYYY-MM-DDTHH) the hourly XP buckets belong to. */
+    readonly xpHour: string;
+    /** XP earned this hour per hourly-capped source (see XP_HOURLY_CAPS). */
+    readonly xpThisHour: Readonly<Record<string, number>>;
+}
+/** A pet's daily challenges (see DAILY_CHALLENGES) and its streak. */
+export interface DailyChallenges {
+    /** Local date (YYYY-MM-DD) the picks belong to; "" before the first roll. */
+    readonly day: string;
+    /** Today's challenge ids: one coder, one keeper, one wildcard. */
+    readonly picks: readonly string[];
+    /** Trainer counters when the day started; progress is measured from these. */
+    readonly baseline: Readonly<Record<string, number>>;
+    /** Ids of today's completed challenges. */
+    readonly done: readonly string[];
+    /** Weekdays in a row with all three done (weekends neither break nor extend it). */
+    readonly streak: number;
+    /** Last day (YYYY-MM-DD) the streak was extended. */
+    readonly streakDay: string;
 }
 /** Reasons (besides dev mode) a pet can't be submitted to the leaderboard. */
-export type LeaderboardIneligibleReason = "" | "tampered" | "unverified";
+export type LeaderboardIneligibleReason = "" | "tampered" | "unverified" | "deathless";
+/** True once this pet has lived in deathless mode (it can't reach the leaderboard or high score). */
+export declare function isDeathlessPet(state: PetState): boolean;
+/**
+ * Mark a pet as having used deathless mode. Sticky; a "tampered" mark wins since
+ * it is the stronger reason. Returns the same object when nothing changes.
+ */
+export declare function markDeathless(state: PetState): PetState;
 /**
  * Summary of the best run ever recorded for this installation.
  * Compared by ageDays; ties broken by real-world elapsed time (longer wins).
@@ -473,6 +665,8 @@ export declare function computeCareScore(state: PetState): number;
  * @returns One of: "Excellent" | "Good" | "Poor".
  */
 export declare function careTierLabel(careScore: number): string;
+/** Plain post-mortem care score, only for an old-age death (including reloaded saves). */
+export declare function oldAgeCareScore(state: PetState): number | null;
 /**
  * Animals in the random rotation pool at pet creation.
  * All entries have equal probability (1 / ROTATION_ANIMALS.length each).
@@ -484,7 +678,7 @@ export declare const ROTATION_ANIMALS: readonly ["cat", "dog", "snake", "sheep",
  * All valid sprite type keys: the 12 Chinese zodiac animals (reachable via
  * character code only), the rotation pool, and the custom characters.
  */
-export type SpriteType = "rat" | "ox" | "tiger" | "rabbit" | "dragon" | "snake" | "horse" | "sheep" | "monkey" | "rooster" | "dog" | "pig" | typeof ROTATION_ANIMALS[number] | "tim" | "testsprite" | "roo" | "stu";
+export type SpriteType = "rat" | "ox" | "tiger" | "rabbit" | "dragon" | "snake" | "horse" | "sheep" | "monkey" | "rooster" | "dog" | "pig" | typeof ROTATION_ANIMALS[number] | "tim" | "testsprite" | "stu";
 /**
  * Sample a random sprite type at pet creation.
  * Each entry in ROTATION_ANIMALS has equal probability.
@@ -497,9 +691,22 @@ export declare function randomSpriteType(): string;
  * @param petType - One of the valid pet type identifiers.
  * @param unlockedCharacter - spriteType of a custom character to force (e.g. "tim"), or null for random.
  *   When provided, the forced name must be resolved by the caller or registry before passing `name`.
+ * @param trainer - The previous pet's trainer progress, so XP and achievements carry over; null starts fresh.
+ * @param lineage - Family line for an heir (see hatchHeir); null starts generation 1.
  * @returns A freshly initialised PetState.
  */
-export declare function createPet(name: string, petType: string, unlockedCharacter?: string | null): PetState;
+export declare function createPet(name: string, petType: string, unlockedCharacter?: string | null, trainer?: TrainerProgress | null, lineage?: {
+    generation: number;
+} | null): PetState;
+/** Local calendar date of a timestamp as YYYY-MM-DD. */
+export declare function localDateKey(ms: number): string;
+/**
+ * Daily age bump: the first tick on a new local calendar day adds one day to
+ * dayTimer and drops the fraction (8.5 → 9.0), so idle pets still age. Only one
+ * bump however many days were missed. Saves from before the feature
+ * (lastAgeBumpDate null) just record today. Emits "aged_overnight".
+ */
+export declare function applyDailyAgeBump(state: PetState, nowMs?: number): PetState;
 /**
  * Advance the pet's game state by one tick (TICK_INTERVAL_SECONDS real seconds).
  *
@@ -517,7 +724,13 @@ export declare function createPet(name: string, petType: string, unlockedCharact
  * @param state - The current pet state.
  * @returns A new PetState after one tick.
  */
-export declare function tick(state: PetState, isIdle?: boolean, isDeepIdle?: boolean, config?: GameConfig): PetState;
+export declare function tick(state: PetState, isIdle?: boolean, isDeepIdle?: boolean, config?: GameConfig, nowMs?: number): PetState;
+/**
+ * True when a pet that has reached its evolution threshold must not evolve
+ * yet: it is sick, or hunger, happiness, energy or health is at 0. The egg
+ * has no needs, so it always hatches on time.
+ */
+export declare function evolutionBlocked(state: Pick<PetState, "stage" | "sick" | "hunger" | "happiness" | "energy" | "health">): boolean;
 /**
  * Give the pet a meal.
  *
@@ -532,7 +745,7 @@ export declare function tick(state: PetState, isIdle?: boolean, isDeepIdle?: boo
  * @param opts.weightGain  - Weight gained per meal (overrides FEED_MEAL_WEIGHT_GAIN).
  * @returns A new PetState after the action.
  */
-export declare function feedMeal(state: PetState, mealsGivenThisCycle: number, opts?: {
+export declare function feedMeal(state: PetState, mealsGivenThisCycle?: number, opts?: {
     maxPerCycle?: number;
     hungerMult?: number;
     weightGain?: number;
@@ -621,28 +834,40 @@ export declare function applyTokenCostView(state: PetState): PetState;
  *
  * @param game - "guess" (legacy coin-flip), "memory" (Pattern Memory),
  *               "left_right" (Left / Right), "higher_lower" (Higher or Lower),
- *               "coin_flip" (Coin Flip), or "blackjack" (Stu's one-round Blackjack).
+ *               "coin_flip" (Coin Flip), "blackjack" (Stu's one-round Blackjack),
+ *               "fetch" (the dog's Coin Flip), "tug_of_war" (the dog's Left / Right),
+ *               "boxing" (the kangaroos' Left / Right), "laser" (the cat's Left / Right) or
+ *               "boss_battle" (turn-based Boss Battle).
  * @param result - "win" or "lose" ("push" too for blackjack).
  * @returns A positive integer to add to the pet's happiness stat (0 for coin_flip loss).
  */
 export declare function happinessDeltaForMinigame(game: string, result: string): number;
 /**
+ * The game whose stats a mini-game uses. The dog's Fetch replaces Coin Flip and
+ * its Tug-of-War replaces Left / Right, as do the kangaroos' Boxing and the cat's
+ * Laser Pointer, so they share those games' rewards.
+ */
+export declare function minigameStatsKey(game: string): string;
+/**
  * Apply a mini-game result happiness delta to the pet state.
  *
- * Also applies an additional weight loss for vigorous mini-games (BUGFIX-034):
- *   - left_right and higher_lower: −3 extra weight (total −6 with play() baseline)
- *   - coin_flip and blackjack: no extra weight loss (total −3 from play() only)
+ * Normal pets lose 5 weight for every game via play(). Stu retains a further
+ * 3 weight loss for left_right, tug_of_war, boxing, laser and higher_lower.
  *
  * @param state - The current pet state.
- * @param game - "left_right", "higher_lower", "coin_flip", "blackjack", "guess", or "memory".
+ * @param game - "left_right", "higher_lower", "coin_flip", "blackjack", "fetch", "tug_of_war", "boxing", "laser", "boss_battle", "guess", or "memory".
  * @param result - "win" or "lose" ("push" too for blackjack).
- * @returns A new PetState after the happiness delta is applied.
+ * @param bossAccess - Boss Battle access from the host's dev-mode settings:
+ *          "off" ignores every boss result, "queue" needs an unlocked boss,
+ *          "always" also lets a pet with no boss waiting fight its tier's boss.
+ * @returns A new PetState after the happiness delta is applied. A win awards
+ *          "minigame" XP, or "boss_battle" XP for the Boss Battle.
  */
-export declare function applyMinigameResult(state: PetState, game: string, result: string): PetState;
+export declare function applyMinigameResult(state: PetState, game: string, result: string, bossAccess?: BossAccess): PetState;
 /**
  * Put the pet to sleep.
  *
- * If the pet is already sleeping the call is a no-op.
+ * Only allowed below SLEEP_ENERGY_THRESHOLD. Already sleeping is a no-op.
  *
  * @param state - The current pet state.
  * @returns A new PetState after the action.
@@ -685,6 +910,7 @@ export declare function giveMedicine(state: PetState): PetState;
 export declare function scold(state: PetState): PetState;
 /**
  * Praise the pet to raise discipline.
+ * Every successful praise resets the snack streak, but not food allowances.
  * If a "gift" attention call is active, it is answered and a happiness bonus
  * (GIFT_PRAISE_HAPPINESS_BOOST) is applied on top of the discipline boost.
  * If a "break" call is active, it is answered with the same happiness bonus
@@ -692,11 +918,16 @@ export declare function scold(state: PetState): PetState;
  * nap while you rest: stats are frozen except energy, aging continues, and it
  * can't be woken early — it wakes on its own.
  * If an "unhappiness" attention call is active, it is answered instead.
+ * Refused while sick ("praise_refused_sick") — give medicine before a break.
  *
  * @param state - The current pet state.
+ * @param opts - Optional per-character overrides.
+ * @param opts.breakWeightGain - Weight gained when a break call is answered (the dog's big bone; default 0).
  * @returns A new PetState after the action.
  */
-export declare function praise(state: PetState): PetState;
+export declare function praise(state: PetState, opts?: {
+    breakWeightGain?: number;
+}): PetState;
 /**
  * Apply the code-activity happiness and discipline boost.
  *
@@ -729,12 +960,37 @@ export declare function applyCommitActivity(state: PetState): PetState;
  */
 export declare function promoteToSenior(state: PetState): PetState;
 /**
+ * Compute the per-day probability of old-age death for a senior pet.
+ *
+ * Four longevity factors, each in [0, 1] where 0 = safest, 1 = riskiest:
+ *   - happinessFactor        : based on per-stage average happiness (careScore accumulator)
+ *   - weightFactor           : 0 inside the healthy zone [17, 66]; scales to 1 at extremes
+ *   - disciplineFactor       : based on current discipline stat
+ *   - mistakesFactor         : based on lifetimeCareMistakes, saturates at CARE_MISTAKE_OLD_AGE_SATURATE
+ *
+ * riskScore = average of the four factors ∈ [0, 1]
+ *
+ * The chance ramps linearly from the onset values at day 365 (ageFactor = 0)
+ * up to the peak values at day 1825 (5 in-game years, ageFactor = 1), then
+ * stays at the peak:
+ *
+ *   ageFactor = clamp((ageDays − 365) / (1825 − 365), 0, 1)
+ *   minChance = lerp(0.001, 0.05,  ageFactor)   ← best care  (riskScore = 0)
+ *   maxChance = lerp(0.010, 0.10,  ageFactor)   ← worst care (riskScore = 1)
+ *   chance    = lerp(minChance, maxChance, riskScore)
+ *
+ * This is the base chance. The old-age sickness roll uses 3× it; the death
+ * roll uses 10× it (capped at 1) and only after a day with sickness.
+ */
+export declare function computeOldAgeDeathChance(state: PetState): number;
+/**
  * Roll for natural old-age death once per game-day boundary for a senior pet.
  *
  * Guards (all must pass before the roll fires):
  *   1. Pet is a senior.
  *   2. ageDays >= SENIOR_NATURAL_DEATH_AGE_DAYS (365).
- *   3. random < computeOldAgeDeathChance(state).
+ *   3. The pet was sick at some point in the day just ended (wasSickToday).
+ *   4. random < min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state)).
  *
  * The `random` parameter is injected so the function is deterministically testable.
  * Call sites should pass Math.random().
@@ -785,6 +1041,416 @@ export declare function resume(state: PetState): PetState;
  * @returns A new PetState after offline decay is applied.
  */
 export declare function applyOfflineDecay(state: PetState, elapsedSeconds: number): PetState;
+/**
+ * Apply offline decay for the time since `savedAtMs`. Every host does this on
+ * load or resume. A missing or future timestamp (a clock change) means no time
+ * has passed.
+ */
+export declare function catchUp(state: PetState, savedAtMs: number, nowMs?: number): PetState;
+/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 10. */
+export declare const OFFLINE_IDLE_POINTS_PER_HOUR: number;
+/** A stat at or below this is "getting low"; the phone notifies when it gets there. */
+export declare const LOW_STAT_THRESHOLD: number;
+export declare const OFFLINE_STATS: readonly ["hunger", "happiness", "energy"];
+export type OfflineStat = (typeof OFFLINE_STATS)[number];
+/** One stat's value after `seconds` with the phone app closed. */
+export declare function offlineStatAt(state: PetState, stat: OfflineStat, seconds: number): number;
+/**
+ * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
+ * A dead or paused pet, or no elapsed time, is returned unchanged.
+ */
+export declare function projectOffline(state: PetState, elapsedSeconds: number): PetState;
+/** `projectOffline` for the time since `savedAtMs` (the phone's version of `catchUp`). */
+export declare function catchUpOffline(state: PetState, savedAtMs: number, nowMs?: number): PetState;
+/**
+ * Seconds from now until each stat drops to LOW_STAT_THRESHOLD with the app
+ * closed. A stat already at or below it, or one that never gets there, is left
+ * out. Empty for a dead or paused pet.
+ */
+export declare function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat, number>>;
+/** Phone notification text for a stat that has got low. */
+export declare function lowStatNotification(name: string, stat: OfflineStat): {
+    title: string;
+    body: string;
+};
+/** Phone notification text after a day without opening the app. */
+export declare function checkInNotification(name: string): {
+    title: string;
+    body: string;
+};
+/** How long a friend's visit lasts, in ticks (3 min). Counts down even while idle. */
+export declare const VISIT_TICKS: number;
+/** Active ticks after a visit starts before another can start (~1 h). */
+export declare const VISIT_MIN_GAP_TICKS: number;
+/** Chance per active tick, once the gap is over, that the friend visits (~50 min on average). */
+export declare const VISIT_CHANCE_PER_TICK: number;
+/**
+ * Visit pacing. In dev mode the friend comes devModeAgingMultiplier times
+ * faster (shorter gap, higher chance) so visits can be tested; a visit itself
+ * still lasts VISIT_TICKS.
+ */
+export declare function visitPacing(config: GameConfig): {
+    minGapTicks: number;
+    chancePerTick: number;
+};
+/** Friendship gained just by visiting. */
+export declare const FRIENDSHIP_PER_VISIT: number;
+/** Chance a visit brings a gift for the pet. */
+export declare const FRIEND_GIFT_CHANCE: number;
+/** Friendship gained when the friend brings a gift. */
+export declare const FRIENDSHIP_PER_RECEIVED_GIFT: number;
+/** Friendship gained by playing together (once per visit). */
+export declare const FRIENDSHIP_PER_PLAY: number;
+/** Happiness gained by playing together. */
+export declare const FRIEND_PLAY_HAPPINESS: number;
+/** Energy spent playing together. */
+export declare const FRIEND_PLAY_ENERGY_COST: number;
+/** Friendship gained by giving the friend a toy (once per visit); food is a little less, decor more (FRIENDSHIP_PER_GIFT_KIND). */
+export declare const FRIENDSHIP_PER_GIVEN_GIFT: number;
+/** Friendship lost per game-day boundary without a visit. */
+export declare const FRIENDSHIP_DECAY_PER_DAY: number;
+/** Senior game-days without a marriage before the matchmaker arrives. */
+export declare const MATCHMAKER_SENIOR_DAYS: number;
+/** Most friends a pet can have at once (the visiting / last friend plus otherFriends). */
+export declare const MAX_FRIENDS: number;
+/** Chance a visit, with a friend slot free, is from someone new rather than an old friend. */
+export declare const NEW_FRIEND_CHANCE: number;
+/** Game-days without a visit, at 0 friendship, before a friend drifts away. */
+export declare const FRIEND_DRIFT_DAYS: number;
+/** Active ticks after a declined proposal before another can be made (~1 game day). */
+export declare const PROPOSAL_DECLINE_COOLDOWN_TICKS: number;
+/** Happiness gained on marriage. */
+export declare const MARRIAGE_HAPPINESS: number;
+/** Custom-character sprites an heir egg never inherits from its parent. */
+export declare const HEIR_EXCLUDED_SPRITES: readonly string[];
+/** Friendship levels, lowest first: the level is the last one whose `min` is reached. */
+export declare const FRIENDSHIP_LEVELS: readonly {
+    readonly name: string;
+    readonly min: number;
+}[];
+/** Friendship needed for the "best_friends" event and achievement. */
+export declare const BEST_FRIEND_FRIENDSHIP: number;
+/** Friendship needed before the friend proposes. */
+export declare const PARTNER_FRIENDSHIP: number;
+/** Names CPU friends and matchmaker matches are drawn from. */
+export declare const FRIEND_NAMES: readonly string[];
+/** What an item does when used: food feeds, a toy cheers up, decor goes on the floor. */
+export type ItemKind = "food" | "toy" | "decor";
+/** One kind of item the pet can own. */
+export interface ItemDef {
+    readonly id: string;
+    readonly kind: ItemKind;
+    readonly emoji: string;
+    readonly name: string;
+}
+/** Every item there is. Ids are saved, so never rename one. */
+export declare const ITEM_CATALOG: readonly ItemDef[];
+/** Most items the pet can carry; a new one is lost when the bag is full. */
+export declare const MAX_ITEMS: number;
+/** Most decorations on the floor at once; placing another replaces the oldest. */
+export declare const MAX_DECOR: number;
+/** Hunger from eating a food item. */
+export declare const ITEM_FOOD_HUNGER: number;
+/** Happiness from playing with a toy item. */
+export declare const ITEM_TOY_HAPPINESS: number;
+/** Happiness from placing a decoration. */
+export declare const ITEM_DECOR_HAPPINESS: number;
+/** Friendship from giving the visiting friend an item, by kind. */
+export declare const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>>;
+/** Every this-many minigame wins finds an item. */
+export declare const MINIGAME_WINS_PER_ITEM: number;
+/** The item with this id, or undefined. */
+export declare function itemById(id: string): ItemDef | undefined;
+/** A random item id. */
+export declare function randomItemId(rand?: () => number): string;
+/**
+ * Use an item the pet owns: food raises hunger, a toy raises happiness and a
+ * decoration goes on the floor (the oldest goes back when MAX_DECOR are out)
+ * for a little happiness. Emits `item_used_<id>`. Refused (event
+ * `item_refused`) when the pet doesn't own it, is asleep or has died.
+ */
+export declare function useItem(state: PetState, itemId: string): PetState;
+/**
+ * Plain-text list of the pet's items for the terminal plugins.
+ *
+ * @param cmd - How the plugin's commands are written, e.g. "/codotchi ".
+ */
+export declare function itemListLines(state: Pick<PetState, "name" | "items" | "decor">, cmd?: string): string[];
+/** "an apple", "a kite". */
+export declare function withArticle(name: string): string;
+/** One-line result for useItem(), read from its events. */
+export declare function itemActionMessage(state: Pick<PetState, "name" | "events">, itemId: string): string;
+/** The friendship level name for a friendship score. */
+export declare function friendshipLevel(friendship: number): string;
+/** A random CPU pet, never sharing a name with the ones in `avoid`. */
+export declare function randomFriendIdentity(avoid?: readonly string[], rand?: () => number): PetIdentity;
+/**
+ * Who visits, from the pet's friends (the last visitor first): with a slot
+ * free, a NEW_FRIEND_CHANCE share of `r` means someone new (null); the rest
+ * picks a friend weighted by friendship + 10, so close friends come more often.
+ *
+ * @param r - A random number in [0, 1).
+ */
+export declare function pickVisitor(roster: readonly FriendPet[], r: number): FriendPet | null;
+/** Friendship from playing a minigame with the visiting friend, by result. A plain play counts as a draw. */
+export declare const FRIENDSHIP_PER_PLAY_RESULT: Readonly<Record<"win" | "draw" | "lose", number>>;
+/** Most ticks a minigame with the friend holds the visit open (the visit timer is paused meanwhile). */
+export declare const FRIEND_GAME_PAUSE_TICKS: number;
+/**
+ * The pet starts a minigame with the visiting friend: the visit timer pauses
+ * for up to FRIEND_GAME_PAUSE_TICKS so the friend doesn't leave mid-game.
+ * No events; unchanged when there is no visit, it already played, or the pet sleeps.
+ */
+export declare function startFriendGame(state: PetState): PetState;
+/**
+ * Play with the visiting friend: friendship and happiness up, a little energy
+ * spent. Once per visit. With a minigame `result` ("win", "lose", or "draw" /
+ * "push") the friendship gain follows FRIENDSHIP_PER_PLAY_RESULT and a loss
+ * gives half the happiness; it also emits `friend_game_<win|draw|lose>`.
+ * Refused (event `friend_play_refused`) with no visit, when already played
+ * this visit, while asleep, or with too little energy.
+ */
+export declare function playWithFriend(state: PetState, result?: string): PetState;
+/**
+ * Give the visiting friend an item the pet owns: friendship up by
+ * FRIENDSHIP_PER_GIFT_KIND for its kind, and the item is gone. Without
+ * `itemId` the pet gives its oldest item. Once per visit. Emits
+ * `friend_gift_given` and `friend_gift_item_<id>`. Refused (event
+ * `friend_gift_refused`) with no visit, when already gifted this visit,
+ * while asleep, or when the pet has no such item.
+ */
+export declare function giveFriendGift(state: PetState, itemId?: string): PetState;
+/**
+ * Say goodbye to the visiting friend: the visit ends early. Emits
+ * `friend_waved_goodbye` then `friend_visit_ended`. Refused (event
+ * `friend_goodbye_refused`) when no friend is visiting.
+ */
+export declare function sayGoodbyeToFriend(state: PetState): PetState;
+/**
+ * Accept the pending proposal: the pet marries. Emits `married`. Refused
+ * (event `proposal_refused`) when there is no offer.
+ *
+ * Marriage does not lay an heir egg while offspring are being redesigned
+ * (backlog); `heirEgg` and `hatchHeir` stay for that redesign and old saves.
+ */
+export declare function acceptProposal(state: PetState, _rand?: () => number): PetState;
+/** Decline the pending proposal; no new offer for PROPOSAL_DECLINE_COOLDOWN_TICKS active ticks. */
+export declare function declineProposal(state: PetState): PetState;
+/**
+ * Hatch the heir egg a married parent left behind, as a new egg one
+ * generation on. Returns null when the parent has no heir egg.
+ *
+ * @param parent - The previous pet (normally dead), carrying `heirEgg`.
+ * @param name - The new pet's name.
+ * @param trainer - Trainer progress to carry over (defaults to the parent's).
+ */
+export declare function hatchHeir(parent: PetState, name: string, trainer?: TrainerProgress | null): PetState | null;
+/** The social slice of a pet that the terminal text helpers read. */
+export type SocialView = Pick<PetState, "name" | "generation" | "friend" | "visit" | "partner" | "heirEgg" | "proposal"> & Partial<Pick<PetState, "otherFriends">>;
+/**
+ * Plain-text lines for the terminal plugins' status output: generation,
+ * friend and friendship, an ongoing visit, partner, heir egg and any offer
+ * (with the command that answers it). Empty for a pet with no social life yet.
+ *
+ * @param state - The pet (any object with the social fields).
+ * @param cmd - How the plugin's commands are written, e.g. "/codotchi " or "codotchi_".
+ */
+export declare function socialSummaryLines(state: SocialView, cmd?: string): string[];
+/**
+ * One-line result for a social action (playWithFriend, giveFriendGift,
+ * acceptProposal, declineProposal), read from the events it emitted.
+ */
+export declare function socialActionMessage(state: SocialView & Pick<PetState, "events"> & Partial<Pick<PetState, "items">>): string;
+/** Parse the social fields from saved JSON, filling in defaults (saves before schemaVersion 2 have none). */
+export declare function deserialiseSocial(data: Record<string, unknown>): Pick<PetState, "generation" | "friend" | "otherFriends" | "visit" | "ticksSinceLastVisit" | "partner" | "heirEgg" | "seniorSinceDay" | "proposal" | "proposalCooldownTicks" | "items" | "decor">;
+/** Characters that come with a companion: pet spriteType -> companion spriteType. */
+export declare const COMPANION_BY_SPRITE: Readonly<Record<string, string>>;
+/** Ticks between each 1-point drop in the companion's hunger / happiness (gentler than the pet). */
+export declare const COMPANION_DECAY_TICK_INTERVAL: number;
+/** Below this, a stat counts as low for the linked-mood rules. */
+export declare const COMPANION_LOW_STAT: number;
+/** Ticks between each extra 1-point happiness drop caused by the other animal being sad. */
+export declare const COMPANION_LINK_TICK_INTERVAL: number;
+export declare const COMPANION_MEAL_HUNGER: number;
+export declare const COMPANION_SNACK_HUNGER: number;
+export declare const COMPANION_SNACK_HAPPINESS: number;
+export declare const COMPANION_PLAY_HAPPINESS: number;
+/** petCompanion(): happiness for the companion and for the pet. */
+export declare const COMPANION_PET_HAPPINESS: number;
+export declare const COMPANION_PET_OWNER_HAPPINESS: number;
+export declare const COMPANION_PET_COOLDOWN_TICKS: number;
+/** Happiness the companion gets when a friend arrives. */
+export declare const COMPANION_VISIT_HAPPINESS: number;
+/** Visitor spriteTypes each companion hisses at (others get a curious look). */
+export declare const COMPANION_HISSES_AT: Readonly<Record<string, readonly string[]>>;
+/** A fresh companion for a pet of this spriteType, or null when it has none. */
+export declare function newCompanionFor(spriteType: string): CompanionPet | null;
+/** Parse a saved companion; saves without one get a fresh companion if the character has one. */
+export declare function deserialiseCompanion(raw: unknown, petSpriteType: string): CompanionPet | null;
+/**
+ * The player pets the companion: both animals get happier. Refused
+ * (companion_pet_refused) while on cooldown, asleep, or with no companion.
+ */
+export declare function petCompanion(state: PetState): PetState;
+/** One line for the result of petCompanion(), read from its events. */
+export declare function companionActionMessage(state: Pick<PetState, "name" | "events" | "companion" | "sleeping">): string;
+/** Current save-format version. Bump when a migration step is added to deserialiseState(). */
+export declare const SCHEMA_VERSION: number;
+/** What earned the XP. Each source maps to an amount, optional hourly / daily caps and counters. */
+export type XpSource = "code" | "commit" | "call" | "care" | "snack" | "clean" | "cure" | "minigame" | "evolve" | "debug" | "boss_kill" | "boss_battle" | "befriend" | "best_friend" | "friend_play" | "friend_gift" | "marriage" | "heir";
+/**
+ * XP per source. Care actions (care / snack / clean / cure) pay nothing on
+ * their own: they only earn the "call" XP when they answer an attention call.
+ */
+export declare const XP_AMOUNTS: Readonly<Record<XpSource, number>>;
+/** Bonus XP for unlocking an achievement. */
+export declare const XP_ACHIEVEMENT_BONUS: number;
+/** Boss ids, weakest first. Their art and battle rules live in the webview's bossArt.js. */
+export declare const BOSS_IDS: readonly string[];
+/** Most unbeaten bosses a pet can hold at once. */
+export declare const BOSS_QUEUE_MAX: number;
+/** Boss Battle access, from the host's dev-mode settings (see applyMinigameResult). */
+export type BossAccess = "off" | "queue" | "always";
+/**
+ * Boss Battle access for the host's settings. Boss Battles are a dev-mode
+ * preview: off unless dev mode is active and the Boss Battle setting is on.
+ */
+export declare function bossAccessFor(devMode: boolean, enabled: boolean, alwaysAvailable: boolean): BossAccess;
+/** Pet levels that unlock a Boss Battle: 3, 5, 10, then every 5. */
+export declare function isBossMilestone(level: number): boolean;
+/** The boss tier for a pet level: Syntax Wraith, NullPointer Demon from 5, StackOverflow Behemoth from 10. */
+export declare function bossIdForLevel(level: number): string;
+/** Bosses unlocked by levelling from `from` up to `to` (one per milestone passed). */
+export declare function bossesUnlockedBetween(from: number, to: number): string[];
+/**
+ * Load the pending bosses. Saves from before boss unlocks get one boss of
+ * their tier if the pet is already past the first milestone.
+ */
+export declare function deserialisePendingBosses(raw: unknown, petLevel: number): string[];
+/** Hourly XP caps per source (local clock hour). Sources not listed have no hourly cap. */
+export declare const XP_HOURLY_CAPS: Readonly<Partial<Record<XpSource, number>>>;
+/** Daily XP caps per source (local day). Sources not listed are uncapped. */
+export declare const XP_DAILY_CAPS: Readonly<Partial<Record<XpSource, number>>>;
+/** Commits made from midnight up to this hour (local time) count as late-night commits. */
+export declare const NIGHT_OWL_END_HOUR: number;
+/** Which tab an achievement sits under: the two paths, or shared trainer milestones. */
+export type AchievementPath = "coder" | "keeper" | "trainer";
+/** An unlockable achievement: reached when `counter` (or the trainer level, for "level") hits `threshold`. */
+export interface Achievement {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+    readonly emoji: string;
+    readonly counter: string;
+    readonly threshold: number;
+    readonly path: AchievementPath;
+    /** Shown greyed out; can't be unlocked yet because its feature hasn't shipped. */
+    readonly comingSoon?: boolean;
+}
+/** Every achievement, in display order. */
+export declare const ACHIEVEMENTS: readonly Achievement[];
+/** A fresh trainer with no XP. */
+export declare function createTrainer(): TrainerProgress;
+/** XP needed to go from `level` to `level + 1`. */
+export declare function xpToNextLevel(level: number): number;
+/** Level reached with `xp` total XP, plus the progress into that level. */
+export declare function levelProgress(xp: number): {
+    level: number;
+    intoLevel: number;
+    needed: number;
+};
+/** Local calendar date as YYYY-MM-DD. */
+export declare function localDayKey(now: number): string;
+/** Local clock hour as YYYY-MM-DDTHH. */
+export declare function localHourKey(now: number): string;
+/** Progress towards an achievement: current value (capped at the threshold) and the threshold. */
+export declare function achievementProgress(a: Achievement, trainer: TrainerProgress): {
+    value: number;
+    threshold: number;
+};
+/**
+ * Award XP to both the trainer and the current pet, update the achievement
+ * counters, and unlock any achievements now reached.
+ *
+ * Capped sources stop paying XP once this hour's or today's cap is full, but
+ * their counters still go up. With `answeredCall`, the action also answered
+ * an attention call and earns the "call" XP on top. Also advances the pet's
+ * daily challenges. Emits `trainer_level_up`, `pet_level_up`,
+ * `achievement_unlocked_<id>`, `daily_challenge_done_<id>` and
+ * `daily_challenges_all_done` events (appended to `events` and the event log).
+ *
+ * @param state - Pet state after the action that earned the XP.
+ * @param source - What earned it.
+ * @param now - Wall-clock ms, for the caps and time-of-day achievements.
+ * @param answeredCall - The action answered an attention call.
+ * @returns The state with progression applied.
+ */
+export declare function awardXp(state: PetState, source: XpSource, now?: number, answeredCall?: boolean): PetState;
+/** Look up an achievement by id. */
+export declare function achievementById(id: string): Achievement | undefined;
+/**
+ * Notification text for a progression event (achievement unlock or trainer
+ * level-up), or null for any other event. Pet level-ups only show in the pet's
+ * speech bubble, so they return null too.
+ */
+export declare function progressionMessage(event: string, state: PetState): string | null;
+/** Parse a TrainerProgress from saved JSON, filling in defaults for anything missing. */
+export declare function deserialiseTrainer(raw: unknown): TrainerProgress;
+/** Which pool a daily challenge comes from. Each day picks one from each. */
+export type DailyChallengePath = "coder" | "keeper" | "wild";
+/** A daily challenge: done once every counter in `reqs` has gone up by its target since the day started. */
+export interface DailyChallenge {
+    readonly id: string;
+    readonly path: DailyChallengePath;
+    readonly text: string;
+    readonly reqs: readonly (readonly [counter: string, target: number])[];
+}
+/** XP for each completed daily challenge. Uncapped, but each pays once a day. */
+export declare const DAILY_CHALLENGE_XP: number;
+/** Extra XP for completing all three of the day's challenges. */
+export declare const DAILY_ALL_DONE_BONUS: number;
+/** Every daily challenge, grouped by pool. */
+export declare const DAILY_CHALLENGES: readonly DailyChallenge[];
+/** Empty daily-challenge state for a new pet. */
+export declare function createDailies(): DailyChallenges;
+/** Look up a daily challenge by id. */
+export declare function dailyChallengeById(id: string): DailyChallenge | undefined;
+/** The day's three challenge ids (coder, keeper, wild), seeded from the date and the pet. */
+export declare function pickDailyChallenges(day: string, pet: Pick<PetState, "name" | "spawnedAt">): string[];
+/** Saturday or Sunday. */
+export declare function isWeekendDay(day: string): boolean;
+/** The most recent weekday before `day`. */
+export declare function previousWeekday(day: string): string;
+/**
+ * The streak as of `now`: weekdays in a row with all three challenges done.
+ * Weekends neither break nor extend it.
+ */
+export declare function currentStreak(dailies: DailyChallenges, now?: number): number;
+/** Progress on each requirement of `c`, capped at its target. */
+export declare function dailyChallengeProgress(c: DailyChallenge, baseline: Readonly<Record<string, number>>, counters: Readonly<Record<string, number>>): {
+    counter: string;
+    value: number;
+    target: number;
+}[];
+/** One of today's challenges, ready to display. */
+export interface DailyChallengeView {
+    readonly id: string;
+    readonly path: DailyChallengePath;
+    readonly text: string;
+    readonly value: number;
+    readonly target: number;
+    readonly done: boolean;
+}
+/** Today's challenges with progress, and the streak as of `now`. Works before the day's first roll too. */
+export declare function dailiesView(state: Pick<PetState, "dailies" | "name" | "spawnedAt"> & {
+    readonly trainer: Pick<TrainerProgress, "counters">;
+}, now?: number): {
+    challenges: DailyChallengeView[];
+    streak: number;
+    allDone: boolean;
+};
+/** Parse DailyChallenges from saved JSON, filling in defaults for anything missing. */
+export declare function deserialiseDailies(raw: unknown): DailyChallenges;
 /**
  * Serialise a PetState to a plain JSON-compatible object.
  *

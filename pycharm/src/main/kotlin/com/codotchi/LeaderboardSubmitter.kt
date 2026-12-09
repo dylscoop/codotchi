@@ -17,6 +17,18 @@ const val GITHUB_SIGN_IN_HELP_URL = "https://github.com/$LEADERBOARD_REPO_OWNER/
 private val payloadGson = GsonBuilder().disableHtmlEscaping().create()
 private val prettyPayloadGson = GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create()
 
+fun leaderboardWithdrawalKey(state: PetState): String = "codotchi.leaderboardWithdrawal.${state.spawnedAt}"
+
+fun buildWithdrawalIssueBody(state: PetState, username: String): String {
+    val data = JsonObject().apply {
+        addProperty("schemaVersion", 1)
+        addProperty("githubUsername", username)
+        addProperty("petRunId", state.spawnedAt)
+        addProperty("withdraw", true)
+    }
+    return "Leaderboard deletion request.\n\n```json\n${prettyPayloadGson.toJson(data)}\n```"
+}
+
 /**
  * Body of a signed [Leaderboard] issue for a dead pet (schemaVersion 2) — the same
  * fenced JSON block VS Code posts. The workflow rejects any issue whose signature

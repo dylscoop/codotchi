@@ -20,17 +20,26 @@ import {
   HighScore,
   GameConfig,
   applyOfflineDecay,
+  buildGameConfig,
+  isDevModeActive,
+  isDeathlessPet,
+  progressionMessage,
   tick,
   TICK_INTERVAL_SECONDS,
 } from "./gameEngine";
 import { SidebarProvider } from "./sidebarProvider";
 import { StatusBarManager } from "./statusBar";
+import { catFarewell } from "./statusBarText";
 import { anotherWindowOwnsTick } from "./tickLease";
 import { EventsManager } from "./events";
 import { SpritePreviewPanel } from "./spritePreviewPanel";
 import { getCustomCharacterByPasscode, getCustomCharacterBySpriteType } from "./customCharacters";
 import { cravingItemFor } from "./cravingItem";
+import { giftFor } from "./giftItem";
 import { CriticalStatTracker, evaluateCriticalStats, sendOsNotification } from "./criticalStatNotifier";
+import { attentionCallTypeForEvent, shouldDismissAttention } from "./attentionNotification";
+import type { AttentionCallType } from "./gameEngine";
+import { settleBeforeNewPet } from "./afterlife";
 import {
   saveState,
   loadState,
@@ -39,12 +48,17 @@ import {
   loadHighScore,
   saveHighScore,
   clearHighScore,
+  loadAfterlife,
+  saveAfterlife,
   getActiveStatePath,
   copySharedToWorkspace,
   migrateStateFolder,
   readStateFileStamp,
   WRITER_ID,
 } from "./persistence";
+import { serialiseState } from "./gameEngine";
+import { PhoneLinkPublisher } from "./phoneLinkPublisher";
+import { PHONE_LINK_SCOPE, type FetchFn } from "./phoneLink";
 
 const TICK_INTERVAL_MS: number = TICK_INTERVAL_SECONDS * 1_000;
 
@@ -100,6 +114,47 @@ const RESCUE_NOTIFY_REPEAT_MS = 5 * 60_000;
 let criticalStatTracker: CriticalStatTracker = {};
 
 /**
+ * The attention-call notification on screen, if any. It's a progress
+ * notification (plain toasts can't be closed from code), held open until
+ * `close` resolves — once the call is answered, expires, is replaced, or
+ * ATTENTION_NOTIFY_HIDE_MS passes.
+ */
+let shownAttention: { type: AttentionCallType; close: () => void } | null = null;
+
+/** How long (ms) an attention-call popup stays on screen before hiding itself. */
+const ATTENTION_NOTIFY_HIDE_MS = 10_000;
+
+function closeAttentionNotification(): void {
+  shownAttention?.close();
+  shownAttention = null;
+}
+
+function showAttentionNotification(type: AttentionCallType, message: string): void {
+  closeAttentionNotification();
+  void vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: message, cancellable: true },
+    (_progress, cancel) => new Promise<void>((resolve) => {
+      let hideTimer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (): void => {
+        if (hideTimer !== undefined) { clearTimeout(hideTimer); hideTimer = undefined; }
+        resolve();
+      };
+      const entry = { type, close: finish };
+      shownAttention = entry;
+      // Hide the popup after a short while; the call itself stays active.
+      hideTimer = setTimeout(() => {
+        if (shownAttention === entry) { shownAttention = null; }
+        finish();
+      }, ATTENTION_NOTIFY_HIDE_MS);
+      cancel.onCancellationRequested(() => {
+        if (shownAttention === entry) { shownAttention = null; }
+        finish();
+      });
+    }),
+  );
+}
+
+/**
  * Activate the extension.
  *
  * @param context - The VS Code extension context.
@@ -109,6 +164,47 @@ export function activate(context: vscode.ExtensionContext): void {
   migrateStateFolder();
 
   statusBar = new StatusBarManager();
+
+  // "Link with the phone app" (off by default): after each save, write the pet
+  // to this IDE's file in the user's secret sync gist. Write-only; see
+  // phoneLinkPublisher.ts. The GitHub session needs only the gist scope.
+  const phoneLinkEnabled = (): boolean =>
+    vscode.workspace.getConfiguration("codotchi").get<boolean>("phoneLink.enabled", false);
+  const gistSession = (createIfNone: boolean): Thenable<vscode.AuthenticationSession | undefined> =>
+    vscode.authentication.getSession("github", [PHONE_LINK_SCOPE], createIfNone ? { createIfNone: true } : { silent: true });
+  const phoneLink = new PhoneLinkPublisher({
+    host: "vscode",
+    fetch: fetch as unknown as FetchFn,
+    getToken: async () => {
+      try { return (await gistSession(false))?.accessToken; } catch { return undefined; }
+    },
+    loadGistId: () => context.globalState.get<string>("phoneLinkGistId") ?? null,
+    saveGistId: (id) => { void context.globalState.update("phoneLinkGistId", id); },
+    onAuthFailure: () => {
+      void vscode.window.showWarningMessage("Codotchi: the phone link's GitHub sign-in has expired.", "Sign in").then((choice) => {
+        if (choice !== "Sign in") { return; }
+        void vscode.authentication.getSession("github", [PHONE_LINK_SCOPE], { forceNewSession: true })
+          .then(() => phoneLinkPublishNow(), () => undefined);
+      });
+    },
+    userAgent: "Codotchi-VSCode",
+  });
+  const phoneLinkSaved = (state: PetState): void => {
+    if (phoneLinkEnabled()) { phoneLink.onSaved(serialiseState(state) as Record<string, unknown>, Date.now()); }
+  };
+  const phoneLinkPublishNow = (): void => {
+    if (phoneLinkEnabled() && currentState !== null) { phoneLinkSaved(currentState); void phoneLink.flush(); }
+  };
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration("codotchi.phoneLink.enabled")) { return; }
+      if (!phoneLinkEnabled()) { phoneLink.stop(); return; }
+      // Turned on: sign in (gist scope only), then send the pet once.
+      void gistSession(true).then(() => phoneLinkPublishNow(), () => {
+        void vscode.window.showInformationMessage("Codotchi: linking with the phone app needs a GitHub sign-in. Nothing is sent until you sign in.");
+      });
+    })
+  );
 
   /**
    * Fan out a state update to the sidebar, status bar, and persistence layer.
@@ -120,12 +216,18 @@ export function activate(context: vscode.ExtensionContext): void {
     const freshEvents = state.events !== lastNotifiedEvents;
     lastNotifiedEvents = state.events;
 
+    // Close the attention-call notification once its call is answered or expires
+    if (shouldDismissAttention(shownAttention?.type ?? null, state.activeAttentionCall)) {
+      closeAttentionNotification();
+    }
+
     // Fire IDE notifications for attention call events (only when mechanic is enabled)
     const attentionCallsEnabled = vscode.workspace
       .getConfiguration("codotchi")
       .get<boolean>("enableAttentionCalls", true);
     if (attentionCallsEnabled && freshEvents) {
-      const patCall = getCustomCharacterBySpriteType(state.spriteType)?.patCall;
+      const customChar = getCustomCharacterBySpriteType(state.spriteType);
+      const patCall = customChar?.patCall;
       const cravingItem = cravingItemFor(state);
       const notificationMessages: Record<string, string> = {
         "attention_call_hunger":         `${state.name} is hungry!`,
@@ -134,18 +236,21 @@ export function activate(context: vscode.ExtensionContext): void {
         "attention_call_sick":           `${state.name} is sick!`,
         "attention_call_low_energy":     `${state.name} is exhausted!`,
         "attention_call_misbehaviour":   `${state.name} is misbehaving!`,
-        "attention_call_gift":           (getCustomCharacterByPasscode(vscode.workspace.getConfiguration("codotchi").get<string>("characterPasscode", ""))?.giftMessage ?? `${state.name} brought you a gift!`).replace("__Name__", state.name),
+        "attention_call_gift":           (giftFor(state)?.message ?? customChar?.giftMessage ?? getCustomCharacterByPasscode(vscode.workspace.getConfiguration("codotchi").get<string>("characterPasscode", ""))?.giftMessage ?? `${state.name} brought you a gift!`).replace("__Name__", state.name),
         "attention_call_critical_health":`${state.name}'s health is critical!`,
         "attention_call_play":           `${state.name} wants to play a game!`,
         "attention_call_pat":            patCall ? patCall.call.replace("__Name__", state.name) : `${state.name} wants a pat!`,
         "attention_call_craving_meal":   `${state.name} is craving a meal!`,
         "attention_call_craving_snack":  `${state.name} is craving ${cravingItem ?? "a snack"}!`,
-        "attention_call_break":          "Time for a break! You've been coding for 30 minutes.",
-        "break_nap_over":                `Break's over! ${state.name} is awake and ready to code.`,
+        "attention_call_break":          customChar?.breakNap?.call?.replace("__Name__", state.name) ?? "Time for a break! You've been coding for 30 minutes.",
+        "break_nap_over":                customChar?.breakNap?.over.replace("__Name__", state.name) ?? `Break's over! ${state.name} is awake and ready to code.`,
       };
       for (const event of state.events) {
         const msg = notificationMessages[event];
-        if (msg) {
+        const callType = attentionCallTypeForEvent(event);
+        if (msg && callType) {
+          showAttentionNotification(callType, msg);
+        } else if (msg) {
           void vscode.window.showWarningMessage(msg, "Open Codotchi").then((selection) => {
             if (selection === "Open Codotchi") {
               void vscode.commands.executeCommand("codotchiView.focus");
@@ -155,8 +260,20 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }
 
-    // Fire old-age natural-causes death notification
-    if (freshEvents && state.events.includes("died_of_old_age")) {
+    // Toast achievement unlocks and trainer level-ups
+    if (freshEvents && vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", false)) {
+      for (const event of state.events) {
+        const msg = progressionMessage(event, state);
+        if (msg) { void vscode.window.showInformationMessage(msg); }
+      }
+    }
+
+    // Fire old-age natural-causes death notification; a cat moves on instead,
+    // whatever the cause
+    if (freshEvents && state.spriteType === "cat"
+        && (state.events.includes("died") || state.events.includes("died_of_old_age"))) {
+      void vscode.window.showWarningMessage(catFarewell(state.name, state.spawnedAt));
+    } else if (freshEvents && state.events.includes("died_of_old_age")) {
       void vscode.window.showWarningMessage(
         `${state.name} has passed away of unforeseen natural causes due to old age.`
       );
@@ -197,12 +314,12 @@ export function activate(context: vscode.ExtensionContext): void {
       criticalStatTracker = {};
     }
 
-    // Update high score when pet dies (suppressed in dev mode — scores don't count)
+    // Update high score when pet dies (suppressed in dev mode and for deathless pets — scores don't count)
     const cfg2 = vscode.workspace.getConfiguration("codotchi");
     const devModeActive =
       cfg2.get<boolean>("devModeEnabled", false) &&
       cfg2.get<string>("developerPasscode", "") === "1234";
-    if (!state.alive && !devModeActive) {
+    if (!state.alive && !devModeActive && !isDeathlessPet(state)) {
       // The engine records the death tick in state.diedAt and persists it, so
       // reloading the IDE doesn't move the death time forward.
       const diedAt = state.diedAt || Date.now();
@@ -230,9 +347,9 @@ export function activate(context: vscode.ExtensionContext): void {
       // Only on the tick the pet actually died, never on a later reload or
       // re-broadcast of an already-dead pet (each reload used to re-submit it).
       if (freshEvents && (state.events.includes("died") || state.events.includes("died_of_old_age"))) {
-        // Auto-submit to leaderboard on the death tick if the user was subscribed.
+        // If the pet was on the live board, offer to submit the finished run; never submit without asking.
         const wasSubscribed = context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
-        if (wasSubscribed) { void sidebar?.autoSubmitLeaderboard(); }
+        if (wasSubscribed) { void sidebar?.offerLeaderboardSubmit(); }
 
         const cfg3 = vscode.workspace.getConfiguration("codotchi");
         const notifEnabled = cfg3.get<boolean>("leaderboard.autoRefresh", true);
@@ -254,9 +371,14 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }
 
+    if (!saveState(context, state)) {
+      // Another window/instance has a newer save of this pet — adopt it instead of rolling back.
+      reloadAndRefreshUI();
+      return;
+    }
+    phoneLinkSaved(state);
     sidebar?.postState(state, currentHighScore, devModeActive, getUnlockedCharacter(), getDefaultPetName());
     statusBar?.update(state);
-    saveState(context, state);
     void vscode.commands.executeCommand("setContext", "codotchi:paused", state.paused);
   }
 
@@ -294,7 +416,11 @@ export function activate(context: vscode.ExtensionContext): void {
   // Sidebar provider
   sidebar = new SidebarProvider(context, statusBar, handleStateUpdate, () => currentState, () => currentHighScore, markActivity, onResetHighScore, markDeepIdle);
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(SidebarProvider.VIEW_ID, sidebar)
+    vscode.window.registerWebviewViewProvider(SidebarProvider.VIEW_ID, sidebar),
+    // Bring the editor-tab pet back after a window reload.
+    vscode.window.registerWebviewPanelSerializer(SidebarProvider.EDITOR_PANEL_TYPE, {
+      deserializeWebviewPanel: async (panel) => { sidebar?.attachEditorPanel(panel); },
+    })
   );
 
   // Events manager (file saves → code activity reward)
@@ -345,7 +471,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (currentState !== null) {
           // Save immediately on focus loss so that offline decay calculations
           // use an accurate timestamp when VS Code is reopened.
-          saveState(context, currentState);
+          if (saveState(context, currentState)) { phoneLinkSaved(currentState); void phoneLink.flush(); }
         }
         const c = vscode.workspace.getConfiguration("codotchi");
         if (!c.get<boolean>("aiMode", false)) {
@@ -371,10 +497,10 @@ export function activate(context: vscode.ExtensionContext): void {
     // within the lease, follow its file instead of ticking a stale copy.
     if (cfg.get<boolean>("aiMode", false) &&
         anotherWindowOwnsTick(readStateFileStamp(), WRITER_ID, Date.now())) {
-      reloadAndRefreshUI(false);
+      reloadAndRefreshUI();
       return;
     }
-    const idleThresholdMs = cfg.get<number>("idleThresholdSeconds", 60) * 1_000;
+    const idleThresholdMs = cfg.get<number>("idleThresholdSeconds", 120) * 1_000;
     const idleDeepThresholdMs = cfg.get<number>("idleDeepThresholdSeconds", 600) * 1_000;
     const idleMs = Date.now() - lastActivityMs;
     const idle = idleMs > idleThresholdMs;
@@ -393,24 +519,16 @@ export function activate(context: vscode.ExtensionContext): void {
       Date.now() - lastDeepIdleTickMs < DEEP_IDLE_REENTRY_GRACE_MS;
     const deepIdle = rawDeepIdle || inGracePeriod;
 
-    // Map the attentionCallExpiry setting to a tick count (3 s/tick: needy 4 min, standard 10 min, chilled 20 min).
-    const expiryMap: Record<string, number> = { needy: 80, standard: 200, chilled: 400 };
-    const expiryKey = cfg.get<string>("attentionCallExpiry", "standard");
-    const attentionCallExpiryTicks = expiryMap[expiryKey] ?? 200;
-
-    // Map the attentionCallRate setting to a rate divisor.
-    const rateMap: Record<string, number> = { fast: 3.0, medium: 4.5, slow: 6.0 };
-    const rateKey = cfg.get<string>("attentionCallRate", "fast");
-    const attentionCallRateDivisor = rateMap[rateKey] ?? 3.0;
-
-    const gameConfig: GameConfig = {
-      attentionCallsEnabled:    cfg.get<boolean>("enableAttentionCalls", true),
-      attentionCallExpiryTicks,
-      attentionCallRateDivisor,
-      devMode:                  cfg.get<boolean>("devModeEnabled", false) && cfg.get<string>("developerPasscode", "") === "1234",
-      devModeAgingMultiplier:   Math.max(1, cfg.get<number>("devModeAgingMultiplier", 10)),
-      devModeHealthFloor:       Math.max(0, Math.min(100, cfg.get<number>("devModeHealthFloor", 1))),
-    };
+    const devModeOn = isDevModeActive(cfg.get<boolean>("devModeEnabled", false), cfg.get<string>("developerPasscode", ""));
+    const gameConfig: GameConfig = buildGameConfig({
+      attentionCalls:         cfg.get<boolean>("enableAttentionCalls", true),
+      attentionCallRate:      cfg.get<string>("attentionCallRate", "fast"),
+      devMode:                devModeOn,
+      devModeAgingMultiplier: cfg.get<number>("devModeAgingMultiplier", 10),
+      devModeHealthFloor:     cfg.get<number>("devModeHealthFloor", 1),
+      // Dev-mode preview until release (like codotchi.devModeBossBattle).
+      socialEnabled:          devModeOn && cfg.get<boolean>("devModeSocial", false),
+    });
     const next = tick(currentState, idle, deepIdle, gameConfig);
     handleStateUpdate(next, idle);
   }
@@ -445,7 +563,7 @@ export function activate(context: vscode.ExtensionContext): void {
    * writer. In AI mode this function is never called (guarded in the
    * onDidChangeWindowState handler), so AI mode is unaffected.
    */
-  function reloadAndRefreshUI(resetMeals: boolean = true): void {
+  function reloadAndRefreshUI(): void {
     const fresh = loadState(context);
     if (fresh === null) { return; }
     const elapsed = elapsedSecondsSinceLastSave(context);
@@ -453,10 +571,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Clear stale events — they were already displayed in the other window.
     const state: PetState = { ...decayed, events: [] };
     currentState = state;
-    // Reset the meal cycle counter — we cannot know how many meals were given
-    // by the other window, so reset to 0 (conservative; allows full quota here).
-    // Skipped when following another window's ticks, which happens every tick.
-    if (resetMeals) { sidebar?.resetMealCycle(); }
+    // Food counters are part of the shared state; refreshing never refills them.
     const cfg = vscode.workspace.getConfiguration("codotchi");
     const devModeActive =
       cfg.get<boolean>("devModeEnabled", false) &&
@@ -564,6 +679,16 @@ export function activate(context: vscode.ExtensionContext): void {
       })
     );
 
+    // Afterlife renamed: refresh the sidebar.
+    context.subscriptions.push(
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("codotchi.afterlifeName")) {
+          if (currentState !== null) { handleStateUpdate({ ...currentState, events: [] }, false); }
+          else { sidebar?.postNoGame(currentHighScore); }
+        }
+      })
+    );
+
     // React to perWorkspacePet setting changes.
     context.subscriptions.push(
       vscode.workspace.onDidChangeConfiguration((e) => {
@@ -596,9 +721,20 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
+    vscode.commands.registerCommand("codotchi.openInEditor", () => {
+      sidebar?.openInEditor();
+    })
+  );
+
+  context.subscriptions.push(
     vscode.commands.registerCommand("codotchi.newGame", () => {
-      clearState(context);
-      currentState = null;
+      // A dead pet with an heir egg is kept until the new-game form decides
+      // between the heir and a fresh egg (the new_game message settles it).
+      if (!(currentState !== null && !currentState.alive && currentState.heirEgg !== null)) {
+        saveAfterlife(context, settleBeforeNewPet(loadAfterlife(context), currentState));
+        clearState(context);
+        currentState = null;
+      }
       // The webview new-game form handles the actual createPet call via the
       // "new_game" message routed through SidebarProvider.
       void vscode.commands.executeCommand("codotchiView.focus");

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * index.ts
  *
  * opencode-codotchi — npm-distributable OpenCode plugin.
@@ -43,14 +43,18 @@ import * as os   from "os";
 import { spawnSync } from "child_process";
 import { tool }  from "@opencode-ai/plugin";
 import type { Plugin, PluginInput } from "@opencode-ai/plugin";
-import { getIDEBase as _getIDEBase, resolveVSCodeStatePath } from "./statePathResolver.js";
-import { sumCompletedAssistantUsage, extractTimestampedUsage, TimestampedUsageEntry } from "./usageBackfill.js";
+import { getIDEBase as _getIDEBase, resolveVSCodeStatePath, getOpenCodeConfigDir } from "./statePathResolver.js";
+import { CODOTCHI_COMMAND_DESCRIPTION, CODOTCHI_COMMAND_TEMPLATE } from "./commandTemplate.js";
+import { sumCompletedAssistantUsage, extractTimestampedUsage, TimestampedUsageEntry, buildDailyUsageQueries, defaultOpencodeDbPath, queryDailyUsageFromDb, UsageTotals, totalsFromModelRows, ModelUsageRow } from "./usageBackfill.js";
+import { DEFAULT_PRICING, PricingTable, buildPricingTable, messageCost } from "./pricing.js";
 
 import {
   PetState,
+  oldAgeCareScore,
   GameConfig,
   tick,
   applyOfflineDecay,
+  catchUp,
   applyCodeActivity,
   feedMeal,
   startSnack,
@@ -66,8 +70,23 @@ import {
   DEFAULT_GAME_CONFIG,
   TICK_INTERVAL_SECONDS,
   CODE_ACTIVITY_THROTTLE_SECONDS,
+  playWithFriend,
+  giveFriendGift,
+  sayGoodbyeToFriend,
+  petCompanion,
+  companionActionMessage,
+  useItem,
+  itemListLines,
+  itemActionMessage,
+  acceptProposal,
+  declineProposal,
+  socialSummaryLines,
+  socialActionMessage,
 } from "./gameEngine.js";
 import { sealSerialisedState, verifySeal } from "./integrity.js";
+import { isStaleAgainst, writeAtomically } from "./safeStateFile.js";
+import { translateV2Event, summariseNotification } from "./v2Events.js";
+import { shouldPersistTick, PulseGate } from "./ioThrottle.js";
 
 import {
   buildSpeechBubble,
@@ -89,6 +108,9 @@ import {
 
 /** How recently (ms) a state file must have been saved to count as "active". */
 const ACTIVE_IDE_THRESHOLD_MS = 60_000;
+
+/** Pet-care actions; from OpenCode these only ever act on the OpenCode-local pet. */
+const CARE_ACTIONS: ReadonlySet<string> = new Set(["feed", "snack", "pat", "play", "sleep", "clean", "medicine"]);
 
 // Speech when a whim attention call is answered — one line picked at random.
 // Mirrored in vscode/media/sidebar.js (shared by both IDEs) and claude-codotchi/scripts/whimSpeech.mjs.
@@ -185,12 +207,16 @@ function saveToIDEFile(filePath: string, state: PetState): void {
     const dir = path.dirname(filePath);
     if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); }
     const serialised = serialiseState(state) as Record<string, unknown>;
+    // Never roll the IDE's pet back to an older copy of itself.
+    let disk: Record<string, unknown> | undefined;
+    try { disk = (JSON.parse(fs.readFileSync(filePath, "utf8")) as IDEStateFile).state as Record<string, unknown>; } catch { /* missing/corrupt */ }
+    if (isStaleAgainst(serialised, disk)) { return; }
     const payload: IDEStateFile = {
       state: serialised,
       savedAt: Date.now(),
       seal: sealSerialisedState(serialised),
     };
-    fs.writeFileSync(filePath, JSON.stringify(payload), "utf8");
+    writeAtomically(filePath, JSON.stringify(payload));
   } catch {
     // Best-effort — never crash the plugin if the state file is unavailable.
   }
@@ -207,7 +233,7 @@ function saveTerminalEnabled(): void {
       try { existing = JSON.parse(fs.readFileSync(filePath, "utf8")) as IDEStateFile; } catch { /* ignore */ }
     }
     existing.terminalEnabled = terminalEnabled;
-    fs.writeFileSync(filePath, JSON.stringify(existing), "utf8");
+    writeAtomically(filePath, JSON.stringify(existing));
   } catch {
     // Best-effort.
   }
@@ -218,7 +244,7 @@ function saveTerminalEnabled(): void {
 // ---------------------------------------------------------------------------
 
 function getDailyUsagePath(): string {
-  return path.join(os.homedir(), ".config", "opencode", "codotchi-daily.json");
+  return path.join(getOpenCodeConfigDir(), "codotchi-daily.json");
 }
 
 /** Local calendar date ("YYYY-MM-DD") — "today" for daily usage and the local pet. */
@@ -253,13 +279,76 @@ function loadDailyUsage(): void {
   } catch { /* best-effort */ }
 }
 
-function saveDailyUsage(): void {
+function saveDailyUsage(fromDb: boolean = false): void {
   try {
     const filePath = getDailyUsagePath();
     const dir = path.dirname(filePath);
     if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); }
-    fs.writeFileSync(filePath, JSON.stringify({ date: dailyDate, costUSD: dailyCostUSD, tokens: dailyTokens, messages: dailyMessages }), "utf8");
+    const data: Record<string, unknown> = { date: dailyDate, costUSD: dailyCostUSD, tokens: dailyTokens, messages: dailyMessages };
+    if (fromDb) { data.source = "db"; }
+    fs.writeFileSync(filePath, JSON.stringify(data), "utf8");
   } catch { /* best-effort */ }
+}
+
+/** Resolve the OpenCode SQLite path: default location first, then the legacy `opencode db path` CLI. */
+function resolveOpencodeDbPath(): string | undefined {
+  const def = defaultOpencodeDbPath(process.env, os.homedir());
+  if (fs.existsSync(def)) { return def; }
+  try {
+    const cli = findOpencodeCli();
+    if (!cli) { return undefined; }
+    const out = spawnSync(cli, ["db", "path"], { timeout: 5000, encoding: "utf8", windowsHide: true });
+    const p = out.status === 0 ? out.stdout?.trim() : "";
+    return p && fs.existsSync(p) ? p : undefined;
+  } catch { return undefined; }
+}
+
+/** Today's cross-project totals from the OpenCode database, or undefined if unavailable. */
+async function fetchDbDailyTotals(todayStartMs: number): Promise<UsageTotals | undefined> {
+  const dbPath = resolveOpencodeDbPath();
+  if (!dbPath) { return undefined; }
+  const direct = await queryDailyUsageFromDb(dbPath, todayStartMs, pricingTable);
+  if (direct) { return direct; }
+  // Legacy fallback: OpenCode 1 shipped a `db` subcommand that can run SQL.
+  try {
+    const cli = findOpencodeCli();
+    if (!cli) { return undefined; }
+    for (const sql of buildDailyUsageQueries(todayStartMs)) {
+      const r = spawnSync(cli, ["db", "--format", "json", sql], { timeout: 10000, encoding: "utf8", windowsHide: true });
+      if (r.status === 0 && r.stdout) {
+        return totalsFromModelRows(JSON.parse(String(r.stdout).trim()) as ModelUsageRow[], pricingTable);
+      }
+    }
+  } catch { /* fall through */ }
+  return undefined;
+}
+
+const DB_REFRESH_MIN_INTERVAL_MS = 30_000;
+let lastDbRefreshMs = 0;
+let dbRefreshInFlight = false;
+
+/**
+ * Re-sync today's totals from the database (throttled). Live events only see
+ * this window's replies, so without this the total drifts below the truth when
+ * several OpenCode windows run at once.
+ */
+async function refreshDailyFromDb(): Promise<void> {
+  if (!backfillComplete || dbRefreshInFlight) { return; }
+  if (Date.now() - lastDbRefreshMs < DB_REFRESH_MIN_INTERVAL_MS) { return; }
+  dbRefreshInFlight = true;
+  lastDbRefreshMs = Date.now();
+  try {
+    const totals = await fetchDbDailyTotals(todayStartLocalMs());
+    if (!totals) { return; }
+    checkDayRollover();
+    dailyCostUSD  = totals.costUSD;
+    dailyTokens   = totals.tokens;
+    dailyMessages = totals.messages;
+    dailyDate = todayLocal();
+    saveDailyUsage(true);
+  } catch { /* best-effort */ } finally {
+    dbRefreshInFlight = false;
+  }
 }
 
 function checkDayRollover(): void {
@@ -307,7 +396,7 @@ function findOpencodeCli(): string | null {
   for (const c of candidates) {
     try {
       if (c !== "opencode" && !fs.existsSync(c)) { continue; }
-      const result = spawnSync(c, ["--version"], { timeout: 2000, encoding: "utf8" });
+      const result = spawnSync(c, ["--version"], { timeout: 2000, encoding: "utf8", windowsHide: true });
       if (result.status === 0) { return c; }
     } catch { /* try next */ }
   }
@@ -355,60 +444,20 @@ async function backfillDailyUsage(client: PluginInput["client"]): Promise<void> 
     // time.completed <= trackASnapshotTime is in the DB snapshot already.
     let trackASnapshotTime = 0;
     try {
-      const cli = findOpencodeCli();
-      if (cli) {
-        // Get DB path
-        const pathResult = spawnSync(cli, ["db", "path"], { timeout: 3000, encoding: "utf8" });
-        const dbPath = pathResult.stdout?.trim();
-
-        if (dbPath && fs.existsSync(dbPath)) {
-          // Filter on message-level time.completed (not session.time_updated) so that
-          // cross-day sessions contribute only their today-messages to the daily total.
-          const sql = `
-            SELECT
-              ROUND(SUM(CAST(json_extract(data,'$.cost') AS REAL)), 6) AS costUSD,
-              SUM(
-                COALESCE(json_extract(data,'$.tokens.input'),0) +
-                COALESCE(json_extract(data,'$.tokens.output'),0) +
-                COALESCE(json_extract(data,'$.tokens.reasoning'),0) +
-                COALESCE(json_extract(data,'$.tokens.cache.read'),0) +
-                COALESCE(json_extract(data,'$.tokens.cache.write'),0)
-              ) AS tokens,
-              COUNT(*) AS messages
-            FROM message
-            WHERE json_extract(data,'$.role') = 'assistant'
-              AND json_extract(data,'$.time.completed') IS NOT NULL
-              AND CAST(json_extract(data,'$.time.completed') AS INTEGER) >= ${todayStartMs}
-          `;
-          trackASnapshotTime = Date.now();
-          const queryResult = spawnSync(cli, ["db", "--format", "json", sql], {
-            timeout: 3000,
-            encoding: "utf8",
-          });
-
-          if (queryResult.status === 0 && queryResult.stdout) {
-            const rows = JSON.parse(queryResult.stdout.trim()) as Array<{ costUSD?: number; tokens?: number; messages?: number }>;
-            const dbCostUSD   = typeof rows[0]?.costUSD  === "number" ? rows[0].costUSD  : 0;
-            const dbTokens    = typeof rows[0]?.tokens   === "number" ? rows[0].tokens   : 0;
-            const dbMessages  = typeof rows[0]?.messages === "number" ? rows[0].messages : 0;
-            checkDayRollover();
-            // DB is the single source of truth — assign directly, never Math.max.
-            // The sidecar value loaded at startup is discarded; the DB value wins.
-            // Math.max is intentionally NOT used here: the sidecar can hold an
-            // inflated value (e.g. accumulated by a bugged previous plugin run)
-            // and Math.max would preserve the poison. The DB always has the
-            // authoritative cross-project total.
-            dailyCostUSD  = dbCostUSD;
-            dailyTokens   = dbTokens;
-            dailyMessages = dbMessages;
-            trackASucceeded = true;
-            // Immediately persist the correct DB value to the sidecar so that
-            // any other OpenCode window watching the file via fs.watch will pick
-            // up the authoritative total (instead of a stale inflated value).
-            dailyDate = today;
-            saveDailyUsage();
-          }
-        }
+      trackASnapshotTime = Date.now();
+      const totals = await fetchDbDailyTotals(todayStartMs);
+      if (totals) {
+        checkDayRollover();
+        // DB is the single source of truth — assign directly, never Math.max,
+        // so an inflated sidecar from a bugged earlier run can't survive.
+        dailyCostUSD  = totals.costUSD;
+        dailyTokens   = totals.tokens;
+        dailyMessages = totals.messages;
+        trackASucceeded = true;
+        lastDbRefreshMs = Date.now();
+        // Persist immediately so other windows watching the file adopt it.
+        dailyDate = today;
+        saveDailyUsage(true);
       }
     } catch { /* Track A failed — fall through to Track B for cost totals */ }
 
@@ -440,13 +489,13 @@ async function backfillDailyUsage(client: PluginInput["client"]): Promise<void> 
           // Track A failed — use API totals as fallback for cost/token totals
           // Only messages completed today — a session updated today may also
           // hold earlier days' messages, which must not inflate today's total.
-          const totals = sumCompletedAssistantUsage(messages, todayStartMs);
+          const totals = sumCompletedAssistantUsage(messages, todayStartMs, pricingTable);
           backfilledCost     += totals.costUSD;
           backfilledTokens   += totals.tokens;
           backfilledMessages += totals.messages;
         }
         // Always collect timestamped entries for the last-1h rolling buffer.
-        const timestamped = extractTimestampedUsage(messages);
+        const timestamped = extractTimestampedUsage(messages, pricingTable);
         for (const e of timestamped) {
           if (e.completedAt > latestBackfillTsAll) { latestBackfillTsAll = e.completedAt; }
           if (e.completedAt >= oneHourAgo) {
@@ -530,14 +579,16 @@ async function backfillDailyUsage(client: PluginInput["client"]): Promise<void> 
 // ---------------------------------------------------------------------------
 
 function getPluginConfigPath(): string {
-  return path.join(os.homedir(), ".config", "opencode", "codotchi-config.json");
+  return path.join(getOpenCodeConfigDir(), "codotchi-config.json");
 }
 
 function loadPluginConfig(): void {
   try {
     const filePath = getPluginConfigPath();
     if (!fs.existsSync(filePath)) { return; }
-    const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as { costWarnThreshold?: number; costShoutThreshold?: number };
+    const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as { costWarnThreshold?: number; costShoutThreshold?: number; levelsEnabled?: boolean; pricing?: unknown };
+    levelsEnabled = raw.levelsEnabled === true;
+    pricingTable = buildPricingTable(raw.pricing);
     if (typeof raw.costWarnThreshold  === "number" && raw.costWarnThreshold  > 0) { costWarnThreshold  = raw.costWarnThreshold; }
     if (typeof raw.costShoutThreshold === "number" && raw.costShoutThreshold > 0) { costShoutThreshold = raw.costShoutThreshold; }
   } catch { /* best-effort */ }
@@ -548,7 +599,10 @@ function savePluginConfig(): void {
     const filePath = getPluginConfigPath();
     const dir = path.dirname(filePath);
     if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); }
-    fs.writeFileSync(filePath, JSON.stringify({ costWarnThreshold, costShoutThreshold }), "utf8");
+    // Keep hand-edited keys (levelsEnabled, pricing) when saving the thresholds.
+    let existing: Record<string, unknown> = {};
+    try { existing = JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>; } catch { /* new file */ }
+    fs.writeFileSync(filePath, JSON.stringify({ ...existing, costWarnThreshold, costShoutThreshold }), "utf8");
   } catch { /* best-effort */ }
 }
 
@@ -557,7 +611,7 @@ function savePluginConfig(): void {
 // ---------------------------------------------------------------------------
 
 function getLocalStatePath(): string {
-  return path.join(os.homedir(), ".config", "opencode", "codotchi-local.json");
+  return path.join(getOpenCodeConfigDir(), "codotchi-local.json");
 }
 
 /** Total messages (persisted across daily resets) for message-based aging. */
@@ -634,10 +688,8 @@ function loadLocalState(): void {
       return;
     }
     
-    const elapsed = (Date.now() - raw.savedAt) / 1_000;
-    localPetState    = pinnedCompanionStats(applyOfflineDecay(deserialiseState(raw.state), elapsed));
+    localPetState    = pinnedCompanionStats(catchUp(deserialiseState(raw.state), raw.savedAt));
     localLastSavedAt = raw.savedAt;
-    localMeals = 0;
     // If the pet is dead (old age), immediately respawn
     if (!localPetState.alive) {
       createLocalPet();
@@ -670,7 +722,6 @@ function createLocalPet(): void {
   localPetState = pinnedCompanionStats(createPet(name, "codeling"));
   // Set the stage based on current message count
   (localPetState as any).stage = stageForMessages(localPetTotalMessages);
-  localMeals = 0;
   saveLocalState();
   queueNotification(terminalEnabled && localPetState
     ? buildSpeechBubble(localPetState.stage, localPetState.mood,
@@ -678,14 +729,6 @@ function createLocalPet(): void {
         name, localPetState.spriteType, "[OpenCode]")
     : `[OpenCode] ${name}: Hi! I'm ${name}. I live in OpenCode — no IDE needed.`);
 }
-
-// ---------------------------------------------------------------------------
-// Meals-per-cycle counters (plugin-local, reset on wake, one per source)
-// ---------------------------------------------------------------------------
-
-let vscodeMeals  = 0;
-let pycharmMeals = 0;
-let localMeals   = 0;
 
 // ---------------------------------------------------------------------------
 // Plugin state — dual-pet (VS Code + PyCharm, independent)
@@ -723,6 +766,8 @@ let sessionStartMs = Date.now();
 let lastFileEditMs = 0;
 /** Number of user messages sent this session; used for prompting-a-lot commentary. */
 let sessionUserMessages = 0;
+/** User message IDs already counted in sessionUserMessages. */
+const countedUserMessageIds = new Set<string>();
 /** True once the "can I help?" offer has been shown this session — fires only once. */
 let hasOfferedHelp = false;
 
@@ -808,6 +853,10 @@ function lastHourUsage(): { costUSD: number; tokens: number } {
 // Configurable cost speech thresholds (persisted to codotchi-config.json)
 // ---------------------------------------------------------------------------
 
+/** Beta: show levels, achievements and daily challenges ("levelsEnabled": true in codotchi-config.json). */
+let levelsEnabled = false;
+/** Per-model token prices; defaults merged with "pricing" overrides from codotchi-config.json. */
+let pricingTable: PricingTable = DEFAULT_PRICING;
 /** Daily cost (USD) at which the pet switches to a warning tone. */
 let costWarnThreshold  = 30;
 /** Daily cost (USD) at which the pet switches to ALL CAPS shouting. */
@@ -831,30 +880,8 @@ let pendingDiffSinceIdle = false;
 /** True when the current branch is main, master, release/x, or prod — triggers cautious diff commentary. */
 let isOnProdBranch = false;
 
-// ---------------------------------------------------------------------------
-// Suppress text.complete art for one cycle after a codotchi tool call.
-// When the user explicitly calls /codotchi <action>, the tool already shows
-// a coloured sprite in the tool output. We skip the plain-text sprite for
-// the immediately following LLM text response to avoid showing it twice.
-// ---------------------------------------------------------------------------
-
-let suppressNextTextArt = false;
-
-// ---------------------------------------------------------------------------
-// text.complete art cooldown — prevents duplicate pet bubbles within a single
-// agentic turn. An LLM response with N tool calls produces N+1 text segments,
-// each triggering text.complete independently. Without a cooldown, the pet
-// bubble appears once per segment (e.g. 4 identical bubbles in one turn).
-//
-// Cooldown: 30 s minimum between showings.
-// Reset:    cleared to 0 when a new user message arrives, so the pet always
-//           shows on the first text segment of the next response.
-// ---------------------------------------------------------------------------
-
-/** Unix ms timestamp of the last text.complete pet art render. */
-let lastTextArtMs: number = 0;
-/** Minimum gap (ms) between consecutive text.complete pet art renders. */
-const TEXT_ART_COOLDOWN_MS = 30_000;
+// Timers and watchers created by the plugin entry point, torn down on unload.
+const disposers: Array<() => void> = [];
 
 // ---------------------------------------------------------------------------
 // Pending notification queue
@@ -875,12 +902,12 @@ const SCORES_JSON_URL_OC = "https://raw.githubusercontent.com/dylscoop/codotchi/
 const LIVE_JSON_URL_OC   = "https://raw.githubusercontent.com/dylscoop/codotchi/leaderboard/leaderboard/live.json";
 
 const STAGE_ORDER_OC: Record<string, number> = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
-const LIVE_STALE_MS_OC = 48 * 60 * 60 * 1000; // matches leaderboard/index.html
+const LIVE_STALE_MS_OC = 7 * 24 * 60 * 60 * 1000; // 7 days, matches leaderboard/index.html
 
 type RankEntry = { ageDays?: number; stage?: string; spawnedAt?: number; updatedAt?: number };
 
 /** Rank the pet the way leaderboard/index.html orders rows: live entries only if
- *  pushed within 48h, stage then stored ageDays (no extrapolation), and the pet's
+ *  pushed within 7 days, stage then stored ageDays (no extrapolation), and the pet's
  *  own live entry (by spawnedAt) excluded so the +1 counts it once. */
 async function refreshLiveRank(me: { ageDays?: number; stage?: string; spawnedAt?: number }): Promise<void> {
   const now = Date.now();
@@ -911,13 +938,19 @@ async function refreshLiveRank(me: { ageDays?: number; stage?: string; spawnedAt
   } catch { /* network failure — keep stale */ }
 }
 
+/** Set by the V2 entry point so queued notifications can also be pushed to the TUI as toasts. */
+let notificationListener: ((msg: string) => void) | null = null;
+
 function queueNotification(msg: string): void {
+  // V2 shows notifications as TUI toasts, so don't also replay them in tool output.
+  if (notificationListener) { notificationListener(msg); return; }
   // If a notification is already pending, append (newline-separated)
   pendingNotification = pendingNotification ? pendingNotification + "\n" + msg : msg;
 }
 
 /** Prepend msg to the front of the pending notification queue (so it appears before any already-queued messages). */
 function prependNotification(msg: string): void {
+  if (notificationListener) { notificationListener(msg); return; }
   pendingNotification = pendingNotification ? msg + "\n" + pendingNotification : msg;
 }
 
@@ -1028,16 +1061,6 @@ function getActivePets(): ActivePet[] {
   return [];
 }
 
-function getMeals(ide: "vscode" | "pycharm" | "opencode"): number {
-  if (ide === "vscode") { return vscodeMeals; }
-  if (ide === "pycharm") { return pycharmMeals; }
-  return localMeals;
-}
-function setMeals(ide: "vscode" | "pycharm" | "opencode", n: number): void {
-  if (ide === "vscode") { vscodeMeals = n; }
-  else if (ide === "pycharm") { pycharmMeals = n; }
-  else { localMeals = n; }
-}
 function getSavedAt(ide: "vscode" | "pycharm" | "opencode"): number {
   if (ide === "vscode") { return vscodeLastSavedAt; }
   if (ide === "pycharm") { return pycharmLastSavedAt; }
@@ -1066,18 +1089,16 @@ function loadAllStates(): void {
   const vscodeFile  = loadFromIDEFile(getVSCodeStatePath());
   if (vscodeFile !== null) {
     const elapsed = (Date.now() - vscodeFile.savedAt) / 1_000;
-    vscodePetState    = applyOfflineDecay(vscodeFile.state, elapsed);
+    vscodePetState    = decayIDEState(vscodeFile.state, elapsed);
     vscodeLastSavedAt = vscodeFile.savedAt;
-    vscodeMeals = 0;
     // Restore terminalEnabled from the VS Code state file (respects explicit off)
     terminalEnabled = vscodeFile.terminalEnabled;
   }
   const pycharmFile = loadFromIDEFile(getPyCharmStatePath());
   if (pycharmFile !== null) {
     const elapsed = (Date.now() - pycharmFile.savedAt) / 1_000;
-    pycharmPetState    = applyOfflineDecay(pycharmFile.state, elapsed);
+    pycharmPetState    = decayIDEState(pycharmFile.state, elapsed);
     pycharmLastSavedAt = pycharmFile.savedAt;
-    pycharmMeals = 0;
   }
   // Always load (or create) the OpenCode-local pet
   loadLocalState();
@@ -1095,29 +1116,44 @@ function saveIDEState(ide: "vscode" | "pycharm" | "opencode"): void {
   }
 }
 
+/** Offline decay for an IDE pet that never kills it: only the IDE decides death. */
+function decayIDEState(state: PetState, elapsedSeconds: number): PetState {
+  const decayed = applyOfflineDecay(state, elapsedSeconds);
+  return state.alive && !decayed.alive ? state : decayed;
+}
+
+/** Last IDE-confirmed stage per IDE pet, so each evolution is announced once. */
+let vscodeAnnouncedStage: string | null = null;
+let pycharmAnnouncedStage: string | null = null;
+
 function applyTickForPet(ide: "vscode" | "pycharm"): void {
   const state = ide === "vscode" ? vscodePetState : pycharmPetState;
   if (state === null || !state.alive) { return; }
   const next = tick(state, isIdle, false, DEFAULT_GAME_CONFIG);
+  // The IDE owns its pet's life and death. This tick only approximates the
+  // IDE's simulation (no deep idle, no IDE settings such as dev mode), so it
+  // must never declare the pet dead or write back to the IDE's state file —
+  // the file watcher picks up the IDE's authoritative state instead.
+  if (!next.alive) { return; }
   setPetState(ide, next);
-  saveIDEState(ide);
 
   const ideLabel = ide === "vscode" ? "[VS Code]" : "[PyCharm]";
 
   for (const event of next.events) {
     switch (event) {
       case "auto_woke_up":
-        setMeals(ide, 0);
         queueNotification(terminalEnabled
           ? buildSpeechBubble(next.stage, next.mood, pickRandom(["I feel rested! Time to code!", "Recharged. Ready to go.", "Back and ready."]), next.name, next.spriteType, ideLabel)
           : `${ideLabel} ${next.name}: ${pickRandom(["I feel rested! Time to code!", "Recharged. Ready to go.", "Back and ready."])}`);
         break;
-      case "break_nap_over":
-        setMeals(ide, 0);
+      case "break_nap_over": {
+        // The dog chews a bone through its break instead of napping
+        const overText = next.spriteType === "dog" ? "Finished the bone. Back to work!" : "Break's over! Ready to code.";
         queueNotification(terminalEnabled
-          ? buildSpeechBubble(next.stage, next.mood, "Break's over! Ready to code.", next.name, next.spriteType, ideLabel)
-          : `${ideLabel} ${next.name}: Break's over! Ready to code.`);
+          ? buildSpeechBubble(next.stage, next.mood, overText, next.name, next.spriteType, ideLabel)
+          : `${ideLabel} ${next.name}: ${overText}`);
         break;
+      }
       case "died":
         queueNotification(terminalEnabled
           ? buildSpeechBubble(next.stage, "sad", pickRandom(["Goodbye... take care of the next one.", "It was good while it lasted. See you next time.", "Farewell. Start fresh when you're ready."]), next.name, next.spriteType, ideLabel)
@@ -1128,17 +1164,9 @@ function applyTickForPet(ide: "vscode" | "pycharm"): void {
           ? buildSpeechBubble(next.stage, "sleeping", pickRandom(["I lived a full life. Thank you for everything.", "What a journey. Thank you.", "A full life, well lived."]), next.name, next.spriteType, ideLabel)
           : `${ideLabel} ${next.name}: ${pickRandom(["I lived a full life. Thank you for everything.", "What a journey. Thank you.", "A full life, well lived."])}`);
         break;
-      case "evolved_to_baby":
-      case "evolved_to_child":
-      case "evolved_to_teen":
-      case "evolved_to_adult":
-      case "evolved_to_senior": {
-        const stageName = event.replace("evolved_to_", "");
-        queueNotification(terminalEnabled
-          ? buildSpeechBubble(next.stage, next.mood, pickRandom([`I evolved into a ${stageName}!`, `I'm a ${stageName} now!`, `Growing up — now a ${stageName}.`]), next.name, next.spriteType, ideLabel)
-          : `${ideLabel} ${next.name}: ${pickRandom([`I evolved into a ${stageName}!`, `I'm a ${stageName} now!`, `Growing up — now a ${stageName}.`])}`);
-        break;
-      }
+      // Evolution is not announced here: this tick only approximates the IDE's,
+      // and the IDE's next save reverts the stage, so it would re-fire on every
+      // reload. The file watcher announces it once the IDE confirms the new stage.
       case "attention_call_hunger":
       case "attention_call_unhappiness":
       case "attention_call_sick":
@@ -1186,7 +1214,10 @@ function applyTickForLocal(): void {
   const next = tick(localPetState, isIdle, false, LOCAL_PET_GAME_CONFIG);
   // Pin stats to healthy values for companion-only mode
   localPetState = pinnedCompanionStats(next);
-  saveLocalState();
+  // Throttled: every open OpenCode window ticks, so per-tick writes multiply.
+  // Evolutions save immediately.
+  const evolved = next.events.some(e => e.startsWith("evolved_to_"));
+  if (evolved || shouldPersistTick(localLastSavedAt, Date.now())) { saveLocalState(); }
 
   const ideLabel = "[OpenCode]";
 
@@ -1204,6 +1235,9 @@ function applyTickForLocal(): void {
           : `${ideLabel} ${localPetState.name}: ${pickRandom([`I evolved into a ${stageName}!`, `I'm a ${stageName} now!`, `Growing up — now a ${stageName}.`])}`);
         break;
       }
+      case "aged_overnight":
+        queueNotification(`${ideLabel} ${localPetState.name} aged a day whilst you were gone`);
+        break;
       // All other events (hunger, happiness, energy, sickness, poop, gift,
       // misbehaviour, etc.) are intentionally ignored for the OpenCode-local pet —
       // its stats are pinned to healthy values and do not require user attention.
@@ -1215,7 +1249,7 @@ function applyTickForLocal(): void {
 // Plugin entry point
 // ---------------------------------------------------------------------------
 
-export const plugin: Plugin = async (ctx) => {
+const plugin: Plugin = async (ctx) => {
   // Migrate state files from old gotchi/ folder to codotchi/ on first run.
   migrateStateFolders();
   // Load daily usage + plugin config sidecars
@@ -1246,6 +1280,7 @@ export const plugin: Plugin = async (ctx) => {
   tickTimer = setInterval(() => {
     applyTick();
   }, TICK_INTERVAL_SECONDS * 1_000);
+  disposers.push(() => { clearInterval(tickTimer); tickTimer = undefined; saveLocalState(); });
 
   // ---------------------------------------------------------------------------
   // Live sync — watch both IDE state files for external writes.
@@ -1268,9 +1303,19 @@ export const plugin: Plugin = async (ctx) => {
       const nowAlive = loaded.state.alive;
       // New pet spawned: flush stale queued notifications from the dead pet
       if (wasDeadOrAbsent && nowAlive) { pendingNotification = null; }
-      setPetState(ide, applyOfflineDecay(loaded.state, elapsed));
+      const announcedStage = ide === "vscode" ? vscodeAnnouncedStage : pycharmAnnouncedStage;
+      const newStage = loaded.state.stage;
+      if (!wasDeadOrAbsent && nowAlive && prevState.spawnedAt === loaded.state.spawnedAt
+          && (STAGE_ORDER_OC[newStage] ?? 0) > (STAGE_ORDER_OC[announcedStage ?? prevState.stage] ?? 0)) {
+        const ideLabel = ide === "vscode" ? "[VS Code]" : "[PyCharm]";
+        const line = pickRandom([`I evolved into a ${newStage}!`, `I'm a ${newStage} now!`, `Growing up — now a ${newStage}.`]);
+        queueNotification(terminalEnabled
+          ? buildSpeechBubble(newStage, loaded.state.mood, line, loaded.state.name, loaded.state.spriteType, ideLabel)
+          : `${ideLabel} ${loaded.state.name}: ${line}`);
+      }
+      if (ide === "vscode") { vscodeAnnouncedStage = newStage; } else { pycharmAnnouncedStage = newStage; }
+      setPetState(ide, decayIDEState(loaded.state, elapsed));
       setSavedAt(ide, loaded.savedAt);
-      setMeals(ide, 0);
     };
 
     const onChange = (): void => {
@@ -1292,6 +1337,12 @@ export const plugin: Plugin = async (ctx) => {
       startWatcher();
       if (fsWatcher !== undefined) { clearInterval(watchBootstrap); }
     }, 10_000);
+    disposers.push(() => {
+      clearInterval(watchBootstrap);
+      if (syncDebounce !== undefined) { clearTimeout(syncDebounce); }
+      fsWatcher?.close();
+      fsWatcher = undefined;
+    });
   }
 
   makeIDEWatcher("vscode");
@@ -1311,21 +1362,17 @@ export const plugin: Plugin = async (ctx) => {
       if (!backfillComplete) { return; } // don't interfere while backfill is running
       try {
         if (!fs.existsSync(dailyFilePath)) { return; }
-        const raw = JSON.parse(fs.readFileSync(dailyFilePath, "utf8")) as { date?: string; costUSD?: number; tokens?: number; messages?: number };
+        const raw = JSON.parse(fs.readFileSync(dailyFilePath, "utf8")) as { date?: string; costUSD?: number; tokens?: number; messages?: number; source?: string };
         if (raw.date !== todayLocal()) { return; }
         const fileCost     = typeof raw.costUSD  === "number" ? raw.costUSD  : 0;
         const fileTokens   = typeof raw.tokens   === "number" ? raw.tokens   : 0;
         const fileMessages = typeof raw.messages === "number" ? raw.messages : dailyMessages;
-        // Adopt the file value if it differs meaningfully from what we hold.
-        // We no longer use Math.max here — since Track A (SQLite) now immediately
-        // overwrites the sidecar with the authoritative DB value on every startup,
-        // the file always reflects the most accurate known total. Math.max would
-        // permanently lock in any inflated value that a previous bugged run wrote.
-        // Instead: accept the file value if it is larger than our current total
-        // (another window counted more messages than us), but also accept it if it
-        // is meaningfully *lower* (another window corrected the total via Track A).
-        // The threshold avoids thrashing on floating-point noise.
-        if (Math.abs(fileCost - dailyCostUSD) > 0.0001 || Math.abs(fileTokens - dailyTokens) > 10) {
+        // A DB-sourced write is authoritative (it may correct an inflated total).
+        // A live write from another window only knows that window's replies, so
+        // it may only raise our total — adopting a lower one loses cost.
+        const fromDb = raw.source === "db";
+        const differs = Math.abs(fileCost - dailyCostUSD) > 0.0001 || Math.abs(fileTokens - dailyTokens) > 10;
+        if (differs && (fromDb || fileCost > dailyCostUSD)) {
           dailyCostUSD  = fileCost;
           dailyTokens   = fileTokens;
           dailyMessages = fileMessages;   // keep the tok/msg average consistent with the adopted totals
@@ -1352,6 +1399,12 @@ export const plugin: Plugin = async (ctx) => {
       startDailyWatcher();
       if (dailyFsWatcher !== undefined) { clearInterval(dailyWatchBootstrap); }
     }, 10_000);
+    disposers.push(() => {
+      clearInterval(dailyWatchBootstrap);
+      if (dailySyncDebounce !== undefined) { clearTimeout(dailySyncDebounce); }
+      dailyFsWatcher?.close();
+      dailyFsWatcher = undefined;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1360,7 +1413,7 @@ export const plugin: Plugin = async (ctx) => {
   const codotchiTool = tool({
     description:
       "Interact with your codotchi virtual pet. Use action='status' to see current stats, " +
-      "or one of: feed, pat, sleep, clean, medicine, on, off. " +
+      "or one of: feed, snack, pat, play, sleep, clean, medicine (these act on the OpenCode pet only and have no effect on VS Code or PyCharm pets), on, off. " +
       "Use warnthreshold <value> or shoutthreshold <value> to set the daily USD cost thresholds " +
       "at which the pet's speech changes tone (defaults: warn=$30, shout=$50). " +
       "Use rename <new-name> to rename the built-in OpenCode pet only (does not affect VS Code or PyCharm pets). " +
@@ -1368,7 +1421,7 @@ export const plugin: Plugin = async (ctx) => {
       "This tool reads state from VS Code, PyCharm, and the local OpenCode pet — do NOT use any other codotchi tool.",
     args: {
       action: tool.schema
-        .enum(["status", "feed", "snack", "pat", "play", "sleep", "clean", "medicine", "on", "off", "warnthreshold", "shoutthreshold", "rename"])
+        .enum(["status", "feed", "snack", "pat", "play", "sleep", "clean", "medicine", "friend", "playfriend", "gift", "goodbye", "petcat", "items", "use", "accept", "decline", "on", "off", "warnthreshold", "shoutthreshold", "rename"])
         .describe("The action to perform"),
       value: tool.schema
         .number()
@@ -1377,13 +1430,12 @@ export const plugin: Plugin = async (ctx) => {
       name: tool.schema
         .string()
         .optional()
-        .describe("New name for the OpenCode pet — used with the rename action only"),
+        .describe("New name for the OpenCode pet (rename), or the item id for use / gift (e.g. apple, ball, plant)"),
     },
     async execute({ action, value, name }, context) {
       // Drain any queued tick notifications to prepend to this result
-      const notification = drainNotification();
+      let notification = drainNotification();
       const ret = (s: string): string => { lastToolOutput = s; return s; };
-      suppressNextTextArt = true;
 
       const active = getActivePets();
 
@@ -1461,11 +1513,33 @@ export const plugin: Plugin = async (ctx) => {
       const allDead = active.every(p => !p.state.alive);
       if (allDead) {
         const names = active.map(p => p.state.name).join(" and ");
-        return ret(notification + `${names} has passed away. Start a new game in VS Code or PyCharm to continue, or wait — the OpenCode pet will respawn automatically.`);
+        const scores = active.flatMap(p => {
+          const score = oldAgeCareScore(p.state);
+          return score === null ? [] : [`${active.length > 1 ? p.state.name + "\n" : ""}Care score: ${score}`];
+        });
+        return ret(notification + [`${names} has passed away. Start a new game in VS Code or PyCharm to continue, or wait — the OpenCode pet will respawn automatically.`, ...scores].join("\n"));
       }
 
       // Only operate on alive pets
-      const alivePets = active.filter(p => p.state.alive);
+      let alivePets = active.filter(p => p.state.alive);
+
+      // Care actions only ever act on the OpenCode-local pet. IDE pets are cared
+      // for in their own IDE; from OpenCode these actions have no effect on them.
+      if (CARE_ACTIONS.has(action)) {
+        const ideNotes = alivePets
+          .filter(p => p.ide !== "opencode")
+          .map(p => {
+            const label = p.ide === "vscode" ? "VS Code" : "PyCharm";
+            return `[${label}] /codotchi ${action} has no effect on ${p.state.name} — look after IDE pets in the ${label} sidebar.`;
+          });
+        alivePets = localPetState !== null && localPetState.alive
+          ? [{ ide: "opencode", state: localPetState, live: true }]
+          : [];
+        if (alivePets.length === 0) {
+          return ret(notification + (ideNotes.join("\n") || "No OpenCode pet to look after."));
+        }
+        if (ideNotes.length > 0) { notification += ideNotes.join("\n") + "\n\n"; }
+      }
 
       switch (action) {
         case "status": {
@@ -1493,10 +1567,16 @@ export const plugin: Plugin = async (ctx) => {
                   health: s.health, discipline: s.discipline, weight: s.weight,
                   ageDays: s.ageDays, alive: s.alive, sick: s.sick,
                   sleeping: s.sleeping, poops: s.poops, spriteType: s.spriteType,
+                  petLevel: s.petLevel, trainer: s.trainer,
+                  spawnedAt: s.spawnedAt, dailies: s.dailies, levels: levelsEnabled,
+                  generation: s.generation, friend: s.friend, otherFriends: s.otherFriends, visit: s.visit, partner: s.partner,
+                  heirEgg: s.heirEgg, proposal: s.proposal, companion: s.companion,
                 })
               : "";
-            const textStats = `${ideLabel} ${s.name} | Stage: ${s.stage} | Hunger: ${s.hunger} | Happiness: ${s.happiness} | Energy: ${s.energy} | Health: ${s.health} | Weight: ${s.weight}`;
-            return (statusBlock ? statusBlock + "\n" : "") + textStats;
+            // Each pet prints once: the stat block, or a one-line summary when art is off.
+            if (statusBlock) { return `${ideLabel}\n${statusBlock}`; }
+            const r = Math.round;
+            return `${ideLabel} ${s.name} | Stage: ${s.stage} | Hunger: ${r(s.hunger)} | Happiness: ${r(s.happiness)} | Energy: ${r(s.energy)} | Health: ${r(s.health)} | Weight: ${r(s.weight)}`;
           });
           return ret(notification + blocks.join("\n\n──────────────────────\n\n"));
         }
@@ -1510,7 +1590,6 @@ export const plugin: Plugin = async (ctx) => {
                continue;
              }
              const s = p.state;
-             const meals = getMeals(p.ide);
              const pLabel = p.ide === "vscode" ? "VS Code" : "PyCharm";
              if (s.sleeping) {
                feedLines.push(`[${pLabel}] ${s.name} is sleeping and can't eat right now.`);
@@ -1521,9 +1600,8 @@ export const plugin: Plugin = async (ctx) => {
                feedLines.push(`[${pLabel}] ${s.name} is too sick to eat — give medicine first (/codotchi medicine).`);
                continue;
              }
-             const next = feedMeal(s, meals);
+              const next = feedMeal(s);
              const refused = next.events.includes("meal_refused");
-             if (!refused) { setMeals(p.ide, meals + 1); }
              setPetState(p.ide, next);
              saveIDEState(p.ide);
              const toast = buildToast(next.stage, refused
@@ -1532,7 +1610,7 @@ export const plugin: Plugin = async (ctx) => {
              feedLines.push((terminalEnabled
                ? buildSpeechBubble(next.stage, next.mood, refused ? "I'm too full!" : next.events.includes("attention_call_answered_craving") ? whimSpeech("craving") : "Yum!", next.name, next.spriteType) + "\n"
                : "") + toast + "\n" + (refused
-               ? `[${pLabel}] Meal refused — ${next.name} has already had ${getMeals(p.ide)} meals this wake cycle.`
+                ? `[${pLabel}] Meal refused — ${next.name} has had ${next.mealsGivenThisCycle} meals since its last full sleep.`
                : `[${pLabel}] Fed ${next.name}. Hunger: ${next.hunger}/100, Weight: ${next.weight}.`));
            }
            return ret(notification + feedLines.join("\n\n"));
@@ -1642,6 +1720,73 @@ export const plugin: Plugin = async (ctx) => {
            return ret(notification + playLines.join("\n\n"));
          }
 
+         case "petcat": {
+           // Pet the companion animal (Stugotchi's cat) on the IDE pets that have one.
+           const catLines: string[] = [];
+           for (const p of alivePets) {
+             if (p.ide === "opencode" || !p.state.companion) { continue; }
+             const pLabel = p.ide === "vscode" ? "VS Code" : "PyCharm";
+             const next = petCompanion(p.state);
+             if (next.events.includes("companion_petted")) {
+               setPetState(p.ide, next);
+               saveIDEState(p.ide);
+             }
+             catLines.push(`[${pLabel}] ${companionActionMessage(next)}`);
+           }
+           return ret(notification + (catLines.length > 0 ? catLines.join("\n\n") : "No IDE pet has a companion to pet."));
+         }
+
+         case "friend":
+         case "playfriend":
+         case "gift":
+         case "goodbye":
+         case "items":
+         case "use":
+         case "accept":
+         case "decline": {
+           // Social (v2.36.0): friend visits, gifts, items and proposals live on the IDE pets.
+           const itemId = name ? name.trim().toLowerCase() : undefined;
+           const socialLines: string[] = [];
+           for (const p of alivePets) {
+             if (p.ide === "opencode") {
+               if (action === "friend") { socialLines.push(`[OpenCode] I'm just a companion — no visitors here.`); }
+               continue;
+             }
+             const pLabel = p.ide === "vscode" ? "VS Code" : "PyCharm";
+             if (action === "friend") {
+               const lines = socialSummaryLines(p.state);
+               socialLines.push(`[${pLabel}] ` + (lines.length > 0
+                 ? `${p.state.name}'s friends and family:\n${lines.join("\n")}`
+                 : `${p.state.name} hasn't made a friend yet — a friend pet drops by now and then once your pet is a child.`));
+               continue;
+             }
+             if (action === "items") {
+               socialLines.push(`[${pLabel}] ${itemListLines(p.state, "/codotchi ").join("\n")}`);
+               continue;
+             }
+             if (action === "use") {
+               const used = useItem(p.state, itemId ?? "");
+               if (!used.events.includes("item_refused")) {
+                 setPetState(p.ide, used);
+                 saveIDEState(p.ide);
+               }
+               socialLines.push(`[${pLabel}] ${itemActionMessage(used, itemId ?? "")}`);
+               continue;
+             }
+             const next = action === "playfriend" ? playWithFriend(p.state)
+               : action === "gift" ? giveFriendGift(p.state, itemId)
+               : action === "goodbye" ? sayGoodbyeToFriend(p.state)
+               : action === "accept" ? acceptProposal(p.state)
+               : declineProposal(p.state);
+             if (!next.events.some((e) => e.endsWith("_refused"))) {
+               setPetState(p.ide, next);
+               saveIDEState(p.ide);
+             }
+             socialLines.push(`[${pLabel}] ${socialActionMessage(next)}`);
+           }
+           return ret(notification + (socialLines.length > 0 ? socialLines.join("\n\n") : "No active IDE pet."));
+         }
+
          case "sleep": {
            const sleepLines: string[] = [];
            for (const p of alivePets) {
@@ -1651,8 +1796,14 @@ export const plugin: Plugin = async (ctx) => {
                continue;
              }
              const pLabel = p.ide === "vscode" ? "VS Code" : "PyCharm";
-             const next = sleep(p.state);
-             const already = next.events.includes("already_sleeping");
+              const next = sleep(p.state);
+              if (next.events.includes("sleep_refused_high_energy")) {
+                setPetState(p.ide, next);
+                saveIDEState(p.ide);
+                sleepLines.push(`[${pLabel}] ${next.name} is not tired enough to sleep yet`);
+                continue;
+              }
+              const already = next.events.includes("already_sleeping");
              setPetState(p.ide, next);
              saveIDEState(p.ide);
              sleepLines.push((terminalEnabled
@@ -1729,6 +1880,14 @@ export const plugin: Plugin = async (ctx) => {
   // Event hooks
   // ---------------------------------------------------------------------------
   return {
+    // Registers /codotchi when loaded as an npm plugin via opencode.json
+    // "plugin": [...]; a user/installer-provided commands/codotchi.md wins.
+    config: async (cfg: { command?: Record<string, { template: string; description?: string }> }) => {
+      cfg.command = cfg.command ?? {};
+      if (!cfg.command["codotchi"]) {
+        cfg.command["codotchi"] = { description: CODOTCHI_COMMAND_DESCRIPTION, template: CODOTCHI_COMMAND_TEMPLATE };
+      }
+    },
     tool: {
       codotchi: codotchiTool,
     },
@@ -1737,28 +1896,6 @@ export const plugin: Plugin = async (ctx) => {
       if (toolName === "codotchi") {
         output.output = stripAnsi(lastToolOutput);
       }
-    },
-
-    async "experimental.text.complete"(_input, output) {
-      if (suppressNextTextArt) {
-        suppressNextTextArt = false;
-        return;
-      }
-      if (!terminalEnabled) return;
-      const now = Date.now();
-      if (now - lastTextArtMs < TEXT_ART_COOLDOWN_MS) return;
-      lastTextArtMs = now;
-      const livePets = getActivePets().filter(p => p.state.alive);
-      if (livePets.length === 0) return;
-
-      const bubbles = livePets.map(p => {
-        const s = p.state;
-        const _1h2 = lastHourUsage();
-        const { message: msg, bubbleColor, tierEmoji } = buildContextualSpeech(s, sessionFilesEdited, Date.now() - sessionStartMs, lastFileEditMs > 0 ? Date.now() - lastFileEditMs : 0, sessionUserMessages, isOnProdBranch, dailyCostUSD, dailyTokens, costWarnThreshold, costShoutThreshold, _1h2.costUSD, _1h2.tokens, dailyMessages);
-        const ideLabel = p.ide === "vscode" ? "[VS Code]" : p.ide === "pycharm" ? "[PyCharm]" : "[OpenCode]";
-        return buildSpeechBubble(s.stage, s.mood, msg, s.name, s.spriteType, ideLabel, bubbleColor, tierEmoji);
-      });
-      output.text = output.text + "\n\n```\n" + bubbles.map(stripAnsi).join("\n\n") + "\n```";
     },
 
     async event({ event }) {
@@ -1789,6 +1926,7 @@ export const plugin: Plugin = async (ctx) => {
       // session.idle → flag idle; fire diff notification if pending; offer help if prompting a lot
       if (event.type === "session.idle") {
         isIdle = true;
+        void refreshDailyFromDb();
         saveIDEState("vscode");
         saveIDEState("pycharm");
         saveIDEState("opencode");
@@ -1921,6 +2059,7 @@ export const plugin: Plugin = async (ctx) => {
         sessionStartMs = Date.now();
         lastFileEditMs = 0;
         sessionUserMessages = 0;
+        countedUserMessageIds.clear();
         sessionCostUSD = 0;
         sessionTokens  = 0;
         localPetSessionMessages = 0;
@@ -1932,11 +2071,14 @@ export const plugin: Plugin = async (ctx) => {
        if (event.type === "message.updated") {
          const info = event.properties?.info;
           if (info?.role === "user") {
+            // message.updated fires several times per user message; count each ID once.
+            const userMsgId: string = typeof info.id === "string" ? info.id : "";
+            if (userMsgId && countedUserMessageIds.has(userMsgId)) { return; }
+            if (userMsgId) { countedUserMessageIds.add(userMsgId); }
             sessionUserMessages += 1;
-            lastTextArtMs = 0;   // reset cooldown so first response to this message always shows art
             return;
           }
-         if (info?.role === "assistant" && typeof info.cost === "number") {
+         if (info?.role === "assistant") {
             // Only count the final completion event — skip intermediate streaming
             // chunks (those have time.completed = 0 or unset). Without this guard,
             // every streaming update increments dailyCostUSD with a partial cost,
@@ -1957,24 +2099,25 @@ export const plugin: Plugin = async (ctx) => {
             const t = (info.tokens?.input ?? 0) + (info.tokens?.output ?? 0)
                     + (info.tokens?.reasoning ?? 0)
                     + (info.tokens?.cache?.read ?? 0) + (info.tokens?.cache?.write ?? 0);
-            sessionCostUSD += info.cost;
+            const cost = messageCost(pricingTable, info);
+            sessionCostUSD += cost;
             sessionTokens  += t;
             if (!backfillComplete) {
               // Backfill is still in-flight — hold this event to avoid double-counting.
               // It will be replayed (or discarded if already captured by backfill) once
               // backfillDailyUsage() finishes.
-              pendingLiveEvents.push({ cost: info.cost, tokens: t, completedAt });
+              pendingLiveEvents.push({ cost, tokens: t, completedAt });
             } else if (completedAt >= todayStartLocalMs()) {
               // Bucket by completion time, not arrival time: a reply that
               // finished before midnight but whose event arrives after it
               // belongs to yesterday, not today.
-              dailyCostUSD   += info.cost;
+              dailyCostUSD   += cost;
               dailyTokens    += t;
               dailyMessages  += 1;
               dailyDate = todayLocal();
               saveDailyUsage();
               // Push to rolling last-1h buffer
-              costEvents.push({ completedAt, costUSD: info.cost, tokens: t });
+              costEvents.push({ completedAt, costUSD: cost, tokens: t });
             }
             // Message-based aging: increment total message count and advance stage if needed
             localPetTotalMessages += 1;
@@ -1986,4 +2129,353 @@ export const plugin: Plugin = async (ctx) => {
   };
 };
 
-export default plugin;
+// ---------------------------------------------------------------------------
+// OpenCode V2 entry point
+// ---------------------------------------------------------------------------
+// V2 runs the same V1 hook object: the tool is re-registered through
+// ctx.tool.transform and V2 events are translated into the V1 event shapes
+// the existing handler understands (see v2Events.ts).
+
+const CODOTCHI_TOOL_INPUT = {
+  type: "object",
+  properties: {
+    action: {
+      type: "string",
+      enum: ["status", "feed", "snack", "pat", "play", "sleep", "clean", "medicine", "friend", "playfriend", "gift", "goodbye", "petcat", "items", "use", "accept", "decline", "on", "off", "warnthreshold", "shoutthreshold", "rename"],
+      description: "The action to perform",
+    },
+    value: { type: "number", description: "Numeric USD value for warnthreshold or shoutthreshold actions" },
+    name: { type: "string", description: "New name for the OpenCode pet (rename), or the item id for use / gift (e.g. apple, ball, plant)" },
+  },
+  required: ["action"],
+  additionalProperties: false,
+} as const;
+
+// V2 has no session list in the plugin context; backfill falls back to Track A only.
+const v2LegacyClient = {
+  session: {
+    list: async () => ({ data: [] }),
+    messages: async () => ({ data: [] }),
+  },
+} as unknown as PluginInput["client"];
+
+// Plain RPC definition (Rpc.define only validates and returns it), so the
+// bundle needs no runtime import from @opencode/plugin. tui.tsx mirrors it.
+const CODOTCHI_RPC = {
+  id: "codotchi",
+  methods: {
+    snapshot: { input: { type: "object" }, output: { type: "object" } },
+  },
+  events: {
+    updated: { schema: { type: "object" } },
+    alert: {
+      schema: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          message: { type: "string" },
+          variant: { type: "string" },
+        },
+        required: ["message"],
+      },
+    },
+  },
+};
+
+type ShownPet = { ide: string; name: string; stage: string; message: string; emoji: string; lines: string[] };
+/**
+ * Bubble state for one OpenCode window. All windows share one server process,
+ * so each TUI sends its own window key and gets its own seed, pet and phrase.
+ */
+type WindowView = { seed: number; shownPet: ShownPet | null; shownSlot: number; dirty: boolean; lastSeen: number };
+const windowViews = new Map<string, WindowView>();
+const MAX_WINDOW_VIEWS = 32;
+/** True while a reply is running; the bubble refreshes once when it goes idle. */
+let replyBusy = false;
+/** Fixed order the pets take turns in. */
+const PET_ORDER = ["vscode", "pycharm", "opencode"];
+
+/** Stable 32-bit seed for a window key (FNV-1a). */
+function windowSeed(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) { h = Math.imul(h ^ key.charCodeAt(i), 16777619); }
+  return (h >>> 0) % 1_000_000;
+}
+
+/** Window key from the RPC input, falling back to the request's directory. */
+function windowKeyFrom(input: any, meta: any): string {
+  const k = input?.window ?? input?.sessionID ?? input?.directory ?? meta?.location?.directory ?? meta?.directory;
+  return typeof k === "string" && k.length > 0 ? k : "default";
+}
+
+function viewFor(key: string): WindowView {
+  let v = windowViews.get(key);
+  if (!v) {
+    if (windowViews.size >= MAX_WINDOW_VIEWS) {
+      let oldest: string | undefined;
+      for (const [k, w] of windowViews) { if (!oldest || w.lastSeen < windowViews.get(oldest)!.lastSeen) { oldest = k; } }
+      if (oldest !== undefined) { windowViews.delete(oldest); }
+    }
+    v = { seed: windowSeed(key), shownPet: null, shownSlot: -1, dirty: true, lastSeen: 0 };
+    windowViews.set(key, v);
+  }
+  v.lastSeen = Date.now();
+  return v;
+}
+
+/** Run fn with Math.random replaced by a PRNG seeded from `seed`, so every instance picks the same phrase. */
+function withSeededRandom<T>(seed: string, fn: () => T): T {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 16777619); }
+  let a = h >>> 0;
+  const original = Math.random;
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try { return fn(); } finally { Math.random = original; }
+}
+/** How often (in minutes) the pet above the prompt switches to another pet. */
+const PET_SWAP_MINUTES = 2;
+const PET_SWAP_MS = PET_SWAP_MINUTES * 60_000;
+const TIER_ANSI = { green: "\x1b[32m", yellow: "\x1b[33m", red: "\x1b[31m" } as const;
+
+/** The pet for `ide` if it still exists and is alive, regardless of the live window. */
+function stillAlivePet(ide: string): ActivePet | undefined {
+  const state = ide === "vscode" ? vscodePetState : ide === "pycharm" ? pycharmPetState : localPetState;
+  return state && state.alive ? { ide: ide as ActivePet["ide"], state, live: false } : undefined;
+}
+
+function costTier(): "green" | "yellow" | "red" {
+  if (dailyCostUSD >= costShoutThreshold) { return "red"; }
+  if (dailyCostUSD >= costWarnThreshold) { return "yellow"; }
+  return "green";
+}
+
+/** Everything the TUI needs: one pet's V1 speech bubble (ANSI lines) plus cost totals. */
+function buildSnapshot(windowKey = "default"): Record<string, unknown> {
+  const view = viewFor(windowKey);
+  const hour = lastHourUsage();
+  const alive = getActivePets().filter(p => p.state.alive);
+  const now = Date.now();
+  // Keep showing the current pet while it is alive, even if its IDE briefly
+  // drops out of the 60s "live" window — otherwise the display flickers.
+  const shown = view.shownPet;
+  const current = shown ? (alive.find(p => p.ide === shown.ide) ?? stillAlivePet(shown.ide)) : undefined;
+  // The pet (art + speech) is frozen between refreshes: the speech changes once
+  // at the end of each reply, and the pet switches every PET_SWAP_MINUTES
+  // (or when the current pet is gone). Both are seeded by the window key, so
+  // a window is stable while different windows show different pets/phrases.
+  const slot = Math.floor(now / PET_SWAP_MS);
+  const swapDue = !current || slot !== view.shownSlot;
+  if ((swapDue || view.dirty) && alive.length > 0) {
+    view.dirty = false;
+    let pick: ActivePet;
+    if (swapDue) {
+      const ordered = [...alive].sort((a, b) => PET_ORDER.indexOf(a.ide) - PET_ORDER.indexOf(b.ide));
+      pick = ordered[(slot + view.seed) % ordered.length];
+      view.shownSlot = slot;
+    } else {
+      pick = current!;
+    }
+    // Cost figures are on the line under the pet, so the bubble only makes cost-tier remarks.
+    const contextual = () => buildContextualSpeech(pick.state, sessionFilesEdited, now - sessionStartMs, lastFileEditMs > 0 ? now - lastFileEditMs : 0, sessionUserMessages, isOnProdBranch, dailyCostUSD, dailyTokens, costWarnThreshold, costShoutThreshold, 0, 0, dailyMessages, { remarksOnly: true });
+    const speech = withSeededRandom(`${view.seed}|${slot}|${pick.ide}|${dailyMessages}`, contextual);
+    const s = pick.state;
+    const ideLabel = pick.ide === "vscode" ? "[VS Code]" : pick.ide === "pycharm" ? "[PyCharm]" : "[OpenCode]";
+    // No tier emoji in the art header: the cost line under the pet carries it.
+    const lines = buildSpeechBubble(s.stage, s.mood, speech.message, s.name, s.spriteType, ideLabel, TIER_ANSI[costTier()])
+      .split("\n")
+      .filter(l => stripAnsi(l).trim().length > 0);
+    view.shownPet = { ide: pick.ide, name: s.name, stage: s.stage, message: speech.message, emoji: speech.tierEmoji, lines };
+  } else if (view.shownPet && !current) {
+    view.shownPet = null;
+  }
+  const pets = view.shownPet ? [view.shownPet] : [];
+  return {
+    enabled: terminalEnabled,
+    tier: costTier(),
+    pets,
+    petSlot: view.shownSlot,
+    today: { costUSD: dailyCostUSD, tokens: dailyTokens, messages: dailyMessages },
+    lastHour: { costUSD: hour.costUSD, tokens: hour.tokens },
+    session: { costUSD: sessionCostUSD, tokens: sessionTokens },
+    thresholds: { warn: costWarnThreshold, shout: costShoutThreshold },
+    updatedAt: Date.now(),
+  };
+}
+
+/** Only evolution, death and sickness are shown as toasts; other pet messages are dropped in V2. */
+function isBigMoment(text: string): boolean {
+  return /goodbye|farewell|full life|lived|journey|evolved|now a |growing up|sick|medicine/i.test(text);
+}
+
+function alertVariant(text: string): "info" | "success" | "warning" | "error" {
+  if (/goodbye|farewell|full life|lived|journey/i.test(text)) { return "error"; }
+  if (/evolved|now a |growing up/i.test(text)) { return "success"; }
+  if (/sick|mess|hungry|critical|medicine/i.test(text)) { return "warning"; }
+  return "info";
+}
+
+// V2 may run one plugin instance per location inside the same server process.
+// Game state is module-global, so one leader instance owns the timers, the
+// event subscription and the RPC; the others only register the tool.
+let v2Leader: { refs: number; stop: () => void } | null = null;
+let v2HooksPromise: Promise<Awaited<ReturnType<typeof plugin>>> | null = null;
+/** Set by the leader instance; pushes a fresh snapshot to the TUI. */
+let requestSidebarRefresh: () => void = () => { /* no leader yet */ };
+
+async function setupV2(ctx: any): Promise<() => void> {
+  const isLeader = v2HooksPromise === null;
+  if (isLeader) {
+    v2HooksPromise = plugin({ client: v2LegacyClient, directory: ctx.location?.directory } as unknown as PluginInput);
+    v2Leader = { refs: 1, stop: () => { /* set once setup completes */ } };
+  }
+  const hooks = await v2HooksPromise!;
+  const legacyTool = (hooks.tool as Record<string, any>).codotchi;
+
+  let rpcRegistration: any = null;
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  const emitUpdated = (): void => {
+    if (refreshTimer !== undefined) { return; }
+    refreshTimer = setTimeout(() => {
+      refreshTimer = undefined;
+      // No payload: each window pulls its own snapshot (own seed and phrase).
+      try { void rpcRegistration?.events.emit("updated", { refresh: true }); } catch { /* best-effort */ }
+    }, 250);
+  };
+
+  await ctx.tool.transform((editor: any) => {
+    editor.add({
+      name: "codotchi",
+      description: legacyTool.description,
+      input: CODOTCHI_TOOL_INPUT,
+      async execute(input: any, context: any) {
+        const out = await legacyTool.execute(input, {
+          ...context,
+          metadata: () => { /* V2 tool panel titles come from the tool name */ },
+        });
+        requestSidebarRefresh();
+        return { content: stripAnsi(typeof out === "string" ? out : lastToolOutput) };
+      },
+    });
+  });
+
+  // npm installs (opencode.json "plugins": [...]) have no commands/codotchi.md;
+  // register /codotchi here unless a file-based command already exists.
+  try {
+    const existing: any = await ctx.command?.list?.();
+    const list: any[] = Array.isArray(existing) ? existing : (existing?.data ?? []);
+    if (ctx.command?.transform && !list.some((c: any) => c?.name === "codotchi")) {
+      await ctx.command.transform((editor: any) => {
+        editor.add({
+          name: "codotchi",
+          description: CODOTCHI_COMMAND_DESCRIPTION,
+          execute: async ({ sessionID, prompt, delivery }: any) => {
+            const args = (prompt?.text ?? "").trim();
+            await ctx.session.prompt({
+              ...prompt,
+              sessionID,
+              text: `${CODOTCHI_COMMAND_TEMPLATE}\n\nshow: ${args}`,
+              delivery,
+            });
+          },
+        });
+      });
+    }
+  } catch { /* command API unavailable — tool still works */ }
+
+  if (!isLeader) {
+    let ownRpc: any = null;
+    try { ownRpc = await ctx.rpc.register(CODOTCHI_RPC, { snapshot: async (input: any, meta: any) => buildSnapshot(windowKeyFrom(input, meta)) }); } catch { /* already registered here */ }
+    v2Leader!.refs += 1;
+    return () => { void ownRpc?.dispose?.(); releaseV2(); };
+  }
+
+  try {
+    rpcRegistration = await ctx.rpc.register(CODOTCHI_RPC, { snapshot: async (input: any, meta: any) => buildSnapshot(windowKeyFrom(input, meta)) });
+  } catch { /* RPC unavailable — the TUI simply shows nothing */ }
+  requestSidebarRefresh = emitUpdated;
+
+  notificationListener = (msg: string): void => {
+    const alert = summariseNotification(msg);
+    if (!alert.message) { return; }
+    // Only big moments get a toast; the bubble sticks to session / usage remarks.
+    if (!isBigMoment(alert.message)) { return; }
+    try {
+      void rpcRegistration?.events.emit("alert", { ...alert, variant: alertVariant(alert.message) });
+    } catch { /* best-effort */ }
+  };
+
+  const controller = new AbortController();
+  void (async () => {
+    try {
+      for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
+        const translated = translateV2Event(event);
+        for (const legacy of translated) {
+          try { await hooks.event?.({ event: legacy as any }); } catch { /* never break the stream */ }
+          if (legacy.type === "session.status" || legacy.type === "message.updated") { replyBusy = true; }
+        }
+        // End of a reply: V2 may send session.idle and/or session.status → idle.
+        // Refresh the speech once per reply, not once per idle signal.
+        const endOfReply = event?.type === "session.idle" || (event?.type === "session.status" && event.data?.status?.type === "idle");
+        if (endOfReply && replyBusy) { replyBusy = false; for (const v of windowViews.values()) { v.dirty = true; } emitUpdated(); }
+        if (translated.length > 0) { emitUpdated(); }
+      }
+    } catch { /* subscription closed */ }
+  })();
+
+  // Keep the sidebar's stats and costs fresh between replies (ticks), but only
+  // ask the TUI to re-render when something it shows has changed.
+  const pulseGate = new PulseGate();
+  const pulse = setInterval(() => {
+    // Other OpenCode windows' replies never reach this event stream, so
+    // re-sync from the database (self-throttled to once per 30s).
+    void refreshDailyFromDb();
+    const hour = lastHourUsage();
+    const pets = getActivePets().filter(p => p.state.alive).map(p => [p.ide, p.state.name, p.state.stage, p.state.mood]);
+    const parts = [terminalEnabled, costTier(), Math.floor(Date.now() / PET_SWAP_MS), pets,
+      dailyCostUSD, dailyTokens, dailyMessages, hour.costUSD, hour.tokens, sessionCostUSD, sessionTokens,
+      costWarnThreshold, costShoutThreshold];
+    if (pulseGate.changed(parts)) { emitUpdated(); }
+  }, TICK_INTERVAL_SECONDS * 1_000);
+
+  v2Leader!.stop = () => {
+    controller.abort();
+    clearInterval(pulse);
+    if (refreshTimer !== undefined) { clearTimeout(refreshTimer); }
+    notificationListener = null;
+    requestSidebarRefresh = () => { /* no leader */ };
+    void rpcRegistration?.dispose?.();
+    disposeCodotchi();
+  };
+  return () => { releaseV2(); };
+}
+
+function releaseV2(): void {
+  if (!v2Leader) { return; }
+  v2Leader.refs -= 1;
+  if (v2Leader.refs > 0) { return; }
+  v2Leader.stop();
+  v2Leader = null;
+  v2HooksPromise = null;
+}
+
+/** Stop timers and file watchers started by the plugin entry point. */
+function disposeCodotchi(): void {
+  while (disposers.length > 0) {
+    try { disposers.pop()!(); } catch { /* best-effort */ }
+  }
+}
+
+// Default export is readable by both loaders: V2 calls setup(), V1 (>= 1.18.29) calls server().
+const codotchi = {
+  id: "codotchi",
+  setup: setupV2,
+  server: plugin,
+};
+
+export default codotchi;

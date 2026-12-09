@@ -3,7 +3,7 @@
  *
  * Usage: node action.mjs <action> [value|name]
  *
- * Actions: status feed snack pat play sleep wake clean medicine on off rename warnthreshold shoutthreshold orangethreshold redthreshold levels speechinterval emoji
+ * Actions: status feed snack pat play sleep wake clean medicine friend playfriend gift goodbye petcat items use accept decline on off rename warnthreshold shoutthreshold orangethreshold redthreshold levels speechinterval emoji
  *
  * Prints ANSI art + status block or plain confirmation text to stdout.
  * Claude Code surfaces this output as the slash command result.
@@ -86,10 +86,9 @@ async function main() {
       break;
 
     case "feed": {
-      // The terminal doesn't track a per-cycle meal count, so the cap never applies here.
-      state = ge.feedMeal(state, 0);
+      state = ge.feedMeal(state);
       message = state.events.includes("meal_refused_sick") ? "Too sick to eat — give medicine first."
-        : state.events.includes("meal_refused") ? "Not hungry right now."
+        : state.events.includes("meal_refused") ? "Meal allowance used up — finish a full sleep to replenish it."
         : state.events?.includes("attention_call_answered_craving") ? whimSpeech("craving")
         : "Nom nom! Hunger restored.";
       break;
@@ -143,7 +142,9 @@ async function main() {
       } else {
         const result = ge.sleep(state, gameConfig);
         state = result.state ?? result;
-        message = "Goodnight! Zzzz...";
+        message = state.events.includes("sleep_refused_high_energy")
+          ? `${state.name} is not tired enough to sleep yet`
+          : "Goodnight! Zzzz...";
       }
       break;
     }
@@ -320,6 +321,50 @@ async function main() {
       break;
     }
 
+    case "friend": {
+      // Friend, visit, partner, heir egg and any offer (v2.36.0)
+      const lines = ge.socialSummaryLines(state);
+      message = lines.length > 0
+        ? `${state.name}'s friends and family:\n${lines.join("\n")}`
+        : `${state.name} hasn't made a friend yet — a friend pet drops by now and then once your pet is a child.`;
+      break;
+    }
+
+    case "petcat": {
+      const next = ge.petCompanion(state);
+      if (next.events.includes("companion_petted")) { state = next; }
+      message = ge.companionActionMessage(next);
+      break;
+    }
+
+    case "playfriend":
+    case "gift":
+    case "goodbye":
+    case "accept":
+    case "decline": {
+      const next = action === "playfriend" ? ge.playWithFriend(state)
+        : action === "gift" ? ge.giveFriendGift(state, valueArg ? valueArg.trim().toLowerCase() : undefined)
+        : action === "goodbye" ? ge.sayGoodbyeToFriend(state)
+        : action === "accept" ? ge.acceptProposal(state)
+        : ge.declineProposal(state);
+      if (!next.events.some((e) => e.endsWith("_refused"))) { state = next; }
+      message = ge.socialActionMessage(next);
+      break;
+    }
+
+    case "items": {
+      message = ge.itemListLines(state).join("\n");
+      break;
+    }
+
+    case "use": {
+      const itemId = (valueArg ?? "").trim().toLowerCase();
+      const next = ge.useItem(state, itemId);
+      if (!next.events.includes("item_refused")) { state = next; }
+      message = ge.itemActionMessage(next, itemId);
+      break;
+    }
+
     default:
       message = `Unknown action: ${action}. Try /codotchi help.`;
       showArt = false;
@@ -343,7 +388,10 @@ async function main() {
   // by the model into a markdown chat response (see BUGFIX-136), not printed
   // to a raw terminal, so escape codes would appear as garbage and stray
   // underscores in the art would be parsed as markdown emphasis.
-  if (showArt && cfg.terminalEnabled !== false) {
+  if (!state.alive && livePets.length === 0) {
+    const score = ge.oldAgeCareScore(state);
+    process.stdout.write(`${state.name} has passed away.` + (score === null ? "" : `\nCare score: ${score}`) + "\n");
+  } else if (showArt && cfg.terminalEnabled !== false) {
     // Only show the local Claude Code pet when no IDE pet is live — it is a
     // fallback placeholder and should be suppressed while an IDE extension is active.
     if (livePets.length === 0) {
@@ -357,6 +405,11 @@ async function main() {
 
     // Also render any live IDE pets (VS Code / PyCharm) that are active.
     for (const { ide, state: ideState } of livePets) {
+      if (!ideState.alive) {
+        const score = ge.oldAgeCareScore(ideState);
+        process.stdout.write(`${ideState.name} has passed away.` + (score === null ? "" : `\nCare score: ${score}`) + "\n");
+        continue;
+      }
       const ideContext = aa.buildContextualSpeech(
         ideState, 0, 0, 0, 0, false,
         0, 0, cfg.warnThresholdUsd ?? 30, cfg.shoutThresholdUsd ?? 50, 0, 0, 0, { costStyle: "hourlyRate" }
@@ -370,7 +423,7 @@ async function main() {
     }
   } else {
     if (message) process.stdout.write(message + "\n");
-    else process.stdout.write(aa.stripAnsi(aa.buildStatusBlock(state)) + "\n");
+    else process.stdout.write(aa.stripAnsi(aa.buildStatusBlock({ ...state, levels: cfg.levelsEnabled === true })) + "\n");
   }
 }
 

@@ -1,8 +1,6 @@
 ---
 name: integration-testing
 description: Whenever a new feature is added, always write integration tests covering it before committing.
-license: MIT
-compatibility: opencode
 ---
 
 ## Rule

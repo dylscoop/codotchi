@@ -14,12 +14,65 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildSpeechBubble,
+  getArt,
   buildStatusBlock,
   buildContextualSpeech,
   colour,
   stripAnsi,
   formatTokens,
+  spriteLabel,
+  sideBySideArt,
+  situationalLines,
+  SITUATION_LINES,
+  SPEND_REMARKS,
 } from "../../src/asciiArt";
+import { ACHIEVEMENTS } from "../../src/gameEngine";
+
+describe("buildStatusBlock display", () => {
+  const base = {
+    name: "Wee Stu", stage: "baby", mood: "happy",
+    hunger: 67.84166666666665, happiness: 81.84166666666665, energy: 74,
+    health: 100, discipline: 100, weight: 12, ageDays: 9,
+    alive: true, sick: false, sleeping: false, poops: 0,
+  };
+
+  it("rounds stat values to whole numbers", () => {
+    const out = stripAnsi(buildStatusBlock({ ...base, spriteType: "cat" }));
+    assert.match(out, /Hunger\s+\[[█░]+\] 68\b/);
+    assert.match(out, /Happiness\s+\[[█░]+\] 82\b/);
+    assert.doesNotMatch(out, /\d+\.\d+/);
+  });
+
+  it("shows the character name for the stu sprite", () => {
+    const out = stripAnsi(buildStatusBlock({ ...base, spriteType: "stu" }));
+    assert.match(out, /Sprite\s+: Stugotchi/);
+  });
+
+  it("draws Stu's cat beside him with its own bars", () => {
+    const cat = { spriteType: "cat", hunger: 30.4, happiness: 90 };
+    const alone = stripAnsi(buildStatusBlock({ ...base, spriteType: "stu" }));
+    const out = stripAnsi(buildStatusBlock({ ...base, spriteType: "stu", companion: cat }));
+    assert.match(out, /Cat food\s+\[[█░]+\] 30\b/);
+    assert.match(out, /Cat joy\s+\[[█░]+\] 90\b/);
+    const widest = (s: string): number => Math.max(...s.split("\n").slice(0, 8).map((l) => l.length));
+    assert.ok(widest(out) > widest(alone), "art is wider with the cat beside Stu");
+  });
+
+  it("speech bubble draws the companion too, and sideBySideArt keeps feet aligned", () => {
+    const withCat = stripAnsi(buildSpeechBubble("adult", "happy", "hi", "Stu", "stu", undefined, undefined, undefined,
+      { spriteType: "cat", hunger: 50, happiness: 50 }));
+    const alone = stripAnsi(buildSpeechBubble("adult", "happy", "hi", "Stu", "stu"));
+    assert.ok(withCat.length > alone.length);
+    assert.deepEqual(sideBySideArt(["a", "bb"], ["c"]), ["a", "bb  c"]);
+  });
+});
+
+describe("spriteLabel", () => {
+  it("maps stu to Stugotchi and capitalises other IDs", () => {
+    assert.equal(spriteLabel("stu"), "Stugotchi");
+    assert.equal(spriteLabel("cat"), "Cat");
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -226,9 +279,60 @@ describe("buildStatusBlock", () => {
     assert.ok(result.includes("adult"));
   });
 
+  it("lists the friend, partner, heir egg and generation", () => {
+    const result = stripAnsi(buildStatusBlock({
+      ...baseState, generation: 2,
+      friend: { name: "Pixel", spriteType: "dog", petType: "bytebug", friendship: 60, visits: 4 },
+      visit: { ticksLeft: 30, played: false, gifted: false },
+      partner: { name: "Byte", spriteType: "cat", petType: "codeling" },
+      heirEgg: { spriteType: "cat", petType: "codeling" },
+    }));
+    assert.ok(result.includes("Generation 2"));
+    assert.ok(result.includes("Pixel is visiting!"));
+    assert.ok(result.includes("Friend: Pixel — Good Friend (60/100)"));
+    assert.ok(result.includes("Married to Byte"));
+    assert.ok(result.includes("heir egg"));
+  });
+
   it("shows SICK when sick=true", () => {
     const result = stripAnsi(buildStatusBlock({ ...baseState, sick: true }));
     assert.ok(result.includes("SICK"));
+  });
+
+  it("shows levels, trainer XP and the latest achievements when given progression", () => {
+    const result = stripAnsi(buildStatusBlock({
+      ...baseState, levels: true, petLevel: 3, trainer: { xp: 150, achievements: ["hello_world", "first_commit"] },
+    }));
+    assert.ok(result.includes("Level   : Pet 3 · Trainer 2"));
+    assert.ok(result.includes("100/141"));
+    assert.ok(result.includes(`Achievements  2/${ACHIEVEMENTS.filter((a) => !a.comingSoon).length}`));
+    assert.ok(result.includes("📌 First Commit, 👋 Hello World"));
+  });
+
+  it("lists today's challenges and the streak when given dailies", () => {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const result = stripAnsi(buildStatusBlock({
+      ...baseState,
+      spawnedAt: 1,
+      levels: true,
+      trainer: { xp: 0, achievements: [], counters: { commits: 2 } },
+      dailies: { day, picks: ["commit_3", "calls_3", "win_1"], baseline: { commits: 1 }, done: [], streak: 4, streakDay: day },
+    }));
+    assert.ok(result.includes("streak 4"));
+    assert.ok(result.includes("· Make 3 commits 1/3"));
+    assert.ok(result.includes("Win a mini-game 0/1"));
+  });
+
+  it("leaves progression out unless levels are enabled", () => {
+    const result = stripAnsi(buildStatusBlock({ ...baseState, petLevel: 3, trainer: { xp: 150, achievements: ["hello_world"] } }));
+    assert.ok(!result.includes("Trainer"));
+    assert.ok(!result.includes("Achievements"));
+  });
+
+  it("leaves progression out for states without it", () => {
+    const result = stripAnsi(buildStatusBlock(baseState));
+    assert.ok(!result.includes("Trainer"));
   });
 
   it("shows sleeping when sleeping=true", () => {
@@ -337,6 +441,20 @@ describe("buildContextualSpeech", () => {
     const { message } = buildContextualSpeech(basePet, 0, 0, 0, 15, false, 60, 100_000, 30, 50);
     const plain = stripAnsi(message);
     assert.equal(plain, plain.toUpperCase(), "expected ALL CAPS even on message-count override branch");
+  });
+
+  it("remarksOnly keeps tier remarks but drops $ / token figures", () => {
+    const green = buildContextualSpeech(basePet, 3, 0, 0, 0, false, 5, 10_000, 30, 50, 1, 0, 2, { remarksOnly: true });
+    const yellow = buildContextualSpeech(basePet, 3, 0, 0, 0, false, 35, 10_000, 30, 50, 1, 0, 2, { remarksOnly: true });
+    const red = buildContextualSpeech(basePet, 3, 0, 0, 0, false, 60, 10_000, 30, 50, 1, 0, 2, { remarksOnly: true });
+    for (const s of [green, yellow, red]) {
+      assert.ok(!/\$|tokens per message|last 1h/.test(s.message), `unexpected figures in: ${s.message}`);
+    }
+    assert.equal(green.tierEmoji, "🟢");
+    assert.equal(yellow.tierEmoji, "🟡");
+    assert.equal(red.tierEmoji, "🔴");
+    const redText = red.message.replace(/\x1b\[[0-9;]*m/g, "");
+    assert.equal(redText, redText.toUpperCase());
   });
 
   it("appends cost suffix on prod branch override", () => {
@@ -461,5 +579,56 @@ describe("buildContextualSpeech — tokens-per-message averaging", () => {
     assert.doesNotThrow(() => buildContextualSpeech(basePet, 0, 0, 0, 0, false, 5, 10_000, 30, 50, 0, 0, 0));
     assert.doesNotThrow(() => buildContextualSpeech(basePet, 0, 0, 0, 0, false, 5, 10_000, 30, 50, 0, 0, 1));
     assert.doesNotThrow(() => buildContextualSpeech(basePet, 0, 0, 0, 0, false, 5, 10_000, 30, 50, 0, 0, 1_000));
+  });
+});
+
+describe("situationalLines � remarksOnly extra lines", () => {
+  const at = (h: number) => new Date(2026, 9, 13, h, 0, 0);
+  it("always includes the any-time lines", () => {
+    const lines = situationalLines(0, 0, at(10));
+    for (const l of SITUATION_LINES.general) { assert.ok(lines.includes(l)); }
+  });
+  it("adds file-count lines at 15+ and 30+", () => {
+    assert.ok(situationalLines(15, 0, at(10)).includes(SITUATION_LINES.files15[0]));
+    const big = situationalLines(30, 0, at(10));
+    assert.ok(big.includes(SITUATION_LINES.files30[0]));
+    assert.ok(!big.includes(SITUATION_LINES.files15[0]));
+  });
+  it("adds session-length lines at 1h / 3h / 5h", () => {
+    assert.ok(situationalLines(0, 3_600_000, at(10)).includes(SITUATION_LINES.session1h[0]));
+    assert.ok(situationalLines(0, 3 * 3_600_000, at(10)).includes(SITUATION_LINES.session3h[0]));
+    assert.ok(situationalLines(0, 5 * 3_600_000, at(10)).includes(SITUATION_LINES.session5h[0]));
+  });
+  it("adds time-of-day lines: before 9am, 12�2pm, after 5pm, none mid-morning", () => {
+    assert.ok(situationalLines(0, 0, at(8)).includes(SITUATION_LINES.morning[0]));
+    assert.ok(situationalLines(0, 0, at(13)).includes(SITUATION_LINES.midday[0]));
+    assert.ok(situationalLines(0, 0, at(18)).includes(SITUATION_LINES.evening[0]));
+    assert.equal(situationalLines(0, 0, at(10)).length, SITUATION_LINES.general.length);
+  });
+  it("spend remarks contain no figures", () => {
+    for (const l of [...SPEND_REMARKS.green, ...SPEND_REMARKS.yellow, ...SPEND_REMARKS.red]) { assert.doesNotMatch(l, /\$|\d/); }
+  });
+});
+
+describe("getArt species head alignment", () => {
+  const species = ["monkey", "rooster", "rabbit", "rat", "horse", "tim", "stu"];
+  const stages = ["baby", "child", "teen", "adult", "senior"];
+  const moods = ["happy", "neutral", "sad", "sleeping", "sick"];
+  for (const sp of species) {
+    it(`${sp}: head "(" stays in the same column as the classic sprite and keeps the mood face`, () => {
+      for (const st of stages) {
+        for (const m of moods) {
+          const base = getArt(st, m, "classic")[0];
+          const head = getArt(st, m, sp)[0];
+          assert.equal(head.indexOf("("), base.indexOf("("), `${sp} ${st} ${m}: ${head}`);
+          assert.equal(head.length, base.length, `${sp} ${st} ${m}: width`);
+          if (m === "sleeping") assert.ok(head.includes("z"), `${sp} ${st} sleeping keeps z`);
+        }
+      }
+    });
+  }
+
+  it("dog sleeping preserves the approved sourced silhouette", () => {
+    assert.deepEqual(getArt("teen", "sleeping", "dog"), getArt("adult", "happy", "dog"));
   });
 });

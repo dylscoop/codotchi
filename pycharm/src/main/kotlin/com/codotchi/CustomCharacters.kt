@@ -11,7 +11,7 @@ import com.codotchi.engine.ROTATION_ANIMALS
  *        (see developer_notes/SPRITE_IMPORT.md). The webview files are copied
  *        from vscode/media at build time.
  *   4. Add an entry to [CUSTOM_CHARACTERS] below — no other Kotlin changes needed.
- *   5. Add "<spriteType>" to SpriteType union in vscode/src/gameEngine.ts.
+ *   5. Add "<spriteType>" to SpriteType union in packages/core/src/gameEngine.ts (then run node scripts/sync-core.mjs).
  *   6. Add entry to vscode/src/customCharacters.ts and vscode/media/customCharacters.js.
  */
 
@@ -45,6 +45,8 @@ data class CustomCharacter(
     val patLabel: String,
     /** attention_call_gift notification message (null = use default). */
     val giftMessage: String? = null,
+    /** Gifts picked at random per gift call, in place of giftMessage (see GiftItem.kt). */
+    val gifts: List<CustomCharacterGift> = listOf(),
     /** Toast notification strings for pat-related events. */
     val patToasts: CustomCharacterToasts,
     /** Speech bubbles shown at random after a successful pat. */
@@ -67,6 +69,38 @@ data class CustomCharacter(
     val feedSnackWeightGain: Int? = null,
     /** Weight lost per play session (null = global default of 3). */
     val playWeightLoss: Int? = null,
+    /** Speech bubble when an attention call expires unanswered (null = none). */
+    val ignoredBubble: String? = null,
+    /** Replacement text for the 5-minute break nap (null = the normal nap). */
+    val breakNap: CustomCharacterBreakNap? = null,
+)
+
+/** One gift a gift call can bring (__Name__ = pet name). */
+data class CustomCharacterGift(
+    /** Notification / log line when the gift call fires. */
+    val message: String,
+    /** Speech bubble when you praise to accept this gift (null = the usual praise lines). */
+    val praiseBubble: String? = null,
+    /** What the webview draws on the floor for this gift, e.g. "mouse" (null = a gift box). */
+    val kind: String? = null,
+)
+
+/** Replacement text for the break nap (__Name__ = pet name). */
+data class CustomCharacterBreakNap(
+    /** Log line when the break starts. */
+    val started: String,
+    /** Log line when you try to wake it early. */
+    val noWake: String,
+    /** Notification / log line when the break ends. */
+    val over: String,
+    /** Sleep button label while the break runs ("Chewing 3m"). */
+    val button: String,
+    /** Weight gained when the break starts (the dog's big bone). */
+    val weightGain: Int = 0,
+    /** Notification / log line when the 30-minute break call fires (null = the default). */
+    val call: String? = null,
+    /** Speech bubble while away on the break, one at random (webview only; empty = the sleep lines). */
+    val bubbles: List<String> = listOf(),
 )
 
 val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
@@ -100,16 +134,33 @@ val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
         passcode    = "straya",
         defaultName  = "Skippy",
         patLabel    = "Bounce",
-        giftMessage = "Skippy found a souvenir!",
+        gifts       = listOf(
+            CustomCharacterGift("__Name__ found a beer in its pouch!"),
+            CustomCharacterGift("__Name__ brought you some Tim Tams!", praiseBubble = "These are better than Penguins!"),
+        ),
         patToasts   = CustomCharacterToasts(
-            patted     = "Skippy had a bounce!",
-            patRefused = "Skippy is too tired to bounce!",
+            patted     = "__Name__: Cya later!",
+            patRefused = "__Name__: I'm exhausted, mate.",
         ),
         patBubbles  = listOf(
-            "Straight from the pixel bush.",
-            "Pouch secured.",
-            "Big tail, bigger hops.",
-            "That's proper straya.",
+            "Good on ya, mate!",
+            "She'll be right.",
+            "Fair dinkum, what a bounce!",
+        ),
+        patCall     = CustomCharacterPatCall(
+            call     = "__Name__'s keen as for a bounce!",
+            answered = "You took __Name__ for a bounce.",
+            expired  = "__Name__ wanted a bounce. Thanks for that, champ.",
+            status   = "is keen as for a bounce!",
+        ),
+        ignoredBubble = "Yeah, nah… fair enough.",
+        breakNap    = CustomCharacterBreakNap(
+            call    = "__Name__ wants smoko! You've been coding for 30 minutes.",
+            started = "__Name__ needs to get a Bunnings snag 🌭",
+            noWake  = "Oi! __Name__'s on smoko!",
+            over    = "Smoko's over. Back to it, __Name__!",
+            button  = "Smoko",
+            bubbles = listOf("Gone for smoko 🚬", "Off to Bunnings for a snag 🌭"),
         ),
     ),
     CustomCharacter(
@@ -117,12 +168,24 @@ val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
         passcode    = "shiba",
         defaultName  = "Codotchi",
         patLabel    = "Pat",
-        giftMessage = "__Name__ found a tiny tennis ball!",
+        giftMessage = "__Name__ brought you a ball and wants to play fetch! 🎾",
         patToasts   = CustomCharacterToasts(
             patted     = "__Name__ enjoyed the attention!",
             patRefused = "__Name__ is too tired for pats!",
         ),
-        patBubbles  = listOf(),
+        patBubbles  = listOf(
+            "*tail wags intensify*",
+            "Much code. Very wow.",
+            "Who's a good boy?",
+        ),
+        ignoredBubble = "*sad whimper*… fine.",
+        breakNap    = CustomCharacterBreakNap(
+            started = "__Name__ is busy with a big bone 🦴",
+            noWake  = "__Name__ won't give up the bone yet!",
+            over    = "__Name__ finished the bone. Back to work!",
+            button  = "Chewing",
+            weightGain = 5,
+        ),
     ),
     // ── Add future custom characters here ────────────────────────────────────
     CustomCharacter(
@@ -130,7 +193,12 @@ val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
         passcode     = "blackcat",
         defaultName  = "Codotchi",
         patLabel     = "Pat",
-        giftMessage  = "__Name__ found a toy mouse!",
+        gifts        = listOf(
+            CustomCharacterGift("__Name__ left a mouse at your feet. You're welcome.", praiseBubble = "Don't say I never get you anything.", kind = "mouse"),
+            CustomCharacterGift("__Name__ caught a mouse for you!",                     praiseBubble = "I am a mighty hunter.",               kind = "mouse"),
+            CustomCharacterGift("__Name__ brought you a bird!",                         praiseBubble = "Took me all morning.",                kind = "bird"),
+            CustomCharacterGift("__Name__ proudly presents a bird!",                    praiseBubble = "Fresh from the garden.",              kind = "bird"),
+        ),
         patToasts    = CustomCharacterToasts(
             patted     = "__Name__ purred!",
             patRefused = "__Name__ is too tired for cuddles!",
@@ -141,22 +209,21 @@ val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
             "I will knock that off the desk.",
             "Fine. You may pet me.",
         ),
-    ),
-    CustomCharacter(
-        spriteType   = "roo",
-        passcode     = "bounce",
-        defaultName  = "Roogotchi",
-        patLabel     = "Bounce",
-        giftMessage  = "Roogotchi found something in its pouch!",
-        patToasts    = CustomCharacterToasts(
-            patted     = "Roogotchi had a bounce!",
-            patRefused = "Roogotchi is too tired to bounce!",
+        patCall      = CustomCharacterPatCall(
+            call     = "__Name__ demands chin scratches.",
+            answered = "You gave __Name__ chin scratches.",
+            expired  = "__Name__ demanded chin scratches and was ignored.",
+            status   = "demands chin scratches.",
         ),
-        patBubbles   = listOf(
-            "Imported straight from a JPEG.",
-            "Pouch secured.",
-            "550 pixels tall and ready to hop.",
-            "Not bad for a photo.",
+        snackCravings = listOf("some tuna", "a saucer of milk"),
+        ignoredBubble = "Hmph. Fine.",
+        breakNap     = CustomCharacterBreakNap(
+            call    = "__Name__ wants a catnap! You've been coding for 30 minutes.",
+            started = "__Name__ curled up on the cat tree for a catnap 🐾",
+            noWake  = "__Name__ is catnapping. Do not disturb.",
+            over    = "__Name__ stretched and woke from the catnap. Back to work!",
+            button  = "Catnap",
+            bubbles = listOf("Zzz… comfy perch…", "Do not disturb."),
         ),
     ),
     CustomCharacter(
@@ -184,10 +251,9 @@ val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
         ),
         snackCravings = listOf("a pint", "some salmon"),
         feedMealMaxPerCycle  = 10,
-        feedSnackMaxPerCycle = 10,
-        feedHungerMult       = 0.25,
+        feedSnackMaxPerCycle = 15,
         snackSickThreshold   = 5,
-        feedMealWeightGain   = 1,
+        feedMealWeightGain   = 4,
         feedSnackWeightGain  = 2,
         playWeightLoss       = 5,
     ),
@@ -195,7 +261,7 @@ val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
 
 /** Passcodes that randomly select one spriteType from a pool instead of a fixed character. */
 val CUSTOM_CHARACTER_POOLS: Map<String, List<String>> = mapOf(
-    "dylscoop" to (ROTATION_ANIMALS + listOf("tim", "stu", "roo")),
+    "dylscoop" to (ROTATION_ANIMALS + listOf("tim", "stu")),
 )
 
 /** Look up a custom character by passcode. Returns null if not found. */

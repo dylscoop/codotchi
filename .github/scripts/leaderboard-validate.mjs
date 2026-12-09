@@ -8,7 +8,7 @@
  * plugins get at build time and which never lives in git. Unsigned bodies from
  * pre-2.27.2 clients are accepted as legacy (verified:false). The signed text must match packages/core/src/integrity.ts
  * (submissionPayload) and pycharm's Integrity.kt byte for byte —
- * tests/fixtures/integrity-vector.json pins all three.
+ * packages/core/fixtures/integrity-vector.json pins all three.
  *
  * CLI: node leaderboard-validate.mjs score|live
  *   env  ISSUE_BODY, ISSUE_AUTHOR, LEADERBOARD_HMAC_KEY

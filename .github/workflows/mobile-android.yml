@@ -1,0 +1,88 @@
+# Builds the Codotchi mobile app for Android and publishes it as the
+# draft release ("Codotchi mobile beta (draft)"), so a tester can install it
+# straight from a phone.
+# See mobile/BETA_TESTING.md.
+name: mobile-android
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - "packages/core/**"
+      - "vscode/media/**"
+      - "scripts/sync-core.mjs"
+      - ".github/workflows/mobile-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # One build at a time across branches, so two publishes never race.
+  group: mobile-android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: beta APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+        working-directory: mobile
+      - name: Test (builds www/ first)
+        run: npm test
+        working-directory: mobile
+      - run: npx cap sync android
+        working-directory: mobile
+
+      - name: Build the debug APK
+        working-directory: mobile/android
+        env:
+          CODOTCHI_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/codotchi-beta.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codotchi-beta-${{ github.run_number }}
+          path: codotchi-beta.apk
+
+      # The repo's tag ruleset blocks the Actions bot from creating or moving
+      # tags, and "immutable releases" locks a published release's assets (the
+      # public `mobile-beta` prerelease is frozen at build 8). So CI keeps one
+      # DRAFT release with the latest APK. Drafts create no tag and are only
+      # visible to repo admins (logged in on github.com). Its tag name,
+      # `mobile-beta-next`, is only used if an admin publishes the draft.
+      # Every branch builds and keeps the APK artifact; only main, feat/mobile-*
+      # branches and manual runs replace the beta that testers install.
+      - name: Publish the APK on a release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/mobile') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Codotchi mobile beta
+        run: |
+          notes="Beta build ${{ github.run_number }} from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+
+          Android only. Install codotchi-beta.apk on your phone: see mobile/BETA_TESTING.md."
+          # Replace the previous beta draft (only drafts with this exact title).
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                        --jq ".[] | select(.draft and .name == \"$TITLE (draft)\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create mobile-beta-next --draft --prerelease --target "$GITHUB_SHA" \
+            --title "$TITLE (draft)" --notes "$notes" codotchi-beta.apk
+          echo "::notice::Draft release updated: https://github.com/$GITHUB_REPOSITORY/releases"

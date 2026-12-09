@@ -79,10 +79,18 @@ const MAX_UNCLEANED_POOPS_BEFORE_SICK: number = 5;
 const POOP_SICK_GRACE_TICKS: number = 20;
 
 /** Maximum snacks allowed per wake cycle before further snacks are refused. */
-export const SNACK_MAX_PER_CYCLE: number = 3;
+export const SNACK_MAX_PER_CYCLE: number = 7;
 
 /** Maximum snacks allowed on the stage floor simultaneously before further snacks are refused. */
 export const MAX_FLOOR_SNACKS: number = 3;
+
+/** Stugotchi can have this many snacks out on the floor at once. */
+export const STU_MAX_FLOOR_SNACKS: number = 5;
+
+/** How many snacks this character may have on the floor at once. */
+export function maxFloorSnacks(spriteType: string): number {
+  return spriteType === "stu" ? STU_MAX_FLOOR_SNACKS : MAX_FLOOR_SNACKS;
+}
 
 /** Maximum number of events kept in recentEventLog. */
 const RECENT_EVENT_LOG_MAX: number = 20;
@@ -90,23 +98,26 @@ const RECENT_EVENT_LOG_MAX: number = 20;
 const POOP_TICKS_INTERVAL: number = 20 * TICKS_PER_MINUTE;
 
 const FEED_MEAL_HUNGER_BOOST: number = 15;
-const FEED_MEAL_WEIGHT_GAIN: number = 2;
+const STU_MEAL_HUNGER_BOOST: number = 10;
+const FEED_MEAL_WEIGHT_GAIN: number = 5;
 const FEED_MEAL_MAX_PER_CYCLE: number = 3;
 
 const FEED_SNACK_HAPPINESS_BOOST: number = 5;
 const FEED_SNACK_HUNGER_BOOST: number = 5;
-const FEED_SNACK_WEIGHT_GAIN: number = 5;
+const STU_SNACK_HUNGER_BOOST: number = 2;
+const FEED_SNACK_WEIGHT_GAIN: number = 3;
 
 const PLAY_HAPPINESS_BOOST: number = 15;
 const PLAY_ENERGY_COST: number = 25;
-const PLAY_WEIGHT_LOSS: number = 3;
+const PLAY_WEIGHT_LOSS: number = 5;
 
 const PAT_HAPPINESS_BOOST: number = 10;
 const PAT_ENERGY_COST: number = 20;
+/** Manual sleep is allowed only below this energy (currently two pats). */
+export const SLEEP_ENERGY_THRESHOLD: number = 40;
 /** Weight lost when the pet is patted (BUGFIX-034). */
 const PAT_WEIGHT_LOSS: number = 3;
-/** Additional weight lost for left_right and higher_lower mini-games (BUGFIX-034).
- *  These games are more vigorous than coin_flip; total loss = PLAY_WEIGHT_LOSS + PLAY_WEIGHT_LOSS_BONUS = 6. */
+/** Stu alone retains the extra loss for vigorous games: 5 + 3 = 8. */
 const PLAY_WEIGHT_LOSS_BONUS: number = 3;
 const POOP_WEIGHT_LOSS: number = 5;
 
@@ -159,7 +170,7 @@ export const COMMIT_ACTIVITY_THROTTLE_SECONDS: number = 300;
  * Seconds of no IDE activity (no keystrokes, cursor movement, or window focus)
  * before the pet is considered "idle" and decay is reduced to IDLE_DECAY_FRACTION.
  */
-export const IDLE_THRESHOLD_SECONDS: number = 60; // 1 minute
+export const IDLE_THRESHOLD_SECONDS: number = 120; // 2 minutes
 
 /**
  * Seconds of sustained idle before entering "deep idle": stats are floored at
@@ -211,6 +222,9 @@ const MINIGAME_COIN_FLIP_LOSE: number = -10;
 const MINIGAME_BLACKJACK_WIN: number = 10;
 const MINIGAME_BLACKJACK_PUSH: number = 0;
 const MINIGAME_BLACKJACK_LOSE: number = -10;
+// Boss Battle: play baseline +15; delta win +10, lose −5 → totals: win 25, lose 10
+const MINIGAME_BOSS_BATTLE_WIN: number = 10;
+const MINIGAME_BOSS_BATTLE_LOSE: number = -5;
 
 const CARE_SCORE_HUNGER_WEIGHT: number = 0.30;
 const CARE_SCORE_HAPPINESS_WEIGHT: number = 0.25;
@@ -230,6 +244,8 @@ const OFFLINE_DECAY_MAX_FRACTION: number = 0.60;
 
 /** Active (non-idle) ticks the player has to respond before a call expires (20 × 3 s = 1 min). */
 export const ATTENTION_CALL_RESPONSE_TICKS: number = 20;
+/** Fixed response window for attention-based calls: 10 active minutes at 3 s/tick. */
+export const ATTENTION_CALL_EXPIRY_TICKS: number = 200;
 
 /** Hunger stat at or below which a hunger attention call fires. */
 export const ATTENTION_HUNGER_THRESHOLD: number = 25;
@@ -255,8 +271,8 @@ export const GIFT_PRAISE_HAPPINESS_BOOST: number = 15;
 
 /**
  * Active (non-idle, awake) ticks between "take a break" calls: 600 × 3 s = 30 min.
- * The timer restarts when the call fires and whenever the user goes deep-idle
- * (they have taken a break on their own).
+ * The timer only restarts when the break is actually taken (call answered via
+ * praise()). Idle time pauses it; an ignored call re-fires after its expiry cooldown.
  */
 export const BREAK_CALL_INTERVAL_TICKS: number = 600;
 /** Happiness boost when a break call is answered via praise() — same as a gift. */
@@ -376,6 +392,14 @@ export const OLD_AGE_DEATH_PEAK_WORST_CARE_CHANCE: number = 0.10;
  * chance for senior pets.  Seniors are 3× more likely to fall ill than to die.
  */
 export const OLD_AGE_SICK_CHANCE_MULTIPLIER: number = 3;
+/**
+ * A senior can only die of old age at a day boundary if it was sick at some
+ * point in the game day just ended (`wasSickToday`). That roll uses
+ * `min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state))`.
+ * Tuned so a perfect-care pet that only falls ill from the old-age sickness
+ * roll survives from day 365 to day 730 about 50% of the time (50.2%).
+ */
+export const OLD_AGE_SICK_DAY_DEATH_MULTIPLIER: number = 10;
 
 /**
  * Ticks elapsed while awake before the day timer advances by 1.0 (1 game day = 5 real minutes awake).
@@ -400,11 +424,6 @@ export const TICKS_PER_GAME_DAY_SLEEPING: number = Math.round(5 * TICKS_PER_MINU
 export interface GameConfig {
   /** Whether the attention-call mechanic is active at all. */
   attentionCallsEnabled: boolean;
-  /**
-   * Response-window in ticks for poop, misbehaviour, and gift calls.
-   * needy=80 (4 min), standard=200 (10 min), chilled=400 (20 min).
-   */
-  attentionCallExpiryTicks: number;
   /**
    * Divisor applied to the base and max logChance probabilities for all
    * probabilistic call spawns (poop, misbehaviour, gift).
@@ -437,17 +456,32 @@ export interface GameConfig {
    * Optional so existing config literals don't need it; absent means false.
    */
   immortal?: boolean;
+  /**
+   * Deathless mode (user setting): health is floored at 1 so the pet can't die
+   * from neglect or sickness, but it still gets sick and can still die of old age.
+   * Any tick with it on marks the pet "deathless" — off the leaderboard and high
+   * score, and floored at 1 health, for life even if the setting is later
+   * turned off. Optional; absent means false.
+   */
+  deathless?: boolean;
+  /**
+   * Social features (v2.36.0): CPU friends visit, the matchmaker arrives for
+   * unmarried seniors. A dev-mode preview until release: only `true` turns it
+   * on (absent means off). When off, no visits or proposals start and an
+   * ongoing visit ends.
+   */
+  socialEnabled?: boolean;
 }
 
 /** Sensible defaults used when no explicit config is provided. */
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   attentionCallsEnabled:    true,
-  attentionCallExpiryTicks: 200,  // "standard" = 10 min
   attentionCallRateDivisor: 3.0,  // "fast"
   devMode:                  false,
   devModeAgingMultiplier:   10,
   devModeHealthFloor:       1,
   immortal:                 false,
+  deathless:                false,
 };
 
 /**
@@ -459,6 +493,54 @@ export const LOCAL_PET_GAME_CONFIG: GameConfig = {
   ...DEFAULT_GAME_CONFIG,
   immortal: true,
 };
+
+/**
+ * Config for the standalone mobile app. Mobile differences belong here, not in
+ * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
+ * covers, so the foreground ticker always passes isIdle = false.
+ */
+export const MOBILE_GAME_CONFIG: GameConfig = {
+  ...DEFAULT_GAME_CONFIG,
+};
+
+/** The developer passcode (the `developerPasscode` setting). */
+export const DEVELOPER_PASSCODE = "1234";
+
+/** Developer mode is on only when it's enabled *and* the passcode is right. */
+export function isDevModeActive(enabled: boolean, passcode: string): boolean {
+  return enabled && passcode === DEVELOPER_PASSCODE;
+}
+
+/** How often attention calls spawn: the `attentionCallRate` setting. */
+export type AttentionCallRate = "fast" | "medium" | "slow";
+
+/** Rate setting → `GameConfig.attentionCallRateDivisor`. Unknown values count as "fast". */
+export const ATTENTION_CALL_RATE_DIVISORS: Readonly<Record<AttentionCallRate, number>> = {
+  fast: 3.0, medium: 4.5, slow: 6.0,
+};
+
+/** The user settings a host reads to build a GameConfig. */
+export interface GameSettings {
+  attentionCalls: boolean;
+  attentionCallRate: string;
+  /** True only when developer mode is on *and* the passcode is right. */
+  devMode: boolean;
+  devModeAgingMultiplier: number;
+  devModeHealthFloor: number;
+  socialEnabled: boolean;
+}
+
+/** Build a GameConfig from host settings, clamping out-of-range values. */
+export function buildGameConfig(s: GameSettings): GameConfig {
+  return {
+    attentionCallsEnabled:    s.attentionCalls,
+    attentionCallRateDivisor: ATTENTION_CALL_RATE_DIVISORS[s.attentionCallRate as AttentionCallRate] ?? 3.0,
+    devMode:                  s.devMode,
+    devModeAgingMultiplier:   Math.max(1, s.devModeAgingMultiplier),
+    devModeHealthFloor:       Math.max(0, Math.min(100, s.devModeHealthFloor)),
+    socialEnabled:            s.socialEnabled,
+  };
+}
 
 /** Per-type stat multipliers applied on top of base config constants. */
 interface PetTypeModifiers {
@@ -678,6 +760,19 @@ export interface PetState {
   readonly consecutiveSnacks: number;
   readonly hungerZeroTicks: number;
   readonly medicineDosesGiven: number;
+  /**
+   * True if the pet has been sick at any point in the current game day (from
+   * any cause, even if cured since). Reset to the current `sick` value at each
+   * day boundary. Old-age death is only rolled when this is true.
+   */
+  readonly wasSickToday: boolean;
+  /**
+   * Whole game day the pet must reach before it may evolve, or null when
+   * nothing is held. Set when the pet reaches its evolution threshold while
+   * sick or with a stat at 0 (see evolutionBlocked), so evolution waits for
+   * the next day boundary instead of firing the moment the pet recovers.
+   */
+  readonly evolutionHeldUntilDay: number | null;
 
   /**
    * Monotonically-increasing fractional day counter.
@@ -715,7 +810,10 @@ export interface PetState {
    */
   readonly diedAt: number;
 
-  /** Snacks given in the current wake cycle (resets on wake/createPet). */
+  /** Meals given since the last completed normal sleep; persisted across hosts. */
+  readonly mealsGivenThisCycle: number;
+
+  /** Snacks placed since the last completed normal sleep. */
   readonly snacksGivenThisCycle: number;
 
   /** Snacks currently placed on the floor but not yet consumed. Resets to 0 when the webview reloads. */
@@ -783,15 +881,164 @@ export interface PetState {
   readonly devModeEverUsed: boolean;
 
   /**
+   * Local calendar date (YYYY-MM-DD) of the last daily age bump; null in saves
+   * from before the feature. See applyDailyAgeBump().
+   */
+  readonly lastAgeBumpDate: string | null;
+
+  /**
    * Why this pet can't go on the leaderboard, apart from dev mode: "tampered" (the saved
    * state failed its integrity seal) or "unverified" (loaded from a save written before
    * seals existed). "" when eligible.
    */
   readonly leaderboardIneligible: LeaderboardIneligibleReason;
+
+  // ── Progression ──────────────────────────────────────────────────────────
+
+  /** Save-format version (SCHEMA_VERSION). Old saves without it load as version 0 and are migrated. */
+  readonly schemaVersion: number;
+  /** XP earned by this pet; resets with each new egg. */
+  readonly petXp: number;
+  /** This pet's level (derived from petXp, stored for display). */
+  readonly petLevel: number;
+  /** The player's lifetime progression; carried over to the next pet by createPet(). */
+  readonly trainer: TrainerProgress;
+  /** This pet's daily challenges and streak; a new pet starts afresh. */
+  readonly dailies: DailyChallenges;
+  /** Boss Battles unlocked at level milestones and not yet beaten (boss ids, oldest first). */
+  readonly pendingBosses: readonly string[];
+
+  // ── Social (schemaVersion 2) ─────────────────────────────────────────────
+
+  /** Family line: 1 for a fresh egg, parent's generation + 1 for an heir. */
+  readonly generation: number;
+  /** The friend visiting now, or the one that visited last; null until the first visit. */
+  readonly friend: FriendPet | null;
+  /** The pet's other friends (MAX_FRIENDS in all, counting `friend`), most recent first. */
+  readonly otherFriends: readonly FriendPet[];
+  /** The friend is on the canvas right now; null otherwise. */
+  readonly visit: FriendVisit | null;
+  /** Active ticks since the last visit started (VISIT_MIN_GAP_TICKS). */
+  readonly ticksSinceLastVisit: number;
+  /** Who this pet married; null while single. */
+  readonly partner: PetIdentity | null;
+  /** The egg left by a marriage; hatches as the next pet once this one dies. */
+  readonly heirEgg: HeirEgg | null;
+  /** dayTimer when the pet became a senior; null before then. Drives the matchmaker. */
+  readonly seniorSinceDay: number | null;
+  /** A marriage offer waiting for acceptProposal() / declineProposal(); null when none. */
+  readonly proposal: Proposal | null;
+  /** Active ticks before another proposal can be made after a decline. */
+  readonly proposalCooldownTicks: number;
+  /** Item ids the pet carries (ITEM_CATALOG), oldest first; at most MAX_ITEMS. */
+  readonly items: readonly string[];
+  /** Decoration item ids placed on the floor, oldest first; at most MAX_DECOR. */
+  readonly decor: readonly string[];
+  /** The animal that lives with this pet (COMPANION_BY_SPRITE); null when the character has none. */
+  readonly companion: CompanionPet | null;
+}
+
+/** An animal living with the pet. It ages with the pet, never dies and has no buttons except "pet". */
+export interface CompanionPet {
+  readonly spriteType: string;
+  readonly hunger: number;
+  readonly happiness: number;
+  /** Active ticks before petCompanion() works again. */
+  readonly petCooldownTicks: number;
+}
+
+/** Who another (CPU) pet is: enough to draw it. */
+export interface PetIdentity {
+  readonly name: string;
+  readonly spriteType: string;
+  readonly petType: string;
+}
+
+/** The CPU friend that visits; friendship 0–100 (see FRIENDSHIP_LEVELS). */
+export interface FriendPet extends PetIdentity {
+  readonly friendship: number;
+  readonly visits: number;
+  /** dayTimer when this friend last visited; drives drifting away (FRIEND_DRIFT_DAYS). */
+  readonly lastVisitDay?: number;
+}
+
+/** An ongoing visit. Play and gift can each be done once per visit. */
+export interface FriendVisit {
+  readonly ticksLeft: number;
+  readonly played: boolean;
+  readonly gifted: boolean;
+  /** Item id the friend brought this visit, if any (drawn being dropped on arrival). */
+  readonly broughtItem?: string;
+  /** Ticks left of the visit-timer pause while a minigame with the friend runs (startFriendGame). */
+  readonly gameTicks?: number;
+}
+
+/** The egg a married pet leaves for the next generation. */
+export interface HeirEgg {
+  readonly spriteType: string;
+  readonly petType: string;
+}
+
+/** A marriage offer: from the friend (at Partner level) or a matchmaker's CPU match. */
+export interface Proposal extends PetIdentity {
+  readonly from: "friend" | "matchmaker";
+}
+
+/**
+ * The player's lifetime progression. Survives pet death: hosts pass the old
+ * pet's `trainer` into createPet() when a new egg starts.
+ */
+export interface TrainerProgress {
+  readonly xp: number;
+  readonly level: number;
+  /** Ids of unlocked achievements (see ACHIEVEMENTS), in unlock order. */
+  readonly achievements: readonly string[];
+  /** Lifetime counters that drive the achievements (keys: AchievementCounter). */
+  readonly counters: Readonly<Record<string, number>>;
+  /** Local date (YYYY-MM-DD) the daily XP buckets belong to. */
+  readonly xpDay: string;
+  /** XP earned today per daily-capped source (see XP_DAILY_CAPS). */
+  readonly xpToday: Readonly<Record<string, number>>;
+  /** Local clock hour (YYYY-MM-DDTHH) the hourly XP buckets belong to. */
+  readonly xpHour: string;
+  /** XP earned this hour per hourly-capped source (see XP_HOURLY_CAPS). */
+  readonly xpThisHour: Readonly<Record<string, number>>;
+}
+
+/** A pet's daily challenges (see DAILY_CHALLENGES) and its streak. */
+export interface DailyChallenges {
+  /** Local date (YYYY-MM-DD) the picks belong to; "" before the first roll. */
+  readonly day: string;
+  /** Today's challenge ids: one coder, one keeper, one wildcard. */
+  readonly picks: readonly string[];
+  /** Trainer counters when the day started; progress is measured from these. */
+  readonly baseline: Readonly<Record<string, number>>;
+  /** Ids of today's completed challenges. */
+  readonly done: readonly string[];
+  /** Weekdays in a row with all three done (weekends neither break nor extend it). */
+  readonly streak: number;
+  /** Last day (YYYY-MM-DD) the streak was extended. */
+  readonly streakDay: string;
 }
 
 /** Reasons (besides dev mode) a pet can't be submitted to the leaderboard. */
-export type LeaderboardIneligibleReason = "" | "tampered" | "unverified";
+export type LeaderboardIneligibleReason = "" | "tampered" | "unverified" | "deathless";
+
+/** True once this pet has lived in deathless mode (it can't reach the leaderboard or high score). */
+export function isDeathlessPet(state: PetState): boolean {
+  return state.leaderboardIneligible === "deathless";
+}
+
+/**
+ * Mark a pet as having used deathless mode. Sticky; a "tampered" mark wins since
+ * it is the stronger reason. Returns the same object when nothing changes.
+ */
+export function markDeathless(state: PetState): PetState {
+  if (state.leaderboardIneligible === "deathless" || state.leaderboardIneligible === "tampered") {
+    return state;
+  }
+  return { ...state, leaderboardIneligible: "deathless" };
+}
 
 // ---------------------------------------------------------------------------
 // HighScore — persisted record of the best run
@@ -882,9 +1129,10 @@ function logChance(ticksSinceLast: number, base: number, max: number): number {
 function pickCravingFood(state: PetState, hunger: number, sick: boolean): CravingFood | null {
   if (sick || hunger >= STAT_MAX) return null;
   const snackBlocked = state.consecutiveSnacks >= 2 ||
-    state.snacksGivenThisCycle >= SNACK_MAX_PER_CYCLE ||
-    state.snacksOnFloor >= MAX_FLOOR_SNACKS;
-  const mealPointless = hunger >= CRAVING_MEAL_MAX_HUNGER;
+    state.snacksGivenThisCycle >= (state.spriteType === "stu" ? 15 : SNACK_MAX_PER_CYCLE) ||
+    state.snacksOnFloor >= maxFloorSnacks(state.spriteType);
+  const mealPointless = hunger >= CRAVING_MEAL_MAX_HUNGER ||
+    state.mealsGivenThisCycle >= (state.spriteType === "stu" ? 10 : FEED_MEAL_MAX_PER_CYCLE);
   if (snackBlocked) return mealPointless ? null : "meal";
   if (mealPointless) return "snack";
   return Math.random() < 0.5 ? "snack" : "meal";
@@ -1070,6 +1318,12 @@ export function careTierLabel(careScore: number): string {
   return labels[tier];
 }
 
+/** Plain post-mortem care score, only for an old-age death (including reloaded saves). */
+export function oldAgeCareScore(state: PetState): number | null {
+  if (state.alive || !state.recentEventLog.includes("died_of_old_age")) { return null; }
+  return Math.round(computeCareScore(state) * 100);
+}
+
 // ---------------------------------------------------------------------------
 // Sprite type — randomly assigned at hatch
 // ---------------------------------------------------------------------------
@@ -1093,7 +1347,7 @@ export type SpriteType =
   | "rat" | "ox" | "tiger" | "rabbit" | "dragon" | "snake"
   | "horse" | "sheep" | "monkey" | "rooster" | "dog" | "pig"
   | typeof ROTATION_ANIMALS[number]
-  | "tim" | "testsprite" | "roo" | "stu";
+  | "tim" | "testsprite" | "stu";
 
 /**
  * Sample a random sprite type at pet creation.
@@ -1114,9 +1368,14 @@ export function randomSpriteType(): string {
  * @param petType - One of the valid pet type identifiers.
  * @param unlockedCharacter - spriteType of a custom character to force (e.g. "tim"), or null for random.
  *   When provided, the forced name must be resolved by the caller or registry before passing `name`.
+ * @param trainer - The previous pet's trainer progress, so XP and achievements carry over; null starts fresh.
+ * @param lineage - Family line for an heir (see hatchHeir); null starts generation 1.
  * @returns A freshly initialised PetState.
  */
-export function createPet(name: string, petType: string, unlockedCharacter: string | null = null): PetState {
+export function createPet(
+  name: string, petType: string, unlockedCharacter: string | null = null,
+  trainer: TrainerProgress | null = null, lineage: { generation: number } | null = null,
+): PetState {
   const modifiers = PET_TYPE_MODIFIERS[petType] ?? PET_TYPE_MODIFIERS.codeling;
   const baseHealth = modifiers.baseHealth;
   const resolvedName   = name;
@@ -1145,6 +1404,8 @@ export function createPet(name: string, petType: string, unlockedCharacter: stri
     consecutiveSnacks: 0,
     hungerZeroTicks: 0,
     medicineDosesGiven: 0,
+    wasSickToday: false,
+    evolutionHeldUntilDay: null,
     careScoreHungerSum: 0,
     careScoreHappinessSum: 0,
     careScoreHealthSum: 0,
@@ -1155,6 +1416,7 @@ export function createPet(name: string, petType: string, unlockedCharacter: stri
     wasDeepIdle: false,
     spawnedAt: Date.now(),
     diedAt: 0,
+    mealsGivenThisCycle: 0,
     snacksGivenThisCycle: 0,
     snacksOnFloor: 0,
     paused: false,
@@ -1175,7 +1437,27 @@ export function createPet(name: string, petType: string, unlockedCharacter: stri
     breakNapTicksRemaining: 0,
     cravingFood: null,
     devModeEverUsed: false,
+    lastAgeBumpDate: localDateKey(Date.now()),
     leaderboardIneligible: "",
+    schemaVersion: SCHEMA_VERSION,
+    petXp: 0,
+    petLevel: 1,
+    trainer: trainer ?? createTrainer(),
+    dailies: createDailies(),
+    pendingBosses: [],
+    generation: Math.max(1, Math.floor(lineage?.generation ?? 1)),
+    friend: null,
+    otherFriends: [],
+    visit: null,
+    ticksSinceLastVisit: 0,
+    partner: null,
+    heirEgg: null,
+    seniorSinceDay: null,
+    proposal: null,
+    proposalCooldownTicks: 0,
+    items: [],
+    decor: [],
+    companion: newCompanionFor(resolvedSprite),
   };
 
   return withDerivedFields(partial);
@@ -1241,6 +1523,40 @@ function checkWeightTierEvents(prev: number, next: number, events: string[]): vo
 // Tick — advance game state by one step
 // ---------------------------------------------------------------------------
 
+/** Local calendar date of a timestamp as YYYY-MM-DD. */
+export function localDateKey(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number): string => (n < 10 ? "0" : "") + n;
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+
+/**
+ * Daily age bump: the first tick on a new local calendar day adds one day to
+ * dayTimer and drops the fraction (8.5 → 9.0), so idle pets still age. Only one
+ * bump however many days were missed. Saves from before the feature
+ * (lastAgeBumpDate null) just record today. Emits "aged_overnight".
+ */
+export function applyDailyAgeBump(state: PetState, nowMs: number = Date.now()): PetState {
+  if (!state.alive || state.paused) { return state; }
+  const today = localDateKey(nowMs);
+  if (state.lastAgeBumpDate === today) { return state; }
+  if (state.lastAgeBumpDate === null || state.lastAgeBumpDate === undefined) {
+    return { ...state, lastAgeBumpDate: today };
+  }
+  const dayTimer = Math.floor(state.dayTimer + 1);
+  const careMistakes = Math.floor(dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS) >
+                       Math.floor(state.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS)
+    ? Math.max(0, state.careMistakes - 1) : state.careMistakes;
+  return {
+    ...state,
+    dayTimer,
+    ageDays: dayTimer,
+    careMistakes,
+    lastAgeBumpDate: today,
+    events: [...state.events, "aged_overnight"],
+  };
+}
+
 /**
  * Advance the pet's game state by one tick (TICK_INTERVAL_SECONDS real seconds).
  *
@@ -1258,7 +1574,21 @@ function checkWeightTierEvents(prev: number, next: number, events: string[]): vo
  * @param state - The current pet state.
  * @returns A new PetState after one tick.
  */
-export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boolean = false, config: GameConfig = DEFAULT_GAME_CONFIG): PetState {
+export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boolean = false, config: GameConfig = DEFAULT_GAME_CONFIG, nowMs: number = Date.now()): PetState {
+  const bumped = applyDailyAgeBump(state, nowMs);
+  const agedOvernight = bumped.dayTimer !== state.dayTimer;
+  state = bumped;
+  let next = tickCompanion(tickSocial(state, tickCore(state, isIdle, isDeepIdle, config), isIdle, isDeepIdle, config), isIdle, isDeepIdle);
+  if (agedOvernight && !next.events.includes("aged_overnight")) {
+    next = { ...next, events: [...next.events, "aged_overnight"] };
+  }
+  if (next.events.some((e) => e.startsWith("evolved_to_"))) { next = awardXp(next, "evolve"); }
+  if (next.events.includes("friend_made")) { next = awardXp(next, "befriend"); }
+  if (next.events.includes("best_friends")) { next = awardXp(next, "best_friend"); }
+  return next;
+}
+
+function tickCore(state: PetState, isIdle: boolean, isDeepIdle: boolean, config: GameConfig): PetState {
   if (!state.alive) {
     return state;
   }
@@ -1268,6 +1598,9 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
   // Any tick in dev mode (faster aging, health floor) bars this pet from the leaderboard for life.
   if (config.devMode && !state.devModeEverUsed) {
     state = { ...state, devModeEverUsed: true };
+  }
+  if (config.deathless) {
+    state = markDeathless(state);
   }
   const modifiers = PET_TYPE_MODIFIERS[state.petType] ?? PET_TYPE_MODIFIERS.codeling;
   if (state.breakNapTicksRemaining > 0) {
@@ -1361,8 +1694,6 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
     ticksSinceLastCraving += 1;
     if (!sleeping) { ticksSinceLastBreakCall += 1; }
   }
-  // Away from the keyboard counts as a break
-  if (isDeepIdle) { ticksSinceLastBreakCall = 0; }
   } // end Step 0
 
   if (!sleeping) {
@@ -1516,8 +1847,7 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
   if (config.attentionCallsEnabled) {
   if (activeAttentionCall !== null && !isIdle) {
     attentionCallActiveTicks += 1;
-    // poop / misbehaviour / gift and the whim calls (play / pat / craving) use the
-    // configurable expiry window; all other call types use the fixed 1-minute (20-tick) window.
+    // Attention-based calls get 10 active minutes; need-based calls get 1 active minute.
     const expiryTicks = (activeAttentionCall === "poop" ||
                          activeAttentionCall === "misbehaviour" ||
                          activeAttentionCall === "gift" ||
@@ -1525,7 +1855,7 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
                          activeAttentionCall === "pat" ||
                          activeAttentionCall === "craving" ||
                          activeAttentionCall === "break")
-      ? config.attentionCallExpiryTicks
+      ? ATTENTION_CALL_EXPIRY_TICKS
       : ATTENTION_CALL_RESPONSE_TICKS;
     if (attentionCallActiveTicks >= expiryTicks) {
       // Call expired — apply stat penalty
@@ -1616,7 +1946,6 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
                ticksSinceLastBreakCall >= BREAK_CALL_INTERVAL_TICKS) {
       activeAttentionCall = "break";
       attentionCallActiveTicks = 0;
-      ticksSinceLastBreakCall = 0;
       events.push("attention_call_break");
     // Whim calls — random, at any stat level, after every need-based call so a
     // real need always wins. Not while idle: nobody is there to answer them.
@@ -1659,7 +1988,7 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
   // above, so a same-tick damage source can never slip through.
   //  • Health never falls below its value entering this tick while idle
   //    (BUG-S02) — the damage blocks above are already gated, this is the net.
-  //  • When sick or in any other damage state (starving, miserable, exhausted),
+  //  • Always in deep idle, or when sick/in any damage state during regular idle,
   //    hunger/happiness/energy stop decaying at IDLE_STAT_FLOOR. The damage
   //    blocks are skipped while idle, so this keys off inDamageState rather
   //    than damage actually taken. The floor is capped at each stat's value
@@ -1667,7 +1996,7 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
   //    raised back up.
   if (isIdle || isDeepIdle) {
     health = Math.max(health, state.health);
-    if (inDamageState || tookDamageThisTick) {
+    if (isDeepIdle || inDamageState || tookDamageThisTick) {
       hunger    = Math.max(hunger,    Math.min(state.hunger,    IDLE_STAT_FLOOR));
       happiness = Math.max(happiness, Math.min(state.happiness, IDLE_STAT_FLOOR));
       energy    = Math.max(energy,    Math.min(state.energy,    IDLE_STAT_FLOOR));
@@ -1688,6 +2017,12 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
 
   // Immortal pets never drop below 1 health, so the bar never reads "0" while alive.
   if (config.immortal && health < 1) {
+    health = 1;
+  }
+
+  // Deathless (setting on, or a pet that has ever been deathless — it stays
+  // deathless for life): same floor, but the old-age roll below still applies.
+  if ((config.deathless || isDeathlessPet(state)) && health < 1) {
     health = 1;
   }
 
@@ -1718,9 +2053,11 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
     hunger, happiness, energy, health, weight, poops, ticksSinceLastPoop,
     nextPoopIntervalTicks,
     hungerZeroTicks, sick, alive, ticksAlive, sleeping, ageDays, dayTimer,
+    wasSickToday: state.wasSickToday || state.sick || sick,
     careScoreHungerSum, careScoreHappinessSum, careScoreHealthSum, careScoreTicks,
     events,
-    // Reset snack counter on auto-wake (mirrors the reset in wake())
+    // Only completed normal sleep refills food allowances (never a break nap).
+    mealsGivenThisCycle: events.includes("auto_woke_up") ? 0 : state.mealsGivenThisCycle,
     snacksGivenThisCycle: events.includes("auto_woke_up") ? 0 : state.snacksGivenThisCycle,
     wasIdle: isIdle,
     wasDeepIdle: isDeepIdle,
@@ -1747,9 +2084,17 @@ export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boole
   const afterStage = isIdle ? withDerivedFields(afterDecay) : checkStageProgression(afterDecay);
   // ageDays is Math.floor(new dayTimer), computed above; state.ageDays is pre-tick value.
   // Skipped while idle so a senior can never die of old age while the user is away.
-  if (ageDays > state.ageDays && !config.immortal && !isIdle && !isDeepIdle) {
-    const afterDeath = rollOldAgeDeath(afterStage, Math.random());
-    return afterDeath.alive ? rollOldAgeSickness(afterDeath, Math.random()) : afterDeath;
+  // The death roll only fires if the pet was sick during the day just ended
+  // (wasSickToday). Every boundary, rolled or not, starts the new day's flag
+  // from the current sick state, so an illness still running carries over.
+  if (ageDays > state.ageDays) {
+    if (!config.immortal && !isIdle && !isDeepIdle) {
+      const afterDeath = rollOldAgeDeath(afterStage, Math.random());
+      if (!afterDeath.alive) { return afterDeath; }
+      const afterSick = rollOldAgeSickness(afterDeath, Math.random());
+      return { ...afterSick, wasSickToday: afterSick.sick };
+    }
+    return { ...afterStage, wasSickToday: afterStage.sick };
   }
   return afterStage;
 }
@@ -1780,7 +2125,7 @@ function tickBreakNap(state: PetState, isIdle: boolean, isDeepIdle: boolean, con
     ...state,
     ticksAlive, dayTimer, ageDays: Math.floor(dayTimer), careMistakes,
     energy, breakNapTicksRemaining,
-    ...(napOver ? { sleeping: false, snacksGivenThisCycle: 0 } : {}),
+    ...(napOver ? { sleeping: false } : {}),
     wasIdle: isIdle,
     wasDeepIdle: isDeepIdle,
     events,
@@ -1842,7 +2187,35 @@ function checkStageProgression(
   if (nextStage === undefined) {
     return withDerivedFields(partial);
   }
+
+  // A held evolution waits for the day boundary it was pushed to.
+  const held = partial.evolutionHeldUntilDay;
+  if (held !== null && partial.dayTimer < held) {
+    return withDerivedFields(partial);
+  }
+  // Sick or a stat at 0: no evolving today. Try again at the next day boundary.
+  if (evolutionBlocked(partial)) {
+    return withDerivedFields({
+      ...partial,
+      evolutionHeldUntilDay: Math.floor(partial.dayTimer) + 1,
+      events: [...(partial.events as string[]), "evolution_held"],
+    });
+  }
   return evolveTo(partial, nextStage);
+}
+
+/**
+ * True when a pet that has reached its evolution threshold must not evolve
+ * yet: it is sick, or hunger, happiness, energy or health is at 0. The egg
+ * has no needs, so it always hatches on time.
+ */
+export function evolutionBlocked(
+  state: Pick<PetState, "stage" | "sick" | "hunger" | "happiness" | "energy" | "health">
+): boolean {
+  if (state.stage === "egg") { return false; }
+  return state.sick ||
+    state.hunger === STAT_MIN || state.happiness === STAT_MIN ||
+    state.energy === STAT_MIN || state.health === STAT_MIN;
 }
 
 /**
@@ -1879,6 +2252,7 @@ function evolveTo(
     careScoreHealthSum: 0,
     careScoreTicks: 0,
     careMistakes: 0,                              // reset for new stage
+    evolutionHeldUntilDay: null,
     // lifetimeCareMistakes intentionally preserved (already in ...partial)
     events: [...(partial.events as string[]), `evolved_to_${nextStage}`],
   };
@@ -1943,18 +2317,21 @@ function answerCraving(
  */
 export function feedMeal(
   state: PetState,
-  mealsGivenThisCycle: number,
+  mealsGivenThisCycle: number = state.mealsGivenThisCycle,
   opts?: { maxPerCycle?: number; hungerMult?: number; weightGain?: number },
 ): PetState {
-  const cap = opts?.maxPerCycle ?? FEED_MEAL_MAX_PER_CYCLE;
-  const hungerBoost = Math.round(FEED_MEAL_HUNGER_BOOST * (opts?.hungerMult ?? 1));
+  const cap = opts?.maxPerCycle ?? (state.spriteType === "stu" ? 10 : FEED_MEAL_MAX_PER_CYCLE);
+  // Legacy hosts may pass their own counter; they cannot lower the saved count.
+  const mealsUsed = Math.max(state.mealsGivenThisCycle, mealsGivenThisCycle);
+  const baseHungerBoost = state.spriteType === "stu" ? STU_MEAL_HUNGER_BOOST : FEED_MEAL_HUNGER_BOOST;
+  const hungerBoost = Math.round(baseHungerBoost * (opts?.hungerMult ?? 1));
   if (state.sick) {
     return withDerivedFields({ ...state, events: ["meal_refused_sick"] });
   }
-  if (mealsGivenThisCycle >= cap) {
+  if (mealsUsed >= cap) {
     return withDerivedFields({ ...state, events: ["meal_refused"] });
   }
-  const newWeight = clampWeight(state.weight + (opts?.weightGain ?? FEED_MEAL_WEIGHT_GAIN));
+  const newWeight = clampWeight(state.weight + (opts?.weightGain ?? (state.spriteType === "stu" ? 4 : FEED_MEAL_WEIGHT_GAIN)));
   const events: string[] = ["fed_meal"];
   checkWeightTierEvents(state.weight, newWeight, events);
   // Answers hunger, a meal craving, or critical_health — whichever is active.
@@ -1962,15 +2339,17 @@ export function feedMeal(
     answerCraving(state, "meal") ??
     answerAttentionCall(state, "critical_health");
   if (answered) { events.push(`attention_call_answered_${state.activeAttentionCall}`); }
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     ...(answered ?? {}),
     hunger: clampStat(state.hunger + hungerBoost),
     weight: newWeight,
+    mealsGivenThisCycle: mealsUsed + 1,
     consecutiveSnacks: 0,
+    companion: careForCompanion(state.companion, COMPANION_MEAL_HUNGER, 0),
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events,
-  });
+  }), "care", Date.now(), answered !== null);
 }
 
 /**
@@ -1993,10 +2372,10 @@ export function startSnack(state: PetState, opts?: { maxPerCycle?: number }): Pe
   if (state.sick) {
     return withDerivedFields({ ...state, events: ["snack_refused_sick"] });
   }
-  if (state.snacksOnFloor >= MAX_FLOOR_SNACKS) {
+  if (state.snacksOnFloor >= maxFloorSnacks(state.spriteType)) {
     return withDerivedFields({ ...state, events: ["snack_refused"] });
   }
-  const cap = opts?.maxPerCycle ?? SNACK_MAX_PER_CYCLE;
+  const cap = opts?.maxPerCycle ?? (state.spriteType === "stu" ? 15 : SNACK_MAX_PER_CYCLE);
   if (state.snacksGivenThisCycle >= cap) {
     return withDerivedFields({ ...state, events: ["snack_refused"] });
   }
@@ -2009,7 +2388,7 @@ export function startSnack(state: PetState, opts?: { maxPerCycle?: number }): Pe
     answerAttentionCall(state, "critical_health");
   if (answered) { events.push(`attention_call_answered_${state.activeAttentionCall}`); }
 
-  return withDerivedFields({
+  const next = withDerivedFields({
     ...state,
     ...(answered ?? {}),
     snacksGivenThisCycle,
@@ -2017,6 +2396,7 @@ export function startSnack(state: PetState, opts?: { maxPerCycle?: number }): Pe
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events,
   });
+  return answered ? awardXp(next, "call") : next;
 }
 
 /**
@@ -2039,7 +2419,8 @@ export function consumeSnack(state: PetState, opts?: { hungerMult?: number; sick
   if (state.snacksOnFloor <= 0) {
     return withDerivedFields({ ...state, events: [] });
   }
-  const hungerBoost = Math.round(FEED_SNACK_HUNGER_BOOST * (opts?.hungerMult ?? 1));
+  const baseHungerBoost = state.spriteType === "stu" ? STU_SNACK_HUNGER_BOOST : FEED_SNACK_HUNGER_BOOST;
+  const hungerBoost = Math.round(baseHungerBoost * (opts?.hungerMult ?? 1));
   const sickAt = opts?.sickThreshold ?? MAX_CONSECUTIVE_SNACKS_BEFORE_SICK;
   const events: string[] = [];
   let sick = state.sick;
@@ -2051,19 +2432,21 @@ export function consumeSnack(state: PetState, opts?: { hungerMult?: number; sick
   }
   events.push("fed_snack");
 
-  const newWeight = clampWeight(state.weight + (opts?.weightGain ?? FEED_SNACK_WEIGHT_GAIN));
+  const newWeight = clampWeight(state.weight + (opts?.weightGain ?? (state.spriteType === "stu" ? 2 : FEED_SNACK_WEIGHT_GAIN)));
   checkWeightTierEvents(state.weight, newWeight, events);
 
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     hunger: clampStat(state.hunger + hungerBoost),
     happiness: clampStat(state.happiness + FEED_SNACK_HAPPINESS_BOOST),
     weight: newWeight,
     consecutiveSnacks,
     snacksOnFloor: Math.max(0, state.snacksOnFloor - 1),
+    companion: careForCompanion(state.companion, COMPANION_SNACK_HUNGER, COMPANION_SNACK_HAPPINESS),
     sick,
+    wasSickToday: state.wasSickToday || sick,
     events,
-  });
+  }), "snack");
 }
 
 /**
@@ -2099,16 +2482,17 @@ export function play(state: PetState, opts?: { weightLoss?: number }): PetState 
   checkWeightTierEvents(state.weight, newWeight, events);
   const answered = answerAttentionCall(state, "play") ?? answerAttentionCall(state, "unhappiness");
   if (answered) { events.push(`attention_call_answered_${state.activeAttentionCall}`); }
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     ...(answered ?? {}),
     happiness: clampStat(state.happiness + PLAY_HAPPINESS_BOOST),
     energy: clampStat(state.energy - PLAY_ENERGY_COST),
     weight: newWeight,
     consecutiveSnacks: 0,
+    companion: careForCompanion(state.companion, 0, COMPANION_PLAY_HAPPINESS),
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events,
-  });
+  }), "care", Date.now(), answered !== null);
 }
 
 /**
@@ -2127,7 +2511,7 @@ export function pat(state: PetState): PetState {
   const events: string[] = ["patted"];
   checkWeightTierEvents(state.weight, newWeight, events);
   if (answered) { events.push(`attention_call_answered_${state.activeAttentionCall}`); }
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     ...(answered ?? {}),
     happiness:        clampStat(state.happiness + PAT_HAPPINESS_BOOST),
@@ -2136,7 +2520,7 @@ export function pat(state: PetState): PetState {
     consecutiveSnacks: 0,
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events,
-  });
+  }), "care", Date.now(), answered !== null);
 }
 
 /**
@@ -2162,11 +2546,15 @@ export function applyTokenCostView(state: PetState): PetState {
  *
  * @param game - "guess" (legacy coin-flip), "memory" (Pattern Memory),
  *               "left_right" (Left / Right), "higher_lower" (Higher or Lower),
- *               "coin_flip" (Coin Flip), or "blackjack" (Stu's one-round Blackjack).
+ *               "coin_flip" (Coin Flip), "blackjack" (Stu's one-round Blackjack),
+ *               "fetch" (the dog's Coin Flip), "tug_of_war" (the dog's Left / Right),
+ *               "boxing" (the kangaroos' Left / Right), "laser" (the cat's Left / Right) or
+ *               "boss_battle" (turn-based Boss Battle).
  * @param result - "win" or "lose" ("push" too for blackjack).
  * @returns A positive integer to add to the pet's happiness stat (0 for coin_flip loss).
  */
 export function happinessDeltaForMinigame(game: string, result: string): number {
+  game = minigameStatsKey(game);
   if (game === "left_right") {
     if (result === "win") {
       return Math.floor(Math.random() * (MINIGAME_LR_WIN_MAX - MINIGAME_LR_WIN_MIN + 1)) + MINIGAME_LR_WIN_MIN; // +5–+15
@@ -2187,6 +2575,9 @@ export function happinessDeltaForMinigame(game: string, result: string): number 
     if (result === "push") { return MINIGAME_BLACKJACK_PUSH; }  // 0
     return MINIGAME_BLACKJACK_LOSE;                             // −10
   }
+  if (game === "boss_battle") {
+    return result === "win" ? MINIGAME_BOSS_BATTLE_WIN : MINIGAME_BOSS_BATTLE_LOSE; // +10 win, −5 lose
+  }
   if (game === "memory" && result === "win") {
     return MINIGAME_MEMORY_WIN_HAPPINESS_BOOST;
   }
@@ -2197,48 +2588,89 @@ export function happinessDeltaForMinigame(game: string, result: string): number 
 }
 
 /**
+ * The game whose stats a mini-game uses. The dog's Fetch replaces Coin Flip and
+ * its Tug-of-War replaces Left / Right, as do the kangaroos' Boxing and the cat's
+ * Laser Pointer, so they share those games' rewards.
+ */
+export function minigameStatsKey(game: string): string {
+  if (game === "fetch") { return "coin_flip"; }
+  if (game === "tug_of_war") { return "left_right"; }
+  if (game === "boxing") { return "left_right"; }
+  if (game === "laser") { return "left_right"; }
+  return game;
+}
+
+/**
  * Apply a mini-game result happiness delta to the pet state.
  *
- * Also applies an additional weight loss for vigorous mini-games (BUGFIX-034):
- *   - left_right and higher_lower: −3 extra weight (total −6 with play() baseline)
- *   - coin_flip and blackjack: no extra weight loss (total −3 from play() only)
+ * Normal pets lose 5 weight for every game via play(). Stu retains a further
+ * 3 weight loss for left_right, tug_of_war, boxing, laser and higher_lower.
  *
  * @param state - The current pet state.
- * @param game - "left_right", "higher_lower", "coin_flip", "blackjack", "guess", or "memory".
+ * @param game - "left_right", "higher_lower", "coin_flip", "blackjack", "fetch", "tug_of_war", "boxing", "laser", "boss_battle", "guess", or "memory".
  * @param result - "win" or "lose" ("push" too for blackjack).
- * @returns A new PetState after the happiness delta is applied.
+ * @param bossAccess - Boss Battle access from the host's dev-mode settings:
+ *          "off" ignores every boss result, "queue" needs an unlocked boss,
+ *          "always" also lets a pet with no boss waiting fight its tier's boss.
+ * @returns A new PetState after the happiness delta is applied. A win awards
+ *          "minigame" XP, or "boss_battle" XP for the Boss Battle.
  */
 export function applyMinigameResult(
   state: PetState,
   game: string,
-  result: string
+  result: string,
+  bossAccess: BossAccess = "queue"
 ): PetState {
   const delta = happinessDeltaForMinigame(game, result);
-  const isVigorousGame = game === "left_right" || game === "higher_lower";
+  const statsGame = minigameStatsKey(game);
+  const isVigorousGame = state.spriteType === "stu" && (statsGame === "left_right" || statsGame === "higher_lower");
+  // Hosts call this straight after play(): carry over any attention call that
+  // play() answered, otherwise its answered event (and toast / log line) is lost.
+  const answered = state.events.filter((e) => e.startsWith("attention_call_answered_"));
+  const queued = state.pendingBosses ?? [];
+  // "always" with nothing queued fights a stand-in boss that is never stored.
+  const pending = game === "boss_battle" && bossAccess === "always" && queued.length === 0
+    ? [bossIdForLevel(state.petLevel)] : queued;
+  if (game === "boss_battle" && (bossAccess === "off" || pending.length === 0)) {
+    // No boss unlocked: ignore the result so the webview can't farm boss XP.
+    return withDerivedFields({ ...state, events: [...answered, "boss_battle_no_boss"] });
+  }
   const newWeight = isVigorousGame
     ? clampWeight(state.weight - PLAY_WEIGHT_LOSS_BONUS)
     : state.weight;
-  // Hosts call this straight after play(): carry over any attention call that
-  // play() answered, otherwise its answered event (and toast / log line) is lost.
   const events: string[] = [
-    ...state.events.filter((e) => e.startsWith("attention_call_answered_")),
+    ...answered,
     `minigame_${game}_${result}`,
   ];
   if (isVigorousGame) {
     checkWeightTierEvents(state.weight, newWeight, events);
   }
-  return withDerivedFields({
+  const won = result === "win";
+  const next = withDerivedFields({
     ...state,
     happiness: clampStat(state.happiness + delta),
     weight: newWeight,
     events,
+    pendingBosses: game === "boss_battle" && won ? queued.slice(1) : queued,
   });
+  if (!won) { return next; }
+  const awarded = awardXp(next, game === "boss_battle" ? "boss_battle" : "minigame");
+  // Every MINIGAME_WINS_PER_ITEM wins finds an item, cycling through the catalogue
+  const wins = awarded.trainer.counters["minigameWins"] ?? 0;
+  if (wins === 0 || wins % MINIGAME_WINS_PER_ITEM !== 0 || awarded.items.length >= MAX_ITEMS) { return awarded; }
+  const found = ITEM_CATALOG[(wins / MINIGAME_WINS_PER_ITEM - 1) % ITEM_CATALOG.length].id;
+  return {
+    ...awarded,
+    items: withItem(awarded.items, found),
+    events: [...awarded.events, `item_found_${found}`],
+    recentEventLog: [...awarded.recentEventLog, `item_found_${found}`].slice(-RECENT_EVENT_LOG_MAX),
+  };
 }
 
 /**
  * Put the pet to sleep.
  *
- * If the pet is already sleeping the call is a no-op.
+ * Only allowed below SLEEP_ENERGY_THRESHOLD. Already sleeping is a no-op.
  *
  * @param state - The current pet state.
  * @returns A new PetState after the action.
@@ -2247,13 +2679,17 @@ export function sleep(state: PetState): PetState {
   if (state.sleeping) {
     return withDerivedFields({ ...state, events: ["already_sleeping"] });
   }
+  if (state.energy >= SLEEP_ENERGY_THRESHOLD) {
+    return withDerivedFields({ ...state, events: ["sleep_refused_high_energy"] });
+  }
   const answered = answerAttentionCall(state, "low_energy");
   const events: string[] = ["fell_asleep"];
   if (answered) { events.push("attention_call_answered_low_energy"); }
-  return withDerivedFields({ ...state, ...(answered ?? {}), sleeping: true,
+  const next = withDerivedFields({ ...state, ...(answered ?? {}), sleeping: true,
     consecutiveSnacks: 0,
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events });
+  return answered ? awardXp(next, "call") : next;
 }
 
 /**
@@ -2294,7 +2730,7 @@ export function clean(state: PetState): PetState {
   const answered = answerAttentionCall(state, "poop");
   const events: string[] = ["cleaned"];
   if (answered) { events.push("attention_call_answered_poop"); }
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     ...(answered ?? {}),
     poops: 0,
@@ -2303,7 +2739,7 @@ export function clean(state: PetState): PetState {
     poopOverLimitTicks: 0,
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events,
-  });
+  }), "clean", Date.now(), answered !== null);
 }
 
 /**
@@ -2329,20 +2765,21 @@ export function giveMedicine(state: PetState): PetState {
   if (medicineDosesGiven >= MEDICINE_DOSES_TO_CURE) {
     sick = false;
     events.push("cured");
-    return withDerivedFields({
+    return awardXp(withDerivedFields({
       ...state,
       ...(answered ?? {}),
       sick: sick as boolean,
+      wasSickToday: true,
       medicineDosesGiven: 0,
       consecutiveSnacks: 0,
       careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
       events,
-    });
+    }), "cure", Date.now(), answered !== null);
   }
 
-  return withDerivedFields({ ...state, ...(answered ?? {}), medicineDosesGiven,
+  return awardXp(withDerivedFields({ ...state, ...(answered ?? {}), medicineDosesGiven,
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
-    events });
+    events }), "care", Date.now(), answered !== null);
 }
 
 /**
@@ -2355,17 +2792,20 @@ export function scold(state: PetState): PetState {
   const answered = answerAttentionCall(state, "misbehaviour");
   const events: string[] = ["scolded"];
   if (answered) { events.push("attention_call_answered_misbehaviour"); }
-  return withDerivedFields({
+  const next = withDerivedFields({
     ...state,
     ...(answered ?? {}),
     discipline: clampStat(state.discipline + DISCIPLINE_BOOST_PER_ACTION),
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events,
   });
+  // Scold / praise only count as care when they answer a call.
+  return answered ? awardXp(next, "care", Date.now(), true) : next;
 }
 
 /**
  * Praise the pet to raise discipline.
+ * Every successful praise resets the snack streak, but not food allowances.
  * If a "gift" attention call is active, it is answered and a happiness bonus
  * (GIFT_PRAISE_HAPPINESS_BOOST) is applied on top of the discipline boost.
  * If a "break" call is active, it is answered with the same happiness bonus
@@ -2373,11 +2813,17 @@ export function scold(state: PetState): PetState {
  * nap while you rest: stats are frozen except energy, aging continues, and it
  * can't be woken early — it wakes on its own.
  * If an "unhappiness" attention call is active, it is answered instead.
+ * Refused while sick ("praise_refused_sick") — give medicine before a break.
  *
  * @param state - The current pet state.
+ * @param opts - Optional per-character overrides.
+ * @param opts.breakWeightGain - Weight gained when a break call is answered (the dog's big bone; default 0).
  * @returns A new PetState after the action.
  */
-export function praise(state: PetState): PetState {
+export function praise(state: PetState, opts: { breakWeightGain?: number } = {}): PetState {
+  if (state.sick) {
+    return withDerivedFields({ ...state, events: ["praise_refused_sick"] });
+  }
   const answeredGift        = answerAttentionCall(state, "gift");
   const answeredBreak       = !answeredGift ? answerAttentionCall(state, "break") : null;
   const answeredUnhappiness = !answeredGift && !answeredBreak ? answerAttentionCall(state, "unhappiness") : null;
@@ -2392,16 +2838,19 @@ export function praise(state: PetState): PetState {
   const goesToSleep = answeredBreak !== null && !state.sleeping;
   if (goesToSleep) { events.push("fell_asleep"); }
   if (answeredBreak) { events.push("break_nap_started"); }
-  return withDerivedFields({
+  const next = withDerivedFields({
     ...state,
     ...(answered ?? {}),
     discipline: clampStat(state.discipline + DISCIPLINE_BOOST_PER_ACTION),
     happiness:  clampStat(state.happiness + happinessBonus),
+    consecutiveSnacks: 0,
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
-    ...(goesToSleep ? { sleeping: true, consecutiveSnacks: 0 } : {}),
-    ...(answeredBreak ? { sleeping: true, breakNapTicksRemaining: BREAK_NAP_TICKS } : {}),
+    ...(goesToSleep ? { sleeping: true } : {}),
+    ...(answeredBreak ? { sleeping: true, breakNapTicksRemaining: BREAK_NAP_TICKS, ticksSinceLastBreakCall: 0,
+                          weight: clampWeight(state.weight + (opts.breakWeightGain ?? 0)) } : {}),
     events,
   });
+  return answered ? awardXp(next, "care", Date.now(), true) : next;
 }
 
 /**
@@ -2417,12 +2866,12 @@ export function applyCodeActivity(state: PetState): PetState {
   if (state.paused) {
     return state;
   }
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     happiness: clampStat(state.happiness + CODE_ACTIVITY_HAPPINESS_BOOST),
     discipline: clampStat(state.discipline + CODE_ACTIVITY_DISCIPLINE_BOOST),
     events: ["code_activity_rewarded"],
-  });
+  }), "code");
 }
 
 /**
@@ -2436,12 +2885,12 @@ export function applyCodeActivity(state: PetState): PetState {
  */
 export function applyCommitActivity(state: PetState): PetState {
   if (state.paused) { return state; }
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     happiness: clampStat(state.happiness + COMMIT_HAPPINESS_BOOST),
     discipline: clampStat(state.discipline + COMMIT_DISCIPLINE_BOOST),
     events: ["commit_activity_rewarded"],
-  });
+  }), "commit");
 }
 
 // ---------------------------------------------------------------------------
@@ -2465,7 +2914,7 @@ export function promoteToSenior(state: PetState): PetState {
     );
   }
   const character = characterForStage(state.petType, "senior", state.careScore, state.careMistakes, state.lifetimeCareMistakes);
-  return withDerivedFields({
+  return awardXp(withDerivedFields({
     ...state,
     stage: "senior",
     character,
@@ -2476,7 +2925,7 @@ export function promoteToSenior(state: PetState): PetState {
     careScoreTicks: 0,
     careMistakes: 0,
     events: ["evolved_to_senior"],
-  });
+  }), "evolve");
 }
 
 /**
@@ -2498,8 +2947,11 @@ export function promoteToSenior(state: PetState): PetState {
  *   minChance = lerp(0.001, 0.05,  ageFactor)   ← best care  (riskScore = 0)
  *   maxChance = lerp(0.010, 0.10,  ageFactor)   ← worst care (riskScore = 1)
  *   chance    = lerp(minChance, maxChance, riskScore)
+ *
+ * This is the base chance. The old-age sickness roll uses 3× it; the death
+ * roll uses 10× it (capped at 1) and only after a day with sickness.
  */
-function computeOldAgeDeathChance(state: PetState): number {
+export function computeOldAgeDeathChance(state: PetState): number {
   const avgHappiness = state.careScoreTicks > 0
     ? state.careScoreHappinessSum / state.careScoreTicks
     : state.happiness;
@@ -2543,7 +2995,8 @@ function computeOldAgeDeathChance(state: PetState): number {
  * Guards (all must pass before the roll fires):
  *   1. Pet is a senior.
  *   2. ageDays >= SENIOR_NATURAL_DEATH_AGE_DAYS (365).
- *   3. random < computeOldAgeDeathChance(state).
+ *   3. The pet was sick at some point in the day just ended (wasSickToday).
+ *   4. random < min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER × computeOldAgeDeathChance(state)).
  *
  * The `random` parameter is injected so the function is deterministically testable.
  * Call sites should pass Math.random().
@@ -2556,8 +3009,9 @@ function computeOldAgeDeathChance(state: PetState): number {
 export function rollOldAgeDeath(state: PetState, random: number): PetState {
   if (state.stage !== "senior") { return state; }
   if (state.ageDays < SENIOR_NATURAL_DEATH_AGE_DAYS) { return state; }
+  if (!state.wasSickToday) { return state; }
 
-  const chance = computeOldAgeDeathChance(state);
+  const chance = Math.min(1, OLD_AGE_SICK_DAY_DEATH_MULTIPLIER * computeOldAgeDeathChance(state));
   if (random >= chance) { return state; }
 
   return withDerivedFields({
@@ -2644,6 +3098,14 @@ export function applyOfflineDecay(state: PetState, elapsedSeconds: number): PetS
   const breakNapTicksRemaining = state.breakNapTicksRemaining - napTicksUsed;
   const napEnded = state.breakNapTicksRemaining > 0 && breakNapTicksRemaining === 0;
   const elapsedTicks = Math.max(0, elapsedSeconds / TICK_INTERVAL_SECONDS - napTicksUsed);
+  // Tool-driven hosts have no continuous ticker. Normal sleep must still be
+  // able to finish there; reopening alone never refills an unfinished sleep.
+  const normalSleep = state.sleeping && state.breakNapTicksRemaining === 0;
+  const energy = normalSleep
+    ? clampStat(state.energy + Math.floor(elapsedSeconds / TICK_INTERVAL_SECONDS) *
+        ENERGY_REGEN_PER_TICK_SLEEPING * modifiers.energyRegenMultiplier)
+    : state.energy;
+  const fullSleep = normalSleep && energy >= STAT_MAX;
 
   const hungerDecayTotal =
     elapsedTicks * HUNGER_DECAY_PER_TICK * modifiers.hungerDecayMultiplier;
@@ -2674,9 +3136,1545 @@ export function applyOfflineDecay(state: PetState, elapsedSeconds: number): PetS
     dayTimer: state.dayTimer,
     ageDays: state.ageDays,
     breakNapTicksRemaining,
-    ...(napEnded ? { sleeping: false } : {}),
-    events: [],
+    energy,
+    ...(napEnded || fullSleep ? { sleeping: false } : {}),
+    mealsGivenThisCycle: fullSleep ? 0 : state.mealsGivenThisCycle,
+    snacksGivenThisCycle: fullSleep ? 0 : state.snacksGivenThisCycle,
+    events: fullSleep ? ["auto_woke_up"] : [],
   });
+}
+
+/**
+ * Apply offline decay for the time since `savedAtMs`. Every host does this on
+ * load or resume. A missing or future timestamp (a clock change) means no time
+ * has passed.
+ */
+export function catchUp(state: PetState, savedAtMs: number, nowMs: number = Date.now()): PetState {
+  const elapsedSeconds = (nowMs - savedAtMs) / 1_000;
+  return Number.isFinite(elapsedSeconds) ? applyOfflineDecay(state, elapsedSeconds) : state;
+}
+
+// ---------------------------------------------------------------------------
+// Phone offline rule (idle-rate decay) and its notification times
+// ---------------------------------------------------------------------------
+//
+// A phone app is closed most of the time, so the IDE's closed-laptop rule
+// (applyOfflineDecay: at most 60% loss, then frozen) would leave the pet almost
+// unchanged. On the phone, hunger, happiness and energy keep falling while the
+// app is closed, at the IDE's idle rate, and never below IDLE_STAT_FLOOR. There
+// is still no ageing and no poop. A sleeping pet finishes its sleep, and a
+// break nap keeps the stats frozen for its remaining time.
+//
+// Catch-up and the notification schedule both come from `offlineStatAt`, so a
+// notification fires exactly when the pet the user then opens has that stat.
+
+/** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 10. */
+export const OFFLINE_IDLE_POINTS_PER_HOUR: number =
+  (3_600 / TICK_INTERVAL_SECONDS) / (DECAY_TICK_INTERVAL * IDLE_DECAY_TICK_DIVISOR);
+
+/** A stat at or below this is "getting low"; the phone notifies when it gets there. */
+export const LOW_STAT_THRESHOLD: number = 30;
+
+export const OFFLINE_STATS = ["hunger", "happiness", "energy"] as const;
+export type OfflineStat = (typeof OFFLINE_STATS)[number];
+
+interface OfflineCurve {
+  /** Seconds a break nap keeps everything frozen. */
+  frozenSeconds: number;
+  /** Seconds until a normal sleep ends (energy full), or null when not sleeping normally. */
+  sleepEndSeconds: number | null;
+  /** Energy gained per tick while sleeping. */
+  sleepRegenPerTick: number;
+  /** Points lost per second, per stat. */
+  ratePerSecond: Record<OfflineStat, number>;
+}
+
+function offlineCurve(state: PetState): OfflineCurve {
+  const m = PET_TYPE_MODIFIERS[state.petType] ?? PET_TYPE_MODIFIERS.codeling;
+  const perSecond = OFFLINE_IDLE_POINTS_PER_HOUR / 3_600;
+  const frozenSeconds = state.breakNapTicksRemaining * TICK_INTERVAL_SECONDS;
+  const sleepRegenPerTick = ENERGY_REGEN_PER_TICK_SLEEPING * m.energyRegenMultiplier;
+  const normalSleep = state.sleeping && state.breakNapTicksRemaining === 0;
+  return {
+    frozenSeconds,
+    sleepEndSeconds: normalSleep
+      ? Math.ceil(Math.max(0, STAT_MAX - state.energy) / sleepRegenPerTick) * TICK_INTERVAL_SECONDS
+      : null,
+    sleepRegenPerTick,
+    ratePerSecond: {
+      hunger: perSecond * m.hungerDecayMultiplier,
+      happiness: perSecond * m.happinessDecayMultiplier,
+      energy: perSecond,
+    },
+  };
+}
+
+/** Linear loss from `start`, never below the idle floor (and never raising a stat already under it). */
+function decayedFrom(start: number, rate: number, seconds: number): number {
+  return Math.max(start - rate * Math.max(0, seconds), Math.min(start, IDLE_STAT_FLOOR));
+}
+
+/** One stat's value after `seconds` with the phone app closed. */
+export function offlineStatAt(state: PetState, stat: OfflineStat, seconds: number): number {
+  const c = offlineCurve(state);
+  if (stat === "energy" && c.sleepEndSeconds !== null) {
+    if (seconds < c.sleepEndSeconds) {
+      return clampStat(state.energy + Math.floor(seconds / TICK_INTERVAL_SECONDS) * c.sleepRegenPerTick);
+    }
+    return decayedFrom(STAT_MAX, c.ratePerSecond.energy, seconds - c.sleepEndSeconds);
+  }
+  return decayedFrom(state[stat], c.ratePerSecond[stat], seconds - c.frozenSeconds);
+}
+
+/**
+ * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
+ * A dead or paused pet, or no elapsed time, is returned unchanged.
+ */
+export function projectOffline(state: PetState, elapsedSeconds: number): PetState {
+  if (!(elapsedSeconds > 0) || !Number.isFinite(elapsedSeconds) || !state.alive || state.paused) {
+    return state;
+  }
+  const c = offlineCurve(state);
+  const napTicksUsed = Math.min(state.breakNapTicksRemaining, Math.floor(elapsedSeconds / TICK_INTERVAL_SECONDS));
+  const breakNapTicksRemaining = state.breakNapTicksRemaining - napTicksUsed;
+  const napEnded = state.breakNapTicksRemaining > 0 && breakNapTicksRemaining === 0;
+  const sleepEnded = c.sleepEndSeconds !== null && elapsedSeconds >= c.sleepEndSeconds;
+  return withDerivedFields({
+    ...state,
+    hunger: offlineStatAt(state, "hunger", elapsedSeconds),
+    happiness: offlineStatAt(state, "happiness", elapsedSeconds),
+    energy: offlineStatAt(state, "energy", elapsedSeconds),
+    // Offline time breaks a starvation streak, as in applyOfflineDecay.
+    hungerZeroTicks: 0,
+    breakNapTicksRemaining,
+    ...(napEnded || sleepEnded ? { sleeping: false } : {}),
+    mealsGivenThisCycle: sleepEnded ? 0 : state.mealsGivenThisCycle,
+    snacksGivenThisCycle: sleepEnded ? 0 : state.snacksGivenThisCycle,
+    events: sleepEnded ? ["auto_woke_up"] : [],
+  });
+}
+
+/** `projectOffline` for the time since `savedAtMs` (the phone's version of `catchUp`). */
+export function catchUpOffline(state: PetState, savedAtMs: number, nowMs: number = Date.now()): PetState {
+  return projectOffline(state, (nowMs - savedAtMs) / 1_000);
+}
+
+/**
+ * Seconds from now until each stat drops to LOW_STAT_THRESHOLD with the app
+ * closed. A stat already at or below it, or one that never gets there, is left
+ * out. Empty for a dead or paused pet.
+ */
+export function offlineLowStatTimes(state: PetState): Partial<Record<OfflineStat, number>> {
+  if (!state.alive || state.paused) { return {}; }
+  const c = offlineCurve(state);
+  const out: Partial<Record<OfflineStat, number>> = {};
+  for (const stat of OFFLINE_STATS) {
+    const sleeping = stat === "energy" && c.sleepEndSeconds !== null;
+    const start = sleeping ? STAT_MAX : state[stat];
+    const from = sleeping ? c.sleepEndSeconds! : c.frozenSeconds;
+    const rate = c.ratePerSecond[stat];
+    if (start > LOW_STAT_THRESHOLD && rate > 0 && IDLE_STAT_FLOOR <= LOW_STAT_THRESHOLD) {
+      out[stat] = from + (start - LOW_STAT_THRESHOLD) / rate;
+    }
+  }
+  return out;
+}
+
+/** Phone notification text for a stat that has got low. */
+export function lowStatNotification(name: string, stat: OfflineStat): { title: string; body: string } {
+  switch (stat) {
+    case "hunger": return { title: `${name} is hungry`, body: "Open Codotchi to give them a meal." };
+    case "happiness": return { title: `${name} is feeling lonely`, body: "Play a game with them or give them a pat." };
+    case "energy": return { title: `${name} is getting tired`, body: "Open Codotchi and put them to bed." };
+  }
+}
+
+/** Phone notification text after a day without opening the app. */
+export function checkInNotification(name: string): { title: string; body: string } {
+  return { title: `${name} misses you`, body: "You haven't checked in for a day." };
+}
+
+// ---------------------------------------------------------------------------
+// Social — CPU friends, gifts, marriage, heir egg, matchmaker (v2.36.0)
+// ---------------------------------------------------------------------------
+
+/** How long a friend's visit lasts, in ticks (3 min). Counts down even while idle. */
+export const VISIT_TICKS: number = 60;
+/** Active ticks after a visit starts before another can start (~1 h). */
+export const VISIT_MIN_GAP_TICKS: number = 1200;
+/** Chance per active tick, once the gap is over, that the friend visits (~50 min on average). */
+export const VISIT_CHANCE_PER_TICK: number = 0.001;
+
+/**
+ * Visit pacing. In dev mode the friend comes devModeAgingMultiplier times
+ * faster (shorter gap, higher chance) so visits can be tested; a visit itself
+ * still lasts VISIT_TICKS.
+ */
+export function visitPacing(config: GameConfig): { minGapTicks: number; chancePerTick: number } {
+  const mult = config.devMode ? Math.max(1, config.devModeAgingMultiplier) : 1;
+  return { minGapTicks: Math.ceil(VISIT_MIN_GAP_TICKS / mult), chancePerTick: Math.min(1, VISIT_CHANCE_PER_TICK * mult) };
+}
+/** Friendship gained just by visiting. */
+export const FRIENDSHIP_PER_VISIT: number = 2;
+/** Chance a visit brings a gift for the pet. */
+export const FRIEND_GIFT_CHANCE: number = 0.3;
+/** Friendship gained when the friend brings a gift. */
+export const FRIENDSHIP_PER_RECEIVED_GIFT: number = 5;
+/** Friendship gained by playing together (once per visit). */
+export const FRIENDSHIP_PER_PLAY: number = 10;
+/** Happiness gained by playing together. */
+export const FRIEND_PLAY_HAPPINESS: number = 10;
+/** Energy spent playing together. */
+export const FRIEND_PLAY_ENERGY_COST: number = 5;
+/** Friendship gained by giving the friend a toy (once per visit); food is a little less, decor more (FRIENDSHIP_PER_GIFT_KIND). */
+export const FRIENDSHIP_PER_GIVEN_GIFT: number = 15;
+/** Friendship lost per game-day boundary without a visit. */
+export const FRIENDSHIP_DECAY_PER_DAY: number = 1;
+/** Senior game-days without a marriage before the matchmaker arrives. */
+export const MATCHMAKER_SENIOR_DAYS: number = 3;
+/** Most friends a pet can have at once (the visiting / last friend plus otherFriends). */
+export const MAX_FRIENDS: number = 3;
+/** Chance a visit, with a friend slot free, is from someone new rather than an old friend. */
+export const NEW_FRIEND_CHANCE: number = 0.25;
+/** Game-days without a visit, at 0 friendship, before a friend drifts away. */
+export const FRIEND_DRIFT_DAYS: number = 5;
+/** Active ticks after a declined proposal before another can be made (~1 game day). */
+export const PROPOSAL_DECLINE_COOLDOWN_TICKS: number = 300;
+/** Happiness gained on marriage. */
+export const MARRIAGE_HAPPINESS: number = 20;
+/** Custom-character sprites an heir egg never inherits from its parent. */
+export const HEIR_EXCLUDED_SPRITES: readonly string[] = ["tim", "stu", "testsprite"];
+
+/** Friendship levels, lowest first: the level is the last one whose `min` is reached. */
+export const FRIENDSHIP_LEVELS: readonly { readonly name: string; readonly min: number }[] = [
+  { name: "Acquaintance", min: 0 },
+  { name: "Buddy",        min: 15 },
+  { name: "Friend",       min: 35 },
+  { name: "Good Friend",  min: 55 },
+  { name: "Best Friend",  min: 75 },
+  { name: "Partner",      min: 90 },
+];
+
+/** Friendship needed for the "best_friends" event and achievement. */
+export const BEST_FRIEND_FRIENDSHIP: number = 75;
+/** Friendship needed before the friend proposes. */
+export const PARTNER_FRIENDSHIP: number = 90;
+
+/** Names CPU friends and matchmaker matches are drawn from. */
+export const FRIEND_NAMES: readonly string[] = [
+  "Pixel", "Biscuit", "Noodle", "Widget", "Sprocket", "Mochi",
+  "Gizmo", "Pebble", "Rusty", "Clover", "Byte", "Waffle",
+];
+
+/** Pet types a CPU friend can have. */
+const FRIEND_PET_TYPES: readonly string[] = ["codeling", "bytebug", "pixelpup", "shellscript"];
+
+// ── Items (v2.38.0): a small inventory filled by friends' gifts, minigame
+// wins and achievements, used on the pet or given to a visiting friend ──
+
+/** What an item does when used: food feeds, a toy cheers up, decor goes on the floor. */
+export type ItemKind = "food" | "toy" | "decor";
+
+/** One kind of item the pet can own. */
+export interface ItemDef {
+  readonly id: string;
+  readonly kind: ItemKind;
+  readonly emoji: string;
+  readonly name: string;
+}
+
+/** Every item there is. Ids are saved, so never rename one. */
+export const ITEM_CATALOG: readonly ItemDef[] = [
+  { id: "apple",   kind: "food",  emoji: "🍎", name: "apple" },
+  { id: "cookie",  kind: "food",  emoji: "🍪", name: "cookie" },
+  { id: "cake",    kind: "food",  emoji: "🍰", name: "slice of cake" },
+  { id: "fish",    kind: "food",  emoji: "🐟", name: "fish" },
+  { id: "ball",    kind: "toy",   emoji: "⚽", name: "ball" },
+  { id: "yarn",    kind: "toy",   emoji: "🧶", name: "ball of yarn" },
+  { id: "kite",    kind: "toy",   emoji: "🪁", name: "kite" },
+  { id: "teddy",   kind: "toy",   emoji: "🧸", name: "teddy bear" },
+  { id: "plant",   kind: "decor", emoji: "🪴", name: "potted plant" },
+  { id: "flower",  kind: "decor", emoji: "🌻", name: "sunflower" },
+  { id: "lantern", kind: "decor", emoji: "🏮", name: "lantern" },
+  { id: "star",    kind: "decor", emoji: "⭐", name: "star lamp" },
+];
+/** Most items the pet can carry; a new one is lost when the bag is full. */
+export const MAX_ITEMS: number = 12;
+/** Most decorations on the floor at once; placing another replaces the oldest. */
+export const MAX_DECOR: number = 3;
+/** Hunger from eating a food item. */
+export const ITEM_FOOD_HUNGER: number = 15;
+/** Happiness from playing with a toy item. */
+export const ITEM_TOY_HAPPINESS: number = 10;
+/** Happiness from placing a decoration. */
+export const ITEM_DECOR_HAPPINESS: number = 5;
+/** Friendship from giving the visiting friend an item, by kind. */
+export const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>> = { food: 12, toy: FRIENDSHIP_PER_GIVEN_GIFT, decor: 20 };
+/** Every this-many minigame wins finds an item. */
+export const MINIGAME_WINS_PER_ITEM: number = 4;
+
+/** The item with this id, or undefined. */
+export function itemById(id: string): ItemDef | undefined {
+  return ITEM_CATALOG.find((i) => i.id === id);
+}
+
+/** A random item id. */
+export function randomItemId(rand: () => number = Math.random): string {
+  return ITEM_CATALOG[Math.min(ITEM_CATALOG.length - 1, Math.floor(rand() * ITEM_CATALOG.length))].id;
+}
+
+/** `items` with `id` added, unless the bag is full. */
+function withItem(items: readonly string[], id: string): readonly string[] {
+  return items.length < MAX_ITEMS ? [...items, id] : items;
+}
+
+/** `items` with one `id` taken out. */
+function withoutItem(items: readonly string[], id: string): readonly string[] {
+  const i = items.indexOf(id);
+  return i < 0 ? items : [...items.slice(0, i), ...items.slice(i + 1)];
+}
+
+/**
+ * Use an item the pet owns: food raises hunger, a toy raises happiness and a
+ * decoration goes on the floor (the oldest goes back when MAX_DECOR are out)
+ * for a little happiness. Emits `item_used_<id>`. Refused (event
+ * `item_refused`) when the pet doesn't own it, is asleep or has died.
+ */
+export function useItem(state: PetState, itemId: string): PetState {
+  const item = itemById(itemId);
+  if (!state.alive || state.sleeping || !item || !state.items.includes(itemId)) {
+    return withDerivedFields({ ...state, events: ["item_refused"] });
+  }
+  const items = withoutItem(state.items, itemId);
+  const events = [`item_used_${itemId}`];
+  if (item.kind === "food") {
+    return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + ITEM_FOOD_HUNGER), events });
+  }
+  if (item.kind === "toy") {
+    return withDerivedFields({ ...state, items, happiness: clampStat(state.happiness + ITEM_TOY_HAPPINESS), events });
+  }
+  return withDerivedFields({
+    ...state, items,
+    decor: [...state.decor, itemId].slice(-MAX_DECOR),
+    happiness: clampStat(state.happiness + ITEM_DECOR_HAPPINESS),
+    events,
+  });
+}
+
+/**
+ * Plain-text list of the pet's items for the terminal plugins.
+ *
+ * @param cmd - How the plugin's commands are written, e.g. "/codotchi ".
+ */
+export function itemListLines(state: Pick<PetState, "name" | "items" | "decor">, cmd: string = "/codotchi "): string[] {
+  const lines: string[] = [];
+  if (state.items.length === 0) {
+    lines.push(`${state.name} has no items yet. Friends bring them, and minigame wins and achievements find them.`);
+  } else {
+    const counts = new Map<string, number>();
+    for (const id of state.items) { counts.set(id, (counts.get(id) ?? 0) + 1); }
+    lines.push(`🎒 ${state.name}'s items (${state.items.length}/${MAX_ITEMS}):`);
+    for (const [id, n] of counts) {
+      const it = itemById(id);
+      if (it) { lines.push(`  ${it.emoji} ${it.name}${n > 1 ? ` ×${n}` : ""} (${it.kind}) — ${cmd}use ${id}`); }
+    }
+  }
+  if (state.decor.length > 0) {
+    lines.push(`🏠 On the floor: ${state.decor.map((id) => itemById(id)?.emoji ?? "").join(" ")}`);
+  }
+  return lines;
+}
+
+/** "an apple", "a kite". */
+export function withArticle(name: string): string {
+  return (/^[aeiou]/i.test(name) ? "an " : "a ") + name;
+}
+
+/** One-line result for useItem(), read from its events. */
+export function itemActionMessage(state: Pick<PetState, "name" | "events">, itemId: string): string {
+  const it = itemById(itemId);
+  if (state.events.includes("item_refused") || !it) {
+    return it ? `${state.name} can't use ${withArticle(it.name)} right now (or doesn't have one).` : `There's no item called "${itemId}".`;
+  }
+  return it.kind === "food" ? `${state.name} ate the ${it.name}. ${it.emoji}`
+    : it.kind === "toy" ? `${state.name} played with the ${it.name}! ${it.emoji}`
+    : `${state.name} put the ${it.name} on the floor. ${it.emoji}`;
+}
+
+/** The friendship level name for a friendship score. */
+export function friendshipLevel(friendship: number): string {
+  let name = FRIENDSHIP_LEVELS[0].name;
+  for (const lvl of FRIENDSHIP_LEVELS) {
+    if (friendship >= lvl.min) { name = lvl.name; }
+  }
+  return name;
+}
+
+/** A random CPU pet, never sharing a name with the ones in `avoid`. */
+export function randomFriendIdentity(avoid: readonly string[] = [], rand: () => number = Math.random): PetIdentity {
+  const pool = FRIEND_NAMES.filter((n) => !avoid.includes(n));
+  const names = pool.length > 0 ? pool : FRIEND_NAMES;
+  return {
+    name: names[Math.floor(rand() * names.length)],
+    spriteType: ROTATION_ANIMALS[Math.floor(rand() * ROTATION_ANIMALS.length)],
+    petType: FRIEND_PET_TYPES[Math.floor(rand() * FRIEND_PET_TYPES.length)],
+  };
+}
+
+/** Add friendship (clamped to 0–100), pushing "best_friends" when it first crosses BEST_FRIEND_FRIENDSHIP. */
+function withFriendship(friend: FriendPet, delta: number, events: string[]): FriendPet {
+  const friendship = Math.max(0, Math.min(100, friend.friendship + delta));
+  if (friend.friendship < BEST_FRIEND_FRIENDSHIP && friendship >= BEST_FRIEND_FRIENDSHIP) {
+    events.push("best_friends");
+  }
+  return { ...friend, friendship };
+}
+
+/**
+ * Merge social changes into a state that already has its derived fields,
+ * appending the new events to `events` and the event log (like awardXp).
+ */
+function withSocialPatch(state: PetState, patch: Partial<PetState>, events: readonly string[]): PetState {
+  const merged = { ...state, ...patch };
+  const mood = moodFromStats(merged.hunger, merged.happiness, merged.health, merged.sleeping);
+  return {
+    ...merged,
+    mood,
+    sprite: `${merged.stage}_${mood}`,
+    events: [...state.events, ...events],
+    recentEventLog: events.length > 0
+      ? [...state.recentEventLog, ...events].slice(-RECENT_EVENT_LOG_MAX)
+      : state.recentEventLog,
+  };
+}
+
+/** True when the pet could marry: adult or senior, single, no egg waiting and no offer pending. */
+function canMarry(state: PetState): boolean {
+  return (state.stage === "adult" || state.stage === "senior") &&
+    state.partner === null && state.heirEgg === null && state.proposal === null;
+}
+
+/**
+ * The social step of a tick, run after tickCore(): visits start and end,
+ * friendship decays, the friend proposes and the matchmaker arrives.
+ * Visits and proposals only start on active, awake ticks.
+ *
+ * @param prev - State entering the tick.
+ * @param next - State after tickCore().
+ */
+function tickSocial(prev: PetState, next: PetState, isIdle: boolean, isDeepIdle: boolean, config: GameConfig): PetState {
+  if (!next.alive || next.paused) { return next; }
+  if (config.socialEnabled !== true) {
+    return next.visit ? withSocialPatch(next, { visit: null }, ["friend_visit_ended"]) : next;
+  }
+  const events: string[] = [];
+  const active = !isIdle && !isDeepIdle;
+  const napping = next.breakNapTicksRemaining > 0;
+  let friend = next.friend;
+  let otherFriends = next.otherFriends;
+  let visit = next.visit;
+  let proposal = next.proposal;
+  let items = next.items;
+  let ticksSinceLastVisit = next.ticksSinceLastVisit;
+  let proposalCooldownTicks = next.proposalCooldownTicks;
+  let seniorSinceDay = next.seniorSinceDay;
+
+  if (next.stage === "senior" && seniorSinceDay === null) { seniorSinceDay = next.dayTimer; }
+  if (active && !napping) {
+    ticksSinceLastVisit += 1;
+    proposalCooldownTicks = Math.max(0, proposalCooldownTicks - 1);
+  }
+  if (Math.floor(next.dayTimer) > Math.floor(prev.dayTimer)) {
+    if (friend && !visit) { friend = withFriendship(friend, -FRIENDSHIP_DECAY_PER_DAY, events); }
+    otherFriends = otherFriends.map((f) => withFriendship(f, -FRIENDSHIP_DECAY_PER_DAY, events));
+    // Friends at 0 friendship who haven't visited for FRIEND_DRIFT_DAYS drift away (never the partner)
+    const drifting = (f: FriendPet): boolean => f.friendship <= 0 &&
+      next.dayTimer - (f.lastVisitDay ?? next.dayTimer) >= FRIEND_DRIFT_DAYS &&
+      !(next.partner && next.partner.name === f.name);
+    if (otherFriends.some(drifting)) {
+      otherFriends = otherFriends.filter((f) => !drifting(f));
+      events.push("friend_drifted_away");
+    }
+    if (friend && !visit && drifting(friend)) {
+      friend = otherFriends[0] ?? null;
+      otherFriends = otherFriends.slice(1);
+      events.push("friend_drifted_away");
+    }
+  }
+
+  if (visit) {
+    const pausedForGame = (visit.gameTicks ?? 0) > 0;
+    const ticksLeft = pausedForGame ? visit.ticksLeft : visit.ticksLeft - 1;
+    if (ticksLeft <= 0 || next.sleeping) {
+      visit = null;
+      events.push("friend_visit_ended");
+    } else if (pausedForGame) {
+      visit = { ...visit, gameTicks: (visit.gameTicks ?? 0) - 1 };
+    } else {
+      visit = { ...visit, ticksLeft };
+    }
+  } else if (active && !napping && !next.sleeping && next.stage !== "egg" && next.stage !== "baby" &&
+             next.activeAttentionCall === null && proposal === null &&
+             ticksSinceLastVisit >= visitPacing(config).minGapTicks && Math.random() < visitPacing(config).chancePerTick) {
+    const roster = friend ? [friend, ...otherFriends] : [];
+    let visitor = pickVisitor(roster, Math.random());
+    if (!visitor) {
+      const avoid = [next.name, ...roster.map((f) => f.name), ...(next.partner ? [next.partner.name] : [])];
+      visitor = { ...randomFriendIdentity(avoid), friendship: 0, visits: 0 };
+      events.push("friend_made");
+    }
+    const visitorName = visitor.name;
+    otherFriends = roster.filter((f) => f.name !== visitorName).slice(0, MAX_FRIENDS - 1);
+    friend = withFriendship({ ...visitor, visits: visitor.visits + 1, lastVisitDay: next.dayTimer }, FRIENDSHIP_PER_VISIT, events);
+    visit = { ticksLeft: VISIT_TICKS, played: false, gifted: false };
+    ticksSinceLastVisit = 0;
+    events.push("friend_visit_started");
+    if (Math.random() < FRIEND_GIFT_CHANCE) {
+      const broughtItem = randomItemId();
+      friend = withFriendship(friend, FRIENDSHIP_PER_RECEIVED_GIFT, events);
+      visit = { ...visit, broughtItem };
+      items = withItem(items, broughtItem);
+      events.push("friend_gift_received", `friend_gift_item_${broughtItem}`);
+    }
+    if (friend.friendship >= PARTNER_FRIENDSHIP && proposalCooldownTicks === 0 && canMarry(next)) {
+      proposal = { from: "friend", name: friend.name, spriteType: friend.spriteType, petType: friend.petType };
+      events.push("proposal_received");
+    }
+  }
+
+  if (active && !napping && !next.sleeping && proposal === null && proposalCooldownTicks === 0 &&
+      next.stage === "senior" && seniorSinceDay !== null &&
+      next.dayTimer - seniorSinceDay >= MATCHMAKER_SENIOR_DAYS && canMarry(next)) {
+    const match = randomFriendIdentity([next.name, ...(friend ? [friend.name] : []), ...otherFriends.map((f) => f.name)]);
+    proposal = { from: "matchmaker", ...match };
+    events.push("matchmaker_arrived");
+  }
+
+  if (events.length === 0 && friend === next.friend && otherFriends === next.otherFriends && visit === next.visit && proposal === next.proposal &&
+      ticksSinceLastVisit === next.ticksSinceLastVisit && proposalCooldownTicks === next.proposalCooldownTicks &&
+      seniorSinceDay === next.seniorSinceDay) {
+    return next;
+  }
+  return withSocialPatch(next, {
+    friend, otherFriends, visit, proposal, items, ticksSinceLastVisit, proposalCooldownTicks, seniorSinceDay,
+  }, events);
+}
+
+/**
+ * Who visits, from the pet's friends (the last visitor first): with a slot
+ * free, a NEW_FRIEND_CHANCE share of `r` means someone new (null); the rest
+ * picks a friend weighted by friendship + 10, so close friends come more often.
+ *
+ * @param r - A random number in [0, 1).
+ */
+export function pickVisitor(roster: readonly FriendPet[], r: number): FriendPet | null {
+  if (roster.length === 0) { return null; }
+  const oldShare = roster.length < MAX_FRIENDS ? 1 - NEW_FRIEND_CHANCE : 1;
+  if (r >= oldShare) { return null; }
+  const weights = roster.map((f) => f.friendship + 10);
+  let target = (r / oldShare) * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < roster.length; i++) {
+    target -= weights[i];
+    if (target < 0) { return roster[i]; }
+  }
+  return roster[roster.length - 1];
+}
+
+/** Friendship from playing a minigame with the visiting friend, by result. A plain play counts as a draw. */
+export const FRIENDSHIP_PER_PLAY_RESULT: Readonly<Record<"win" | "draw" | "lose", number>> = {
+  win: 12, draw: FRIENDSHIP_PER_PLAY, lose: 6,
+};
+/** Most ticks a minigame with the friend holds the visit open (the visit timer is paused meanwhile). */
+export const FRIEND_GAME_PAUSE_TICKS: number = 20;
+
+/**
+ * The pet starts a minigame with the visiting friend: the visit timer pauses
+ * for up to FRIEND_GAME_PAUSE_TICKS so the friend doesn't leave mid-game.
+ * No events; unchanged when there is no visit, it already played, or the pet sleeps.
+ */
+export function startFriendGame(state: PetState): PetState {
+  if (!state.alive || !state.visit || state.visit.played || state.sleeping) { return state; }
+  return { ...state, visit: { ...state.visit, gameTicks: FRIEND_GAME_PAUSE_TICKS } };
+}
+
+/**
+ * Play with the visiting friend: friendship and happiness up, a little energy
+ * spent. Once per visit. With a minigame `result` ("win", "lose", or "draw" /
+ * "push") the friendship gain follows FRIENDSHIP_PER_PLAY_RESULT and a loss
+ * gives half the happiness; it also emits `friend_game_<win|draw|lose>`.
+ * Refused (event `friend_play_refused`) with no visit, when already played
+ * this visit, while asleep, or with too little energy.
+ */
+export function playWithFriend(state: PetState, result?: string): PetState {
+  if (!state.alive || !state.visit || !state.friend || state.visit.played || state.sleeping ||
+      state.energy < FRIEND_PLAY_ENERGY_COST) {
+    return withDerivedFields({ ...state, events: ["friend_play_refused"] });
+  }
+  const outcome: "win" | "draw" | "lose" | null = result === "win" ? "win" : result === "lose" ? "lose"
+    : result === "draw" || result === "push" ? "draw" : null;
+  const events: string[] = ["friend_played", ...(outcome ? [`friend_game_${outcome}`] : [])];
+  const friend = withFriendship(state.friend, FRIENDSHIP_PER_PLAY_RESULT[outcome ?? "draw"], events);
+  const { gameTicks: _paused, ...visit } = state.visit;
+  const next = withDerivedFields({
+    ...state,
+    friend,
+    visit: { ...visit, played: true },
+    happiness: clampStat(state.happiness + (outcome === "lose" ? Math.round(FRIEND_PLAY_HAPPINESS / 2) : FRIEND_PLAY_HAPPINESS)),
+    energy: clampStat(state.energy - FRIEND_PLAY_ENERGY_COST),
+    events,
+  });
+  const xp = awardXp(next, "friend_play");
+  return events.includes("best_friends") ? awardXp(xp, "best_friend") : xp;
+}
+
+/**
+ * Give the visiting friend an item the pet owns: friendship up by
+ * FRIENDSHIP_PER_GIFT_KIND for its kind, and the item is gone. Without
+ * `itemId` the pet gives its oldest item. Once per visit. Emits
+ * `friend_gift_given` and `friend_gift_item_<id>`. Refused (event
+ * `friend_gift_refused`) with no visit, when already gifted this visit,
+ * while asleep, or when the pet has no such item.
+ */
+export function giveFriendGift(state: PetState, itemId?: string): PetState {
+  const id = itemId ?? state.items[0];
+  const item = id !== undefined ? itemById(id) : undefined;
+  if (!state.alive || !state.visit || !state.friend || state.visit.gifted || state.sleeping ||
+      !item || !state.items.includes(item.id)) {
+    return withDerivedFields({ ...state, events: ["friend_gift_refused"] });
+  }
+  const events: string[] = ["friend_gift_given", `friend_gift_item_${item.id}`];
+  const friend = withFriendship(state.friend, FRIENDSHIP_PER_GIFT_KIND[item.kind], events);
+  const next = withDerivedFields({
+    ...state,
+    friend,
+    visit: { ...state.visit, gifted: true },
+    items: withoutItem(state.items, item.id),
+    events,
+  });
+  const xp = awardXp(next, "friend_gift");
+  return events.includes("best_friends") ? awardXp(xp, "best_friend") : xp;
+}
+
+/**
+ * Say goodbye to the visiting friend: the visit ends early. Emits
+ * `friend_waved_goodbye` then `friend_visit_ended`. Refused (event
+ * `friend_goodbye_refused`) when no friend is visiting.
+ */
+export function sayGoodbyeToFriend(state: PetState): PetState {
+  if (!state.alive || !state.visit) {
+    return withDerivedFields({ ...state, events: ["friend_goodbye_refused"] });
+  }
+  return withDerivedFields({ ...state, visit: null, events: ["friend_waved_goodbye", "friend_visit_ended"] });
+}
+
+/**
+ * Accept the pending proposal: the pet marries. Emits `married`. Refused
+ * (event `proposal_refused`) when there is no offer.
+ *
+ * Marriage does not lay an heir egg while offspring are being redesigned
+ * (backlog); `heirEgg` and `hatchHeir` stay for that redesign and old saves.
+ */
+export function acceptProposal(state: PetState, _rand: () => number = Math.random): PetState {
+  const p = state.proposal;
+  if (!state.alive || !p) {
+    return withDerivedFields({ ...state, events: ["proposal_refused"] });
+  }
+  const partner: PetIdentity = { name: p.name, spriteType: p.spriteType, petType: p.petType };
+  return awardXp(withDerivedFields({
+    ...state,
+    partner,
+    proposal: null,
+    happiness: clampStat(state.happiness + MARRIAGE_HAPPINESS),
+    events: ["married"],
+  }), "marriage");
+}
+
+/** Decline the pending proposal; no new offer for PROPOSAL_DECLINE_COOLDOWN_TICKS active ticks. */
+export function declineProposal(state: PetState): PetState {
+  if (!state.proposal) {
+    return withDerivedFields({ ...state, events: ["proposal_refused"] });
+  }
+  return withDerivedFields({
+    ...state,
+    proposal: null,
+    proposalCooldownTicks: PROPOSAL_DECLINE_COOLDOWN_TICKS,
+    events: ["proposal_declined"],
+  });
+}
+
+/**
+ * Hatch the heir egg a married parent left behind, as a new egg one
+ * generation on. Returns null when the parent has no heir egg.
+ *
+ * @param parent - The previous pet (normally dead), carrying `heirEgg`.
+ * @param name - The new pet's name.
+ * @param trainer - Trainer progress to carry over (defaults to the parent's).
+ */
+export function hatchHeir(parent: PetState, name: string, trainer: TrainerProgress | null = null): PetState | null {
+  if (!parent.heirEgg) { return null; }
+  const pet = createPet(name, parent.heirEgg.petType, parent.heirEgg.spriteType, trainer ?? parent.trainer,
+    { generation: parent.generation + 1 });
+  return awardXp(pet, "heir");
+}
+
+/** The social slice of a pet that the terminal text helpers read. */
+export type SocialView = Pick<PetState, "name" | "generation" | "friend" | "visit" | "partner" | "heirEgg" | "proposal"> &
+  Partial<Pick<PetState, "otherFriends">>;
+
+/**
+ * Plain-text lines for the terminal plugins' status output: generation,
+ * friend and friendship, an ongoing visit, partner, heir egg and any offer
+ * (with the command that answers it). Empty for a pet with no social life yet.
+ *
+ * @param state - The pet (any object with the social fields).
+ * @param cmd - How the plugin's commands are written, e.g. "/codotchi " or "codotchi_".
+ */
+export function socialSummaryLines(state: SocialView, cmd: string = "/codotchi "): string[] {
+  const lines: string[] = [];
+  if ((state.generation ?? 1) > 1) { lines.push(`👑 Generation ${state.generation}`); }
+  const f = state.friend;
+  if (state.visit && f) {
+    lines.push(`👋 ${f.name} is visiting! Try ${cmd}playfriend, ${cmd}gift or ${cmd}goodbye`);
+  }
+  if (f && !(state.partner && state.partner.name === f.name)) {
+    lines.push(`🤝 Friend: ${f.name} — ${friendshipLevel(f.friendship)} (${Math.round(f.friendship)}/100)`);
+  }
+  if (state.partner) {
+    const pf = [...(f ? [f] : []), ...(state.otherFriends ?? [])].find((x) => x.name === state.partner!.name);
+    lines.push(`💍 Married to ${state.partner.name}` + (pf ? ` (${Math.round(pf.friendship)}/100)` : ""));
+  }
+  const others = (state.otherFriends ?? []).filter((o) => !(state.partner && state.partner.name === o.name));
+  if (others.length > 0) {
+    lines.push(`👥 Other friends: ${others.map((o) => `${o.name} — ${friendshipLevel(o.friendship)}`).join(", ")}`);
+  }
+  if (state.heirEgg) { lines.push("🥚 An heir egg is waiting for the next generation"); }
+  const p = state.proposal;
+  if (p) {
+    lines.push((p.from === "matchmaker"
+      ? `💌 The matchmaker brought ${p.name} to meet ${state.name}.`
+      : `💍 ${p.name} wants to marry ${state.name}!`) + ` ${cmd}accept or ${cmd}decline`);
+  }
+  return lines;
+}
+
+/**
+ * One-line result for a social action (playWithFriend, giveFriendGift,
+ * acceptProposal, declineProposal), read from the events it emitted.
+ */
+export function socialActionMessage(state: SocialView & Pick<PetState, "events"> & Partial<Pick<PetState, "items">>): string {
+  const e = state.events;
+  const f = state.friend ? state.friend.name : "your friend";
+  const level = state.friend ? ` Friendship: ${friendshipLevel(state.friend.friendship)} (${Math.round(state.friend.friendship)}/100).` : "";
+  const best = e.includes("best_friends") ? ` ${state.name} and ${f} are best friends now! 💛` : "";
+  if (e.includes("friend_play_refused")) {
+    return !state.visit ? "No friend is visiting right now."
+      : state.visit.played ? `${state.name} already played with ${f} this visit.`
+      : `${state.name} is too tired to play right now.`;
+  }
+  if (e.includes("friend_gift_refused")) {
+    return !state.visit ? "No friend is visiting right now."
+      : state.visit.gifted ? `${state.name} already gave ${f} a gift this visit.`
+      : (state.items ?? []).length === 0 ? `${state.name} has no items to give. Friends bring them, and minigame wins and achievements find them.`
+      : `${state.name} doesn't have that item.`;
+  }
+  if (e.includes("friend_goodbye_refused")) { return "No friend is visiting right now."; }
+  if (e.includes("friend_waved_goodbye")) { return `👋 ${state.name} waved goodbye to ${f}.`; }
+  if (e.includes("proposal_refused")) { return "There's no proposal to answer."; }
+  if (e.includes("married")) {
+    return `💍 ${state.name} married ${state.partner ? state.partner.name : f}! An heir egg is waiting for the next generation.`;
+  }
+  if (e.includes("proposal_declined")) { return `${state.name} said "not yet".`; }
+  if (e.includes("friend_played")) {
+    const how = e.includes("friend_game_win") ? ` ${state.name} won the game!`
+      : e.includes("friend_game_lose") ? ` ${f} won this time.`
+      : e.includes("friend_game_draw") ? " It was a draw." : "";
+    return `${state.name} and ${f} played together!${how}${level}${best}`;
+  }
+  if (e.includes("friend_gift_given")) {
+    const giftId = e.find((x) => x.startsWith("friend_gift_item_"))?.slice("friend_gift_item_".length);
+    const gift = giftId ? itemById(giftId) : undefined;
+    return `${state.name} gave ${f} ${gift ? `${withArticle(gift.name)} ${gift.emoji}` : "a present"}.${level}${best}`;
+  }
+  return "";
+}
+
+/** Parse a PetIdentity from saved JSON; null when it is missing or malformed. */
+function deserialiseIdentity(raw: unknown): PetIdentity | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) { return null; }
+  const r = raw as Record<string, unknown>;
+  if (typeof r.name !== "string" || typeof r.spriteType !== "string" || typeof r.petType !== "string") { return null; }
+  return { name: r.name, spriteType: r.spriteType === "goat" ? "sheep" : r.spriteType, petType: r.petType };
+}
+
+/** Parse the social fields from saved JSON, filling in defaults (saves before schemaVersion 2 have none). */
+export function deserialiseSocial(data: Record<string, unknown>): Pick<PetState,
+  "generation" | "friend" | "otherFriends" | "visit" | "ticksSinceLastVisit" | "partner" | "heirEgg" |
+  "seniorSinceDay" | "proposal" | "proposalCooldownTicks" | "items" | "decor"> {
+  const num = (v: unknown, fallback: number): number => typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  const obj = (v: unknown): Record<string, unknown> | null =>
+    v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
+
+  // Saves from before several friends have no lastVisitDay: count from today.
+  const today = num(data["dayTimer"], num(data["ageDays"], 0));
+  const parseFriend = (raw: unknown): FriendPet | null => {
+    const id = deserialiseIdentity(raw);
+    const r = obj(raw);
+    return id && r
+      ? {
+          ...id,
+          friendship: Math.max(0, Math.min(100, num(r.friendship, 0))),
+          visits: Math.max(0, num(r.visits, 0)),
+          lastVisitDay: num(r.lastVisitDay, today),
+        }
+      : null;
+  };
+  const friend = parseFriend(data["friend"]);
+  const otherFriends: FriendPet[] = [];
+  if (friend && Array.isArray(data["otherFriends"])) {
+    for (const raw of data["otherFriends"] as unknown[]) {
+      const f = parseFriend(raw);
+      if (f && f.name !== friend.name && !otherFriends.some((o) => o.name === f.name) &&
+          otherFriends.length < MAX_FRIENDS - 1) {
+        otherFriends.push(f);
+      }
+    }
+  }
+  const visitRaw = obj(data["visit"]);
+  const visit: FriendVisit | null = visitRaw && friend && num(visitRaw.ticksLeft, 0) > 0
+    ? {
+        ticksLeft: Math.min(VISIT_TICKS, num(visitRaw.ticksLeft, 0)), played: visitRaw.played === true, gifted: visitRaw.gifted === true,
+        ...(typeof visitRaw.broughtItem === "string" && itemById(visitRaw.broughtItem) ? { broughtItem: visitRaw.broughtItem } : {}),
+        ...(num(visitRaw.gameTicks, 0) > 0 ? { gameTicks: Math.min(FRIEND_GAME_PAUSE_TICKS, Math.floor(num(visitRaw.gameTicks, 0))) } : {}),
+      }
+    : null;
+  const itemIds = (key: string, max: number): readonly string[] => Array.isArray(data[key])
+    ? (data[key] as unknown[]).filter((v): v is string => typeof v === "string" && itemById(v) !== undefined).slice(0, max)
+    : [];
+  const eggRaw = obj(data["heirEgg"]);
+  const heirEgg: HeirEgg | null = eggRaw && typeof eggRaw.spriteType === "string" && typeof eggRaw.petType === "string"
+    ? { spriteType: eggRaw.spriteType === "goat" ? "sheep" : eggRaw.spriteType, petType: eggRaw.petType }
+    : null;
+  const propId = deserialiseIdentity(data["proposal"]);
+  const propRaw = obj(data["proposal"]);
+  const proposal: Proposal | null = propId && propRaw && (propRaw.from === "friend" || propRaw.from === "matchmaker")
+    ? { ...propId, from: propRaw.from }
+    : null;
+  return {
+    generation: Math.max(1, Math.floor(num(data["generation"], 1))),
+    friend,
+    otherFriends,
+    visit,
+    ticksSinceLastVisit: Math.max(0, num(data["ticksSinceLastVisit"], 0)),
+    partner: deserialiseIdentity(data["partner"]),
+    heirEgg,
+    seniorSinceDay: typeof data["seniorSinceDay"] === "number" ? data["seniorSinceDay"] as number : null,
+    proposal,
+    proposalCooldownTicks: Math.max(0, num(data["proposalCooldownTicks"], 0)),
+    items: itemIds("items", MAX_ITEMS),
+    decor: itemIds("decor", MAX_DECOR).filter((id) => itemById(id)!.kind === "decor"),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Companion — an animal that lives with the pet (Stugotchi's cat)
+// ---------------------------------------------------------------------------
+
+/** Characters that come with a companion: pet spriteType -> companion spriteType. */
+export const COMPANION_BY_SPRITE: Readonly<Record<string, string>> = { stu: "cat" };
+/** Ticks between each 1-point drop in the companion's hunger / happiness (gentler than the pet). */
+export const COMPANION_DECAY_TICK_INTERVAL: number = 10;
+/** Below this, a stat counts as low for the linked-mood rules. */
+export const COMPANION_LOW_STAT: number = 25;
+/** Ticks between each extra 1-point happiness drop caused by the other animal being sad. */
+export const COMPANION_LINK_TICK_INTERVAL: number = 20;
+export const COMPANION_MEAL_HUNGER: number = 20;
+export const COMPANION_SNACK_HUNGER: number = 10;
+export const COMPANION_SNACK_HAPPINESS: number = 5;
+export const COMPANION_PLAY_HAPPINESS: number = 15;
+/** petCompanion(): happiness for the companion and for the pet. */
+export const COMPANION_PET_HAPPINESS: number = 15;
+export const COMPANION_PET_OWNER_HAPPINESS: number = 5;
+export const COMPANION_PET_COOLDOWN_TICKS: number = 20;
+/** Happiness the companion gets when a friend arrives. */
+export const COMPANION_VISIT_HAPPINESS: number = 10;
+/** Visitor spriteTypes each companion hisses at (others get a curious look). */
+export const COMPANION_HISSES_AT: Readonly<Record<string, readonly string[]>> = { cat: ["dog"] };
+
+/** A fresh companion for a pet of this spriteType, or null when it has none. */
+export function newCompanionFor(spriteType: string): CompanionPet | null {
+  const companionSprite = COMPANION_BY_SPRITE[spriteType];
+  return companionSprite ? { spriteType: companionSprite, hunger: 50, happiness: 50, petCooldownTicks: 0 } : null;
+}
+
+/** Parse a saved companion; saves without one get a fresh companion if the character has one. */
+export function deserialiseCompanion(raw: unknown, petSpriteType: string): CompanionPet | null {
+  const fresh = newCompanionFor(petSpriteType);
+  if (!fresh) { return null; }
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) { return fresh; }
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown, fallback: number): number => typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  return {
+    spriteType: fresh.spriteType,
+    hunger: clampStat(num(r.hunger, 50)),
+    happiness: clampStat(num(r.happiness, 50)),
+    petCooldownTicks: Math.max(0, Math.floor(num(r.petCooldownTicks, 0))),
+  };
+}
+
+/** The companion after a care action; null stays null. */
+function careForCompanion(c: CompanionPet | null, hunger: number, happiness: number): CompanionPet | null {
+  return c ? { ...c, hunger: clampStat(c.hunger + hunger), happiness: clampStat(c.happiness + happiness) } : null;
+}
+
+/**
+ * The companion's part of a tick: its stats decay, and the two animals' moods
+ * are linked (a sad companion makes the pet sadder and vice versa). When a
+ * friend arrives it cheers up and emits companion_hiss (at animals in
+ * COMPANION_HISSES_AT) or companion_curious. Always on: ignores socialEnabled.
+ */
+function tickCompanion(state: PetState, isIdle: boolean, isDeepIdle: boolean): PetState {
+  const c = state.companion;
+  if (!c || !state.alive || state.paused || state.stage === "egg") { return state; }
+  const t = state.ticksAlive;
+  const awake = !state.sleeping && !isDeepIdle;
+  const interval = COMPANION_DECAY_TICK_INTERVAL * (isIdle ? IDLE_DECAY_TICK_DIVISOR : 1);
+  let hunger = c.hunger;
+  let happiness = c.happiness;
+  let ownerHappiness = state.happiness;
+  const events: string[] = [];
+  if (awake && t % interval === 0) {
+    hunger = clampStat(hunger - 1);
+    happiness = clampStat(happiness - (hunger < COMPANION_LOW_STAT ? 2 : 1));
+  }
+  if (awake && t % COMPANION_LINK_TICK_INTERVAL === 0) {
+    if (c.happiness < COMPANION_LOW_STAT) { ownerHappiness = clampStat(ownerHappiness - 1); }
+    if (state.happiness < COMPANION_LOW_STAT) { happiness = clampStat(happiness - 1); }
+  }
+  if (state.events.includes("friend_visit_started") && state.friend) {
+    happiness = clampStat(happiness + COMPANION_VISIT_HAPPINESS);
+    events.push((COMPANION_HISSES_AT[c.spriteType] ?? []).includes(state.friend.spriteType)
+      ? "companion_hiss" : "companion_curious");
+  }
+  const petCooldownTicks = Math.max(0, c.petCooldownTicks - (isIdle || isDeepIdle ? 0 : 1));
+  if (hunger === c.hunger && happiness === c.happiness && petCooldownTicks === c.petCooldownTicks &&
+      ownerHappiness === state.happiness && events.length === 0) {
+    return state;
+  }
+  return withSocialPatch(state, {
+    companion: { ...c, hunger, happiness, petCooldownTicks },
+    happiness: ownerHappiness,
+  }, events);
+}
+
+/**
+ * The player pets the companion: both animals get happier. Refused
+ * (companion_pet_refused) while on cooldown, asleep, or with no companion.
+ */
+export function petCompanion(state: PetState): PetState {
+  const c = state.companion;
+  if (!c || !state.alive || state.stage === "egg") { return withDerivedFields({ ...state, events: [] }); }
+  if (state.sleeping || c.petCooldownTicks > 0) {
+    return withDerivedFields({ ...state, events: ["companion_pet_refused"] });
+  }
+  return withDerivedFields({
+    ...state,
+    happiness: clampStat(state.happiness + COMPANION_PET_OWNER_HAPPINESS),
+    companion: { ...c, happiness: clampStat(c.happiness + COMPANION_PET_HAPPINESS), petCooldownTicks: COMPANION_PET_COOLDOWN_TICKS },
+    events: ["companion_petted"],
+  });
+}
+
+/** One line for the result of petCompanion(), read from its events. */
+export function companionActionMessage(state: Pick<PetState, "name" | "events" | "companion" | "sleeping">): string {
+  const c = state.companion;
+  if (!c) { return `${state.name} doesn't have a companion.`; }
+  const label = c.spriteType.charAt(0).toUpperCase() + c.spriteType.slice(1);
+  if (state.events.includes("companion_petted")) {
+    return `🐾 ${label} purrs, and ${state.name} looks happy too. ${label}: hunger ${Math.round(c.hunger)}, happiness ${Math.round(c.happiness)}.`;
+  }
+  return state.sleeping ? `Shh, ${state.name} and ${label} are sleeping.` : `${label} wants a little space right now. Try again soon.`;
+}
+
+// ---------------------------------------------------------------------------
+// Progression — XP, levels and achievements
+// ---------------------------------------------------------------------------
+
+/** Current save-format version. Bump when a migration step is added to deserialiseState(). */
+export const SCHEMA_VERSION: number = 2;
+
+/** What earned the XP. Each source maps to an amount, optional hourly / daily caps and counters. */
+export type XpSource =
+  | "code" | "commit" | "call" | "care" | "snack" | "clean" | "cure" | "minigame" | "evolve"
+  | "debug" | "boss_kill" | "boss_battle"
+  | "befriend" | "best_friend" | "friend_play" | "friend_gift" | "marriage" | "heir";
+
+/**
+ * XP per source. Care actions (care / snack / clean / cure) pay nothing on
+ * their own: they only earn the "call" XP when they answer an attention call.
+ */
+export const XP_AMOUNTS: Readonly<Record<XpSource, number>> = {
+  code: 2,
+  commit: 15,
+  call: 10,
+  care: 0,
+  snack: 0,
+  clean: 0,
+  cure: 0,
+  minigame: 10,
+  evolve: 30,
+  debug: 10,
+  boss_kill: 50,
+  boss_battle: 40,
+  befriend: 10,
+  best_friend: 25,
+  friend_play: 5,
+  friend_gift: 5,
+  marriage: 50,
+  heir: 30,
+};
+
+/** Bonus XP for unlocking an achievement. */
+export const XP_ACHIEVEMENT_BONUS: number = 50;
+
+/** Boss ids, weakest first. Their art and battle rules live in the webview's bossArt.js. */
+export const BOSS_IDS: readonly string[] = ["syntax_wraith", "nullpointer_demon", "stackoverflow_behemoth"];
+
+/** Most unbeaten bosses a pet can hold at once. */
+export const BOSS_QUEUE_MAX: number = 3;
+
+/** Boss Battle access, from the host's dev-mode settings (see applyMinigameResult). */
+export type BossAccess = "off" | "queue" | "always";
+
+/**
+ * Boss Battle access for the host's settings. Boss Battles are a dev-mode
+ * preview: off unless dev mode is active and the Boss Battle setting is on.
+ */
+export function bossAccessFor(devMode: boolean, enabled: boolean, alwaysAvailable: boolean): BossAccess {
+  if (!devMode || !enabled) { return "off"; }
+  return alwaysAvailable ? "always" : "queue";
+}
+
+/** Pet levels that unlock a Boss Battle: 3, 5, 10, then every 5. */
+export function isBossMilestone(level: number): boolean {
+  return level === 3 || level === 5 || (level >= 10 && level % 5 === 0);
+}
+
+/** The boss tier for a pet level: Syntax Wraith, NullPointer Demon from 5, StackOverflow Behemoth from 10. */
+export function bossIdForLevel(level: number): string {
+  return level >= 10 ? BOSS_IDS[2] : level >= 5 ? BOSS_IDS[1] : BOSS_IDS[0];
+}
+
+/** Bosses unlocked by levelling from `from` up to `to` (one per milestone passed). */
+export function bossesUnlockedBetween(from: number, to: number): string[] {
+  const out: string[] = [];
+  for (let level = from + 1; level <= to; level++) {
+    if (isBossMilestone(level)) { out.push(bossIdForLevel(level)); }
+  }
+  return out;
+}
+
+/**
+ * Load the pending bosses. Saves from before boss unlocks get one boss of
+ * their tier if the pet is already past the first milestone.
+ */
+export function deserialisePendingBosses(raw: unknown, petLevel: number): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((id): id is string => typeof id === "string" && BOSS_IDS.includes(id)).slice(0, BOSS_QUEUE_MAX);
+  }
+  return petLevel >= 3 ? [bossIdForLevel(petLevel)] : [];
+}
+
+/** Hourly XP caps per source (local clock hour). Sources not listed have no hourly cap. */
+export const XP_HOURLY_CAPS: Readonly<Partial<Record<XpSource, number>>> = {
+  code: 10,
+  commit: 30,
+  minigame: 20,
+  boss_battle: 40,
+};
+
+/** Daily XP caps per source (local day). Sources not listed are uncapped. */
+export const XP_DAILY_CAPS: Readonly<Partial<Record<XpSource, number>>> = {
+  code: 40,
+  commit: 90,
+  call: 100,
+  minigame: 50,
+  boss_battle: 80,
+  friend_play: 10,
+  friend_gift: 10,
+};
+
+/** Commits made from midnight up to this hour (local time) count as late-night commits. */
+export const NIGHT_OWL_END_HOUR: number = 5;
+
+const XP_COUNTERS: Readonly<Record<XpSource, readonly string[]>> = {
+  code: ["codeActivity"],
+  commit: ["commits"],
+  call: ["callsAnswered"],
+  care: ["care"],
+  snack: ["care", "snacks"],
+  clean: ["care", "cleans"],
+  cure: ["care", "cures"],
+  minigame: ["minigameWins"],
+  evolve: ["evolutions"],
+  debug: ["debugSessions"],
+  boss_kill: ["bossKills"],
+  boss_battle: ["bossBattleWins", "minigameWins"],
+  befriend: ["friendsMade"],
+  best_friend: ["bestFriends"],
+  friend_play: ["friendPlays"],
+  friend_gift: ["giftsGiven"],
+  marriage: ["marriages"],
+  heir: ["heirs"],
+};
+
+/** Which tab an achievement sits under: the two paths, or shared trainer milestones. */
+export type AchievementPath = "coder" | "keeper" | "trainer";
+
+/** An unlockable achievement: reached when `counter` (or the trainer level, for "level") hits `threshold`. */
+export interface Achievement {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly emoji: string;
+  readonly counter: string;
+  readonly threshold: number;
+  readonly path: AchievementPath;
+  /** Shown greyed out; can't be unlocked yet because its feature hasn't shipped. */
+  readonly comingSoon?: boolean;
+}
+
+/** Every achievement, in display order. */
+export const ACHIEVEMENTS: readonly Achievement[] = [
+  { id: "hello_world",  name: "Hello World",   description: "Write some code with your pet watching",   emoji: "👋", counter: "codeActivity",   threshold: 1,    path: "coder" },
+  { id: "save_100",     name: "Busy Fingers",  description: "Get 100 code-activity rewards",            emoji: "⌨️", counter: "codeActivity",   threshold: 100,  path: "coder" },
+  { id: "save_1000",    name: "Ctrl+S Master", description: "Get 1,000 code-activity rewards",          emoji: "💾", counter: "codeActivity",   threshold: 1000, path: "coder" },
+  { id: "first_commit", name: "First Commit",  description: "Make a commit",                            emoji: "📌", counter: "commits",        threshold: 1,    path: "coder" },
+  { id: "committed",    name: "Committed",     description: "Make 100 commits",                         emoji: "📚", counter: "commits",        threshold: 100,  path: "coder" },
+  { id: "night_owl",    name: "Night Owl",     description: "Commit between midnight and 5 am",         emoji: "🦉", counter: "nightCommits",   threshold: 1,    path: "coder" },
+  { id: "detective",    name: "Detective",     description: "Finish 10 debug sessions",                 emoji: "🔍", counter: "debugSessions",  threshold: 10,   path: "coder", comingSoon: true },
+  { id: "first_blood",  name: "First Blood",   description: "Defeat a Bug Boss",                        emoji: "⚔️", counter: "bossKills",      threshold: 1,    path: "coder", comingSoon: true },
+  { id: "exterminator", name: "Exterminator",  description: "Defeat 10 Bug Bosses",                     emoji: "🐛", counter: "bossKills",      threshold: 10,   path: "coder", comingSoon: true },
+  { id: "on_call",      name: "On Call",       description: "Answer 100 calls from your pet",           emoji: "🤲", counter: "callsAnswered",  threshold: 100,  path: "keeper" },
+  { id: "snack_fiend",  name: "Snack Fiend",   description: "Hand out 50 snacks",                       emoji: "🍪", counter: "snacks",         threshold: 50,   path: "keeper" },
+  { id: "clean_freak",  name: "Clean Freak",   description: "Clean up 50 times",                        emoji: "🧹", counter: "cleans",         threshold: 50,   path: "keeper" },
+  { id: "nurse",        name: "Nurse",         description: "Cure your pet 10 times",                   emoji: "💊", counter: "cures",          threshold: 10,   path: "keeper" },
+  { id: "gamer",        name: "Gamer",         description: "Win 10 mini-games",                        emoji: "🎮", counter: "minigameWins",   threshold: 10,   path: "keeper" },
+  { id: "growing_up",   name: "Growing Up",    description: "See your pets evolve 3 times",             emoji: "🌱", counter: "evolutions",     threshold: 3,    path: "keeper" },
+  { id: "survivor",     name: "Survivor",      description: "Raise a pet to senior",                    emoji: "🧓", counter: "seniors",        threshold: 1,    path: "keeper" },
+  { id: "first_friend", name: "First Friend",  description: "Make a friend when another pet visits",    emoji: "🤝", counter: "friendsMade",    threshold: 1,    path: "keeper" },
+  { id: "best_buds",    name: "Best Buds",     description: "Become Best Friends with a visitor",       emoji: "💛", counter: "bestFriends",    threshold: 1,    path: "keeper" },
+  { id: "tied_the_knot", name: "Tied the Knot", description: "Get your pet married",                    emoji: "💍", counter: "marriages",      threshold: 1,    path: "keeper" },
+  { id: "dynasty",      name: "Dynasty",       description: "Hatch two heirs (raise a third generation)", emoji: "👑", counter: "heirs",        threshold: 2,    path: "keeper" },
+  { id: "champion",     name: "Champion",      description: "Win a Boss Battle",                        emoji: "🥊", counter: "bossBattleWins", threshold: 1,    path: "keeper" },
+  { id: "level_5",      name: "Rising Star",   description: "Reach trainer level 5",                    emoji: "⭐", counter: "level",          threshold: 5,    path: "trainer" },
+  { id: "level_10",     name: "Veteran",       description: "Reach trainer level 10",                   emoji: "🌟", counter: "level",          threshold: 10,   path: "trainer" },
+  { id: "level_25",     name: "Legend",        description: "Reach trainer level 25",                   emoji: "🏆", counter: "level",          threshold: 25,   path: "trainer" },
+];
+
+/** A fresh trainer with no XP. */
+export function createTrainer(): TrainerProgress {
+  return { xp: 0, level: 1, achievements: [], counters: {}, xpDay: "", xpToday: {}, xpHour: "", xpThisHour: {} };
+}
+
+/** XP needed to go from `level` to `level + 1`. */
+export function xpToNextLevel(level: number): number {
+  return Math.round(50 * Math.pow(Math.max(1, level), 1.5));
+}
+
+/** Level reached with `xp` total XP, plus the progress into that level. */
+export function levelProgress(xp: number): { level: number; intoLevel: number; needed: number } {
+  let level = 1;
+  let remaining = Math.max(0, Math.floor(xp));
+  while (remaining >= xpToNextLevel(level)) {
+    remaining -= xpToNextLevel(level);
+    level++;
+  }
+  return { level, intoLevel: remaining, needed: xpToNextLevel(level) };
+}
+
+/** Local calendar date as YYYY-MM-DD. */
+export function localDayKey(now: number): string {
+  const d = new Date(now);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** Local clock hour as YYYY-MM-DDTHH. */
+export function localHourKey(now: number): string {
+  return `${localDayKey(now)}T${String(new Date(now).getHours()).padStart(2, "0")}`;
+}
+
+/** Progress towards an achievement: current value (capped at the threshold) and the threshold. */
+export function achievementProgress(a: Achievement, trainer: TrainerProgress): { value: number; threshold: number } {
+  const raw = a.counter === "level" ? trainer.level : trainer.counters[a.counter] ?? 0;
+  return { value: Math.min(raw, a.threshold), threshold: a.threshold };
+}
+
+function bump(counters: Record<string, number>, key: string): void {
+  counters[key] = (counters[key] ?? 0) + 1;
+}
+
+/**
+ * Award XP to both the trainer and the current pet, update the achievement
+ * counters, and unlock any achievements now reached.
+ *
+ * Capped sources stop paying XP once this hour's or today's cap is full, but
+ * their counters still go up. With `answeredCall`, the action also answered
+ * an attention call and earns the "call" XP on top. Also advances the pet's
+ * daily challenges. Emits `trainer_level_up`, `pet_level_up`,
+ * `achievement_unlocked_<id>`, `daily_challenge_done_<id>` and
+ * `daily_challenges_all_done` events (appended to `events` and the event log).
+ *
+ * @param state - Pet state after the action that earned the XP.
+ * @param source - What earned it.
+ * @param now - Wall-clock ms, for the caps and time-of-day achievements.
+ * @param answeredCall - The action answered an attention call.
+ * @returns The state with progression applied.
+ */
+export function awardXp(state: PetState, source: XpSource, now: number = Date.now(), answeredCall: boolean = false): PetState {
+  const t = state.trainer;
+  const day = localDayKey(now);
+  const hour = localHourKey(now);
+  const xpToday: Record<string, number> = t.xpDay === day ? { ...t.xpToday } : {};
+  const xpThisHour: Record<string, number> = t.xpHour === hour ? { ...t.xpThisHour } : {};
+  const counters: Record<string, number> = { ...t.counters };
+  if (source === "commit" && new Date(now).getHours() < NIGHT_OWL_END_HOUR) { bump(counters, "nightCommits"); }
+  if (source === "evolve" && state.stage === "senior") { bump(counters, "seniors"); }
+
+  let amount = 0;
+  const sources: XpSource[] = answeredCall && source !== "call" ? [source, "call"] : [source];
+  for (const src of sources) {
+    for (const key of XP_COUNTERS[src]) { bump(counters, key); }
+    let earned = XP_AMOUNTS[src];
+    const hourCap = XP_HOURLY_CAPS[src];
+    const dayCap = XP_DAILY_CAPS[src];
+    if (hourCap !== undefined) { earned = Math.min(earned, Math.max(0, hourCap - (xpThisHour[src] ?? 0))); }
+    if (dayCap !== undefined) { earned = Math.min(earned, Math.max(0, dayCap - (xpToday[src] ?? 0))); }
+    if (hourCap !== undefined) { xpThisHour[src] = (xpThisHour[src] ?? 0) + earned; }
+    if (dayCap !== undefined) { xpToday[src] = (xpToday[src] ?? 0) + earned; }
+    amount += earned;
+  }
+  const daily = advanceDailies(state.dailies, state, t.counters, counters, day);
+  amount += daily.xp;
+
+  const events: string[] = [...daily.events];
+  let xp = t.xp + amount;
+  let level = levelProgress(xp).level;
+  const achievements = [...t.achievements];
+  let items = state.items;
+  // Unlock bonuses can raise the level, which can unlock a level achievement.
+  for (;;) {
+    const fresh = ACHIEVEMENTS.filter((a) =>
+      !a.comingSoon &&
+      !achievements.includes(a.id) &&
+      (a.counter === "level" ? level : counters[a.counter] ?? 0) >= a.threshold);
+    if (fresh.length === 0) { break; }
+    for (const a of fresh) {
+      achievements.push(a.id);
+      events.push(`achievement_unlocked_${a.id}`);
+      xp += XP_ACHIEVEMENT_BONUS;
+      // Each achievement finds an item: the same one every time for that achievement
+      const found = ITEM_CATALOG[ACHIEVEMENTS.indexOf(a) % ITEM_CATALOG.length].id;
+      if (items.length < MAX_ITEMS) {
+        items = withItem(items, found);
+        events.push(`item_found_${found}`);
+      }
+    }
+    level = levelProgress(xp).level;
+  }
+  if (level > t.level) { events.unshift("trainer_level_up"); }
+
+  const petXp = state.petXp + amount;
+  const petLevel = levelProgress(petXp).level;
+  if (petLevel > state.petLevel) { events.unshift("pet_level_up"); }
+  const pending = state.pendingBosses ?? [];
+  const unlocked = bossesUnlockedBetween(state.petLevel, petLevel);
+  if (unlocked.length > 0) { events.push("boss_unlocked"); }
+
+  return {
+    ...state,
+    items,
+    petXp,
+    petLevel,
+    pendingBosses: unlocked.length > 0 ? [...pending, ...unlocked].slice(0, BOSS_QUEUE_MAX) : pending,
+    trainer: { xp, level, achievements, counters, xpDay: day, xpToday, xpHour: hour, xpThisHour },
+    dailies: daily.dailies,
+    events: [...state.events, ...events],
+    recentEventLog: events.length > 0
+      ? [...state.recentEventLog, ...events].slice(-RECENT_EVENT_LOG_MAX)
+      : state.recentEventLog,
+  };
+}
+
+/** Look up an achievement by id. */
+export function achievementById(id: string): Achievement | undefined {
+  return ACHIEVEMENTS.find((a) => a.id === id);
+}
+
+/**
+ * Notification text for a progression event (achievement unlock or trainer
+ * level-up), or null for any other event. Pet level-ups only show in the pet's
+ * speech bubble, so they return null too.
+ */
+export function progressionMessage(event: string, state: PetState): string | null {
+  if (event === "trainer_level_up") {
+    return `Level up! You're now trainer level ${state.trainer.level}.`;
+  }
+  if (event.startsWith("achievement_unlocked_")) {
+    const a = achievementById(event.slice("achievement_unlocked_".length));
+    return a ? `Achievement unlocked: ${a.emoji} ${a.name} — ${a.description}` : null;
+  }
+  if (event.startsWith("daily_challenge_done_")) {
+    const c = dailyChallengeById(event.slice("daily_challenge_done_".length));
+    return c ? `Daily challenge done: ${c.text} (+${DAILY_CHALLENGE_XP} XP)` : null;
+  }
+  if (event === "daily_challenges_all_done") {
+    const d = state.dailies;
+    const streak = d.streakDay === d.day && d.streak > 0 ? ` Streak: ${d.streak} day${d.streak === 1 ? "" : "s"}.` : "";
+    return `All of today's challenges done! +${DAILY_ALL_DONE_BONUS} bonus XP.${streak}`;
+  }
+  return null;
+}
+
+/** Keep only buckets for capped sources that are within their cap. */
+function validBuckets(buckets: Record<string, number>, caps: Readonly<Partial<Record<string, number>>>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(buckets)) {
+    const cap = caps[k];
+    if (cap !== undefined && v <= cap) { out[k] = v; }
+  }
+  return out;
+}
+
+/** Parse a TrainerProgress from saved JSON, filling in defaults for anything missing. */
+export function deserialiseTrainer(raw: unknown): TrainerProgress {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) { return createTrainer(); }
+  const r = raw as Record<string, unknown>;
+  const numRecord = (v: unknown): Record<string, number> => {
+    const out: Record<string, number> = {};
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+      for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+        if (typeof n === "number" && Number.isFinite(n)) { out[k] = n; }
+      }
+    }
+    return out;
+  };
+  const xp = typeof r.xp === "number" && Number.isFinite(r.xp) ? Math.max(0, r.xp) : 0;
+  return {
+    xp,
+    level: levelProgress(xp).level,
+    // Unknown ids (e.g. the retired "caretaker") are dropped.
+    achievements: Array.isArray(r.achievements)
+      ? r.achievements.filter((a): a is string => typeof a === "string" && ACHIEVEMENTS.some((x) => x.id === a))
+      : [],
+    counters: numRecord(r.counters),
+    xpDay: typeof r.xpDay === "string" ? r.xpDay : "",
+    // Buckets for uncapped sources, or over today's cap, come from the old rules: start them afresh.
+    xpToday: validBuckets(numRecord(r.xpToday), XP_DAILY_CAPS),
+    xpHour: typeof r.xpHour === "string" ? r.xpHour : "",
+    xpThisHour: validBuckets(numRecord(r.xpThisHour), XP_HOURLY_CAPS),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Daily challenges
+// ---------------------------------------------------------------------------
+
+/** Which pool a daily challenge comes from. Each day picks one from each. */
+export type DailyChallengePath = "coder" | "keeper" | "wild";
+
+/** A daily challenge: done once every counter in `reqs` has gone up by its target since the day started. */
+export interface DailyChallenge {
+  readonly id: string;
+  readonly path: DailyChallengePath;
+  readonly text: string;
+  readonly reqs: readonly (readonly [counter: string, target: number])[];
+}
+
+/** XP for each completed daily challenge. Uncapped, but each pays once a day. */
+export const DAILY_CHALLENGE_XP: number = 25;
+
+/** Extra XP for completing all three of the day's challenges. */
+export const DAILY_ALL_DONE_BONUS: number = 25;
+
+/** Every daily challenge, grouped by pool. */
+export const DAILY_CHALLENGES: readonly DailyChallenge[] = [
+  { id: "code_10",          path: "coder",  text: "Get 10 code-activity rewards",                    reqs: [["codeActivity", 10]] },
+  { id: "code_25",          path: "coder",  text: "Get 25 code-activity rewards",                    reqs: [["codeActivity", 25]] },
+  { id: "commit_1",         path: "coder",  text: "Make a commit",                                   reqs: [["commits", 1]] },
+  { id: "commit_3",         path: "coder",  text: "Make 3 commits",                                  reqs: [["commits", 3]] },
+  { id: "commit_5",         path: "coder",  text: "Make 5 commits",                                  reqs: [["commits", 5]] },
+  { id: "calls_3",          path: "keeper", text: "Answer 3 calls from your pet",                    reqs: [["callsAnswered", 3]] },
+  { id: "calls_6",          path: "keeper", text: "Answer 6 calls from your pet",                    reqs: [["callsAnswered", 6]] },
+  { id: "snacks_3",         path: "keeper", text: "Hand out 3 snacks",                               reqs: [["snacks", 3]] },
+  { id: "clean_2",          path: "keeper", text: "Clean up twice",                                  reqs: [["cleans", 2]] },
+  { id: "care_10",          path: "keeper", text: "Look after your pet 10 times",                    reqs: [["care", 10]] },
+  { id: "win_1",            path: "wild",   text: "Win a mini-game",                                 reqs: [["minigameWins", 1]] },
+  { id: "win_3",            path: "wild",   text: "Win 3 mini-games",                                reqs: [["minigameWins", 3]] },
+  { id: "commit_and_call",  path: "wild",   text: "Make a commit and answer a call",                 reqs: [["commits", 1], ["callsAnswered", 1]] },
+  { id: "code_and_win",     path: "wild",   text: "Get 5 code-activity rewards and win a mini-game", reqs: [["codeActivity", 5], ["minigameWins", 1]] },
+  { id: "snack_and_commit", path: "wild",   text: "Hand out a snack and make a commit",              reqs: [["snacks", 1], ["commits", 1]] },
+];
+
+const DAILY_PATHS: readonly DailyChallengePath[] = ["coder", "keeper", "wild"];
+
+/** Empty daily-challenge state for a new pet. */
+export function createDailies(): DailyChallenges {
+  return { day: "", picks: [], baseline: {}, done: [], streak: 0, streakDay: "" };
+}
+
+/** Look up a daily challenge by id. */
+export function dailyChallengeById(id: string): DailyChallenge | undefined {
+  return DAILY_CHALLENGES.find((c) => c.id === id);
+}
+
+/** 32-bit FNV-1a over UTF-16 code units. Kotlin mirrors this exactly. */
+function seedHash(s: string): number {
+  let h = 0x811c9dc5 | 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** The day's three challenge ids (coder, keeper, wild), seeded from the date and the pet. */
+export function pickDailyChallenges(day: string, pet: Pick<PetState, "name" | "spawnedAt">): string[] {
+  const seed = `${day}|${pet.name}|${pet.spawnedAt}`;
+  return DAILY_PATHS.map((path) => {
+    const pool = DAILY_CHALLENGES.filter((c) => c.path === path);
+    return pool[seedHash(`${seed}|${path}`) % pool.length].id;
+  });
+}
+
+function parseDay(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
+/** Saturday or Sunday. */
+export function isWeekendDay(day: string): boolean {
+  const w = parseDay(day).getDay();
+  return w === 0 || w === 6;
+}
+
+/** The most recent weekday before `day`. */
+export function previousWeekday(day: string): string {
+  const d = parseDay(day);
+  do { d.setDate(d.getDate() - 1); } while (d.getDay() === 0 || d.getDay() === 6);
+  return localDayKey(d.getTime());
+}
+
+/**
+ * The streak as of `now`: weekdays in a row with all three challenges done.
+ * Weekends neither break nor extend it.
+ */
+export function currentStreak(dailies: DailyChallenges, now: number = Date.now()): number {
+  const today = localDayKey(now);
+  if (dailies.streak <= 0 || dailies.streakDay === "") { return 0; }
+  return dailies.streakDay === today || dailies.streakDay === previousWeekday(today) ? dailies.streak : 0;
+}
+
+/** Start a new day's picks if `day` has moved on, measuring progress from the trainer's current counters. */
+function rollDailies(dailies: DailyChallenges, pet: Pick<PetState, "name" | "spawnedAt">, counters: Readonly<Record<string, number>>, day: string): DailyChallenges {
+  if (dailies.day === day) { return dailies; }
+  return { ...dailies, day, picks: pickDailyChallenges(day, pet), baseline: { ...counters }, done: [] };
+}
+
+/** Progress on each requirement of `c`, capped at its target. */
+export function dailyChallengeProgress(
+  c: DailyChallenge, baseline: Readonly<Record<string, number>>, counters: Readonly<Record<string, number>>,
+): { counter: string; value: number; target: number }[] {
+  return c.reqs.map(([counter, target]) => ({
+    counter,
+    value: Math.min(target, Math.max(0, (counters[counter] ?? 0) - (baseline[counter] ?? 0))),
+    target,
+  }));
+}
+
+/** One of today's challenges, ready to display. */
+export interface DailyChallengeView {
+  readonly id: string;
+  readonly path: DailyChallengePath;
+  readonly text: string;
+  readonly value: number;
+  readonly target: number;
+  readonly done: boolean;
+}
+
+/** Today's challenges with progress, and the streak as of `now`. Works before the day's first roll too. */
+export function dailiesView(
+  state: Pick<PetState, "dailies" | "name" | "spawnedAt"> & { readonly trainer: Pick<TrainerProgress, "counters"> },
+  now: number = Date.now(),
+): { challenges: DailyChallengeView[]; streak: number; allDone: boolean } {
+  const d = rollDailies(state.dailies, state, state.trainer.counters, localDayKey(now));
+  const challenges = d.picks.flatMap((id) => {
+    const c = dailyChallengeById(id);
+    if (!c) { return []; }
+    const p = dailyChallengeProgress(c, d.baseline, state.trainer.counters);
+    return [{
+      id, path: c.path, text: c.text,
+      value: p.reduce((s, r) => s + r.value, 0),
+      target: p.reduce((s, r) => s + r.target, 0),
+      done: d.done.includes(id),
+    }];
+  });
+  return { challenges, streak: currentStreak(d, now), allDone: challenges.length > 0 && challenges.every((c) => c.done) };
+}
+
+/**
+ * Roll the day if needed, then mark any challenges now complete.
+ * Returns the new dailies, the XP they earned and their events.
+ */
+function advanceDailies(
+  dailies: DailyChallenges, pet: Pick<PetState, "name" | "spawnedAt">,
+  before: Readonly<Record<string, number>>, after: Readonly<Record<string, number>>, day: string,
+): { dailies: DailyChallenges; xp: number; events: string[] } {
+  const d = rollDailies(dailies, pet, before, day);
+  const done = [...d.done];
+  const events: string[] = [];
+  let xp = 0;
+  for (const id of d.picks) {
+    const c = dailyChallengeById(id);
+    if (!c || done.includes(id)) { continue; }
+    if (dailyChallengeProgress(c, d.baseline, after).every((r) => r.value >= r.target)) {
+      done.push(id);
+      events.push(`daily_challenge_done_${id}`);
+      xp += DAILY_CHALLENGE_XP;
+    }
+  }
+  let { streak, streakDay } = d;
+  if (events.length > 0 && d.picks.length > 0 && done.length === d.picks.length) {
+    events.push("daily_challenges_all_done");
+    xp += DAILY_ALL_DONE_BONUS;
+    if (!isWeekendDay(day) && streakDay !== day) {
+      streak = (streakDay === previousWeekday(day) ? streak : 0) + 1;
+      streakDay = day;
+    }
+  }
+  return { dailies: { ...d, done, streak, streakDay }, xp, events };
+}
+
+/** Parse DailyChallenges from saved JSON, filling in defaults for anything missing. */
+export function deserialiseDailies(raw: unknown): DailyChallenges {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) { return createDailies(); }
+  const r = raw as Record<string, unknown>;
+  const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  const baseline: Record<string, number> = {};
+  if (r.baseline !== null && typeof r.baseline === "object" && !Array.isArray(r.baseline)) {
+    for (const [k, n] of Object.entries(r.baseline as Record<string, unknown>)) {
+      if (typeof n === "number" && Number.isFinite(n)) { baseline[k] = n; }
+    }
+  }
+  return {
+    day: typeof r.day === "string" ? r.day : "",
+    picks: strings(r.picks),
+    baseline,
+    done: strings(r.done),
+    streak: typeof r.streak === "number" && Number.isFinite(r.streak) ? Math.max(0, Math.floor(r.streak)) : 0,
+    streakDay: typeof r.streakDay === "string" ? r.streakDay : "",
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -2715,6 +4713,8 @@ export function serialiseState(state: PetState): Record<string, unknown> {
     consecutiveSnacks: state.consecutiveSnacks,
     hungerZeroTicks: state.hungerZeroTicks,
     medicineDosesGiven: state.medicineDosesGiven,
+    wasSickToday: state.wasSickToday,
+    evolutionHeldUntilDay: state.evolutionHeldUntilDay,
     careScoreHungerSum: state.careScoreHungerSum,
     careScoreHappinessSum: state.careScoreHappinessSum,
     careScoreHealthSum: state.careScoreHealthSum,
@@ -2729,6 +4729,7 @@ export function serialiseState(state: PetState): Record<string, unknown> {
     wasDeepIdle: state.wasDeepIdle,
     spawnedAt: state.spawnedAt,
     diedAt: state.diedAt,
+    mealsGivenThisCycle: state.mealsGivenThisCycle,
     snacksGivenThisCycle: state.snacksGivenThisCycle,
     snacksOnFloor: state.snacksOnFloor,
     paused: state.paused,
@@ -2749,7 +4750,27 @@ export function serialiseState(state: PetState): Record<string, unknown> {
     breakNapTicksRemaining: state.breakNapTicksRemaining,
     cravingFood: state.cravingFood,
     devModeEverUsed: state.devModeEverUsed,
+    lastAgeBumpDate: state.lastAgeBumpDate,
     leaderboardIneligible: state.leaderboardIneligible,
+    schemaVersion: state.schemaVersion,
+    petXp: state.petXp,
+    petLevel: state.petLevel,
+    trainer: state.trainer,
+    dailies: state.dailies,
+    pendingBosses: state.pendingBosses,
+    generation: state.generation,
+    friend: state.friend,
+    otherFriends: state.otherFriends,
+    visit: state.visit,
+    ticksSinceLastVisit: state.ticksSinceLastVisit,
+    partner: state.partner,
+    heirEgg: state.heirEgg,
+    seniorSinceDay: state.seniorSinceDay,
+    proposal: state.proposal,
+    proposalCooldownTicks: state.proposalCooldownTicks,
+    items: state.items,
+    decor: state.decor,
+    companion: state.companion,
   };
 }
 
@@ -2813,6 +4834,10 @@ export function deserialiseState(data: Record<string, unknown>): PetState {
     consecutiveSnacks: getNumber("consecutiveSnacks", 0),
     hungerZeroTicks: getNumber("hungerZeroTicks", 0),
     medicineDosesGiven: getNumber("medicineDosesGiven", 0),
+    // Back-compat: old saves count a currently sick pet as sick today.
+    wasSickToday: getBool("wasSickToday", getBool("sick", false)),
+    // Back-compat: old saves have no held evolution.
+    evolutionHeldUntilDay: typeof data["evolutionHeldUntilDay"] === "number" ? data["evolutionHeldUntilDay"] : null,
     careScoreHungerSum: getNumber("careScoreHungerSum", 0),
     careScoreHappinessSum: getNumber("careScoreHappinessSum", 0),
     careScoreHealthSum: getNumber("careScoreHealthSum", 0),
@@ -2826,6 +4851,7 @@ export function deserialiseState(data: Record<string, unknown>): PetState {
     // Back-compat: a pet saved dead before diedAt existed gets "now". Its real
     // death time is lost, but from here on it stays fixed.
     diedAt: getNumber("diedAt", getBool("alive", true) ? 0 : Date.now()),
+    mealsGivenThisCycle: Math.max(0, Math.floor(getNumber("mealsGivenThisCycle", 0))),
     snacksGivenThisCycle: getNumber("snacksGivenThisCycle", 0),
     snacksOnFloor: getNumber("snacksOnFloor", 0),
     paused: getBool("paused", false),
@@ -2848,8 +4874,20 @@ export function deserialiseState(data: Record<string, unknown>): PetState {
     breakNapTicksRemaining: getNumber("breakNapTicksRemaining", 0),
     cravingFood: data["cravingFood"] === "meal" || data["cravingFood"] === "snack" ? data["cravingFood"] : null,
     devModeEverUsed: getBool("devModeEverUsed", false),
+    lastAgeBumpDate: typeof data["lastAgeBumpDate"] === "string" ? (data["lastAgeBumpDate"] as string) : null,
     leaderboardIneligible: data["leaderboardIneligible"] === "tampered" || data["leaderboardIneligible"] === "unverified"
+      || data["leaderboardIneligible"] === "deathless"
       ? data["leaderboardIneligible"] : "",
+    // Version 0 (no schemaVersion) → 1: progression fields start empty.
+    // Version 1 → 2: social fields start empty (deserialiseSocial).
+    schemaVersion: SCHEMA_VERSION,
+    petXp: Math.max(0, getNumber("petXp", 0)),
+    petLevel: levelProgress(getNumber("petXp", 0)).level,
+    trainer: deserialiseTrainer(data["trainer"]),
+    dailies: deserialiseDailies(data["dailies"]),
+    pendingBosses: deserialisePendingBosses(data["pendingBosses"], levelProgress(getNumber("petXp", 0)).level),
+    ...deserialiseSocial(data),
+    companion: deserialiseCompanion(data["companion"], getString("spriteType", "classic")),
   };
 
   return withDerivedFields(partial);

@@ -8,7 +8,7 @@ Complete visual design guide for all pixel-art sprites in the Codotchi extension
 
 Sprite grids come from two files in `vscode/media` (both copied into the PyCharm plugin at build time):
 
-- `sprites.generated.js`: species imported from source images in `sprites/<species>/` by `scripts/import_sprites_bulk.js` (dog, cat, dragon, roo). Don't edit it by hand.
+- `sprites.generated.js`: species imported from source images in `sprites/<species>/` by `scripts/import_sprites_bulk.js` (dog, cat, dragon, kangaroo). Don't edit it by hand.
 - `sprites.js`: hand-drawn grids (sheep, snake, kangaroo, tim, stu), the procedural classic pet, and the renderer.
 
 To preview all sprites interactively in-IDE, enable developer mode then open the Command Palette (VS Code) or Tools menu (PyCharm) and run **Codotchi: Open Sprite Preview (Dev)**. The preview uses the real `renderSpriteGrid()` function for pixel-accurate output including leg animation, mood-based colour overrides, stage scaling, and weight proportions. The standalone browser version (`vscode/media/sprite_preview.html`) still works via `file://` but the in-IDE panel is the recommended workflow.
@@ -23,7 +23,7 @@ One grid size per species (`SPRITE_GRID_META`); every stage of a species uses it
 | Quadruped (hand-drawn) | 48 × 32 | sheep, kangaroo |
 | Snake | 48 × 32 | snake |
 | Upright (hand-drawn) | 32 × 48 (stu 64 × 48) | classic (procedural), tim, stu |
-| Imported (`sprites/<species>/`) | up to 192 × 128 | dog 136 × 128, cat 142 × 128, dragon 180 × 128, roo 155 × 128 |
+| Imported (`sprites/<species>/`) | up to 192 × 128 | dog 136 × 128, cat 142 × 128, dragon 180 × 128, kangaroo 178 × 128 |
 
 The zodiac animals still waiting for art (rat, ox, tiger, rabbit, horse, monkey, rooster, pig) have no grid and are drawn as the classic pet. Their old 48 × 32 designs below are kept for reference (`vscode/media/archived_sprites/`).
 
@@ -82,10 +82,10 @@ Custom characters are unlocked by entering a passcode in **Settings → Characte
 
 | spriteType | Passcode | Default name | Pat action | Notes |
 |------------|----------|--------------|------------|-------|
-| `tim` | `teawtim` | Timagotchi | Go for a Run | Tea-themed snacks; custom gift message |
+| `tim` | `teawtim` | Timagotchi | Go for a Run | Tea-themed snacks; custom gift message; base size multipliers 0.375 / 0.5625 / 0.75; adult/senior use 0.9 stage tuning (v2.38.4): same size, larger than teen; exact-size raster scaling preserves proportions |
 | `kangaroo` | `straya` | Skippy | Bounce | Also in random rotation pool |
 | `testsprite` | `pixel` | Pixel | Pat | Dev/test sprite; 700-column grid |
-| `stu` | `rubylovessalmon` | Stugotchi | Collect Stickers | Modified feed/weight stats: 10 meals/snacks per cycle, hunger mult 0.25×, weight gain 1/2, weight loss 5 |
+| `stu` | `rubylovessalmon` | Stugotchi | Collect Stickers | Modified feed/weight stats: 10 meals/snacks per cycle, hunger mult 0.25×, weight gain 1/2, weight loss 5; base size multipliers 0.5 / 0.75 / 1.0 (small/medium/large); adult/senior use 0.9 stage tuning (v2.38.4): same size, larger than teen; exact-size raster scaling preserves proportions; companion scale of the standalone `cat` sprite: baby/child 0.5, teen 0.58, adult/senior 0.495 (75% of their former size, v2.38.4), with 4–8 s random turns and stable facing (`drawCompanion` in `sidebar.js`) |
 
 Custom characters are defined in `vscode/src/customCharacters.ts` (mirrored to PyCharm's `CustomCharacters.kt` and the webview `customCharacters.js` files).
 

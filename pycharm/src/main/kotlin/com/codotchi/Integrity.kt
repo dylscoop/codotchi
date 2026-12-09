@@ -138,6 +138,9 @@ object Integrity {
         if (seal.isNullOrEmpty()) {
             return if (state.leaderboardIneligible == "") state.copy(leaderboardIneligible = "unverified") else state
         }
+        // A build without the leaderboard key can't check a real seal: leave the pet
+        // as it is rather than stamping a genuine save "tampered" for good.
+        if (!leaderboardKeyAvailable(key)) return state
         if (hexEquals(seal, sealState(state, key))) return state
         return state.copy(leaderboardIneligible = "tampered")
     }
@@ -152,6 +155,9 @@ object Integrity {
         }
         if (state.leaderboardIneligible == "tampered") {
             return "This pet's save file was edited outside Codotchi, so it can't go on the leaderboard."
+        }
+        if (state.leaderboardIneligible == "deathless") {
+            return "This pet has lived in deathless mode, so it can't go on the leaderboard."
         }
         // "unverified" (a save from before seals existed) is still allowed: those pets
         // were hatched by a real client before 2.27, and every submission is signed.

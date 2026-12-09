@@ -5,7 +5,7 @@
  *   SPRITE_ANIMAL_PALETTES      — realistic colour palette keyed by spriteType
  *   SPRITE_STAGE_SCALES         — per-stage size multiplier
  *   SPRITE_EGG_HATCH_DAYS       — dayTimer at which the egg hatches (drives the hatch animation)
- *   spriteGetPalette(spriteType) — returns the palette object for a given spriteType
+ *   spriteGetPalette(spriteType, stage?) — returns the palette object for a given spriteType (and stage)
  *   spriteWeightWidthMult(w)    — returns width multiplier for a given weight (upright/snake only)
  *   spriteHeightRatio(type)     — returns height/width ratio for a given spriteType
  *   spriteQuadBellySag(w)       — returns extra belly-sag row count for overweight quadrupeds
@@ -40,11 +40,25 @@
   /**
    * Return the realistic colour palette for a given spriteType.
    * Falls back to the classic palette if the type is unknown.
+   * A species may carry a byStage map (from perStagePalette imports); when
+   * the given stage has an entry, its colours override the species palette.
    * @param {string} spriteType
-   * @returns {{ primary: string, secondary: string, accent: string, background: string }}
+   * @param {string} [stage]
+   * @returns {{ primary: string, secondary: string, accent: string, background: string, extra?: string[] }}
    */
-  function getPalette(spriteType) {
-    return ANIMAL_PALETTES[spriteType] || FALLBACK_PALETTE;
+  function getPalette(spriteType, stage) {
+    var base = ANIMAL_PALETTES[spriteType] || FALLBACK_PALETTE;
+    var over = stage && base.byStage && base.byStage[stage];
+    if (!over) { return base; }
+    var out = {
+      primary:    over.primary   || base.primary,
+      secondary:  over.secondary || base.secondary,
+      accent:     over.accent    || base.accent,
+      background: base.background,
+    };
+    // Multi-colour stages (sprite.json "colors"): colours for grid indices 6, 7, ...
+    if (over.extra) { out.extra = over.extra; }
+    return out;
   }
 
   // ── Stage scales ──────────────────────────────────────────────────────────
@@ -138,6 +152,50 @@
     return 0;
   }
 
+  // ── Pet size ──────────────────────────────────────────────────────────────
+  /**
+   * Base-size multiplier per codotchi.petSize setting. Upright sprites render
+   * smaller than quadrupeds; PET_SIZE_MULTS overrides species that read too big
+   * (each one step down: large = the old medium, medium = the old small).
+   */
+  var PET_SIZE_UPRIGHT   = { small: 0.5625, medium: 0.75, large: 1.0 };
+  var PET_SIZE_QUADRUPED = { small: 0.75,   medium: 1.0,  large: 1.5 };
+  var PET_SIZE_MULTS = {
+    tim: { small: 0.375, medium: 0.5625, large: 0.75 },
+    stu: { small: 0.5,   medium: 0.75,   large: 1.0 },
+    cat: { small: 0.5,   medium: 0.75,   large: 1.0 },
+    dog: { small: 0.5,   medium: 0.75,   large: 1.0 },
+  };
+  /** Stage-specific tuning, shared by drawing and every layout calculation. */
+  var PET_STAGE_SIZE_MULTS = { stu: { adult: 0.9, senior: 0.9 }, tim: { adult: 0.9, senior: 0.9 } };
+
+  /**
+   * Shared by sprites.js (drawing) and sidebar.js (layout box) so the two agree.
+   * @param {string} spriteType
+    * @param {string} petSize  "small" | "medium" | "large" (anything else = medium)
+    * @param {string} [stage]  optional life stage; unlisted stages keep their base size
+   * @returns {number}
+   */
+   function petSizeMultiplier(spriteType, petSize, stage) {
+    var table = PET_SIZE_MULTS[spriteType]
+             || (window.UPRIGHT_TYPES[spriteType] ? PET_SIZE_UPRIGHT : PET_SIZE_QUADRUPED);
+     var stageTable = PET_STAGE_SIZE_MULTS[spriteType];
+     var stageMult = (stageTable && stageTable[stage]) || 1;
+     return (table[petSize] || table.medium) * stageMult;
+  }
+
+  // ── Cat farewell ──────────────────────────────────────────────────────────
+  /**
+   * A cat doesn't die — it moves on. The line is picked from spawnedAt so the
+   * bubble, event log, toast and game-over screen all tell the same story.
+   * Mirrored in vscode/src/statusBarText.ts and pycharm StatusBarText.kt.
+   */
+  function catFarewell(name, spawnedAt) {
+    return (Math.floor(spawnedAt || 0) % 2 === 0)
+      ? name + " has gone back to its original owners and moved on."
+      : name + " has gone off hunting and moved on.";
+  }
+
   // ── Exports ───────────────────────────────────────────────────────────────
   window.SPRITE_ANIMAL_PALETTES   = ANIMAL_PALETTES;
   window.SPRITE_STAGE_SCALES      = STAGE_SCALES;
@@ -148,5 +206,7 @@
   window.spriteWeightWidthMult    = weightWidthMultiplier;
   window.spriteHeightRatio        = spriteHeightRatio;
   window.spriteQuadBellySag       = quadrupedBellySagRows;
+  window.spritePetSizeMult        = petSizeMultiplier;
+  window.catFarewell              = catFarewell;
 
 }());

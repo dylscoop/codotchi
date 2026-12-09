@@ -1,35 +1,45 @@
 # codotchi — JetBrains plugin
 
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/dog_adult_1x.png" height="64" alt="Dog sprite" />
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/dragon_adult_1x.png" height="64" alt="Dragon sprite" />
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/kangaroo_adult_1x.png" height="64" alt="Kangaroo sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
 
 Grow and raise your personal virtual pet as a JetBrains plugin while you code.
 
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/dragon_adult_1x.png" height="64" alt="Dragon sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/kangaroo_adult_1x.png" height="64" alt="Kangaroo sprite" />
+
+## Quick start
+
+1. Install [Codotchi from the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/33203-codotchi) and restart the IDE.
+2. Open **View → Tool Windows → Codotchi**.
+3. Name your pet, pick a pet type, and click **Hatch!**
+4. Use **Feed**, **Play**, **Sleep**, and **Clean** to care for your pet.
+
 ## Overview
 
-codotchi is a JetBrains plugin that lets you raise a digital pet inspired
-by the original [Tamagotchi](https://en.wikipedia.org/wiki/Tamagotchi). Your pet
-lives in a tool window panel, reacts to your coding activity, and needs regular
-care to survive and evolve into its final form. Any support and feedback is much
-appreciated — see the [Support](#support) section below!
+Raise a virtual pet inspired by [Tamagotchi](https://en.wikipedia.org/wiki/Tamagotchi).
+Your pet lives beside your code, reacts to your work, and evolves with care.
 
-Your pet is drawn from one of **7 sprite sets**, with more to be added in the future,
-assigned to you at random when you start a new game.
+See the [version history](https://github.com/dylscoop/codotchi/blob/main/developer_notes/VERSIONS.md) for recent gameplay
+changes and balance details.
 
-## Preview
+## Pet Types
 
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Cat_example.png" width="400" alt="A cat Codotchi in a winter scene — Codotchi in action" />
+| Type        | Tendency                                    |
+| ----------- | ------------------------------------------- |
+| Codeling    | Balanced across all stats                   |
+| Bytebug     | High energy, hunger decays faster           |
+| Pixelpup    | High happiness, but happiness decays faster |
+| Shellscript | Slow evolver, high base health              |
 
-### Sponsor this project
+Each pet animal has its own sprite set
 
-<a href="https://buymeacoffee.com/dylscoop"><img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/bmc_qr.png" width="120" alt="Buy Me a Coffee QR code"></a>
+## Mini-games
 
-[buymeacoffee.com/dylscoop](https://buymeacoffee.com/dylscoop)
-
-[![Liberapay](https://img.shields.io/badge/Liberapay-dylscoop-yellow)](https://liberapay.com/dylscoop)
-
-[liberapay.com/dylscoop](https://liberapay.com/dylscoop)
+| Game | What it does |
+| --- | --- |
+| **Left / Right** | Pick the door hiding your pet. |
+| **Higher or Lower** | Guess whether the next number will be higher or lower. |
+| **Coin Flip** | Call Heads or Tails before the flip. |
 
 ## Integrations
 
@@ -38,55 +48,27 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
 
 ## Features
 
-- **Tool window pet panel** — pixel art pet with animated sprites, stat bars,
-  and action buttons rendered in a JCEF webview
-- **Classic Tamagotchi mechanics** — hunger, happiness, discipline, energy,
-  health, weight, and age stats, all decaying in real time
-- **Full care system** — feed meals and snacks, play mini-games, put pet to
-  sleep, clean droppings, give medicine, scold and praise
-- **Life cycle & evolution** — egg → baby → child → teen → adult → senior,
-  with the final character determined by how well you cared for your pet
-- **Moods you can see** — a happy pet sparkles, a sad pet sheds a tear, a
-  sleeping pet dozes with drifting z's, and a pet stops to eat its meal from a bowl
-- **Pet customisation** — name your pet and choose a pet type on first launch
-- **Desktop alerts** — when hunger, happiness or energy hits 0, or health drops
-  below 25, you get a desktop notification, even with the IDE minimised. It repeats every
-  15 minutes while the stat stays low; turn it off in Settings
-- **Sickness & death** — neglect your pet and it gets sick; leave it untreated
-  and it dies. A sick pet won't eat, snack or play until it's had its
-  medicine — the Medicine button counts the doses left
-- **Safe while you are away** — when you step away from the IDE your pet gets
-  hungry and bored more slowly and never loses health, so it is waiting for you
-  when you come back
-- **Seasons and time of day** — your pet lives in a pixel-art scene that follows
-  the real month and clock: blossom trees and spring showers with a rainbow,
-  sunflowers and fireflies in summer, falling leaves and pumpkins in autumn, and a
-  snowman, fairy lights and snowfall in winter. The sky moves from a warm sunrise through a
-  bright morning to sunset and starry night. Pick a fixed season or a plain
-  background in Settings, soften the scene so your pet stands out, or keep it
-  still. Prefer the original look? Set Background style to Legacy
-- **Little whims** — now and then your pet just wants to play a game, get a
-  pat, or have a meal or a snack, even when it isn't hungry or sad. Answer in
-  time and it's happy; ignore it and its health suffers
-- **Break reminders** — after 30 minutes of coding, your pet reminds you to
-  take a break. Praise it to answer: it's happier for it and naps for 5
-  minutes while you rest (stats frozen except energy, which recharges, and it
-  keeps aging). You can't wake it early — it wakes up on its own.
-  Skipping it does no harm, and stepping away from the IDE counts as a break
-- **Terminal & Claude integrations** — your pet lives in Claude Code, OpenCode
-  and Claude Desktop too, with shared state across every host
-- **Today's Token Cost** — see how much Claude Code / OpenCode has cost you
-  today, plus your GitHub Copilot premium quota
-- **Public leaderboard** — sign in with GitHub to submit your pet when it
-  dies, or push live progress while it's still going
-- **Status bar integration** — pet name and stage always visible in the IDE
-  status bar, with a ⚠ while your pet wants something (hover to see what).
-  Turn it off in Settings
-- **Persistent state** — pet survives IDE restarts; offline time is accounted
-  for with capped stat decay
-- **Configurable** — customise font size, pet size, stage height, colours, idle thresholds,
-  attention call behaviour, and more via **Settings → Tools → Codotchi**.
-  Developer-mode settings sit in a collapsed **Developer settings** section
+- **Tool window** — Keep your animated pet beside your code.
+- **Evolution** — Watch your pet grow from egg to senior.
+- **Idle protection** — Your pet is looked after while you are away.
+- **Seasonal scenes** — Follow the season and time of day, or pick a fixed background.
+- **Leaderboard** — Opt in with GitHub to share your scores.
+- **Saved progress** — Resume where you left off.
+- **Settings** — Adjust appearance, alerts, and idle behaviour in Settings → Tools → Codotchi.
+
+## Deathless mode
+
+New pets hatch in **Deathless mode**. Health stays at 1 or above, so neglect
+won't kill them. They can still get sick or die of old age, and they don't count
+toward the leaderboard or high score.
+
+Select **Leaderboard mode** in the hatch menu if you want your new pet to count.
+In that mode, your pet will die if its health reaches 0. To preselect it for
+future hatches, turn on **Leaderboard mode by default** in Codotchi settings.
+Signing in and sharing scores are separate. **Make current pet Deathless** in
+the pet menu permanently switches that pet and requests removal of its live
+and all-time leaderboard entries. If needed, use **Retry leaderboard removal**
+with the GitHub account that posted the pet.
 
 ## Requirements
 
@@ -99,76 +81,29 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
 > ⇧⌘A), search for **"Choose Boot Java Runtime for the IDE"**, select a runtime
 > with **JCEF** in its name, and restart the IDE.
 
-## Installation
-
-Install **[Codotchi from the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/33203-codotchi)**,
-or go to **Settings → Plugins → Marketplace** and search for **Codotchi**.
-
-See the [GitHub repository](https://github.com/dylscoop/codotchi) for manual
-installation, pre-built releases, and the OpenCode integration download.
-
-## Using the plugin
-
-Once installed and the IDE has restarted:
-
-1. Click **Codotchi** in the right-hand tool window bar, or go to
-   **View → Tool Windows → Codotchi**.
-
-2. On first launch the **New Codotchi** setup screen appears:
-   - Enter a name (up to 16 characters).
-   - Choose a **pet type** — each has different stat decay rates.
-   - Click **Hatch!**
-
-3. Your pet now lives in the tool window. Care for it using the action buttons:
-   **Feed**, **Snack**, **Play**, **Pat**, **Sleep**, **Clean**, **Medicine**,
-   **Praise**, and **Scold**.
-
-4. Your pet's state is saved automatically and restored the next time the IDE
-   opens. Stat decay while the IDE is closed is capped so a long break
-   won't instantly kill your pet.
-
-5. Your pet's name and current life stage are always visible in the **status
-   bar** at the bottom of the IDE window.
+For manual installation, see the [root install guide](https://github.com/dylscoop/codotchi#jetbrains).
 
 ## Actions
 
 | Action | What it does |
-| ------ | ------------ |
-| **Feed** | Gives your pet a full meal. Restores a large chunk of hunger. Overfeeding has no effect. Not available while your pet is sick. |
-| **Snack** | Gives a small treat. Boosts happiness instead of hunger, but adds more weight. Eating too many snacks in a row will make your pet sick. Not available while your pet is sick. |
-| **Play** | Opens the mini-game picker. Choose Left / Right, Higher or Lower, or Coin Flip. Winning boosts happiness; losing applies a small penalty. Costs energy — your pet can't play if exhausted or sick. Also contains **Today's Token Cost** — see below. |
-| **Pat** | Gives your pet a gentle pat. A hand pats its head, hearts float up and each pet reacts in its own way. Boosts happiness. Costs energy. Accessed via the Play menu (same overlay as the mini-games). Cannot be used while your pet is sleeping or exhausted. |
-| **Sleep** | Puts your pet to sleep. Energy slowly regenerates while it sleeps and your pet cannot take any other actions. Wake it manually or wait for full energy. During a break nap the button shows the minutes left and your pet wakes on its own. |
-| **Clean** | Clears all droppings from the screen. Leaving too many uncleaned for too long will make your pet sick. |
-| **Medicine** | Treats sickness. Three doses cure it (the button shows how many are left); medicine does not restore health. Use it as soon as your pet falls ill, because sickness drains health until it is cured. |
-| **Praise** | Rewards good behaviour. Raises the discipline stat, which contributes to a better care score and a higher-tier evolution. |
-| **Scold** | Corrects bad behaviour. Also raises discipline. Use it when your pet misbehaves rather than at random, as it has no direct stat benefit beyond discipline. |
-
-> **Tip:** keep all four stat bars (Hunger, Happy, Energy, Health) out of the
-> red to maximise your care score, which determines which character your pet
-> evolves into at each life stage.
+| --- | --- |
+| **Feed** | Give your pet a meal. |
+| **Snack** | Give your pet a treat. |
+| **Play** | Play mini-games, pat your pet, or check Today's Token Cost. |
+| **Sleep** | Put your pet to bed, or wake it up. |
+| **Clean** | Clean up after your pet. |
+| **Medicine** | Help your pet when it's sick. |
+| **Praise / Scold** | Actions you can do to your pet. |
 
 ## Today's Token Cost
 
-The **Play** menu also includes a non-game option: **Today's Token Cost**.
-Clicking it makes your pet pull out a phone, tablet or laptop and shows a
-speech bubble with your combined AI usage for the day, drawn from **Claude Code**, **OpenCode**, and/or **GitHub Copilot**:
+Open Play → Today’s Token Cost to see Claude Code and OpenCode spending since
+local midnight, average tokens per message, and
+Claude Code spending over the last hour.
 
-- **Today** — total cost (USD) across Claude Code/OpenCode since local midnight
-- **Last 1h** — cost in the past hour (Claude Code only; OpenCode does not
-  persist per-hour data to disk)
-- **Avg** — average tokens per message today
-- **Copilot** — your GitHub Copilot premium-request quota, shown as a
-  **percentage remaining** (not a dollar figure). Run
-  **Tools → Codotchi: Sign in to GitHub (Copilot Quota)** once to authorize
-  via GitHub's device-code sign-in flow — no personal access token or admin
-  access needed. **Tools → Codotchi: Sign out (Copilot Quota)** forgets it.
-
-Which sources feed the bubble is configurable via three checkboxes in
-**Settings → Tools → Codotchi** — pick any combination (e.g. just Copilot,
-just Claude + OpenCode, or all three).
-
-Costs energy and boosts happiness, same as a Pat.
+Copilot shows the percentage of premium requests remaining.
+Use Tools → Codotchi: Sign in to GitHub (Copilot Quota) to connect your account.
+Choose which sources to show in **Settings → Tools → Codotchi**.
 
 ## Leaderboard
 
@@ -189,6 +124,10 @@ shows **Sign in to GitHub again** in the panel, and a notification with a
 **Sign in** action if live push was running in the background. Submitting a
 score starts a fresh sign-in automatically and retries the submission once.
 
+The plugin sends leaderboard updates by opening GitHub issues in the Codotchi
+repo. Once the leaderboard has processed an issue it deletes it instead of
+closing it, so GitHub doesn't email you about it.
+
 ### GitHub sign-in help
 
 You sign in once. You don't need a personal access token, your own GitHub app,
@@ -205,7 +144,7 @@ or any changes to your GitHub settings.
 
 If it doesn't work:
 
-- **The browser didn't open:** go to https://github.com/login/device yourself
+- **The browser didn't open:** go to <https://github.com/login/device> yourself
   and enter the code from the notification.
 - **The code expired:** codes last about 15 minutes. Click **Try again** on the
   notification, or click the sign-in button again.
@@ -221,27 +160,30 @@ If it doesn't work:
 - **You were signed out unexpectedly:** you probably revoked Codotchi at
   github.com/settings/applications. Sign in again.
 
-## Mini-games
+## More
 
-Clicking **Play** opens the game picker (requires energy). Three games are
-available:
+<details>
+<summary><b>Levels & Achievements (beta)</b></summary>
 
-| Game | How to win |
-|------|-----------|
-| **Left / Right** | The pet hides behind one of two doors. Pick the correct door each round to win. |
-| **Higher or Lower** | A number is shown. Guess whether the next number will be higher or lower. Get enough correct to win. |
-| **Coin Flip** | Call Heads or Tails, then watch the coin spin. A single flip decides the outcome. |
+A beta feature, off by default. If you want to try it, turn it on in
+**Settings → Tools → Codotchi → Levels, achievements and daily challenges
+(beta)**. You and your pet earn levels as you code and care for it, and you can
+unlock achievements and take on daily challenges.
 
-## Pet Types
+</details>
 
-| Type        | Tendency                                    |
-| ----------- | ------------------------------------------- |
-| Codeling    | Balanced across all stats                   |
-| Bytebug     | High energy, hunger decays faster           |
-| Pixelpup    | High happiness, but happiness decays faster |
-| Shellscript | Slow evolver, high base health              |
+<details>
+<summary><b>Show your pet on your phone (beta)</b></summary>
 
-Each pet animal has its own sprite set
+A beta feature for the Codotchi phone app beta, off by default. Turn on
+**Settings → Tools → Codotchi → (Beta) Show this pet in the Codotchi
+phone app** and sign in with GitHub to have your pet written to a
+secret gist on your GitHub account (at most every 2 minutes), where the phone
+app can show it. It's view-only: nothing is ever read back into the IDE, so the
+phone can't change this pet. Turn it off to stop, and delete the gist on
+GitHub at any time.
+
+</details>
 
 ---
 

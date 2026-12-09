@@ -4,6 +4,11 @@ A Tamagotchi-style virtual pet that lives inside your **Claude Desktop** chats. 
 renders as ASCII art right in the conversation, and you keep it happy by
 talking to Claude and caring for it.
 
+v2.39.2 shares the sourced rotation-animal ASCII artwork with OpenCode and Claude
+Code. Classic and people are unchanged; animal silhouettes/signatures are kept
+intact across stages and moods. See [sources and permission-review release blocker](ASCII_ART_CREDITS.md)
+before distributing this development build.
+
 ## Install
 
 1. Download `codotchi-desktop.mcpb`.
@@ -16,6 +21,10 @@ Node.js ships inside Claude Desktop, so there's nothing else to install.
 
 ## How it works
 
+If Claude Desktop creates your first pet, it starts in Deathless mode. An
+existing IDE pet keeps its mode. To hatch a leaderboard-eligible pet, choose
+**Leaderboard mode** in the VS Code or JetBrains hatch menu.
+
 A local MCP server (bundled into the `.mcpb`) runs the shared Codotchi game
 engine and persists an independent pet. Every pet-facing tool returns the pet
 rendered as an ASCII text block.
@@ -23,11 +32,24 @@ rendered as an ASCII text block.
 | Tool | What it does |
 |------|--------------|
 | `codotchi` | Show the pet |
-| `codotchi_feed` / `codotchi_snack` / `codotchi_pat` / `codotchi_play` / `codotchi_sleep` / `codotchi_clean` / `codotchi_medicine` | Care actions |
+| `codotchi_feed` / `codotchi_snack` / `codotchi_pat` / `codotchi_play` / `codotchi_sleep` / `codotchi_clean` / `codotchi_medicine` | Care actions; manual sleep requires energy below 40 |
 | `codotchi_activity` | Registers chat activity → a small reward. Claude is asked (via the server's instructions) to call this ~once per turn as it works |
 
 Ask Claude in chat (e.g. "feed my codotchi") to trigger these tools — there
 are no on-screen buttons.
+
+### Food allowance (v2.39.2)
+
+Normal pets have **3 meals (+5 weight)** and **7 snacks (+3 weight)** per
+completed normal sleep; Stu has **10 meals (+4)** and **15 snacks (+2)**. Usage
+survives separate tool calls and restarts. Food refills only when normal sleep
+reaches **100 energy**, including elapsed normal sleep between tool calls.
+Early waking, break naps and restarting alone never refill either allowance.
+Snacks are eaten immediately in Desktop; the shared engine still refuses
+placement when the floor is full (three snacks, or five for Stu).
+
+Meal/snack hunger gains are **15/5 normally**, **10/2 for Stu**. Normal hunger
+and all weight values/allowances remain unchanged in this version.
 
 ### Rewards & the speech bubble
 
@@ -68,5 +90,6 @@ npx @modelcontextprotocol/inspector node dist/server.mjs
 
 ### Engine parity
 
-The `gameEngine.ts` and `asciiArt.ts` sources are copied from `claude-codotchi/`;
-keep them in sync when the shared engine changes (see the repo's parity skills).
+`gameEngine.ts`, `asciiArt.ts`, `integrity.ts` and `integrityFlags.ts` are generated
+from `packages/core/src/` by `node scripts/sync-core.mjs` (run from the repo
+root). Edit the core copy, never these files.

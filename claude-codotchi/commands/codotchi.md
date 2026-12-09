@@ -3,7 +3,7 @@ description: Interact with your codotchi virtual pet
 ---
 Run the codotchi action specified by $ARGUMENTS and display the result.
 
-Valid actions: `status` `feed` `snack` `pat` `play` `sleep` `wake` `clean` `medicine` `on` `off` `emoji <emoji|auto|off>` `rename <name>` `warnthreshold <amount>` `shoutthreshold <amount>` `orangethreshold <amount>` `redthreshold <amount>` `levels` `speechinterval <seconds|off>` `help`
+Valid actions: `status` `feed` `snack` `pat` `play` `sleep` `wake` `clean` `medicine` `friend` `playfriend` `gift [item]` `goodbye` `petcat` `items` `use <item>` `accept` `decline` `on` `off` `emoji <emoji|auto|off>` `rename <name>` `warnthreshold <amount>` `shoutthreshold <amount>` `orangethreshold <amount>` `redthreshold <amount>` `levels` `speechinterval <seconds|off>` `help`
 
 If $ARGUMENTS is blank, run `!node "${CLAUDE_PLUGIN_ROOT}/scripts/action.mjs"` to get the pet's current art and stats, wrap that output verbatim in a fenced code block (\`\`\`), then output the following action list below it:
 
@@ -14,7 +14,7 @@ Actions:
 - /codotchi snack        — Give a snack (too many in a row makes the pet sick)
 - /codotchi pat          — Pat the pet for a happiness boost
 - /codotchi play         — Play with the pet (answers "play with me" calls)
-- /codotchi sleep        — Put the pet to sleep (3× faster energy regen)
+- /codotchi sleep        — Put the pet to sleep only below 40 energy (3× faster energy regen)
 - /codotchi wake         — Wake the pet up
 - /codotchi clean        — Remove droppings
 - /codotchi medicine     — Give medicine (3 doses to cure sickness)

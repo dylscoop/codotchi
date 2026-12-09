@@ -1,5 +1,5 @@
 # Runs every test suite on pushes and pull requests to main.
-# (The leaderboard-*.yml workflows serve the `leaderboard` branch and are
+# (The process-leaderboard*.yml and delete-leaderboard-score.yml workflows serve the `leaderboard` branch and are
 # unrelated to this one.)
 name: tests
 
@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [vscode, opencode-codotchi, claude-codotchi, claude-desktop-codotchi]
+        package: [vscode, opencode-codotchi, claude-codotchi, claude-desktop-codotchi, mobile]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

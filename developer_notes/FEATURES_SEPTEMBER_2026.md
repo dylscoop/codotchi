@@ -343,11 +343,13 @@ Goal: drop in images for every animal at once, instead of running
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Folder convention `sprites/<species>/{baby,child,teen,adult,senior}.png` | `[x]` | Source images live in git, and these files are the source of truth |
-| Optional `sprites/<species>/sprite.json` | `[x]` | `palette {primary, secondary, accent}`, `background`, `transparent`, `transparentDistance`, `threshold`, `crop`, `anchor`, `legRowStart`, `upright`, `flip`, `inRotation`, `passcode`, `defaultName`. `<stage>_<mood>.png` adds mood art |
+| Optional `sprites/<species>/sprite.json` | `[x]` | `palette {primary, secondary, accent}`, `background`, `transparent`, `transparentDistance`, `threshold`, `crop`, `anchor`, `legRowStart`, `legs`, `upright`, `flip`, `inRotation`, `passcode`, `defaultName`. `<stage>_<mood>.png` adds mood art |
 | `scripts/import_sprites_bulk.js` | `[x]` | Imports every species folder in one run; `--check` for CI |
 | Refactor `import_sprite.js` into a reusable module | `[x]` | `scripts/lib/spriteImport.js`; the CLI is a thin wrapper that only prints, and `--inject` is removed (BUGFIX-179) |
 | One grid shared by all stages of a species | `[x]` | Fixes the clash where `SPRITE_GRID_META` is overwritten by the last stage imported; stages are padded bottom-centre onto the largest cropped size (≤ 192×128) |
 | One palette per species | `[x]` | Quantize all stages against the same 3 colours |
+| Opt-in palette per stage | `[x]` | `perStagePalette: true` auto-detects each stage's colours from its own images; `palettes.<stage>` sets exact ones. Emitted as `byStage`; `spriteGetPalette(type, stage)` applies it. Species without it are byte-identical |
+| Natural quadruped walk (detected legs) | `[x]` | Importer finds each leg near the feet and alternates them into two diagonal groups (`SPRITE_GRID_META.<species>.legs`; `sprite.json` `legs` overrides). The walk raises one group per frame by 3% of the grid height; feet stay planted. No legs found → old half-and-half step. Dragon hovers, unchanged |
 | Generated `media/sprites.generated.js` | `[x]` | DEFS + META + PALETTES written from scratch each run, instead of regex-splicing into the hand-maintained `sprites.js`; loaded by `sidebar.html`, `sprite_preview.html` and the PyCharm loaders |
 | Copy generated output into PyCharm `webview/` | `[x]` | Gradle copies it from `vscode/media` at build time |
 | Missing-stage report | `[x]` | Lists species/stage pairs with no image |
@@ -412,10 +414,57 @@ Expands the FEATURES.md §14 "Language packs" row.
 | `poop` | `__Name__ made a mess.` | `__Name__'s made a right midden.` | `__Name__'s left a mess, fair dinkum.` |
 | `cost_high` | `That's a lot of tokens today.` | `Haud on, that's a lot o' tokens!` | `Strewth, that's heaps of tokens!` |
 
+#### Full `en-AU` pack (proposed, v2.33.1)
+
+Skippy the kangaroo already speaks this voice (v2.33.1: Boxing, Bounce, the
+beer / Tim Tams gift and smoko; see `customCharacters.ts`). The pack below
+gives every pet the same voice. It's pitched at Skippy's level, light slang that
+stays readable, and leaves mini-game rules and results plain. `__Name__` is the
+pet's name. Keys follow the event codes in `humaniseEvent()` and the
+attention-call notifications.
+
+| Group | Key | en-AU |
+|-------|-----|-------|
+| Care | `fed_meal` | `__Name__ smashed a feed.` |
+| Care | `fed_snack` | `__Name__ had a bikkie.` |
+| Care | `hungry` | `__Name__'s starvin', mate. Chuck us a snag?` |
+| Care | `happy` | `__Name__'s stoked!` |
+| Care | `sad` | `__Name__'s a bit flat.` |
+| Care | `sick` | `__Name__'s feelin' crook.` |
+| Care | `medicine` | `__Name__ took its medicine. Back on deck soon.` |
+| Care | `sleep` | `__Name__'s havin' a kip.` |
+| Care | `wake` | `__Name__'s up and at 'em.` |
+| Care | `poop` | `__Name__'s left a mess, fair dinkum.` |
+| Care | `clean` | `All cleaned up. Too easy.` |
+| Care | `praise` | `Good on ya!` |
+| Care | `scold` | `__Name__ copped an earful.` |
+| Care | `exhausted` | `__Name__'s absolutely knackered.` |
+| Care | `died` | `Hooroo, __Name__. Catch ya later.` |
+| Calls | `attention_call_hunger` | `__Name__ reckons it's time for a feed!` |
+| Calls | `attention_call_unhappiness` | `__Name__'s feelin' a bit flat. Give 'em a hand?` |
+| Calls | `attention_call_gift` | `__Name__ brought you a little something!` |
+| Calls | `attention_call_play` | `__Name__'s keen as for a game!` |
+| Calls | `attention_call_pat` | `__Name__ reckons it's time for a pat!` |
+| Calls | `attention_call_break` | `Smoko time! You've been coding for 30 minutes.` |
+| Calls | `attention_call_expired` (bubble) | `Yeah, nah… fair enough.` |
+| Break | `break_started` | `__Name__'s on smoko (5 min).` |
+| Break | `break_nap_no_wake` | `Oi! __Name__'s on smoko!` |
+| Break | `break_nap_over` | `Smoko's over. Back to it, __Name__!` |
+| Break | Sleep button | `Smoko 3m` |
+| Cost | `cost_low` | `Barely touched the tokens today. Too easy.` |
+| Cost | `cost_high` | `Strewth, that's heaps of tokens!` |
+| Coding | `todo_complete` | `Ripper! One off the list.` |
+| Coding | `session_diff` | `Crikey, that's a fair few changes.` |
+| Coding | `commit` | `Committed. She'll be right.` |
+| Mini-games | `minigame_*_win` | `__Name__ won! Good on ya.` |
+| Mini-games | `minigame_*_lose` | `__Name__ copped it. Have another crack?` |
+| Mini-games | Boxing (kangaroo) | Unchanged from Skippy: `Righto, gloves up!` / `You wouldn't, would ya?`; round results plain (`Your jab landed first.`) |
+
 **Design notes:**
 
-- The `stu` (Scottish) and `kangaroo`/`roo` (Australian) custom characters
-  already have voice overrides (`patBubbles`, `patToasts`, `giftMessage`).
+- The `stu` (Scottish) and `kangaroo` (Australian) custom characters already
+  have voice overrides (`patBubbles`, `patToasts`, `gifts` / `giftMessage`,
+  `patCall`, `breakNap`). A character's own lines win over the pack.
   Unlocking these characters could suggest the matching pack.
 - One `en.json` should be the source for all hosts. A build step copies it into
   each plugin, as with the shared core in §3.
@@ -495,8 +544,56 @@ FEATURES_2.md §2.
 | Block / mute a user | `[ ]` | Stored locally |
 
 **Phase C — Connection-era mechanics:** friendship meter, gift exchange,
-matchmaker, marriage and offspring, and the generation counter. The designs are
-already in FEATURES_2.md §2.1-2.4 and §3.3; they build on the Phase B link.
+matchmaker, marriage and offspring, and the generation counter.
+
+**Done offline in v2.36.0** (branch `feat/v2.36.0-social-offline`): the
+friend is a CPU pet, so Phase C shipped before Phase B. One friend slot per
+pet; the same friend keeps visiting. Real-user visits (Phase B) can reuse the
+same engine mechanics later.
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| CPU friend visits | `[x]` | Child stage and up, awake, active ticks only: at least `VISIT_MIN_GAP_TICKS` (1200, ~1 h) apart, then 0.1%/tick; a visit lasts `VISIT_TICKS` (60, 3 min) and ends if the pet falls asleep. 30% bring the pet a gift (+10 happiness). Drawn beside the pet, sliding in from the far edge |
+| Friendship meter | `[x]` | 0–100 on `PetState.friend`; six levels (Acquaintance 0, Buddy 15, Friend 35, Good Friend 55, Best Friend 75, Partner 90). +2 per visit, +10 Play together, +15 Give gift (once each per visit), +5 for a received gift; −1 per game-day boundary without a visit |
+| Gift exchange | `[x]` | Pet → friend: **🎁 Give gift** (an item from the bag since v2.37.1; was 5 hunger). Friend → pet: event `friend_gift_received`, not an attention call (no new call type) |
+| Marriage | `[x]` | At Partner level an adult / senior gets a `proposal` on the next visit; **💍 Accept** or **Not yet** (300-tick cooldown). Accepting sets `partner` (drawn beside the pet while awake); hearts float. No heir egg for now (see the next row) |
+| Matchmaker | `[x]` | Unmarried senior, `MATCHMAKER_SENIOR_DAYS` (3) game-days after `seniorSinceDay`: a generated CPU match proposes |
+| Heir egg & generation counter | `[~]` | **Disabled 2026-11-11, backlog until redesigned:** marriage no longer lays an egg (`acceptProposal` leaves `heirEgg` null). `hatchHeir` and the `heirEgg` / `generation` save fields stay in code for the redesign; the webview hides the heir option, the egg on the floor and the Dynasty achievement (`HEIRS_ENABLED = false` in `sidebar.js`). Original design: the egg waits on the floor; when the pet dies the hatch screen offers it (`new_game { heir: true }` → `hatchHeir`, generation + 1, the egg's sprite / type). Used up either way. "Gen N" in the info line from generation 2; Afterlife entries keep `generation` / `partnerName` |
+| Achievements | `[x]` | First Friend, Best Buds, Tied the Knot on the Keeper path. Dynasty (2 heirs) is hidden until offspring returns |
+| Terminal plugins | `[x]` | `/codotchi friend | playfriend | gift | accept | decline`; Claude Desktop `codotchi_friend` etc. |
+| Setting | `[x]` | Dev-mode preview until release: `codotchi.devModeSocial` (VS Code) / **Friends, marriage & generations (preview)** (PyCharm Developer section), default off. Claude Desktop tools need `CODOTCHI_DEV_SOCIAL=1` |
+| Public release | `[ ]` | Swap the dev flag for a public setting, restore the README / plugin.xml / user-guide entries |
+| Generation on the leaderboard | `[ ]` | Needs a submission schema and validator change |
+| Retire a living pet early to hatch the heir | `[ ]` | Not in v2.36.0 |
+
+**Review of v2.36.0 (2026-11-11): a good start, but needs work.** The
+mechanics work, but the visits feel thin. These follow-ups are for later
+merges:
+
+| Follow-up | Status | Notes |
+|-----------|--------|-------|
+| Play together is a real game | `[x]` | v2.37.1: **🤝 Play together** opens the minigame picker against the friend (Left/Right, Higher/Lower, Coin Flip and the species variants). Friendship +12 for a win, +10 a draw, +6 a loss; a loss gives half the happiness. The visit timer pauses for up to 20 ticks while the game runs. Terminal `playfriend` stays an instant play (counts as a draw) |
+| Gifts are actual items | `[x]` | v2.37.1: 12 items (food / toy / decor) in a 12-slot bag. A friend's gift is a random item, drawn over its head and dropped. **🎁 Give gift** picks an owned item (friendship 12 / 15 / 20 by kind). Items are used from the items bar or `/codotchi use <item>`: food feeds, toys cheer up, decorations go on the floor (up to 3). Also found every 4 minigame wins and with each achievement. Not yet: passive decor bonuses, items outside the social preview |
+| Different friends visit | `[x]` | v2.37.1: up to 3 friends (`friend` + `otherFriends`). A visit is from someone new 25% of the time while a slot is free, otherwise an old friend weighted by friendship. Friends not visiting lose 1 friendship per game day; at 0 friendship and 5 game days without a visit they drift away (never the partner) |
+| Say goodbye | `[x]` | v2.37.1: **👋 Goodbye** (`sayGoodbyeToFriend`, `/codotchi goodbye`, `codotchi_goodbye`) ends the visit early; the visitor waves (hops) and slides back out. Any visit ending now slides out the same way |
+| Offspring redesign | `[ ]` | The heir egg / generations mechanic, taken out of v2.36.0 for a redesign. Code and save fields are kept (see the Heir egg row above) |
+| Visitor wanders on its own | `[x]` | v2.37.1: after sliding in, the visitor paces at its own speed with its own direction flips and pauses; every 12–25 s it walks over and the two pets stop and face each other for 2 s (`wanderGuest` in `sidebar.js`) |
+
+**Suggested further interactions, based on Tamagotchi Connection:**
+
+| Idea | Status | Notes |
+|------|--------|-------|
+| Visit the friend's home | `[ ]` | Your pet goes to the friend's house instead, with a different background. Mirrors the V3 / V4 "visit" vs "play" choice |
+| Fighting or competing | `[ ]` | A friendly race or tug-of-war between the two pets. The loser can sulk (a small happiness hit). Connection pets could quarrel as well as play |
+| Shared meal | `[ ]` | Feed both pets at once: + hunger for yours, + friendship. Can't be used while sick (consistent with BUG-S04) |
+| Friend greeting reactions | `[ ]` | Mood-based arrival: bow, wave, heart, or a frown if friendship has decayed. Based on Connection's greeting animations |
+| Friend's caretaker messages | `[ ]` | The visitor carries a short canned message ("Keep coding!") in a speech bubble (§7.3) |
+| Friendship-level unlocks | `[ ]` | Higher levels unlock new joint actions (Buddy: play; Friend: gifts; Good Friend: sleepover). Makes the meter mean something before Partner |
+| Sleepover | `[ ]` | At Good Friend and above, the friend can stay when your pet sleeps and leaves in the morning |
+| Friend gets sick or sad | `[ ]` | Sometimes the friend arrives unhappy and your pet can cheer it up (pat or give a gift) for bonus friendship |
+| Friend list / album | `[ ]` | A screen listing every friend met: species, highest level reached, last visit. Like Connection's friend list |
+| Souvenir from a visit | `[ ]` | A rare keepsake item from a long friendship, shown in a collection; feeds into achievements (§2.10.1) |
+| Rivalry / jealousy with a partner | `[ ]` | A married pet shows jealousy if a friend visits too often. Optional flavour |
 
 ---
 
@@ -657,17 +754,19 @@ the mini-game picker and isn't tied to the code.
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Add to the mini-game picker | `[ ]` | `sidebar.js` mini-games and buttons in `sidebar.html` |
-| Turn-based fight | `[ ]` | Pet vs a coding-themed boss. Actions: Attack, Defend, Debug (heal). About 3–6 turns, random damage |
-| Rewards | `[ ]` | Result goes through `applyMinigameResult` / `happinessDeltaForMinigame`; a win also gives XP (§2.10) |
-| Energy cost | `[ ]` | Same check as the other mini-games; also answers the `play` call (§2.6) |
-| Art | `[ ]` | Reuse the §2.8 boss sprites in `bossArt.js`, plus HP bars and hit flashes in `minigameArt.js` style |
+| Add to the mini-game picker | `[x]` | v2.30.0: "Boss Battle" button in `sidebar.html`, wired in `sidebar.js`; a dev-mode preview behind `codotchi.devModeBossBattle` (+ `devModeBossBattleAlways` for testing) |
+| Turn-based fight | `[x]` | v2.30.0: a hidden-stance mind-game. Each round pet and boss secretly pick Attack / Guard / Patch (Attack > Patch > Guard > Attack), revealed together. Bosses follow learnable habit tables, change them when enraged below 40% HP and punish stance spamming; nothing is forecast. Combo, Patch fatigue and overtime from round 12 make every fight end. Rules in `bossArt.js`, seeded RNG for tests |
+| Boss by level | `[x]` | Unlocked at pet levels 3 (Syntax Wraith), 5 (NullPointer Demon), 10 (StackOverflow Behemoth), then every 5; queued in `PetState.pendingBosses` (host-checked), a loss keeps the boss; the picker button is hidden until one is waiting; bosses gain HP and attack per pet level |
+| Pet stats scale the fight | `[x]` | Level sets the base; health → HP, energy → Attack, discipline → Guard's reflect, happiness → Patch, each ×0.8–×1.2 |
+| Rewards | `[x]` | `applyMinigameResult(…, "boss_battle", …)`: happiness +10 win / −5 lose on top of play(); a win awards `boss_battle` XP (40, capped 40/h and 80/day), counts as a mini-game win and unlocks Champion |
+| Energy cost | `[x]` | Same `play()` check as the other mini-games; answers the `play` call |
+| Art | `[~]` | Placeholder 16×16 pixel sprites, HP bars and hit flash in `bossArt.js`; imported art to follow, shared with §2.8 |
 | Terminal variant | `[ ]` | Maybe later: `/codotchi battle` |
 
 **Design notes:**
 
-- Pet stats could scale the fight: low energy means weaker attacks, and high
-  discipline means better Defend.
+- Pet stats scale the fight: low energy means weaker attacks, and high
+  discipline means a stronger Guard reflect.
 - Keep a fight under a minute, like the other games.
 
 ---
@@ -679,14 +778,16 @@ Codotchi has no progression layer apart from life stages.
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| XP sources | `[ ]` | Save (same throttle as `applyCodeActivity`), commit, debug session (§2.7), Bug Boss kill (§2.8), Boss Battle win (§2.9), small amounts for care actions |
-| Level curve + level badge | `[ ]` | Badge in the sidebar header; `level_up` event and reaction |
-| Achievements (~15–20) | `[ ]` | e.g. First Blood (first boss kill), Exterminator (10 kills), Detective (10 debug sessions), Committed (100 commits), Survivor (pet reaches senior), Night Owl (commit after midnight), Snack Fiend |
-| Unlock feedback | `[ ]` | IDE toast + speech bubble on unlock; achievements view in the webview |
-| Persistence + migration | `[ ]` | Old saves start with defaults; ties in with the `schemaVersion` triage item |
-| Kotlin mirror | `[ ]` | ide-parity |
-| Terminal plugins | `[ ]` | Show level and recent unlocks in `/codotchi status`; AI edits earn XP through the existing code-activity path |
-| Level on the leaderboard (optional) | `[ ]` | Extra field in the leaderboard submission |
+| XP sources | `[~]` | v2.29.0: call answered 10 (100/day), mini-game win 10 (20/h, 50/day), code activity 2 (10/h, 40/day), commit 15 (30/h, 90/day), evolution 30 and achievement unlock 50 (uncapped). Feed / snack / play / pat / clean / medicine / sleep / scold / praise pay nothing unless they answer a call; every call type (break and misbehaviour included) pays the same. `debug` / `boss_kill` / `boss_battle` sources exist in `awardXp` for §2.7–2.9 but nothing calls them yet |
+| Level curve + level badge | `[x]` | v2.29.0: `round(50 × level^1.5)` XP per level. Level line ("Trainer Lv · Pet Lv · 🏆 n/16 · 🔥 streak") and XP bar under the info line; `trainer_level_up` / `pet_level_up` events and a `level_up` hop reaction |
+| Achievements (~15–20) | `[x]` | v2.29.0: 20 in `ACHIEVEMENTS`, split into 🧑‍💻 Coder and 🐾 Keeper tabs with shared trainer-level milestones and a progress bar each. Caretaker became **On Call** (answer 100 calls). Detective, First Blood, Exterminator and Champion are greyed out as "Coming soon" (`comingSoon`) until §2.7–2.9 ship |
+| Daily challenges + streak | `[x]` | v2.29.0: per pet (`PetState.dailies`). 3 a day from `DAILY_CHALLENGES`: one Coder, one Keeper, one from a separate wildcard pool; picks seeded (FNV-1a) from the local date + pet name + `spawnedAt`, reset at local midnight. 25 XP each + 25 for all three, outside the caps, once a day. Streak = consecutive weekdays with all three done; weekends neither break nor extend it (assumption, to confirm); lost when the pet dies. Shown in a Today section in the achievements panel, the terminal status block and Claude Desktop |
+| Unlock feedback | `[x]` | v2.29.0: IDE notification, speech bubble and log line for unlocks, level-ups and finished challenges; click the level line for the panel |
+| Persistence + migration | `[x]` | v2.29.0: `schemaVersion: 1`. Trainer progress lives in `PetState.trainer` and carries into the next pet via `createPet(..., trainer)`; VS Code also keeps it under `codotchi.trainer` because New Game clears the state. Missing `dailies` / hourly buckets load as defaults |
+| Kotlin mirror | `[x]` | v2.29.0: `engine/Progression.kt`; TS tests check the Kotlin and webview achievement tables, the Kotlin challenge table and a shared seeded-pick fixture |
+| Terminal plugins | `[x]` | v2.29.0: `/codotchi status` shows levels, trainer XP, the latest 3 unlocks and today's challenges; Claude Desktop shows a level line, today's challenges and unlock messages |
+| Beta toggle | `[x]` | v2.29.0: off by default everywhere (`codotchi.enableLevels`, PyCharm settings checkbox, `levelsEnabled` in the terminal plugins' `codotchi-config.json`, `CODOTCHI_LEVELS` for Claude Desktop). XP, counters and dailies keep being tracked while off |
+| Level on the leaderboard (optional) | `[ ]` | Not in v2.29.0 |
 
 **Design notes:**
 
@@ -696,6 +797,22 @@ Codotchi has no progression layer apart from life stages.
 - **Anti-farming.** Cap the XP per day or per save (as Dev Legend does) so
   repeated saves can't be farmed.
 - Build this first: §2.7–2.9 all pay out XP.
+
+### 2.10.1 Achievement extension
+
+Docs only for now: follow-ups to §2.10, not scheduled.
+
+| Achievement | Path | Unlock | Notes |
+|-------------|------|--------|-------|
+| Pair Programmer | Coder | Get code-activity rewards from both AI-written and hand-written code | Needs a `source: "ai" \| "manual"` flag on code activity (the AI plugins report "ai", IDE saves "manual") and per-source counters |
+| Frugal | Coder | Finish a day under your token-cost budget | Builds on the token-cost view; needs a daily cost snapshot |
+| Streak 7 | Trainer | Reach a 7-day daily-challenge streak | Reads `dailies.streak`; the streak is per pet, the achievement is per trainer |
+| Streak 30 | Trainer | Reach a 30-day daily-challenge streak | As above |
+| Dedicated | Trainer | Finish all three daily challenges on 50 days | New lifetime counter bumped on `daily_challenges_all_done` |
+| Quick Response | Keeper | Answer a call within 30 seconds of it appearing | Needs the call's start time (or `attentionCallActiveTicks`) at answer time |
+| Spotless | Keeper | Keep zero poops on the floor for a whole day | Needs a per-day "poop seen" flag |
+| Clean Record | Keeper | Raise a pet to adult with no care mistakes | Reads `lifetimeCareMistakes` on evolution |
+| Arcade | Keeper | Win every mini-game at least once | Needs per-game win counters (`minigameWins_<game>`) |
 
 ---
 
@@ -718,6 +835,13 @@ Most valuable first.
 | 11 | Name mismatch | `[x]` | Done in v2.21.3. `asciiArt.ts` `SPRITE_HEAD` uses `goat` but the engine calls it `sheep`; no heads for kangaroo, roo, tim, stu |
 | 12 | Tests and CI | `[x]` | Done in v2.21.3. `usageBackfill.test.ts` isn't in opencode's `test` script; claude-desktop has no tests; no sprite-data test; add a GitHub Actions workflow that runs every suite |
 | 13 | Doc drift | `[x]` | Done in v2.21.3. See the list below |
+| 14 | README quick-start guide | `[x]` | Install → open panel → hatch → care in both IDE READMEs and `plugin.xml`, linked from the root README |
+| 15 | Shorten the READMEs | `[x]` | Condensed Features, Actions, Mini-games and Today's Token Cost in both IDE READMEs and `plugin.xml` |
+| 16 | Remove Boss Battle from the READMEs | `[x]` | Removed the dev-mode preview from the public IDE READMEs and `plugin.xml` |
+| 17 | Deathless mode section | `[x]` | Covered health, sickness, old age, score eligibility and menu conversion in both IDE READMEs and `plugin.xml` |
+| 18 | Update README header sprites | `[x]` | Superseded: Scout (`Scout.png`) replaced the dog, dragon and kangaroo header sprites in v2.40.1 |
+| 19 | Update the Preview image | `[x]` | Done in v2.40.1: Scout is the listing image and the `Cat_example.png` preview section was removed |
+| 20 | Demo videos (10–15 s each) | `[ ]` | **Blocks 3.0.0.** User screen-records them, e.g. hatching, answering a whim, Today's Token Cost bubble, seasons, Deathless / Afterlife; embed in the READMEs as GIF/MP4 |
 
 **Doc drift to fix (item 13):**
 
@@ -782,17 +906,17 @@ Implementation Order" lists.
 - Save streaks (FEATURES.md §8)
 - Test-pass reward (FEATURES.md §8)
 - Settings wiring: coding rewards on/off, reward throttle, offline decay cap, tick interval, minigame timings; fix the FEATURES.md §12 table
-- `schemaVersion` on `PetState` (FEATURES.md §11)
+- `schemaVersion` on `PetState` (FEATURES.md §11) — **done in v2.29.0** (`SCHEMA_VERSION = 1`)
 - Multiple pets, Phase A (§2.4)
 - Visiting and emotes, Phase B (§2.4)
-- Friendship meter, gift exchange, marriage and offspring with the generation counter, matchmaker NPC (FEATURES_2.md §2.1–2.4, §3.3)
+- Friendship meter, gift exchange, marriage and offspring with the generation counter, matchmaker NPC (FEATURES_2.md §2.1–2.4, §3.3) — **first pass in v2.36.0** as a dev-mode preview (offline, with a CPU friend). A good start but needs work: offspring is back on the backlog for a redesign, and the follow-ups are listed under §2.4 Phase C. Real-user links wait for Phase B
 - New species: dinosaurs and mythical creatures (§2.5)
 - Crow / magpie thief (§2.5)
 - Seasonal and holiday characters (FEATURES.md §14)
 - Language packs: `en.json`, `en-SCO`, `en-AU`, the setting and `/codotchi lang` (§2.3)
 - `moo` novelty pack (§2.3)
 - Community language packs (§2.3)
-- XP, levels and achievements (§2.10). Build first, because the items below pay out XP
+- XP, levels and achievements (§2.10). Build first, because the items below pay out XP — **done in v2.29.0** (leaderboard level field still open)
 - Debug-session reactions (§2.7)
 - Live Bug Boss (§2.8)
 - Boss Battle mini-game (§2.9)

@@ -9,7 +9,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Always runs so non-matching issues end as a success instead of an all-skipped
+  # run, which GitHub reports to the repo owner as "No jobs were run".
+  route:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo "Issue opened; routing by title."
+
   update-live:
+    needs: route
     if: startsWith(github.event.issue.title, '[Live]')
     runs-on: ubuntu-latest
     permissions:
@@ -68,17 +77,55 @@ jobs:
           git add leaderboard/live.json
           git diff --cached --quiet || git commit -m "live: update ${{ github.event.issue.user.login }}'s run"
           for i in 1 2 3; do
-            git push origin leaderboard && break
+            withdrawn=$(node tools/.github/scripts/leaderboard-withdrawn.mjs HEAD /tmp/leaderboard-result.json)
+            if [ "$withdrawn" = true ]; then exit 0; fi
+            if git push origin HEAD:leaderboard; then exit 0; fi
             echo "Push failed (attempt $i), rebasing..."
-            git pull --rebase origin leaderboard
+            git fetch origin leaderboard
+            withdrawn=$(node tools/.github/scripts/leaderboard-withdrawn.mjs FETCH_HEAD /tmp/leaderboard-result.json)
+            if [ "$withdrawn" = true ]; then exit 0; fi
+            git rebase FETCH_HEAD
           done
+          exit 1
 
-      - name: Close this and any other open live issues for this user
+      - name: Delete this and any other open live issues for this user
         if: always()
         uses: actions/github-script@v7
+        env:
+          ADMIN_TOKEN: ${{ secrets.LEADERBOARD_ADMIN_TOKEN }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
+            // Delete rather than close: GitHub emails the author when their issue is
+            // closed, even if they unsubscribed, but sends nothing for a deleted one.
+            // Deleting needs repo admin, which GITHUB_TOKEN never has; without the
+            // LEADERBOARD_ADMIN_TOKEN secret (or if the delete fails) fall back to closing.
+            async function removeIssue(issue) {
+              const token = process.env.ADMIN_TOKEN;
+              if (token) {
+                try {
+                  const res = await fetch('https://api.github.com/graphql', {
+                    method: 'POST',
+                    headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      query: 'mutation($id: ID!) { deleteIssue(input: {issueId: $id}) { clientMutationId } }',
+                      variables: { id: issue.node_id },
+                    }),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (res.ok && !json.errors) return;
+                  core.warning(`Could not delete issue ${issue.number}: ${JSON.stringify(json.errors ?? res.status)}`);
+                } catch (err) {
+                  core.warning(`Could not delete issue ${issue.number}: ${err}`);
+                }
+              }
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo:  context.repo.repo,
+                issue_number: issue.number,
+                state: 'closed',
+              });
+            }
             const author = context.payload.issue.user.login;
             const issues = await github.paginate(github.rest.issues.listForRepo, {
               owner: context.repo.owner,
@@ -88,11 +135,6 @@ jobs:
             });
             for (const issue of issues) {
               if (issue.title.startsWith('[Live]')) {
-                await github.rest.issues.update({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: issue.number,
-                  state: 'closed',
-                });
+                await removeIssue(issue);
               }
             }

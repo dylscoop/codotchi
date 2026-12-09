@@ -10,7 +10,7 @@
 body {
   font-family: var(--vscode-font-family, monospace);
   font-size: 12px;
-  color: var(--vscode-foreground);
+  color: var(--vscode-foreground, #cccccc);
   background: var(--vscode-sideBar-background, #1e1e1e);
   padding: 8px;
   display: flex;
@@ -52,8 +52,8 @@ body.font-large  { font-size: 16px; }
 
 .text-input {
   width: 100%;
-  background: var(--vscode-input-background);
-  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background, #3c3c3c);
+  color: var(--vscode-input-foreground, #cccccc);
   border: 1px solid var(--vscode-input-border, #555);
   padding: 4px 6px;
   font-family: inherit;
@@ -249,6 +249,58 @@ body.font-large  { font-size: 16px; }
   text-align: center;
   margin-top: 2px;
 }
+
+/* ── Levels, XP bar and achievements ── */
+.level-line {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.83em;
+  text-align: center;
+  cursor: pointer;
+  padding: 2px 0 0;
+}
+.level-line:hover { text-decoration: underline; }
+.xp-track { flex: none; height: 3px; margin: 2px 0 4px; }
+.bar-fill.xp { background: #b388ff; }
+.achievements-panel {
+  font-size: 0.83em;
+  margin-bottom: 6px;
+}
+.achievements-summary { text-align: center; opacity: 0.7; margin: 2px 0; }
+.achievements-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.achievements-list li { padding: 1px 0; }
+.achievements-list li.locked { opacity: 0.85; }
+.achievements-list .ach-desc { opacity: 0.7; }
+.achievements-list li.coming-soon { opacity: 0.35; font-style: italic; }
+.daily-heading { font-weight: bold; opacity: 0.9; }
+.daily-list { max-height: none; margin-bottom: 4px; }
+.ach-tabs { display: flex; gap: 4px; justify-content: center; margin: 4px 0 2px; }
+.ach-tab {
+  background: none;
+  border: 1px solid var(--vscode-panel-border, #555);
+  border-radius: 3px;
+  color: inherit;
+  font: inherit;
+  padding: 1px 8px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.ach-tab.active { opacity: 1; border-color: #b388ff; }
+.ach-progress { display: flex; align-items: center; gap: 4px; margin: 1px 0 2px 1.6em; }
+.ach-track { flex: 1; height: 3px; background: rgba(128, 128, 128, 0.3); border-radius: 2px; overflow: hidden; }
+.ach-fill { display: block; height: 100%; background: #b388ff; }
+.ach-how { display: block; margin-left: 1.6em; opacity: 0.6; font-size: 0.9em; }
+.ach-count { opacity: 0.6; font-size: 0.9em; min-width: 3.5em; text-align: right; }
 
 /* ── Button grid ── */
 .btn-grid {
@@ -532,7 +584,93 @@ body.font-large  { font-size: 16px; }
   border-bottom: 1px solid rgba(255,255,255,0.15);
 }
 
-/* ── Danger (destructive) action button ── */
+/* ── Social: friend visits, proposals, heir egg (v2.36.0) ── */
+.social-panel {
+  margin: 2px 0 4px;
+  text-align: center;
+}
+.social-line {
+  margin: 2px 0;
+  font-size: 0.83em;
+  opacity: 0.8;
+}
+.social-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 4px;
+}
+.items-bar {
+  margin-top: 4px;
+}
+#items-list {
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+}
+.item-btn {
+  padding: 2px 4px;
+}
+/* Play together: only the head-to-head games against the friend */
+#mg-select.friend-mode #btn-mg-boss,
+#mg-select.friend-mode #btn-mg-pat,
+#mg-select.friend-mode #btn-pet-companion,
+#mg-select.friend-mode #btn-mg-cost {
+  display: none !important;
+}
+.proposal-bar {
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid rgba(224, 69, 123, 0.5);
+  border-radius: 4px;
+}
+.heir-option {
+  margin-top: 6px;
+}
+
+/* ── Afterlife ── */
+.deathless-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+.deathless-hint {
+  margin: 2px 0 8px;
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+.afterlife-choice {
+  margin: 8px 0;
+  text-align: center;
+}
+.afterlife-section {
+  margin-top: 12px;
+}
+.afterlife-section summary {
+  cursor: pointer;
+}
+.afterlife-urns {
+  margin: 4px 0;
+  font-size: 0.85em;
+}
+.afterlife-list {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+  font-size: 0.8em;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.afterlife-list li {
+  padding: 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.afterlife-remove {
+  padding: 0 4px;
+}
 .action-btn.danger-btn {
   background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
   color: var(--vscode-inputValidation-errorForeground, #f48771);
@@ -561,4 +699,158 @@ body.font-large  { font-size: 16px; }
 .reset-hs-btn {
   display: block;
   margin-top: 4px;
+}
+
+/* Host features: a host that lacks a feature (e.g. the mobile app has no
+   leaderboard or token cost) sends hostFeatures in stateUpdate, and sidebar.js
+   adds these body classes. Overrides any per-control "hidden" toggling. */
+body.no-leaderboard [data-host-feature="leaderboard"],
+body.no-token-cost [data-host-feature="tokenCost"] {
+  display: none !important;
+}
+
+/* Mobile app only (mobile/scripts/build.mjs adds body.mobile-host): keep clear of
+   the notch and home bar, and stop double-tap zoom and tap flashes on buttons. */
+body.mobile-host {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.mobile-host input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Mobile app: finger-sized controls (Android recommends 48dp touch targets). */
+body.mobile-host {
+  font-size: 14px;
+}
+body.mobile-host .action-btn {
+  min-height: 48px;
+  font-size: 1em;
+  padding: 8px 10px;
+}
+body.mobile-host .action-btn.primary {
+  min-height: 52px;
+}
+body.mobile-host .opt-btn {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+body.mobile-host .link-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.95em;
+}
+body.mobile-host .text-input {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 16px; /* 16px stops the WebView zooming in on focus */
+}
+
+/* Mobile Settings screen (mobile/src/settingsPanel.ts). */
+body.mobile-host .mobile-settings {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  background: var(--vscode-sideBar-background, #1e1e1e);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  gap: 10px;
+}
+body.mobile-host .mobile-settings.hidden {
+  display: none;
+}
+.mobile-settings-section {
+  font-size: 1em;
+  margin-top: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--vscode-panel-border, #3a3a3a);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.mobile-settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mobile-settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.mobile-settings-toggle input {
+  width: 22px;
+  height: 22px;
+}
+.mobile-settings-hint,
+.mobile-settings-note {
+  margin: 0;
+  font-size: 0.85em;
+  opacity: 0.65;
+}
+
+/* ── Evolution reveal ──
+   Sits over the whole sidebar so no button can be used until the user clicks
+   to evolve. The dim is light so the glowing pet stays visible underneath. */
+.evolution-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.evolution-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: 25vh;
+  padding: 12px 16px;
+  border: 2px solid #FFD600;
+  border-radius: 6px;
+  background: var(--vscode-editor-background, #1e1e1e);
+  color: var(--vscode-foreground, #cccccc);
+  font: inherit;
+  cursor: pointer;
+  animation: evolution-pulse 1.2s ease-in-out infinite;
+}
+
+.evolution-prompt:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: 2px;
+}
+
+.evolution-prompt-title {
+  font-weight: bold;
+}
+
+.evolution-prompt-hint {
+  opacity: 0.8;
+}
+
+@keyframes evolution-pulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(255, 214, 0, 0.4); }
+  50%      { box-shadow: 0 0 14px rgba(255, 214, 0, 0.9); }
+}
+
+body[data-reduced-motion="true"] .evolution-prompt {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evolution-prompt { animation: none; }
 }

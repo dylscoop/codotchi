@@ -7,7 +7,8 @@ import org.junit.jupiter.api.Test
 /** Unit tests for StatusBarText.kt — mirrors vscode/tests/unit/statusBarText.test.ts. */
 class StatusBarTextTest {
 
-    private val pet = createPet("Pixel", "codeling", "neon")
+    // Pinned: a random hatch could be the kangaroo, whose pat call has its own wording
+    private val pet = createPet("Pixel", "codeling", "neon").copy(spriteType = "classic")
 
     @Test
     fun `has no warning when no attention call is active`() {
@@ -66,5 +67,30 @@ class StatusBarTextTest {
         cravingItemFor(pet.copy(spriteType = "stu"))
         assertEquals("some salmon", cravingItemFor(craving) { 0.99 })
         assertNull(cravingItemFor(pet.copy(spriteType = "dog", activeAttentionCall = "craving", cravingFood = "snack")))
+    }
+
+    @Test
+    fun `a dead cat has moved on instead of passing away`() {
+        val (text, tooltip) = formatStatusWidget(pet.copy(spriteType = "cat", alive = false, spawnedAt = 1001L), enabled = true)
+        assertEquals("🐾 Pixel", text)
+        assertEquals("Pixel has gone off hunting and moved on. Start a new game.", tooltip)
+        assertEquals("Mog has gone back to its original owners and moved on.", catFarewell("Mog", 1000L))
+    }
+
+    @Test
+    fun `a dead dog still passed away`() {
+        val (text, tooltip) = formatStatusWidget(pet.copy(spriteType = "dog", alive = false), enabled = true)
+        assertEquals("✝ Pixel", text)
+        assertTrue(tooltip.contains("has passed away"))
+    }
+
+    @Test
+    fun `shows the pet's own animal, the egg until it hatches, and sick or asleep faces`() {
+        val awake = pet.copy(activeAttentionCall = null, sick = false, sleeping = false, stage = "adult")
+        assertEquals("🐶 Pixel", formatStatusWidget(awake.copy(spriteType = "dog"), enabled = true).first)
+        assertEquals("🍺 Pixel", formatStatusWidget(awake.copy(spriteType = "stu", companion = null), enabled = true).first)
+        assertEquals("🥚 Pixel", formatStatusWidget(awake.copy(stage = "egg", spriteType = "dragon"), enabled = true).first)
+        assertEquals("🤢 Pixel", formatStatusWidget(awake.copy(spriteType = "dog", sick = true), enabled = true).first)
+        assertEquals("😴 Pixel", formatStatusWidget(awake.copy(spriteType = "dog", sleeping = true), enabled = true).first)
     }
 }

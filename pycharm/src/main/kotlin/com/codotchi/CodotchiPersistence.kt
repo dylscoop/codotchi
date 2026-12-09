@@ -66,6 +66,9 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
      */
     var currentProjectBasePath: String? = null
 
+    /** Test hook: when set, used instead of the real state file path. */
+    internal var stateFileOverride: File? = null
+
     // ── PersistentStateComponent ───────────────────────────────────────────
 
     override fun getState(): Element {
@@ -90,13 +93,21 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
 
     // ── Helpers ────────────────────────────────────────────────────────────
 
-    /** Serialise [state] into [petStateJson] and write to the cross-IDE shared file. */
-    fun savePetState(state: PetState) {
+    /**
+     * Serialise [state] into [petStateJson] and write to the cross-IDE shared file.
+     *
+     * Returns false (and writes nothing) when the state file on disk holds a
+     * clearly newer copy of the same pet — e.g. a second PyCharm install that
+     * started with an older save. The caller should reload from disk instead.
+     */
+    fun savePetState(state: PetState): Boolean {
+        if (isStaleAgainstDisk(state)) return false
         val raw = toRaw(state)
         petStateJson = gson.toJson(raw)
         petStateSeal = sealRaw(raw)
         lastSaveTimestamp = System.currentTimeMillis()
         saveToSharedFile(state)
+        return true
     }
 
     /**
@@ -123,7 +134,10 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         // an IDE restart), promote it so elapsed-time calculations stay accurate.
         // PyCharm only reads its own file — no cross-IDE promotion.
         val shared = loadFromSharedFile()
-        if (shared != null && shared.second > lastSaveTimestamp && shared.first.alive) {
+        val sharedIsFurtherAlong = shared != null && localState != null &&
+            shared.first.spawnedAt == localState.spawnedAt &&
+            shared.first.dayTimer > localState.dayTimer + STALE_AGE_MARGIN_DAYS
+        if (shared != null && (shared.second > lastSaveTimestamp || sharedIsFurtherAlong) && shared.first.alive) {
             val raw = toRaw(shared.first)
             petStateJson      = gson.toJson(raw)
             petStateSeal      = sealRaw(raw)
@@ -213,6 +227,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
      * Falls back to the shared path if no project is open.
      */
     fun getActiveStatePath(projectBasePath: String?): File {
+        stateFileOverride?.let { return it }
         val settings = service<CodotchiSettings>()
         if (settings.perWorkspacePet) {
             return getProjectStatePath(projectBasePath) ?: getSharedStatePath()
@@ -272,19 +287,63 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             file.parentFile?.mkdirs()
             val raw = toRaw(state)
             val payload = SharedStateFile(state = raw, savedAt = System.currentTimeMillis(), seal = sealRaw(raw))
-            file.writeText(gson.toJson(payload))
+            rotateBackups(file)
+            writeAtomically(file, gson.toJson(payload))
         } catch (_: Exception) {
             // Best-effort — never crash the plugin if the shared file is unavailable.
         }
     }
 
     /**
-     * Read the active state file.
-     * Returns a (PetState, savedAt) pair, or null if the file is absent / unparseable.
+     * True when the active state file holds the same pet (same spawnedAt, alive)
+     * at least [STALE_AGE_MARGIN_DAYS] older than [state] — i.e. writing [state]
+     * would roll the pet back.
      */
-    private fun loadFromSharedFile(): Pair<PetState, Long>? {
+    fun isStaleAgainstDisk(state: PetState): Boolean {
+        if (!state.alive) return false
+        val disk = loadFromSharedFile()?.first ?: return false
+        return disk.alive && disk.spawnedAt == state.spawnedAt &&
+            disk.dayTimer > state.dayTimer + STALE_AGE_MARGIN_DAYS
+    }
+
+    /** Write via a temp file + rename so a crash mid-write never leaves a truncated file. */
+    private fun writeAtomically(file: File, text: String) {
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(text)
+        try {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    private fun backupFile(file: File, n: Int) = File(file.parentFile, "${file.name}.bak$n")
+
+    /**
+     * Keep the last [BACKUP_COUNT] good saves as state.json.bak1..N, refreshed
+     * at most every [BACKUP_INTERVAL_MS]. Only copies the current file if it parses.
+     */
+    private fun rotateBackups(file: File) {
+        try {
+            if (!file.exists() || readStateFile(file) == null) return
+            val newest = backupFile(file, 1)
+            if (newest.exists() && System.currentTimeMillis() - newest.lastModified() < BACKUP_INTERVAL_MS) return
+            for (n in BACKUP_COUNT downTo 2) {
+                val prev = backupFile(file, n - 1)
+                if (prev.exists()) prev.copyTo(backupFile(file, n), overwrite = true)
+            }
+            file.copyTo(newest, overwrite = true)
+            newest.setLastModified(System.currentTimeMillis())
+        } catch (_: Exception) {
+            // Best-effort.
+        }
+    }
+
+    private fun readStateFile(file: File): Pair<PetState, Long>? {
         return try {
-            val file = getActiveStatePath(currentProjectBasePath)
             if (!file.exists()) return null
             val raw = gson.fromJson(file.readText(), SharedStateFile::class.java) ?: return null
             val rawState = raw.state ?: return null
@@ -293,6 +352,27 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Read the active state file, falling back to the newest readable backup
+     * when the file is missing or corrupt.
+     * Returns a (PetState, savedAt) pair, or null if nothing is readable.
+     */
+    private fun loadFromSharedFile(): Pair<PetState, Long>? {
+        return try {
+            val file = getActiveStatePath(currentProjectBasePath)
+            readStateFile(file)
+                ?: (1..BACKUP_COUNT).firstNotNullOfOrNull { readStateFile(backupFile(file, it)) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    companion object {
+        const val STALE_AGE_MARGIN_DAYS = 1.0
+        const val BACKUP_COUNT = 3
+        const val BACKUP_INTERVAL_MS = 10 * 60 * 1000L
     }
 
     /**
@@ -343,6 +423,8 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         val consecutiveSnacks: Int?,
         val hungerZeroTicks: Int?,
         val medicineDosesGiven: Int?,
+        val wasSickToday: Boolean?,         // absent in older saves
+        val evolutionHeldUntilDay: Double? = null, // absent in older saves
         val dayTimer: Double?,             // absent in saves before v1.1.0
         val careScoreHungerSum: Long?,
         val careScoreHappinessSum: Long?,
@@ -352,6 +434,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         val recentEventLog: List<String>?,  // absent in saves before v0.0.5
         val spawnedAt: Long?,               // absent in saves before v0.0.5
         val diedAt: Long?,                  // absent in saves before v2.27.3
+        val mealsGivenThisCycle: Int?,      // absent in saves before v2.39.1
         val snacksGivenThisCycle: Int?,     // absent in saves before v0.0.5
         val snacksOnFloor: Int?,            // absent in saves before v2.6.0
         val paused: Boolean?,               // absent in saves before v2.5.3
@@ -375,7 +458,29 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         val breakNapTicksRemaining: Int? = null,
         val cravingFood: String? = null,
         val devModeEverUsed: Boolean? = null,        // absent in saves before leaderboard integrity
+        val lastAgeBumpDate: String? = null,         // absent in saves before the daily age bump
         val leaderboardIneligible: String? = null,   // absent in saves before leaderboard integrity
+        val schemaVersion: Int? = null,              // absent in saves before v2.29.0
+        val petXp: Int? = null,
+        val petLevel: Int? = null,
+        val trainer: Map<String, Any?>? = null,
+        val dailies: Map<String, Any?>? = null,    // absent in saves before daily challenges
+        val pendingBosses: List<*>? = null,        // absent in saves before boss unlocks (v2.30.0)
+        // Social (schemaVersion 2, v2.36.0). Typed Any? so a malformed value loads as a
+        // default (see socialFromRaw) instead of failing the whole Gson parse.
+        val generation: Any? = null,
+        val friend: Any? = null,
+        val otherFriends: Any? = null,
+        val visit: Any? = null,
+        val ticksSinceLastVisit: Any? = null,
+        val partner: Any? = null,
+        val heirEgg: Any? = null,
+        val seniorSinceDay: Any? = null,
+        val proposal: Any? = null,
+        val proposalCooldownTicks: Any? = null,
+        val items: Any? = null,
+        val decor: Any? = null,
+        val companion: Any? = null,
     )
 
     private fun sanitise(r: RawPetState): PetState {
@@ -410,6 +515,9 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             consecutiveSnacks     = r.consecutiveSnacks     ?: 0,
             hungerZeroTicks       = r.hungerZeroTicks       ?: 0,
             medicineDosesGiven    = r.medicineDosesGiven    ?: 0,
+            // Back-compat: old saves count a currently sick pet as sick today.
+            wasSickToday          = r.wasSickToday          ?: (r.sick ?: false),
+            evolutionHeldUntilDay = r.evolutionHeldUntilDay,
             // Back-compat: old saves lack dayTimer; seed from ageDays integer
             dayTimer              = r.dayTimer              ?: (r.ageDays ?: 0).toDouble(),
             careScoreHungerSum    = r.careScoreHungerSum    ?: 0L,
@@ -424,6 +532,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             // A pet saved dead before diedAt existed gets "now". Its real death
             // time is lost, but from here on it stays fixed.
             diedAt                = r.diedAt ?: if (r.alive ?: true) 0L else System.currentTimeMillis(),
+            mealsGivenThisCycle   = (r.mealsGivenThisCycle ?: 0).coerceAtLeast(0),
             snacksGivenThisCycle  = r.snacksGivenThisCycle ?: 0,
             snacksOnFloor         = r.snacksOnFloor         ?: 0,
             paused                = r.paused                ?: false,
@@ -446,12 +555,37 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             breakNapTicksRemaining     = r.breakNapTicksRemaining     ?: 0,
             cravingFood                = r.cravingFood?.takeIf { it == "meal" || it == "snack" },
             devModeEverUsed            = r.devModeEverUsed            ?: false,
-            leaderboardIneligible      = r.leaderboardIneligible?.takeIf { it == "tampered" || it == "unverified" } ?: "",
+            lastAgeBumpDate            = r.lastAgeBumpDate,
+            leaderboardIneligible      = r.leaderboardIneligible?.takeIf { it == "tampered" || it == "unverified" || it == "deathless" } ?: "",
+            // Version 0 (no schemaVersion) → 1: progression fields start empty.
+            schemaVersion              = SCHEMA_VERSION,
+            petXp                      = maxOf(0, r.petXp ?: 0),
+            petLevel                   = levelProgress(r.petXp ?: 0).level,
+            trainer                    = trainerFromRaw(r.trainer),
+            dailies                    = dailiesFromRaw(r.dailies),
+            pendingBosses              = pendingBossesFromRaw(r.pendingBosses, levelProgress(r.petXp ?: 0).level),
         )
-        return partial
+        // Version 1 → 2: social fields start empty.
+        return withSocialFields(partial, socialFromRaw(mapOf(
+            "generation" to r.generation,
+            "friend" to r.friend,
+            "otherFriends" to r.otherFriends,
+            "dayTimer" to (r.dayTimer ?: (r.ageDays ?: 0).toDouble()),
+            "visit" to r.visit,
+            "ticksSinceLastVisit" to r.ticksSinceLastVisit,
+            "partner" to r.partner,
+            "heirEgg" to r.heirEgg,
+            "seniorSinceDay" to r.seniorSinceDay,
+            "proposal" to r.proposal,
+            "proposalCooldownTicks" to r.proposalCooldownTicks,
+            "items" to r.items,
+            "decor" to r.decor,
+            "companion" to r.companion,
+            "spriteType" to partial.spriteType,
+        )))
     }
 
-    private fun toRaw(s: PetState) = RawPetState(
+    private fun toRaw(s: PetState): RawPetState = socialToRaw(s).let { social -> RawPetState(
         name                  = s.name,
         petType               = s.petType,
         color                 = s.color,
@@ -478,6 +612,8 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         consecutiveSnacks     = s.consecutiveSnacks,
         hungerZeroTicks       = s.hungerZeroTicks,
         medicineDosesGiven    = s.medicineDosesGiven,
+        wasSickToday          = s.wasSickToday,
+        evolutionHeldUntilDay = s.evolutionHeldUntilDay,
         dayTimer              = s.dayTimer,
         careScoreHungerSum    = s.careScoreHungerSum,
         careScoreHappinessSum = s.careScoreHappinessSum,
@@ -489,6 +625,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         wasDeepIdle           = s.wasDeepIdle,
         spawnedAt             = s.spawnedAt,
         diedAt                = s.diedAt,
+        mealsGivenThisCycle   = s.mealsGivenThisCycle,
         snacksGivenThisCycle  = s.snacksGivenThisCycle,
         snacksOnFloor         = s.snacksOnFloor,
         paused                = s.paused,
@@ -509,8 +646,44 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         breakNapTicksRemaining     = s.breakNapTicksRemaining,
         cravingFood                = s.cravingFood,
         devModeEverUsed            = s.devModeEverUsed,
+        lastAgeBumpDate            = s.lastAgeBumpDate,
         leaderboardIneligible      = s.leaderboardIneligible,
-    )
+        schemaVersion              = s.schemaVersion,
+        petXp                      = s.petXp,
+        petLevel                   = s.petLevel,
+        trainer                    = mapOf(
+            "xp" to s.trainer.xp,
+            "level" to s.trainer.level,
+            "achievements" to s.trainer.achievements,
+            "counters" to s.trainer.counters,
+            "xpDay" to s.trainer.xpDay,
+            "xpToday" to s.trainer.xpToday,
+            "xpHour" to s.trainer.xpHour,
+            "xpThisHour" to s.trainer.xpThisHour,
+        ),
+        dailies                    = mapOf(
+            "day" to s.dailies.day,
+            "picks" to s.dailies.picks,
+            "baseline" to s.dailies.baseline,
+            "done" to s.dailies.done,
+            "streak" to s.dailies.streak,
+            "streakDay" to s.dailies.streakDay,
+        ),
+        pendingBosses              = s.pendingBosses,
+        generation                 = social["generation"],
+        friend                     = social["friend"],
+        otherFriends               = social["otherFriends"],
+        visit                      = social["visit"],
+        ticksSinceLastVisit        = social["ticksSinceLastVisit"],
+        partner                    = social["partner"],
+        heirEgg                    = social["heirEgg"],
+        seniorSinceDay             = social["seniorSinceDay"],
+        proposal                   = social["proposal"],
+        proposalCooldownTicks      = social["proposalCooldownTicks"],
+        items                      = social["items"],
+        decor                      = social["decor"],
+        companion                  = social["companion"],
+    ) }
 }
 
 // ---------------------------------------------------------------------------
