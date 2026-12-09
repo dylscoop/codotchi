@@ -70,5 +70,17 @@
     "updatedAt": 1796810517151,
     "clientVersion": "2.42.1",
     "verified": true
+  },
+  {
+    "username": "dylscoop",
+    "petName": "Phony Beta",
+    "petRunId": "someValue.machineId",
+    "spawnedAt": 1796809861005,
+    "ageDays": 0,
+    "stage": "baby",
+    "petType": "codeling",
+    "updatedAt": 1796810684595,
+    "clientVersion": "2.42.1",
+    "verified": true
   }
 ]
