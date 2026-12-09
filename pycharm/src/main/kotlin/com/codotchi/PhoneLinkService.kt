@@ -178,8 +178,6 @@ object PhoneLinkService {
     @Volatile private var lastAutoSyncMs = 0L
     /** The phone copy (its played-at) the first-time question was shown for, so it's asked once. */
     @Volatile private var autoAskedFor = 0L
-    /** The phone copy (its played-at) the user already agreed to take for a leaderboard pet. */
-    @Volatile private var leaderboardTakeApproved = 0L
     private var autoSyncTimer: ScheduledFuture<*>? = null
 
     /** Auto-sync when it's due ([gapMs] since the last one) and turned on. */
@@ -234,8 +232,7 @@ object PhoneLinkService {
             return
         }
         if (decision == SyncDecision.TAKE && remote != null) {
-            val leavesLeaderboard = localJson != null && isLeaderboardSyncPet(localJson)
-            val taken = takePhoneCopy(remote, state?.name ?: "your pet", auto, leavesLeaderboard) ?: return
+            val taken = takePhoneCopy(remote, state?.name ?: "your pet", auto) ?: return
             petName = taken.name
         }
         val json = persistence.petStateJson
@@ -252,30 +249,10 @@ object PhoneLinkService {
      * replace the pet through the normal save path. Null when the user said no
      * or the copy couldn't be used (nothing is changed then).
      */
-    private fun takePhoneCopy(remote: SyncEntry, localName: String, auto: Boolean, leavesLeaderboard: Boolean): PetState? {
+    private fun takePhoneCopy(remote: SyncEntry, localName: String, auto: Boolean): PetState? {
         val props = PropertiesComponent.getInstance()
         val say: (String) -> Unit = { if (!auto) notify(it) }
-        if (leavesLeaderboard) {
-            // The phone's copy is deathless, so the pet leaves the leaderboard: always ask.
-            val played = syncPlayedAt(remote)
-            if (leaderboardTakeApproved != played) {
-                if (auto) {
-                    if (autoAskedFor == played) return null
-                    autoAskedFor = played
-                    notify(leaderboardTakeAskText(localName, "PyCharm"), "Use the phone's copy") {
-                        leaderboardTakeApproved = played
-                        sync()
-                    }
-                    return null
-                }
-                var yes = false
-                ApplicationManager.getApplication().invokeAndWait {
-                    yes = Messages.showYesNoDialog(leaderboardTakeAskText(localName, "PyCharm"), "Codotchi", null) == Messages.YES
-                }
-                if (!yes) return null
-                leaderboardTakeApproved = played
-            }
-        } else if (!props.getBoolean(TAKE_CONFIRMED_KEY, false)) {
+        if (!props.getBoolean(TAKE_CONFIRMED_KEY, false)) {
             if (auto) {
                 // Ask once per phone copy, without blocking; accepting runs a normal Sync.
                 val played = syncPlayedAt(remote)
@@ -304,9 +281,7 @@ object PhoneLinkService {
             return null
         }
         val elapsedSeconds = ((System.currentTimeMillis() - remote.savedAt) / 1000L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-        // Only deathless pets take the phone's copy, and it stays deathless.
-        val taken = applyOfflineDecay(parsed, elapsedSeconds)
-            .copy(leaderboardIneligible = "deathless", events = emptyList())
+        val taken = applyOfflineDecay(parsed, elapsedSeconds).copy(events = emptyList())
         if (persistence.isStaleAgainstDisk(taken)) {
             say("PyCharm's save of ${taken.name} is further along than the phone's copy, so nothing was changed.")
             return null
@@ -322,7 +297,6 @@ object PhoneLinkService {
 
         setPlayedAt(syncPlayedAt(remote))
         service<CodotchiPlugin>().replacePet(taken)
-        if (leavesLeaderboard) service<CodotchiPlugin>().withdrawAfterPhoneTake(taken)
         return taken
     }
 

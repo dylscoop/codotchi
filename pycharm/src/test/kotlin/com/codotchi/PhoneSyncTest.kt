@@ -58,13 +58,6 @@ class PhoneSyncTest {
         assertEquals(400L, syncPlayedAt(phone(400L)))
     }
 
-    @Test
-    fun `leaderboard pets are spotted by leaderboardIneligible`() {
-        assertFalse(isLeaderboardSyncPet(pet(ineligible = "deathless")))
-        assertTrue(isLeaderboardSyncPet(pet(ineligible = "")))
-        assertTrue(isLeaderboardSyncPet(pet(ineligible = "unverified")))
-    }
-
     // ── parseSyncEntry
 
     @Test
@@ -110,7 +103,6 @@ class PhoneSyncTest {
         assertEquals("The phone has a different pet. On the phone, open IDE pets and bring Pip over first.", syncResultText(SyncDecision.DIFFERENT, "Pip"))
         assertEquals("Pip is up to date with the phone.", syncResultText(SyncDecision.TAKE, "Pip"))
         assertEquals("Pip here is the newest, and it's been sent. Press Sync in the phone to bring it there.", syncResultText(SyncDecision.SEND, "Pip"))
-        assertEquals("The phone has a newer Pip. Phone pets can't die, so using that copy takes Pip off the leaderboard for good. Replace Pip in PyCharm with it? A backup of your save is kept.", leaderboardTakeAskText("Pip", "PyCharm"))
     }
 
     @Test

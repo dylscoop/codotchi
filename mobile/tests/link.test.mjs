@@ -204,7 +204,7 @@ describe("Bring to phone (MobileHost.adoptPet)", () => {
     return JSON.parse(store.map.get(SAVE_KEY)).pet;
   }
 
-  it("backs up the phone save, then makes a deathless copy caught up from the IDE save", async () => {
+  it("backs up the phone save, then makes a copy that keeps its leaderboard status, caught up from the IDE save", async () => {
     const ide = { ...(await idePetJson("Byte")), hunger: 90, leaderboardIneligible: "" };
     const ideCopy = JSON.stringify(ide);
     const now = { t: NOW };
@@ -213,7 +213,7 @@ describe("Bring to phone (MobileHost.adoptPet)", () => {
 
     assert.equal(await host.adoptPet(ide, NOW - 3 * 3_600_000), true);
     assert.equal(host.pet.name, "Byte");
-    assert.equal(host.pet.leaderboardIneligible, "deathless");
+    assert.equal(host.pet.leaderboardIneligible, "", "a leaderboard pet stays on the leaderboard track");
     assert.ok(host.pet.hunger < 90 && host.pet.hunger >= 20, "the phone offline rule from the IDE's save time");
     assert.equal(JSON.stringify(ide), ideCopy, "the IDE pet object is untouched");
 
@@ -275,7 +275,7 @@ describe("Sync with the linked IDE pet (step 3)", () => {
     assert.match(result.message, /Press Sync in VS Code/);
   });
 
-  it("sends a newer phone copy for a leaderboard IDE pet too (the IDE asks before taking it)", async () => {
+  it("sends a newer phone copy for a leaderboard IDE pet too", async () => {
     const { result, did } = await setup({ "codotchi-vscode.json": ideEntry(NOW - 90_000, { leaderboardIneligible: null }) });
     assert.equal(did.sent, 1);
     assert.match(result.message, /Press Sync in VS Code/);

@@ -45,7 +45,7 @@ Plugin-specific behaviour lives behind config or options, not in forks:
   (an IDE writes only its own file), `readSyncEntries` (the phone, GET only)
   and the GitHub device flow (`requestDeviceCode` / `pollDeviceToken`).
   Sync: entries carry `playedAt`, and `decideSync` keeps the copy played with
-  last (`isSameSyncPet`, `isLeaderboardSyncPet`, `syncResultText`, `leaderboardTakeAskText`). Auto-sync
+  last (`isSameSyncPet`, `syncResultText`). Auto-sync
   runs Sync quietly on each host (`SYNC_PULL_INTERVAL_MS`, `SYNC_PULL_MIN_GAP_MS`,
   `autoSyncDue`, `syncAutoText`, `syncAutoAskText`).
   PyCharm's ports are `PhoneLink.kt` and `PhoneSync.kt`.

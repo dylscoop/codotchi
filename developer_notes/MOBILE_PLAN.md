@@ -84,10 +84,10 @@ before building; **later** means it's parked.
 9. **Leaderboard sign-in** (later). Keep the shared leaderboard on GitHub, but
    make signing in easier, and later add Google sign-in and account creation.
 10. **Manage leaderboard pets from both the phone and the IDE** (done
-    2026-12-08). The view-only guard is removed. Rule, chosen by the user: a
-    phone-played copy is deathless, so the IDE asks before taking it, and the
-    pet then leaves the leaderboard for good (withdrawn like "Make
-    deathless"). Needs a device check (follow-up 11).
+    2026-12-08). The view-only guard is removed. Rule, chosen by the user
+    (revised 2026-12-09): a synced copy keeps the pet's leaderboard status on
+    the phone and back; nothing makes it deathless, and the IDE takes it
+    with the normal Sync confirm. Needs a device check (follow-up 11).
 11. **Device check for Sync and the widget** (to do). Beta 1.1.28, the branch
     VSIX (in VSCodium) and the PyCharm zip are built but untried on a real
     phone and IDE: link a pet, feed on the phone, Sync on both sides; check
@@ -273,7 +273,7 @@ so IDE pets can't change.
   (`codotchi.save.backup.<time>`, listed in `codotchi.save.backups`, newest
   `MAX_BACKUPS` = 3 kept; older ones are emptied, as the store has no
   delete). The replaced pet is not sent to the afterlife. The copy gets
-  `markDeathless` (every phone pet is deathless) and is caught up with the
+  its leaderboard status (only an already-deathless pet stays deathless) and is caught up with the
   phone offline rule from the IDE's `savedAt`. The IDE pet is untouched.
 - While signed in, the phone publishes its own file, `codotchi-phone.json`
   (core `SyncHost` `"phone"`), the same way: `PhonePublisher` in
@@ -301,13 +301,12 @@ pick the IDE pet once; leaderboard pets became two-way on 2026-12-08, see below)
   `syncLabel`; it posts `sync_link`.
 - **Phone:** the IDE pet is linked once (`linkedHost` in `codotchi.link`;
   Bring to phone links it too). `runPhoneSync` takes a newer IDE copy
-  (adoptPet: backup, deathless, catch-up) or sends its own; a different pet
+  (adoptPet: backup, catch-up) or sends its own; a different pet
   needs a confirm.
 - **IDEs:** Sync reads only the phone's file. `take`: confirm the first
   time, copy the state file to `.before-phone-sync`, deserialise, apply the
   IDE's offline decay from the phone's `savedAt`, replace through the normal
-  save path, then publish. Otherwise publish now. A leaderboard (not
-  deathless) IDE pet never takes the phone's copy.
+  save path, then publish. Otherwise publish now.
 - **Auto-sync (built 2026-12-03):** the Gist is the hub, the local saves a
   cache. Each side runs the same Sync quietly: the IDEs at start-up, on
   window focus (at most every `SYNC_PULL_MIN_GAP_MS`, 15 s) and every
@@ -330,14 +329,11 @@ The original sketch, for reference:
 - `isStaleAgainst` and the lease move to browser-safe core (review item 3).
 - **Before any IDE file is overwritten:** a backup next to its state file, and
   a confirm dialog the first time.
-- **Leaderboard pets sync both ways (2026-12-08).** The old view-only guard
-  is gone. Every phone pet is deathless, so when an IDE takes the phone's
-  copy of a leaderboard pet, the pet turns deathless and is withdrawn from
-  the leaderboard (the same path as "Make deathless"). Each IDE **always
-  asks first** (`leaderboardTakeAskText`), every time, auto-sync included
-  (auto-sync only shows a prompt; accepting runs the Sync). The one-time
-  "first take" confirm is replaced by this ask for such pets. Once the pet
-  is deathless it syncs like any other.
+- **Leaderboard pets sync both ways (2026-12-08, revised 2026-12-09).** The
+  old view-only guard is gone. A synced copy keeps the pet's leaderboard
+  status: the phone copy isn't marked deathless, and an IDE taking it
+  doesn't withdraw the pet. The usual one-time "first take" confirm applies.
+  Phone-hatched pets are still deathless (hatch rule), so they stay so.
 - The phone ignores fields it doesn't use. The `deserialise*` defaults already
   tolerate this.
 

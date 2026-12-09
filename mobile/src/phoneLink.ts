@@ -23,10 +23,9 @@
  * still only ever writes its own file; a host only replaces its pet through
  * Sync, pressed or automatic (auto-sync runs Sync quietly on start-up, on
  * focus or resume, and every SYNC_PULL_INTERVAL_MS, and acts only on "take";
- * the first take asks). A leaderboard (not deathless) IDE pet syncs both ways
- * too, but every phone pet is deathless, so taking the phone's copy turns the
- * IDE pet deathless and withdraws it from the leaderboard: the IDE always asks
- * first (`leaderboardTakeAskText`), even for an auto-sync.
+ * the first take asks). A leaderboard IDE pet syncs both ways too: the copy
+ * keeps the pet's leaderboard status on the phone and back (only a pet that
+ * was already deathless stays deathless).
  *
  * Browser-safe: no Node imports, fetch is injected. The phone needs native
  * HTTP for the device-flow endpoints (github.com has no CORS); api.github.com
@@ -124,11 +123,6 @@ export function isSameSyncPet(a: Record<string, unknown>, b: Record<string, unkn
     && typeof a.spriteType === "string" && a.spriteType === b.spriteType;
 }
 
-/** A serialised pet that's on the leaderboard track (not deathless): taking the phone's copy ends that. */
-export function isLeaderboardSyncPet(pet: Record<string, unknown>): boolean {
-  return pet.leaderboardIneligible !== "deathless";
-}
-
 /**
  * What a Sync does on this host:
  *  - "none": the other side has no pet in the gist yet; send ours.
@@ -174,14 +168,6 @@ export function syncResultText(d: SyncDecision, petName: string, other: string, 
 /** What an auto-sync says after it took the other side's newer copy. */
 export function syncAutoText(petName: string, other: string): string {
   return `${petName} was updated from ${other}.`;
-}
-
-/**
- * Asked before an IDE takes the phone's copy of a leaderboard pet (every time,
- * auto-sync included): the copy is deathless, so the pet leaves the leaderboard.
- */
-export function leaderboardTakeAskText(petName: string, ide: string): string {
-  return `The phone has a newer ${petName}. Phone pets can't die, so using that copy takes ${petName} off the leaderboard for good. Replace ${petName} in ${ide} with it? A backup of your save is kept.`;
 }
 
 /** The first auto-sync that would replace the pet asks first (later ones don't). */

@@ -3,7 +3,7 @@ import * as assert from "node:assert/strict";
 import {
   buildSyncEntry, parseSyncEntry, publishSyncEntry, readSyncEntries, findSyncGist,
   requestDeviceCode, pollDeviceToken, SYNC_GIST_DESCRIPTION, SYNC_FILES, type FetchFn, type GistApi,
-  decideSync, syncPlayedAt, isSameSyncPet, isLeaderboardSyncPet, syncResultText, leaderboardTakeAskText,
+  decideSync, syncPlayedAt, isSameSyncPet, syncResultText,
   autoSyncDue, syncAutoText, syncAutoAskText, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS,
 } from "../../src/phoneLink";
 import { checkPhoneSync } from "../../src/phoneSync";
@@ -145,18 +145,15 @@ describe("Sync: the copy played with last wins", () => {
     assert.equal(decideSync({ pet: null, savedAt: 0 }, phone(6_000)), "different");
   });
 
-  it("knows the same pet and a leaderboard pet", () => {
+  it("knows the same pet", () => {
     assert.equal(isSameSyncPet(pet, { ...pet, hunger: 3 }), true);
     assert.equal(isSameSyncPet({ ...pet, spawnedAt: 0 }, { ...pet, spawnedAt: 0 }), false, "no birth time, no match");
-    assert.equal(isLeaderboardSyncPet(pet), false);
-    assert.equal(isLeaderboardSyncPet({ ...pet, leaderboardIneligible: null }), true);
   });
 
   it("words each outcome", () => {
     assert.match(syncResultText("take", "Pip", "the phone", "ide"), /Pip is up to date with the phone/);
     assert.match(syncResultText("send", "Pip", "VS Code", "phone"), /Press Sync in VS Code/);
     assert.match(syncResultText("none", "Pip", "the phone", "ide"), /^The phone hasn't shared a pet yet/);
-    assert.match(leaderboardTakeAskText("Pip", "VS Code"), /off the leaderboard for good.*Replace Pip in VS Code/);
     assert.match(syncResultText("different", "Pip", "the phone", "ide"), /bring Pip over first/);
   });
 

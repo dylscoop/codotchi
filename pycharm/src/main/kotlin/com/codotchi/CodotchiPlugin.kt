@@ -909,9 +909,6 @@ class CodotchiPlugin : Disposable {
 
     private val withdrawalsInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
 
-    /** The phone's (deathless) copy replaced a leaderboard pet: take it off the leaderboard. */
-    fun withdrawAfterPhoneTake(state: PetState) = withdrawLeaderboardAsync(state, interactive = false)
-
     private fun withdrawLeaderboardAsync(state: PetState, interactive: Boolean) {
         if (!withdrawalsInFlight.add(state.spawnedAt)) return
         val props = com.intellij.ide.util.PropertiesComponent.getInstance()

@@ -76,9 +76,6 @@ fun isSameSyncPet(a: JsonObject, b: JsonObject): Boolean {
     return spawnedA > 0 && spawnedA == b.get("spawnedAt").numberOrNull() && spriteA == b.get("spriteType").stringOrNull()
 }
 
-/** A serialised pet that's on the leaderboard track (not deathless): taking the phone's copy ends that. */
-fun isLeaderboardSyncPet(pet: JsonObject): Boolean = pet.get("leaderboardIneligible").stringOrNull() != "deathless"
-
 /**
  * Decide a Sync. With no pet here, that's DIFFERENT: a pet only comes over
  * through "Bring to phone", not Sync.
@@ -113,13 +110,6 @@ fun autoSyncDue(nowMs: Long, lastRunMs: Long, gapMs: Long): Boolean = lastRunMs 
 
 /** What an auto-sync says after it took the phone's newer copy (phoneLink.ts syncAutoText). */
 fun syncAutoText(petName: String, other: String = "the phone"): String = "$petName was updated from $other."
-
-/**
- * Asked before PyCharm takes the phone's copy of a leaderboard pet, every time,
- * auto-sync included (phoneLink.ts leaderboardTakeAskText).
- */
-fun leaderboardTakeAskText(petName: String, ide: String): String =
-    "The phone has a newer $petName. Phone pets can't die, so using that copy takes $petName off the leaderboard for good. Replace $petName in $ide with it? A backup of your save is kept."
 
 /** The first auto-sync that would replace the pet asks first (phoneLink.ts syncAutoAskText). */
 fun syncAutoAskText(petName: String, other: String = "the phone"): String =

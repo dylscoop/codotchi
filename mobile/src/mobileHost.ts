@@ -19,7 +19,6 @@ import {
   type TrainerProgress,
   tick,
   catchUpOffline,
-  markDeathless,
   serialiseState,
   deserialiseState,
   deserialiseTrainer,
@@ -278,7 +277,7 @@ export class MobileHost {
   /**
    * "Bring to phone" (link step 4b): replace the phone pet with a copy of an
    * IDE pet. The current save is backed up first (BACKUP_KEY_PREFIX + time, the
-   * newest MAX_BACKUPS kept). The copy is deathless, like every phone pet, and
+   * newest MAX_BACKUPS kept). The copy keeps the pet's leaderboard status, and is
    * caught up with the phone offline rule from when the IDE saved it. The IDE
    * pet itself is never touched. Resolves false if the pet can't be read.
    */
@@ -289,7 +288,7 @@ export class MobileHost {
       try { pet = deserialiseState(serialisedPet); } catch { return false; }
       if (!pet.alive) { return false; }
       await this.backUp();
-      this.state = { ...markDeathless(pet), events: [] };
+      this.state = { ...pet, events: [] };
       this.lastSavedAt = Math.min(Number.isFinite(ideSavedAt) ? ideSavedAt : this.now(), this.now());
       // The copy was last played with in the IDE, not here: a Sync right after keeps it.
       this.playedAt = typeof idePlayedAt === "number" && Number.isFinite(idePlayedAt) ? idePlayedAt : this.lastSavedAt;
