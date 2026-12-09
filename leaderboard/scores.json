@@ -148,19 +148,6 @@
       "spawnedAt": 1786022837162,
       "diedAt": 1786210547198,
       "submittedAt": 1786210547000
-    },
-    {
-      "schemaVersion": 2,
-      "githubUsername": "dylscoop",
-      "petName": "Phony Beta",
-      "ageDays": 0,
-      "stage": "baby",
-      "petType": "codeling",
-      "spawnedAt": 1796809861005,
-      "diedAt": 1796822709555,
-      "clientVersion": "2.42.1",
-      "verified": true,
-      "submittedAt": 1796822726130
     }
   ]
 }
