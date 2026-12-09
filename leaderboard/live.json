@@ -49,18 +49,6 @@
   },
   {
     "username": "dylscoop",
-    "petName": "Scout",
-    "petRunId": "0",
-    "spawnedAt": 1793879580943,
-    "ageDays": 337,
-    "stage": "senior",
-    "petType": "pixelpup",
-    "updatedAt": 1796825859833,
-    "clientVersion": "2.42.1",
-    "verified": true
-  },
-  {
-    "username": "dylscoop",
     "petName": "Phony Beta",
     "petRunId": "someValue.machineId",
     "spawnedAt": 1796823618264,
@@ -80,6 +68,18 @@
     "stage": "teen",
     "petType": "codeling",
     "updatedAt": 1796826707695,
+    "clientVersion": "2.42.1",
+    "verified": true
+  },
+  {
+    "username": "dylscoop",
+    "petName": "Scout",
+    "petRunId": "0",
+    "spawnedAt": 1793879580943,
+    "ageDays": 337,
+    "stage": "senior",
+    "petType": "pixelpup",
+    "updatedAt": 1796826762420,
     "clientVersion": "2.42.1",
     "verified": true
   }
