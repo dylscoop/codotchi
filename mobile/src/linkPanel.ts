@@ -116,7 +116,7 @@ export class LinkPanel {
       el("p", "mobile-settings-note",
         "See your VS Code and PyCharm pets here, bring a copy of one to the phone, and sync them. Each IDE writes its pet to a " +
         "secret gist on your GitHub account, and the phone writes its own pet to its own file there. " +
-        "An IDE only takes the phone's copy when you press Sync in the IDE, and for a leaderboard pet it asks first, because the phone copy can't die."),
+        "An IDE only takes the phone's copy when you press Sync in the IDE."),
       el("p", "mobile-settings-hint", "The sign-in asks for the gist scope only."),
       this.button("Sign in with GitHub", () => { void this.signIn(); }, true),
     );
@@ -166,7 +166,7 @@ export class LinkPanel {
       el("p", "mobile-settings-hint", current === null
         ? "You don't have a phone pet yet."
         : `This replaces ${current} on the phone. ${current} is backed up on the phone first, not sent to the afterlife.`),
-      el("p", "mobile-settings-hint", "Like every phone pet, the copy is deathless: it can't die from neglect."),
+      el("p", "mobile-settings-hint", "The copy keeps the pet's leaderboard status, so it can still go on the leaderboard."),
       go, cancel,
     ]);
   }

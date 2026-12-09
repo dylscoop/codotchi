@@ -21,11 +21,9 @@ new entry is a beta.
 ## 1.1.37: leaderboard pets sync both ways
 - 2026-12-09 · `feat/mobile-pacing` · `adc4589` · **Draft**
 - **Sync:** a leaderboard pet now syncs both ways. Play it on the phone and
-  your IDE can take that copy. Phone pets can't die, so the IDE asks first,
-  and the pet then leaves the leaderboard for good.
+  your IDE can take that copy, and the pet stays on the leaderboard.
 - **Widget:** in winter, the icicles stay at the top of tall widgets instead
   of floating in the sky.
-- The IDE link screen explains the leaderboard rule.
 
 ## 1.1.36: a smoother widget
 - 2026-12-07 · `feat/mobile-pacing` · `2f19e1e` · **Draft**

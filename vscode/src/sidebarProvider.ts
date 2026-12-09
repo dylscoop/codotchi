@@ -980,9 +980,6 @@ export class SidebarProvider
     return isDeathlessPet(state) && this.context.globalState.get(`leaderboardWithdrawal:${state.spawnedAt}`, false);
   }
 
-  /** The phone's (deathless) copy replaced a leaderboard pet: take it off the leaderboard. */
-  withdrawAfterPhoneTake(state: PetState): void { void this.withdrawLeaderboard(state, false); }
-
   private async withdrawLeaderboard(state: PetState, interactive: boolean): Promise<void> {
     if (this.withdrawalsInFlight.has(state.spawnedAt)) { return; }
     this.withdrawalsInFlight.add(state.spawnedAt);

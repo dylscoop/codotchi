@@ -11,7 +11,7 @@
  * Step 3, Sync: the phone links one IDE pet (picked once; "Bring to phone"
  * links it too), and `runPhoneSync` keeps the copy played with last (core
  * decideSync): it takes the IDE's copy, or sends the phone's so the IDE takes
- * it when its Sync is pressed (a leaderboard IDE pet asks first: the copy is deathless).
+ * it when its Sync is pressed.
  *
  * No DOM and no Capacitor, so the Node tests run it with a fake fetch.
  */
