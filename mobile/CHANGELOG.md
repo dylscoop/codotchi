@@ -18,6 +18,15 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.1.37: leaderboard pets sync both ways
+- 2026-12-09 · `feat/mobile-pacing` · `adc4589` · **Draft**
+- **Sync:** a leaderboard pet now syncs both ways. Play it on the phone and
+  your IDE can take that copy. Phone pets can't die, so the IDE asks first,
+  and the pet then leaves the leaderboard for good.
+- **Widget:** in winter, the icicles stay at the top of tall widgets instead
+  of floating in the sky.
+- The IDE link screen explains the leaderboard rule.
+
 ## 1.1.36: a smoother widget
 - 2026-12-07 · `feat/mobile-pacing` · `2f19e1e` · **Draft**
 - **Widget:** the pet glides across in small steps instead of jumping.
@@ -49,7 +58,7 @@ new entry is a beta.
   another branch; it made no APK release.
 
 ## 1.1.28: Sync with your IDE
-- 2026-12-03 · `feat/mobile-pacing` · `a9192cb` · **Draft**
+- 2026-12-03 · `feat/mobile-pacing` · `a9192cb` · **Archived** (`codotchi-beta-1.1.28.apk`)
 - **Sync with your IDE:** link one IDE pet (IDE pets → Link this pet, or
   Bring to phone), and a "Sync with VS Code" (or PyCharm) button appears
   under your pet. Sync keeps whichever copy you played with last: the phone
