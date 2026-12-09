@@ -65,7 +65,7 @@ After your pet dies, click **Submit to Leaderboard** on the game over screen. VS
 
 You can also appear on the leaderboard **while your pet is still alive**. Your entry shows your current age with a "live" badge and disappears after 7 days if you stop pushing.
 
-**VS Code:** Click the **Push live progress** toggle in the Codotchi sidebar. You'll be prompted to sign in to GitHub the first time. Your age is pushed hourly and immediately when you toggle on.
+**VS Code:** Click the **Push live progress** toggle in the Codotchi sidebar. You'll be prompted to sign in to GitHub the first time. Your age is pushed hourly and immediately when you toggle on. If the pet dies while this is on, VS Code asks whether to submit the finished run; nothing is submitted unless you click **Submit**.
 
 **PyCharm:** Click the same **Push live progress** toggle. On first use a GitHub sign-in page opens in your browser, and a notification shows the code to enter. The token is stored securely in the IDE keychain.
 

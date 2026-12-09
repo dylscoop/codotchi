@@ -784,20 +784,38 @@ export class SidebarProvider
     }
   }
 
-  /** Silently submit the dead pet to the leaderboard using the existing GitHub session.
-   *  Called automatically on first death tick when the user is subscribed to the live board.
+  /** On the death tick of a pet that was on the live board, ask before submitting its final score.
+   *  Nothing is sent unless the user clicks Submit; the death screen's button still works later. */
+  async offerLeaderboardSubmit(): Promise<void> {
+    const state = this.getCurrentState();
+    if (state === null || state.alive) { return; }
+    if (leaderboardBlockedReason(state, this.isDevModeActive()) !== null) { return; }
+    const choice = await vscode.window.showInformationMessage(
+      `${state.name} has died. Submit this run to the Codotchi leaderboard?`,
+      "Submit",
+      "Not now"
+    );
+    if (choice !== "Submit") { return; }
+    const ok = await this.autoSubmitLeaderboard();
+    void (ok
+      ? vscode.window.showInformationMessage(`${state.name} was submitted. It will appear on the leaderboard in a few minutes.`)
+      : vscode.window.showWarningMessage("Couldn't submit to the leaderboard. Sign in from the sidebar and use Submit to Leaderboard on the death screen."));
+  }
+
+  /** Submit the dead pet to the leaderboard using the existing GitHub session.
+   *  Only called after the user agrees in offerLeaderboardSubmit().
    *  Uses createIfNone:false so no auth popup is shown. */
-  async autoSubmitLeaderboard(): Promise<void> {
+  async autoSubmitLeaderboard(): Promise<boolean> {
     try {
       const state = this.getCurrentState();
-      if (state === null || state.alive) { return; }
-      if (leaderboardBlockedReason(state, this.isDevModeActive()) !== null) { return; }
+      if (state === null || state.alive) { return false; }
+      if (leaderboardBlockedReason(state, this.isDevModeActive()) !== null) { return false; }
 
       const user = await this.resolveLeaderboardUser(false).catch(() => null);
-      if (!user) { return; }
+      if (!user) { return false; }
       if (!user.ok) {
         if (user.reason === "auth_expired") { this.markLeaderboardAuthExpired(true); }
-        return;
+        return false;
       }
       const { session, username } = user;
       this.setLeaderboardUsername(username);
@@ -819,8 +837,9 @@ export class SidebarProvider
         }
       );
       if (isAuthFailure(issueRes)) { this.markLeaderboardAuthExpired(true); }
+      return issueRes.ok;
     } catch {
-      // Auto-submit is best-effort; only an expired sign-in is surfaced
+      return false;
     }
   }
 

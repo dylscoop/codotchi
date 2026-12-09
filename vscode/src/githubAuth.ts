@@ -9,7 +9,7 @@
  *
  * Interactive callers (user clicked Submit / Delete / Sign in) get one
  * `forceNewSession` re-prompt and a retry; background callers (hourly live
- * push, auto-submit on death) get `auth_expired` back so they can flag it
+ * push, submit-on-death prompt) get `auth_expired` back so they can flag it
  * without popping a sign-in dialog.
  *
  * Kept independent of `vscode` (session getter and fetch are injected) so it

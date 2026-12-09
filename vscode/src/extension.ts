@@ -347,9 +347,9 @@ export function activate(context: vscode.ExtensionContext): void {
       // Only on the tick the pet actually died, never on a later reload or
       // re-broadcast of an already-dead pet (each reload used to re-submit it).
       if (freshEvents && (state.events.includes("died") || state.events.includes("died_of_old_age"))) {
-        // Auto-submit to leaderboard on the death tick if the user was subscribed.
+        // If the pet was on the live board, offer to submit the finished run; never submit without asking.
         const wasSubscribed = context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
-        if (wasSubscribed) { void sidebar?.autoSubmitLeaderboard(); }
+        if (wasSubscribed) { void sidebar?.offerLeaderboardSubmit(); }
 
         const cfg3 = vscode.workspace.getConfiguration("codotchi");
         const notifEnabled = cfg3.get<boolean>("leaderboard.autoRefresh", true);
