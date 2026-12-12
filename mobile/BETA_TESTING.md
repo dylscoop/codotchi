@@ -4,16 +4,11 @@
 > with a debug-only key and isn't on the Play Store. Expect rough edges, and
 > expect your save to be wiped at some point before the real release.
 
-Every push that changes the app (`mobile/`, `packages/core/`, `vscode/media/`)
-makes GitHub build a fresh APK and attach it to a release. You never need
-Android Studio or a cable to test it.
-
-- **Latest build:** a **draft** release titled "Codotchi mobile beta (draft)"
-  at <https://github.com/dylscoop/codotchi/releases>. Only repo admins can see
-  drafts, so **sign in to GitHub in your phone's browser** first.
-- **Public snapshot:** the `mobile-beta` prerelease holds **build 8** (IDE pets
-  and notifications) and never changes. Anyone can download it without
-  signing in: <https://github.com/dylscoop/codotchi/releases/download/mobile-beta/codotchi-beta.apk>
+Each beta is a **draft** release titled "Codotchi mobile beta <version> (draft)"
+at <https://github.com/dylscoop/codotchi/releases>. Only repo admins can see
+drafts, so **sign in to GitHub in your phone's browser** first. There are at
+most three; older APKs are archived off GitHub. You never need Android Studio
+or a cable to test it. There's no public beta.
 
 ## What's in the beta
 
@@ -21,14 +16,17 @@ Android Studio or a cable to test it.
   the minigames, sleep, clean, medicine, praise and scold, items, and the
   afterlife.
 - Your pet is saved on the phone, and it keeps going while the app is closed:
-  hunger, happiness and energy drop by about 10 points an hour (the IDE's idle
-  rate), never below 20. It doesn't age or poop while closed, and a sleeping
-  pet finishes its sleep. (The IDEs keep their own closed-laptop rule.)
-- **Notifications** while the app is closed: when hunger, happiness or energy
-  drops to 30, and a check-in if you haven't opened the app for a day. Android
-  13+ asks for permission the first time. Turn either off in Settings →
-  Notifications. They're worked out when you leave the app, so they can be a
-  few minutes late if the phone is saving battery.
+  hunger, happiness and energy drop by about 5 points an hour, never below 20.
+  It ages slowly (2 game days a day), and faster while you play. If you're
+  signed in to the IDE link, it doesn't age while closed at all. It doesn't
+  poop while closed, and a sleeping pet finishes its sleep. (The IDEs keep
+  their own closed-laptop rule.)
+- **Notifications** while the app is closed, never more than two a day: a
+  friendly nudge from your pet when it wants something, one alert if it gets
+  very hungry, bored or tired, and a check-in after each of the first three
+  days away. Android 13+ asks for permission the first time. Turn them off in
+  Settings → Notifications. They're worked out when you leave the app, so they
+  can be a few minutes late if the phone is saving battery.
 - Every pet is **deathless**: it can get sick or die of old age, but not from
   neglect.
 - **Settings** (the Settings link under Menu): display, gameplay, the character
@@ -36,11 +34,12 @@ Android Studio or a cable to test it.
   `1234` for faster ageing (the multiplier), a health floor, and the Friends and
   Boss Battle previews, as in the IDEs.
 - A **home-screen widget**: long-press the home screen → **Widgets** →
-  **Codotchi Beta**. It shows the pet stage, the four stats and what the pet
-  needs. **Feed**, **Pat** and **Clean** open the app and do that action. It
-  updates whenever the app saves. While the app is closed, it shows an
-  estimate of the stats (the same drop the app applies when you reopen it),
-  redrawn every 30 minutes and marked "est.".
+  **Codotchi Beta**. It shows your pet walking left and right over the same
+  scenery as the app, which follows the time of day. It shows the app's whole
+  stage with the pet at the same size, like in the app. Drag its edges to make
+  it small (2 × 2) or large (4 × 2 or more). Tap it to open the app. A
+  sleeping pet stays still, and a sick or tired one walks slower. Change its
+  background, pet size and walking in Settings → **Widget**.
 - **IDE pets**: see your VS Code and PyCharm pets on the phone, and **bring a
   copy** of one to the phone. See [Linking your IDE pets](#linking-your-ide-pets)
   below.
@@ -66,49 +65,48 @@ There's no leaderboard, token cost or coding achievements on mobile by design.
 
 1. On the phone, sign in at <https://github.com>, then open
    <https://github.com/dylscoop/codotchi/releases>.
-2. Find **Codotchi mobile beta (draft)**. Under **Assets**, tap
-   **`codotchi-beta.apk`** to download it. If the site shows the mobile layout
-   without assets, tap **Desktop site** in the browser menu. (For build 8
-   without signing in, use the public snapshot link above.)
+2. Find the newest **Codotchi mobile beta <version> (draft)**. Under **Assets**,
+   tap **`codotchi-beta-<version>.apk`** to download it. If the site shows the
+   mobile layout without assets, tap **Desktop site** in the browser menu.
 3. Open the download (from the notification or your Downloads app) and tap
    **Install**. If it's an update, tap **Update**.
 4. Open **Codotchi Beta** from your app drawer.
 
 Updates install over the previous beta and keep your pet, because every beta
-APK is signed with the same key. The release notes show the build number. The
-app's version is `0.1.0-beta.<build>` (see **Settings → Apps → Codotchi Beta**).
+APK is signed with the same key. Each beta has a version like **1.1.25**: the
+last number is the build, and it only goes up. You'll find it in the release
+title and under **Settings → Apps → Codotchi Beta**. Builds up to 24 were
+numbered on their own (`0.1.0-beta.<build>`).
 
-## Trigger a new build yourself
+## What changed in each build
 
-- **Automatic:** push a commit that touches `mobile/`, `packages/core/`,
-  `vscode/media/` or `scripts/sync-core.mjs` to `main` or a `feat/mobile-*`
-  branch. Other branches build too, but only keep the APK as a workflow
-  artifact.
-- **By hand:** open **Actions → mobile-android → Run workflow** on GitHub, and
+See [CHANGELOG.md](CHANGELOG.md): every APK build, newest first, with what
+changed and where to get it.
+
+## Make a new beta
+
+- **Ask Claude** for a mobile beta: the `mobile-beta-release` skill pushes the
+  branch, runs the build once, and tidies the old releases.
+- **By hand:** open **Actions → mobile-android → Run workflow** on GitHub and
   pick the branch.
 
-Each run also keeps the APK as a workflow artifact (`codotchi-beta-<build>`) for
-90 days. That's handy for going back to an older build. Artifacts download as a
-zip, so the release link is easier on a phone.
+Pushes don't build an APK; the build only runs when a beta is asked for, at
+the end of a piece of work, so there are few rebuilds. The mobile tests still
+run on every pull request (`tests.yml`).
 
-Note: the release always holds the **most recent** published build.
+## Why drafts
 
-## Public beta link
-
-The repo's tag ruleset doesn't let the Actions bot create tags, and a release
-needs a tag to be public. The repo also has **immutable releases** on: once a
-release is published, its APK can never be replaced and its tag is permanent.
-
-So the public `mobile-beta` prerelease (published 2026-12-01) is a fixed
-snapshot of build 8, and CI puts every newer build on the draft. To make a
-newer build public, an admin publishes the draft, which creates the permanent
-`mobile-beta-next` tag. After that, rename the draft's tag in the workflow
-(for example `mobile-beta-2`), or the next build will fail.
+The repo's tag ruleset doesn't let the Actions bot create tags, a release needs
+a tag to be public, and **immutable releases** would lock a published APK for
+good. A draft avoids all three, and only you can see it. The old public
+`mobile-beta` prerelease (build 8) was removed on 2026-12-02; its APK is in the
+archive.
 
 ## Linking your IDE pets
 
-The phone can show your IDE pets and bring a copy of one over. It only ever
-reads the IDE pets, so nothing you do on the phone can change an IDE pet.
+The phone can show your IDE pets, bring a copy of one over, and **sync** it
+both ways, by itself (**auto-sync**) or with the **Sync** button. Neither side
+ever takes a leaderboard pet's phone copy.
 
 > **The IDE setting isn't in the Marketplace builds yet.** It comes with the
 > next IDE release. Until then, install the test builds made from this branch
@@ -118,7 +116,7 @@ reads the IDE pets, so nothing you do on the phone can change an IDE pet.
 1. In the IDE, turn on the link:
    - **VS Code:** Settings → search `codotchi.phoneLink.enabled` → tick it,
      and allow the GitHub sign-in it asks for.
-   - **PyCharm:** Settings → Tools → Codotchi → tick **(Beta) Show this pet in
+   - **PyCharm:** Settings → Tools → Codotchi → tick **(Beta) Link this pet with
      the Codotchi phone app**, then enter the code it shows on GitHub.
    The IDE then writes its pet to a **secret gist** on your GitHub account
    ("Codotchi pet sync"), at most every 2 minutes and when the window loses
@@ -132,11 +130,29 @@ reads the IDE pets, so nothing you do on the phone can change an IDE pet.
    phone pet. Your current phone pet is **backed up on the phone first** (the
    last 3 backups are kept) and isn't sent to the afterlife. The copy is
    deathless like every phone pet, and it catches up from when the IDE last
-   saved it. The IDE pet stays exactly as it is.
+   saved it. The IDE pet stays exactly as it is. It also **links** that IDE pet.
+5. **Sync.** Link one IDE pet (**Link this pet**, or Bring to phone), and a
+   **Sync with VS Code** (or PyCharm) button appears under your pet. Sync keeps
+   whichever copy you **played with last**:
+   - the IDE's copy is newer: the phone takes it (your phone pet is backed up
+     first);
+   - the phone's copy is newer: the phone sends it, and the IDE takes it on
+     its next auto-sync (or press **Sync with phone** under the pet there).
+     The IDE asks the first time, and keeps a backup of its save
+     (`<state file>.before-phone-sync`);
+   - a **leaderboard** IDE pet never takes the phone's copy: those changes stay
+     on the phone (managing leaderboard pets on both is a later step).
 
 While signed in, the phone also writes its own pet to its own file in the gist
 (`codotchi-phone.json`), at most every 2 minutes and when you leave the app.
-The IDEs never read it.
+**Auto-sync** (on by default) runs Sync quietly: in the IDE when it starts,
+when its window comes to the front and every 2 minutes while it's in front;
+on the phone when the app opens or comes back and every 2 minutes while it's
+open. It only acts when the other copy was played with later, and never asks
+about a different pet. So after feeding on the phone, close the app and switch
+to the IDE: the pet updates within seconds. Turn it off in VS Code with
+`codotchi.phoneLink.autoSync`, in PyCharm with **(Beta) Auto-sync with the
+phone**, and on the phone under Settings → IDE link → **Auto-sync**.
 
 To stop: untick the setting in the IDE (no more writes), and **Sign out of
 GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub at any time.
@@ -146,11 +162,14 @@ GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub 
 - [ ] Hatch a pet, then feed, play a minigame, clean and put it to sleep.
 - [ ] Swipe the app away (close it fully), reopen it, and check the pet is still
       there.
-- [ ] Close the app for an hour or more, reopen it, and check hunger,
-      happiness and energy have dropped by about 10 an hour (never below 20).
+- [ ] Close the app for a few hours, reopen it, and check hunger, happiness
+      and energy have dropped by about 5 an hour (never below 20).
+- [ ] Note the pet's age, leave the app closed overnight, and check it's about
+      2 days older (not signed in to the IDE link) or the same (signed in).
 - [ ] Allow notifications, feed the pet to full, leave the app, and check a
-      "getting low" notification arrives after a few hours. Tapping it opens
-      the app, and reopening the app clears any that are still due.
+      friendly nudge arrives after several hours, and never more than two in
+      a day. Tapping one opens the app, and reopening the app clears any that
+      are still due.
 - [ ] Rotate the phone, try the afterlife, and check nothing overlaps the notch
       or the gesture bar.
 - [ ] Press the Android back button in a minigame, the menu or Settings: it
@@ -158,9 +177,14 @@ GitHub** on the phone (no more phone writes). The gist can be deleted on GitHub 
 - [ ] Change display settings (text size, pet size, background), tap **Done**:
       the screen redraws with your pet intact.
 - [ ] Turn on Developer mode with passcode `1234` and check the pet ages faster.
-- [ ] Add the widget, tap **Feed**: the app opens and the pet is fed. Leave the
-      app and check the widget's stats and time updated. Leave the app closed
-      for an hour or two and check the widget's bars drop and say "est.".
+- [ ] Add the widget and check the pet walks across and back. Resize it to
+      small and to large: the pet still walks and isn't cut off. Tap it: the
+      app opens. Put the pet to sleep in the app, leave, and check the widget
+      pet stands still and looks asleep.
+- [ ] In Settings → **Widget**, try each background (Scenery, Dark,
+      See-through), pet size and speed, and turn Walk about off: the widget
+      changes straight away. Check the scenery's sky matches the time of day
+      an hour or so later.
 - [ ] With your phone in **light** mode, check the status bar icons (clock,
       battery) are still readable at the top of the app.
 - [ ] IDE pets: first try it with a throwaway IDE pet if you can. Turn the link

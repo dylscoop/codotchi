@@ -12,7 +12,18 @@
  *
  * Step 2 ("bring to phone"): the phone can copy an IDE pet into itself as a
  * new local pet (the IDE pet is untouched), and it writes its own pet to its
- * own file, `codotchi-phone.json`, the same way. The IDEs still never read.
+ * own file, `codotchi-phone.json`, the same way.
+ *
+ * Step 3 (Sync, a button on each side): the phone links one IDE pet, and a
+ * Sync on either side compares the two copies of that pet (`decideSync`). The
+ * copy played with last wins: the other side takes it (after a backup), or
+ * sends its own so the other side can take it on its next Sync. Each host
+ * still only ever writes its own file; a host only replaces its pet through
+ * Sync, pressed or automatic (auto-sync runs Sync quietly on start-up, on
+ * focus or resume, and every SYNC_PULL_INTERVAL_MS, and acts only on "take";
+ * the first take asks). A leaderboard IDE pet syncs both ways too: the copy
+ * keeps the pet's leaderboard status on the phone and back (only a pet that
+ * was already deathless stays deathless).
  *
  * Browser-safe: no Node imports, fetch is injected. The phone needs native
  * HTTP for the device-flow endpoints (github.com has no CORS); api.github.com
@@ -47,6 +58,21 @@ export const IDE_SYNC_HOSTS: readonly SyncHost[] = ["vscode", "pycharm"];
 /** A host writes at most this often (plus once when the window loses focus or the app closes). */
 export const SYNC_PUBLISH_INTERVAL_MS = 2 * 60_000;
 
+/**
+ * Auto-sync: while the link is on, each side quietly runs Sync on start-up,
+ * when it comes back to the front (window focus, app resume), and at most this
+ * often while it's in the front. It only acts on "take".
+ */
+export const SYNC_PULL_INTERVAL_MS = 2 * 60_000;
+
+/** A focus or resume auto-sync is skipped if one ran less than this long ago. */
+export const SYNC_PULL_MIN_GAP_MS = 15_000;
+
+/** Is an auto-sync due? `lastRunMs` is 0 before the first one. */
+export function autoSyncDue(nowMs: number, lastRunMs: number, gapMs: number): boolean {
+  return lastRunMs <= 0 || nowMs - lastRunMs >= gapMs;
+}
+
 /** One IDE's pet, as written to its gist file. */
 export interface SyncEntry {
   schema: number;
@@ -55,10 +81,17 @@ export interface SyncEntry {
   savedAt: number;
   /** The serialised PetState (the same JSON as the IDE's state file). */
   pet: Record<string, unknown>;
+  /**
+   * When the user last did something with this pet on this host (ms): Sync's
+   * "played with last". Missing in entries from older builds (savedAt is used).
+   */
+  playedAt?: number;
 }
 
-export function buildSyncEntry(host: SyncHost, pet: Record<string, unknown>, savedAt: number): SyncEntry {
-  return { schema: SYNC_SCHEMA, host, savedAt, pet };
+export function buildSyncEntry(host: SyncHost, pet: Record<string, unknown>, savedAt: number, playedAt?: number): SyncEntry {
+  return playedAt !== undefined && Number.isFinite(playedAt)
+    ? { schema: SYNC_SCHEMA, host, savedAt, pet, playedAt }
+    : { schema: SYNC_SCHEMA, host, savedAt, pet };
 }
 
 /** Parse a gist file's content, or null if it isn't a usable entry. */
@@ -72,8 +105,75 @@ export function parseSyncEntry(text: string | null | undefined): SyncEntry | nul
   if (typeof e.host !== "string" || !Object.prototype.hasOwnProperty.call(SYNC_FILES, e.host)) { return null; }
   if (typeof e.savedAt !== "number" || !Number.isFinite(e.savedAt)) { return null; }
   if (typeof e.pet !== "object" || e.pet === null) { return null; }
-  return { schema: SYNC_SCHEMA, host: e.host, savedAt: e.savedAt, pet: e.pet };
+  return buildSyncEntry(e.host, e.pet, e.savedAt, typeof e.playedAt === "number" ? e.playedAt : undefined);
 }
+
+// ── Sync: the copy played with last wins
+
+/** When a copy was last played with: its playedAt, else when it was saved. */
+export function syncPlayedAt(entry: { savedAt: number; playedAt?: number }): number {
+  return typeof entry.playedAt === "number" && Number.isFinite(entry.playedAt) ? entry.playedAt : entry.savedAt;
+}
+
+/** Two serialised pets are the same pet when they hatched at the same moment as the same species. */
+export function isSameSyncPet(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  return typeof a.spawnedAt === "number" && a.spawnedAt > 0 && a.spawnedAt === b.spawnedAt
+    && typeof a.spriteType === "string" && a.spriteType === b.spriteType;
+}
+
+/**
+ * What a Sync does on this host:
+ *  - "none": the other side has no pet in the gist yet; send ours.
+ *  - "different": the other side has a different pet; nothing is replaced.
+ *  - "take": the other copy was played with later; replace ours with it.
+ *  - "send": ours is the same age or newer; send it for the other side.
+ */
+export type SyncDecision = "none" | "different" | "take" | "send";
+
+export interface SyncSide { pet: Record<string, unknown> | null; savedAt: number; playedAt?: number }
+
+/**
+ * Decide a Sync. A host with no pet takes the other one only through "Bring to
+ * phone", not Sync, so that's "different".
+ */
+export function decideSync(local: SyncSide, remote: SyncEntry | null): SyncDecision {
+  if (remote === null) { return "none"; }
+  if (local.pet === null || !isSameSyncPet(local.pet, remote.pet)) { return "different"; }
+  if (syncPlayedAt(remote) <= syncPlayedAt(local)) { return "send"; }
+  return "take";
+}
+
+/**
+ * What a Sync tells the user (every host uses this wording; PyCharm's
+ * PhoneSync.kt copies it). `petName` is this host's pet, `other` the other
+ * side ("the phone", "VS Code", "PyCharm"), `side` where the Sync ran.
+ */
+export function syncResultText(d: SyncDecision, petName: string, other: string, side: "ide" | "phone"): string {
+  switch (d) {
+    case "none":
+      return `${capitalise(other)} hasn't shared a pet yet. ${petName} was sent, so you can sync it from there.`;
+    case "different":
+      return side === "ide"
+        ? `The phone has a different pet. On the phone, open IDE pets and bring ${petName} over first.`
+        : `Your phone pet isn't the one you linked. Bring it over from IDE pets first.`;
+    case "take":
+      return `${petName} is up to date with ${other}.`;
+    case "send":
+      return `${petName} here is the newest, and it's been sent. Press Sync in ${other} to bring it there.`;
+  }
+}
+
+/** What an auto-sync says after it took the other side's newer copy. */
+export function syncAutoText(petName: string, other: string): string {
+  return `${petName} was updated from ${other}.`;
+}
+
+/** The first auto-sync that would replace the pet asks first (later ones don't). */
+export function syncAutoAskText(petName: string, other: string): string {
+  return `${capitalise(other)} has a newer ${petName}. Use that copy here? A backup of this one is kept.`;
+}
+
+const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ── GitHub API
 

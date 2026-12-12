@@ -3,11 +3,14 @@
  *
  * "Link with the phone app" (codotchi.phoneLink.enabled, off by default): after
  * the pet is saved, write it to this IDE's file in the user's secret sync gist
- * (core phoneLink.ts) so the Codotchi phone app can show it, view-only.
+ * (core phoneLink.ts) so the Codotchi phone app can show it and sync with it.
+ * Each entry carries `playedAt` (when the user last acted on the pet here),
+ * which Sync uses to pick the copy played with last.
  *
  * Safety: this only reads the pet it's handed and writes to GitHub. It never
- * reads anything back, never changes or blocks a save, and failures are
- * swallowed (one "sign in again" notice on a revoked token).
+ * reads anything back (that's the Sync button, phoneSync.ts), never changes or
+ * blocks a save, and failures are swallowed (one "sign in again" notice on a
+ * revoked token).
  *
  * Throttled to one write per SYNC_PUBLISH_INTERVAL_MS, with a trailing write so
  * the latest pet is always sent; `flush()` sends a pending pet straight away
@@ -39,7 +42,7 @@ export interface PhoneLinkPublisherDeps {
 }
 
 export class PhoneLinkPublisher {
-  private pending: { pet: Record<string, unknown>; savedAt: number } | null = null;
+  private pending: { pet: Record<string, unknown>; savedAt: number; playedAt?: number } | null = null;
   private lastWriteAt = Number.NEGATIVE_INFINITY;
   private timer: unknown = undefined;
   private writing: Promise<void> = Promise.resolve();
@@ -54,8 +57,8 @@ export class PhoneLinkPublisher {
   }
 
   /** The pet was saved (serialised PetState). Writes now, or once the interval is up. */
-  onSaved(pet: Record<string, unknown>, savedAt: number): void {
-    this.pending = { pet, savedAt };
+  onSaved(pet: Record<string, unknown>, savedAt: number, playedAt?: number): void {
+    this.pending = { pet, savedAt, playedAt };
     const wait = this.lastWriteAt + SYNC_PUBLISH_INTERVAL_MS - this.now();
     if (wait <= 0) { void this.write(); return; }
     if (this.timer === undefined) {
@@ -91,7 +94,7 @@ export class PhoneLinkPublisher {
         if (!token) { this.lastResult = { ok: false, reason: "no_session" }; return; }
         const r = await publishSyncEntry(
           { fetch: this.deps.fetch, token, userAgent: this.deps.userAgent ?? "Codotchi-IDE" },
-          buildSyncEntry(this.deps.host, item.pet, item.savedAt),
+          buildSyncEntry(this.deps.host, item.pet, item.savedAt, item.playedAt),
           this.deps.loadGistId(),
         );
         if (r.ok) {

@@ -3,7 +3,10 @@ import * as assert from "node:assert/strict";
 import {
   buildSyncEntry, parseSyncEntry, publishSyncEntry, readSyncEntries, findSyncGist,
   requestDeviceCode, pollDeviceToken, SYNC_GIST_DESCRIPTION, SYNC_FILES, type FetchFn, type GistApi,
+  decideSync, syncPlayedAt, isSameSyncPet, syncResultText,
+  autoSyncDue, syncAutoText, syncAutoAskText, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS,
 } from "../../src/phoneLink";
+import { checkPhoneSync } from "../../src/phoneSync";
 
 interface Call { url: string; method: string; body?: unknown }
 
@@ -113,6 +116,72 @@ describe("readSyncEntries", () => {
   it("reports a network failure", async () => {
     const r = await readSyncEntries(api(async () => { throw new Error("offline"); }), "x");
     assert.deepEqual(r, { ok: false, reason: "network" });
+  });
+});
+
+describe("Sync: the copy played with last wins", () => {
+  const pet = { name: "Pip", spriteType: "cat", spawnedAt: 1000, leaderboardIneligible: "deathless" };
+  const local = { pet, savedAt: 5_000, playedAt: 4_000 };
+  const phone = (playedAt?: number, other: Record<string, unknown> = {}) =>
+    buildSyncEntry("phone", { ...pet, ...other }, 9_000, playedAt);
+
+  it("carries playedAt in the entry, and falls back to savedAt", () => {
+    const e = parseSyncEntry(JSON.stringify(phone(7_000)));
+    assert.equal(e?.playedAt, 7_000);
+    assert.equal(syncPlayedAt(e!), 7_000);
+    const old = parseSyncEntry(JSON.stringify(buildSyncEntry("phone", pet, 9_000)));
+    assert.equal(old?.playedAt, undefined);
+    assert.equal(syncPlayedAt(old!), 9_000);
+    assert.equal("playedAt" in buildSyncEntry("vscode", pet, 1, Number.NaN), false);
+  });
+
+  it("takes the newer copy, sends the older, whatever kind of pet it is", () => {
+    assert.equal(decideSync(local, null), "none");
+    assert.equal(decideSync(local, phone(6_000)), "take");
+    assert.equal(decideSync(local, phone(3_000)), "send");
+    assert.equal(decideSync(local, phone(4_000)), "send", "a tie keeps this copy");
+    assert.equal(decideSync(local, phone(6_000, { spawnedAt: 2000 })), "different");
+    assert.equal(decideSync(local, phone(6_000, { spriteType: "dog" })), "different");
+    assert.equal(decideSync({ pet: null, savedAt: 0 }, phone(6_000)), "different");
+  });
+
+  it("knows the same pet", () => {
+    assert.equal(isSameSyncPet(pet, { ...pet, hunger: 3 }), true);
+    assert.equal(isSameSyncPet({ ...pet, spawnedAt: 0 }, { ...pet, spawnedAt: 0 }), false, "no birth time, no match");
+  });
+
+  it("words each outcome", () => {
+    assert.match(syncResultText("take", "Pip", "the phone", "ide"), /Pip is up to date with the phone/);
+    assert.match(syncResultText("send", "Pip", "VS Code", "phone"), /Press Sync in VS Code/);
+    assert.match(syncResultText("none", "Pip", "the phone", "ide"), /^The phone hasn't shared a pet yet/);
+    assert.match(syncResultText("different", "Pip", "the phone", "ide"), /bring Pip over first/);
+  });
+
+  it("auto-sync: due at once, then after its gap", () => {
+    assert.equal(autoSyncDue(1_000, 0, SYNC_PULL_INTERVAL_MS), true, "the first run is always due");
+    assert.equal(autoSyncDue(10_000, 1_000, SYNC_PULL_MIN_GAP_MS), false, "a focus 9 s later is skipped");
+    assert.equal(autoSyncDue(16_000, 1_000, SYNC_PULL_MIN_GAP_MS), true);
+    assert.equal(autoSyncDue(1_000 + SYNC_PULL_INTERVAL_MS - 1, 1_000, SYNC_PULL_INTERVAL_MS), false);
+    assert.equal(autoSyncDue(1_000 + SYNC_PULL_INTERVAL_MS, 1_000, SYNC_PULL_INTERVAL_MS), true);
+  });
+
+  it("words the auto-sync take and its first-time question", () => {
+    assert.equal(syncAutoText("Stugotchi", "the phone"), "Stugotchi was updated from the phone.");
+    assert.equal(syncAutoAskText("Pip", "the phone"), "The phone has a newer Pip. Use that copy here? A backup of this one is kept.");
+  });
+
+  it("checkPhoneSync reads the phone's file only", async () => {
+    const gh = fakeGitHub({ gists: [{ id: "g1", description: SYNC_GIST_DESCRIPTION, files: {
+      [SYNC_FILES.phone]: JSON.stringify(phone(6_000)),
+      [SYNC_FILES.vscode]: JSON.stringify(buildSyncEntry("vscode", pet, 1, 99_999)),
+    } }] });
+    let saved: string | null = null;
+    const r = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => "t", loadGistId: () => null, saveGistId: (id) => { saved = id; } }, local);
+    assert.deepEqual(r.ok && r.decision, "take");
+    assert.equal(saved, "g1");
+    assert.ok(gh.calls.every((c) => c.method === "GET"), "a sync check never writes");
+    const none = await checkPhoneSync({ fetch: gh.fetch, getToken: async () => undefined, loadGistId: () => "g1", saveGistId: () => undefined }, local);
+    assert.deepEqual(none, { ok: false, reason: "no_session" });
   });
 });
 

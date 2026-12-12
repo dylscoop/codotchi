@@ -38,6 +38,7 @@ class CodotchiConfigurable : Configurable {
     private var osNotificationsCheck:      JCheckBox?          = null
     private var statusBarEnabledCheck:     JCheckBox?          = null
     private var phoneLinkCheck:            JCheckBox?          = null
+    private var phoneLinkAutoSyncCheck:    JCheckBox?          = null
     private var idleThresholdSpinner:      JSpinner?           = null
     private var idleDeepThresholdSpinner:  JSpinner?           = null
     private var attentionCallRateCombo:    JComboBox<String>?  = null
@@ -84,9 +85,12 @@ class CodotchiConfigurable : Configurable {
         val attentionCheck  = JCheckBox("Enable attention calls")
         val osNotificationsCheckbox = JCheckBox("Desktop notification when your pet falls sick, hunger, happiness or energy hits 0, or health drops below 25 or gets critical")
         val statusBarEnabledCheckbox = JCheckBox("Show the pet in the status bar (⚠ while it has an attention call)")
-        val phoneLinkCheckbox = JCheckBox("(Beta) Show this pet in the Codotchi phone app (view-only, via a secret GitHub gist)")
+        val phoneLinkCheckbox = JCheckBox("(Beta) Link this pet with the Codotchi phone app (via a secret GitHub gist)")
         phoneLinkCheckbox.toolTipText = "After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account. " +
-            "Asks for a GitHub sign-in with the gist scope only. Nothing is read back into PyCharm, so your pet can't be changed by the link."
+            "Asks for a GitHub sign-in with the gist scope only. Sync with phone, and auto-sync, keep it in step with the phone: the copy you played with last wins. PyCharm asks the first time and keeps a backup, and a leaderboard pet never takes the phone's copy."
+        val phoneLinkAutoSyncCheckbox = JCheckBox("(Beta) Auto-sync with the phone")
+        phoneLinkAutoSyncCheckbox.toolTipText = "While the phone link is on, sync by itself when PyCharm starts, when its window comes to the front, " +
+            "and every 2 minutes while it's in front. It only takes the phone's copy when that was played with later (it asks the first time and keeps a backup)."
         val idleSpinner     = JSpinner(SpinnerNumberModel(120, 10, 3600, 10))
         val deepIdleSpinner = JSpinner(SpinnerNumberModel(600, 30, 7200, 30))
         val rateCombo       = JComboBox(arrayOf("Fast", "Medium", "Slow"))
@@ -148,6 +152,7 @@ class CodotchiConfigurable : Configurable {
         osNotificationsCheck     = osNotificationsCheckbox
         statusBarEnabledCheck    = statusBarEnabledCheckbox
         phoneLinkCheck           = phoneLinkCheckbox
+        phoneLinkAutoSyncCheck   = phoneLinkAutoSyncCheckbox
         idleThresholdSpinner     = idleSpinner
         idleDeepThresholdSpinner = deepIdleSpinner
         attentionCallRateCombo   = rateCombo
@@ -213,6 +218,7 @@ class CodotchiConfigurable : Configurable {
         addFull(panel, osNotificationsCheckbox)
         addFull(panel, statusBarEnabledCheckbox)
         addFull(panel, phoneLinkCheckbox)
+        addFull(panel, phoneLinkAutoSyncCheckbox)
         addLabeled(panel, "Pet size:", petSizeDropdown)
         addFull(panel, reducedMotionCheckbox)
         addFull(panel, enableLevelsCheckbox)
@@ -287,6 +293,7 @@ class CodotchiConfigurable : Configurable {
         val settings = service<CodotchiSettings>()
         return (leaderboardModeByDefaultCheck?.isSelected == true) != settings.leaderboardModeByDefault
             || (phoneLinkCheck?.isSelected == true) != settings.phoneLinkEnabled
+            || (phoneLinkAutoSyncCheck?.isSelected == true) != settings.phoneLinkAutoSync
             || otherSettingsModified(settings)
     }
 
@@ -373,7 +380,9 @@ class CodotchiConfigurable : Configurable {
             } else {
                 PhoneLinkService.stop()
             }
+            plugin.broadcastState() // show or hide the Sync button now, not on the next tick
         }
+        settings.phoneLinkAutoSync = phoneLinkAutoSyncCheck?.isSelected == true
         if (!otherSettingsModified(settings)) {
             plugin.updateHatchDefaults()
             return
@@ -437,6 +446,7 @@ class CodotchiConfigurable : Configurable {
         osNotificationsCheck?.isSelected      = settings.osNotifications
         statusBarEnabledCheck?.isSelected     = settings.statusBarEnabled
         phoneLinkCheck?.isSelected            = settings.phoneLinkEnabled
+        phoneLinkAutoSyncCheck?.isSelected    = settings.phoneLinkAutoSync
         idleThresholdSpinner?.value        = settings.idleThresholdSeconds
         idleDeepThresholdSpinner?.value    = settings.idleDeepThresholdSeconds
         attentionCallRateCombo?.selectedIndex   = rateKeyToIndex(settings.attentionCallRate)

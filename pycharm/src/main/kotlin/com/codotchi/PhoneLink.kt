@@ -10,7 +10,7 @@ import com.google.gson.JsonParser
  * Kotlin mirror of the publishing half of packages/core/src/phoneLink.ts:
  * "Link with the phone app" writes this IDE's pet to its own file
  * (`codotchi-pycharm.json`) in the user's secret sync gist, so the Codotchi
- * phone app can show it, view-only. Nothing is ever read back into PyCharm.
+ * phone app can show it. Reading the phone's copy back (Sync) is in PhoneSync.kt.
  *
  * Pure (the HTTP call is injected) so it can be unit-tested; the IDE glue
  * (token, sign-in, scheduling) is in PhoneLinkService.kt. Keep the constants
@@ -39,13 +39,18 @@ sealed class PublishResult {
     data class Failed(val reason: String, val status: Int? = null) : PublishResult()
 }
 
-/** The gist file content: `{ schema, host, savedAt, pet }`, with [petJson] as the serialised PetState. */
-fun buildSyncEntryJson(petJson: String, savedAt: Long): String {
+/**
+ * The gist file content: `{ schema, host, savedAt, pet, playedAt? }`, with [petJson]
+ * as the serialised PetState and [playedAt] when the user last did something
+ * with the pet in PyCharm (left out when unknown, like older builds).
+ */
+fun buildSyncEntryJson(petJson: String, savedAt: Long, playedAt: Long? = null): String {
     val o = JsonObject()
     o.addProperty("schema", SYNC_SCHEMA)
     o.addProperty("host", "pycharm")
     o.addProperty("savedAt", savedAt)
     o.add("pet", JsonParser.parseString(petJson))
+    if (playedAt != null) o.addProperty("playedAt", playedAt)
     return o.toString()
 }
 

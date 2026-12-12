@@ -148,6 +148,17 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
         return localState
     }
 
+    /**
+     * Deserialise a serialised PetState from elsewhere (the phone's copy in the
+     * sync gist) with the same defaults and migrations as a save, or null if it
+     * isn't one. Unsealed: the caller decides what the pet may count for.
+     */
+    fun parsePetJson(json: String): PetState? = try {
+        gson.fromJson(json, RawPetState::class.java)?.let { sanitise(it) }
+    } catch (_: Exception) {
+        null
+    }
+
     // ── High score helpers ─────────────────────────────────────────────────
 
     /**
