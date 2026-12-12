@@ -76,10 +76,10 @@
     "petName": "The Cook's Pouch",
     "petRunId": "6e62d552218d1b2c647d5272a2d3c97dfbb546826ca8c0c665b944eed1ecfc29",
     "spawnedAt": 1796395290129,
-    "ageDays": 25,
+    "ageDays": 26,
     "stage": "teen",
     "petType": "codeling",
-    "updatedAt": 1797030637151,
+    "updatedAt": 1797046149093,
     "clientVersion": "2.42.1",
     "verified": true
   }
