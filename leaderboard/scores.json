@@ -128,6 +128,19 @@
       "submittedAt": 1786805966242
     },
     {
+      "schemaVersion": 2,
+      "githubUsername": "dylscoop",
+      "petName": "Phony Beta",
+      "ageDays": 2,
+      "stage": "baby",
+      "petType": "codeling",
+      "spawnedAt": 1796823618264,
+      "diedAt": 1797288396497,
+      "clientVersion": "2.42.1",
+      "verified": true,
+      "submittedAt": 1797288411271
+    },
+    {
       "schemaVersion": 1,
       "githubUsername": "jobytennant",
       "petName": "Frank",
