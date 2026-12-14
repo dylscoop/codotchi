@@ -13,6 +13,7 @@ import com.intellij.openapi.components.*
  *  - [enableAttentionCalls]   : whether to show balloon notifications for attention calls
  *  - [osNotifications]        : desktop (OS) notification when hunger, happiness or energy hits 0, or health < 25 (default true)
  *  - [phoneLinkEnabled]       : (beta) write the pet to a secret sync gist for the phone app, view-only there (default false)
+ *  - [phoneLinkAutoSync]      : (beta) while linked, Sync by itself on start-up, focus and every 2 minutes (default true)
  *  - [statusBarEnabled]       : show the pet in the status bar, with ⚠ during attention calls (default true)
  *  - [idleThresholdSeconds]   : seconds of no IDE activity before idle mode (default 120)
  *  - [idleDeepThresholdSeconds]: seconds of sustained idle before deep-idle mode (default 600)
@@ -61,6 +62,7 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
         var osNotifications: Boolean = true
         var statusBarEnabled: Boolean = true
         var phoneLinkEnabled: Boolean = false
+        var phoneLinkAutoSync: Boolean = true
         var idleThresholdSeconds: Int = 120
         var idleDeepThresholdSeconds: Int = 600
         var attentionCallRate:   String = "fast"      // "fast" | "medium" | "slow"
@@ -131,6 +133,10 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
     var phoneLinkEnabled: Boolean
         get() = _state.phoneLinkEnabled
         set(v) { _state.phoneLinkEnabled = v }
+
+    var phoneLinkAutoSync: Boolean
+        get() = _state.phoneLinkAutoSync
+        set(v) { _state.phoneLinkAutoSync = v }
 
     var idleThresholdSeconds: Int
         get() = _state.idleThresholdSeconds

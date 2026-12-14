@@ -176,12 +176,16 @@ unlock achievements and take on daily challenges.
 <summary><b>Show your pet on your phone (beta)</b></summary>
 
 A beta feature for the Codotchi phone app beta, off by default. Turn on
-**Settings → Tools → Codotchi → (Beta) Show this pet in the Codotchi
+**Settings → Tools → Codotchi → (Beta) Link this pet with the Codotchi
 phone app** and sign in with GitHub to have your pet written to a
 secret gist on your GitHub account (at most every 2 minutes), where the phone
-app can show it. It's view-only: nothing is ever read back into the IDE, so the
-phone can't change this pet. Turn it off to stop, and delete the gist on
-GitHub at any time.
+app can show it. Press **Sync with phone** under your pet to keep it in step
+with the phone: whichever copy you played with last wins. **Auto-sync**
+(**(Beta) Auto-sync with the phone**, on by default) does the same by itself when the IDE
+starts, when its window comes to the front and every 2 minutes, and only acts
+when the phone's copy was played with later. The IDE asks the first time it
+takes the phone's copy and keeps a backup of your save, and a leaderboard pet
+never takes it. Turn it off to stop, and delete the gist on GitHub at any time.
 
 </details>
 

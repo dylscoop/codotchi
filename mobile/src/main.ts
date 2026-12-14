@@ -10,13 +10,17 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { CommandMessage } from "./commandRouter.js";
 import { type PetState, serialiseState } from "./gameEngine.js";
 import { MobileHost, type KeyValueStore } from "./mobileHost.js";
-import { type MobileSettings, parseSettings, displayAttributes, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
+import { type MobileSettings, parseSettings, displayAttributes, widgetOptionsFor, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
 import { SettingsPanel } from "./settingsPanel.js";
-import { buildWidgetSnapshot, widgetActionFromUrl } from "./widget.js";
-import { planNotifications, NOTIFICATION_IDS } from "./notifications.js";
-import { PhoneLink, PhonePublisher } from "./link.js";
+import { buildWidgetSnapshot, widgetLookKey } from "./widget.js";
+import { WidgetArtist } from "./widgetArt.js";
+import { planNotifications, ALL_NOTIFICATION_IDS } from "./notifications.js";
+import { PhoneLink, PhonePublisher, runPhoneSync } from "./link.js";
 import { LinkPanel } from "./linkPanel.js";
-import type { FetchFn } from "./phoneLink.js";
+import {
+  type FetchFn, SYNC_HOST_NAMES, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS, autoSyncDue, syncPlayedAt,
+} from "./phoneLink.js";
+import type { PhoneSyncDeps } from "./link.js";
 
 declare global {
   interface Window {
@@ -60,44 +64,31 @@ async function loadSettings(): Promise<void> {
   }
 }
 
-// ── Widget snapshot: the pet stage picture, scaled down for the widget.
+// ── Widget: just the pet, walking about (widget.ts, widgetArt.ts).
 
-function stagePicture(): string {
-  const canvas = document.getElementById("sprite-canvas");
-  if (!(canvas instanceof HTMLCanvasElement) || canvas.width === 0 || canvas.offsetParent === null) { return ""; }
-  try {
-    const width = Math.min(240, canvas.width);
-    const small = document.createElement("canvas");
-    small.width = width;
-    small.height = Math.round(canvas.height * (width / canvas.width));
-    const ctx = small.getContext("2d");
-    if (!ctx) { return ""; }
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(canvas, 0, 0, small.width, small.height);
-    return small.toDataURL("image/png");
-  } catch { return ""; }
-}
-
-let lastPicture = "";
+const widgetArtist = new WidgetArtist();
+let lastWidgetLook = "";
 function updateWidget(pet: PetState | null, savedAt: number): void {
-  // The canvas may not show the new state yet; the picture refreshes on the next save.
-  lastPicture = stagePicture() || lastPicture;
-  const snapshot = buildWidgetSnapshot(pet, savedAt, lastPicture);
+  const snapshot = buildWidgetSnapshot(pet, savedAt, widgetArtist.art(pet, settings), widgetOptionsFor(settings));
+  // A push re-sends every pose, so only push when the widget would look different.
+  const look = widgetLookKey(snapshot);
+  if (look === lastWidgetLook) { return; }
+  lastWidgetLook = look;
   CodotchiWidget.update({ snapshot: JSON.stringify(snapshot) }).catch(() => { /* no widget support (browser) */ });
 }
 
 // ── Notifications: planned on the way to the background, cancelled on the way back.
 
-const ALL_NOTIFICATION_IDS = Object.values(NOTIFICATION_IDS).map((id) => ({ id }));
+const CANCEL_ALL = ALL_NOTIFICATION_IDS.map((id) => ({ id }));
 
 function cancelNotifications(): void {
-  LocalNotifications.cancel({ notifications: ALL_NOTIFICATION_IDS }).catch(() => { /* browser */ });
+  LocalNotifications.cancel({ notifications: CANCEL_ALL }).catch(() => { /* browser */ });
 }
 
 async function scheduleNotifications(pet: PetState | null, savedAt: number): Promise<void> {
   const plan = planNotifications(pet, savedAt, settings);
   try {
-    await LocalNotifications.cancel({ notifications: ALL_NOTIFICATION_IDS });
+    await LocalNotifications.cancel({ notifications: CANCEL_ALL });
     if (plan.length === 0 || (await LocalNotifications.checkPermissions()).display !== "granted") { return; }
     await LocalNotifications.schedule({
       notifications: plan.map((n) => ({
@@ -126,7 +117,83 @@ function askForNotifications(): void {
 // capacitor.config.ts), so github.com's device flow works.
 const phoneLink = new PhoneLink({ fetch: window.fetch.bind(window) as unknown as FetchFn, store });
 // While signed in, the phone pet goes to codotchi-phone.json in the sync gist (link step 4b).
-const publisher = new PhonePublisher({ publish: (pet, savedAt) => phoneLink.publishPhonePet(pet, savedAt) });
+const publisher = new PhonePublisher({ publish: (pet, savedAt, playedAt) => phoneLink.publishPhonePet(pet, savedAt, playedAt) });
+/** The phone's "played with last" for Sync; a save from before Sync falls back to its save time. */
+const phonePlayedAt = (): number | undefined => host.lastPlayedAt || undefined;
+
+// ── Sync with the linked IDE pet (link.ts runPhoneSync): the copy played with last wins.
+
+let syncLabel = "";
+/** Show "Sync with VS Code" (or PyCharm) under the pet while an IDE pet is linked. */
+async function refreshSyncLabel(): Promise<void> {
+  const linked = await phoneLink.linkedHost().catch(() => null);
+  const next = linked === null ? "" : `Sync with ${SYNC_HOST_NAMES[linked]}`;
+  if (next !== syncLabel) { syncLabel = next; void host.refresh(); }
+}
+
+/** A short message over the app, gone after a few seconds. */
+function toast(text: string): void {
+  const t = document.createElement("div");
+  t.className = "mobile-toast";
+  t.setAttribute("role", "status");
+  t.textContent = text;
+  t.style.cssText = "position:fixed;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:1000;" +
+    "padding:12px 14px;border-radius:10px;background:#2b2b2b;color:#eee;font:inherit;box-shadow:0 4px 16px rgba(0,0,0,.5)";
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 6000);
+}
+
+let syncing = false;
+/** What Sync (pressed or automatic) needs from the app. */
+function syncDeps(): PhoneSyncDeps {
+  return {
+    link: phoneLink,
+    local: () => ({ pet: host.pet === null ? null : serialiseState(host.pet), savedAt: host.savedAt, playedAt: phonePlayedAt() }),
+    phonePetName: () => (host.pet?.alive ? host.pet.name : null),
+    adopt: (pet, savedAt, playedAt) => host.adoptPet(pet, savedAt, playedAt),
+    sendNow: () => {
+      if (host.pet !== null) { publisher.saved(serialiseState(host.pet), host.savedAt, phonePlayedAt()); }
+      return publisher.flush();
+    },
+    confirmReplace: async (ide) => window.confirm(
+      `Your phone pet isn't ${ide.name} from ${ide.hostName}. Bring ${ide.name} to the phone instead? ` +
+      "Your phone pet is backed up first."),
+  };
+}
+
+async function syncNow(): Promise<void> {
+  if (syncing) { return; }
+  syncing = true;
+  toast("Syncing…");
+  try {
+    const r = await runPhoneSync(syncDeps());
+    document.querySelectorAll(".mobile-toast").forEach((t) => t.remove());
+    if (r.kind === "not_linked") { toast("Pick the IDE pet to sync with on the IDE pets screen."); linkPanel.open(); return; }
+    toast(r.message);
+    if (r.kind === "error" && r.signedOut) { await refreshSyncLabel(); }
+  } finally {
+    syncing = false;
+  }
+}
+
+// Auto-sync (Settings → IDE link): quietly run Sync at start-up, on resume and
+// every SYNC_PULL_INTERVAL_MS while the app is open. It only acts when the linked
+// IDE copy was played with later (backing up the phone pet first).
+let lastAutoSyncMs = 0;
+let appActive = true;
+async function autoSync(gapMs: number): Promise<void> {
+  if (!settings.autoSync || syncing || !appActive || !autoSyncDue(Date.now(), lastAutoSyncMs, gapMs)) { return; }
+  lastAutoSyncMs = Date.now();
+  syncing = true;
+  try {
+    const r = await runPhoneSync(syncDeps(), true);
+    if (r.kind === "done" && r.changed && r.message) { toast(r.message); }
+    if (r.kind === "error" && r.signedOut) { await refreshSyncLabel(); }
+  } catch { /* quiet: the Sync button shows errors */ } finally {
+    syncing = false;
+  }
+}
+setInterval(() => { void autoSync(SYNC_PULL_INTERVAL_MS - 5_000); }, SYNC_PULL_INTERVAL_MS);
 
 const host = new MobileHost({
   store,
@@ -134,13 +201,17 @@ const host = new MobileHost({
   settings: () => settings,
   onSaved: (pet, savedAt) => {
     updateWidget(pet, savedAt);
-    publisher.saved(pet === null ? null : serialiseState(pet), savedAt);
+    publisher.saved(pet === null ? null : serialiseState(pet), savedAt, phonePlayedAt());
   },
   onBackground: (pet, savedAt) => {
     void scheduleNotifications(pet, savedAt);
     void publisher.flush();
   },
   onForeground: cancelNotifications,
+  // Signed in to the IDE link: the IDE owns the pet's age while the app is closed.
+  isLinked: () => phoneLink.isSignedIn(),
+  syncLabel: () => syncLabel,
+  onSyncLink: () => { void syncNow(); },
 });
 
 const panel = new SettingsPanel({
@@ -150,8 +221,11 @@ const panel = new SettingsPanel({
     writeMirror(next);
     void store.set(SETTINGS_KEY, JSON.stringify(next));
     void host.refresh();
+    updateWidget(host.pet, Date.now()); // the Widget settings show at once
     askForNotifications();
   },
+  ideLinked: () => phoneLink.isSignedIn(),
+  openIdeLink: () => linkPanel.open(),
 });
 // "IDE pets": view the IDE pets (step 4a) and bring a copy to the phone (step 4b).
 const linkPanel = new LinkPanel({
@@ -159,7 +233,9 @@ const linkPanel = new LinkPanel({
   // On a device, navigating to an outside URL opens the phone's browser.
   openUrl: (url) => { if (Capacitor.isNativePlatform()) { window.location.href = url; } else { window.open(url, "_blank"); } },
   phonePetName: () => (host.pet?.alive ? host.pet.name : null),
-  adopt: (p) => host.adoptPet(p.pet, p.savedAt),
+  adopt: (p) => host.adoptPet(p.pet, p.savedAt, syncPlayedAt(p)),
+  sync: () => syncNow(),
+  onLinkChanged: () => { void refreshSyncLabel(); },
 });
 // Added first, so each ends up after its Settings link.
 linkPanel.addEntryAfter(document.getElementById("btn-new-game"));
@@ -169,21 +245,13 @@ panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 
 // MobileHost queues every operation, so messages sent while the save is still
 // loading simply run after it. hostShim.js flushes anything posted before this.
-void loadSettings().then(() => { askForNotifications(); return host.start(); });
+void loadSettings().then(() => { askForNotifications(); return host.start(); }).then(() => refreshSyncLabel()).then(() => autoSync(0));
 window.__codotchiSend = (msg) => { void host.handleMessage(msg as CommandMessage); };
 host.startTicker();
 
-// ── Widget buttons open the app with an action URL.
-
-function runWidgetAction(url: string | undefined): void {
-  const action = widgetActionFromUrl(url);
-  if (action !== null) { void host.handleMessage(action); }
-}
-void App.getLaunchUrl().then((launch) => runWidgetAction(launch?.url)).catch(() => { /* browser */ });
-void App.addListener("appUrlOpen", ({ url }) => runWidgetAction(url));
-
 void App.addListener("appStateChange", ({ isActive }) => {
-  void (isActive ? host.resume() : host.pause());
+  appActive = isActive;
+  void (isActive ? host.resume().then(() => autoSync(SYNC_PULL_MIN_GAP_MS)) : host.pause());
   if (isActive) { void linkPanel.refresh(); }
 });
 

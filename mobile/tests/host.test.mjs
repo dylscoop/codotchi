@@ -135,4 +135,20 @@ describe("MobileHost", () => {
     assert.equal(parseSaveFile("{not json"), null);
     assert.equal(parseSaveFile(JSON.stringify({ schema: 99 })), null);
   });
+  it("a linked pet doesn't age while closed, but does at game pace while open", async () => {
+    const store = memoryStore();
+    const clock = { now: 1_000_000 };
+    const host = new MobileHost({ store, post: () => {}, now: () => clock.now, newId: () => "d", isLinked: async () => true });
+    await host.start();
+    await host.handleMessage({ command: "new_game", name: "Pip", petType: "codeling" });
+    const before = host.pet.dayTimer;
+    await host.pause();
+    clock.now += 3 * 24 * 3_600_000;
+    await host.resume();
+    assert.equal(host.pet.dayTimer, before, "the IDE owns the age while the app is closed");
+    for (let i = 0; i < 20; i++) { clock.now += 3_000; await host.runTick(); }
+    assert.ok(host.pet.dayTimer > before, "an open linked pet ages on its ticks");
+    await host.pause(); // stops the tick timer so the test run can exit
+  });
+
 });
