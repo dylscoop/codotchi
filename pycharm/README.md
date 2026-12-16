@@ -11,7 +11,7 @@ Grow and raise your personal virtual pet as a JetBrains plugin while you code.
 
 1. Install [Codotchi from the JetBrains Marketplace](https://plugins.jetbrains.com/plugin/33203-codotchi) and restart the IDE.
 2. Open **View → Tool Windows → Codotchi**.
-3. Name your pet, pick a pet type, and click **Hatch!**
+3. Pick a pet type and click **Hatch!** Once the egg hatches and you can see what it is, give your pet a name.
 4. Use **Feed**, **Play**, **Sleep**, and **Clean** to care for your pet.
 
 ## Overview

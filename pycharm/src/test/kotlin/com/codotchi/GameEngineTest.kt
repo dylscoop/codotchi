@@ -75,6 +75,20 @@ class GameEngineTest {
         assertTrue("fed_meal" in feedMeal(makePet()).events)
     }
 
+    @Test
+    fun `a new pet is unnamed until renamePet names it`() {
+        val egg = createPet("Codotchi", "codeling", "neon")
+        assertFalse(egg.nameChosen)
+        val named = renamePet(egg.copy(stage = "baby"), "  Pixel  ")
+        assertEquals("Pixel", named.name)
+        assertTrue(named.nameChosen)
+        assertEquals(listOf("renamed"), named.events)
+        assertEquals(PET_NAME_MAX_LENGTH, renamePet(egg, "A".repeat(30)).name.length)
+        val blank = renamePet(egg, "   ")
+        assertEquals("Codotchi", blank.name)
+        assertTrue(blank.nameChosen)
+    }
+
     // ── manual sleep ─────────────────────────────────────────────────────────
 
     @Test

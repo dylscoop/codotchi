@@ -363,6 +363,11 @@ export interface PetState {
      */
     readonly evolutionHeldUntilDay: number | null;
     /**
+     * False from the egg until the player names the hatched pet (renamePet).
+     * The webview asks for a name once the egg hatches; old saves count as named.
+     */
+    readonly nameChosen: boolean;
+    /**
      * Monotonically-increasing fractional day counter.
      * `ageDays` is derived as `Math.floor(dayTimer)` each tick.
      * Advances by `1 / TICKS_PER_GAME_DAY_SLEEPING` per tick while sleeping,
@@ -730,6 +735,14 @@ export declare function applyDailyAgeBump(state: PetState, nowMs?: number): PetS
  * catch-up; the egg can't be fed (feedMeal / startSnack / food items refuse).
  */
 export declare function keepEggFull(state: PetState): PetState;
+/** Longest pet name, the same as the setup screen's old name box. */
+export declare const PET_NAME_MAX_LENGTH = 16;
+/**
+ * Name (or rename) the pet. The webview asks once the egg hatches; the
+ * terminal plugins' rename command uses it too. A blank name keeps the
+ * current one but still counts as chosen.
+ */
+export declare function renamePet(state: PetState, name: string): PetState;
 export declare function tick(state: PetState, isIdle?: boolean, isDeepIdle?: boolean, config?: GameConfig, nowMs?: number): PetState;
 /**
  * True when a pet that has reached its evolution threshold must not evolve

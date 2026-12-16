@@ -822,6 +822,7 @@ export function createPet(name, petType, unlockedCharacter = null, trainer = nul
         medicineDosesGiven: 0,
         wasSickToday: false,
         evolutionHeldUntilDay: null,
+        nameChosen: false,
         careScoreHungerSum: 0,
         careScoreHappinessSum: 0,
         careScoreHealthSum: 0,
@@ -1014,6 +1015,17 @@ export function keepEggFull(state) {
     }
     const mood = moodFromStats(STAT_MAX, STAT_MAX, state.health, state.sleeping);
     return { ...state, hunger: STAT_MAX, happiness: STAT_MAX, energy: STAT_MAX, mood, sprite: `${state.stage}_${mood}` };
+}
+/** Longest pet name, the same as the setup screen's old name box. */
+export const PET_NAME_MAX_LENGTH = 16;
+/**
+ * Name (or rename) the pet. The webview asks once the egg hatches; the
+ * terminal plugins' rename command uses it too. A blank name keeps the
+ * current one but still counts as chosen.
+ */
+export function renamePet(state, name) {
+    const chosen = (name ?? "").trim().slice(0, PET_NAME_MAX_LENGTH) || state.name;
+    return withDerivedFields({ ...state, name: chosen, nameChosen: true, events: ["renamed"] });
 }
 export function tick(state, isIdle = false, isDeepIdle = false, config = DEFAULT_GAME_CONFIG, nowMs = Date.now()) {
     return keepEggFull(tickStep(state, isIdle, isDeepIdle, config, nowMs));
@@ -4120,6 +4132,7 @@ export function serialiseState(state) {
         medicineDosesGiven: state.medicineDosesGiven,
         wasSickToday: state.wasSickToday,
         evolutionHeldUntilDay: state.evolutionHeldUntilDay,
+        nameChosen: state.nameChosen,
         careScoreHungerSum: state.careScoreHungerSum,
         careScoreHappinessSum: state.careScoreHappinessSum,
         careScoreHealthSum: state.careScoreHealthSum,
@@ -4233,6 +4246,8 @@ export function deserialiseState(data) {
         wasSickToday: getBool("wasSickToday", getBool("sick", false)),
         // Back-compat: old saves have no held evolution.
         evolutionHeldUntilDay: typeof data["evolutionHeldUntilDay"] === "number" ? data["evolutionHeldUntilDay"] : null,
+        // Back-compat: pets from before naming-after-hatch already have their name.
+        nameChosen: getBool("nameChosen", true),
         careScoreHungerSum: getNumber("careScoreHungerSum", 0),
         careScoreHappinessSum: getNumber("careScoreHappinessSum", 0),
         careScoreHealthSum: getNumber("careScoreHealthSum", 0),

@@ -85,6 +85,8 @@ import {
   projectOffline,
   useItem,
   ITEM_CATALOG,
+  renamePet,
+  PET_NAME_MAX_LENGTH,
 } from "../../src/gameEngine";
 
 /** Config with attention calls off, so random calls don't perturb deterministic tick tests. */
@@ -282,6 +284,27 @@ describe("egg rules (no feeding; needs stay full until it hatches)", () => {
     } finally {
       Math.random = realRandom;
     }
+  });
+
+  it("starts unnamed; renamePet names it, trims, caps the length and keeps the old name for a blank", () => {
+    const egg = createPet("Codotchi", "codeling");
+    assert.equal(egg.nameChosen, false);
+    const named = renamePet({ ...egg, stage: "baby" }, "  Pixel  ");
+    assert.equal(named.name, "Pixel");
+    assert.equal(named.nameChosen, true);
+    assert.deepEqual(named.events, ["renamed"]);
+    assert.equal(renamePet(egg, "A".repeat(30)).name.length, PET_NAME_MAX_LENGTH);
+    const blank = renamePet(egg, "   ");
+    assert.equal(blank.name, "Codotchi");
+    assert.equal(blank.nameChosen, true);
+  });
+
+  it("saves nameChosen, and old saves without it count as named", () => {
+    const egg = createPet("Codotchi", "codeling");
+    assert.equal(deserialiseState(serialiseState(egg)).nameChosen, false);
+    const old = serialiseState(egg) as Record<string, unknown>;
+    delete old["nameChosen"];
+    assert.equal(deserialiseState(old).nameChosen, true);
   });
 
   it("lets a hatched baby be fed and decay as normal", () => {

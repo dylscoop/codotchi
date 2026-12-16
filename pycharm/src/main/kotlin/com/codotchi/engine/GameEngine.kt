@@ -266,6 +266,7 @@ fun createPet(
             color              = color,
             spriteType         = resolvedSprite,
             companion          = newCompanionFor(resolvedSprite),
+            nameChosen         = false,   // named once it hatches (renamePet)
             // A new pet is an egg, and an egg's needs stay full until it hatches (keepEggFull)
             hunger             = STAT_MAX,
             happiness          = STAT_MAX,
@@ -381,6 +382,19 @@ fun tick(
     if ("friend_made" in next.events) next = awardXp(next, "befriend")
     if ("best_friends" in next.events) next = awardXp(next, "best_friend")
     return keepEggFull(next)
+}
+
+/** Longest pet name, the same as the setup screen's old name box. */
+const val PET_NAME_MAX_LENGTH = 16
+
+/**
+ * Name (or rename) the pet; the webview asks once the egg hatches. A blank
+ * name keeps the current one but still counts as chosen. Mirrors renamePet()
+ * in gameEngine.ts.
+ */
+fun renamePet(state: PetState, name: String): PetState {
+    val chosen = name.trim().take(PET_NAME_MAX_LENGTH).ifEmpty { state.name }
+    return withDerivedFields(state.copy(name = chosen, nameChosen = true, events = listOf("renamed")))
 }
 
 /**

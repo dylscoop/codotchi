@@ -203,8 +203,9 @@ async function main() {
         message = "Usage: /codotchi rename <name>";
         showArt = false;
       } else {
-        state = { ...state, name: newName };
-        message = `Renamed to ${newName}!`;
+        // renamePet also marks the name as chosen, so the IDE won't ask again after hatching
+        state = ge.renamePet(state, newName);
+        message = `Renamed to ${state.name}!`;
       }
       break;
     }

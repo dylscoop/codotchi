@@ -416,7 +416,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   });
 
   startBtn.addEventListener("click", function () {
-    const name = petNameInput.value.trim() || setupDefaultName;
+    // The pet is named after it hatches; the egg starts with the default name
+    const name = (petNameInput && petNameInput.value.trim()) || setupDefaultName;
     pendingNewGame = true;
     vscode.postMessage({
       command: "new_game",
@@ -2323,6 +2324,64 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     evolutionOverlay.addEventListener("click", confirmEvolutionReveal);
   }
 
+  // ── Naming after hatch ──────────────────────────────────────────────────
+  // The egg keeps its animal a secret, so the pet is named once it hatches:
+  // while state.nameChosen is false (a new pet that has hatched) a prompt
+  // covers the sidebar until the player names it. It waits for the hatch
+  // animation to finish. Old saves count as named.
+
+  var namingOverlay = document.getElementById("naming-overlay");
+  var namingForm    = document.getElementById("naming-form");
+  var namingInput   = document.getElementById("naming-input");
+  var namingTitle   = document.getElementById("naming-title");
+  /** spawnedAt of the pet the prompt is showing for (or waiting to show for), or null. */
+  var namingFor     = null;
+  var namingTimer   = null;
+
+  /** True while this pet has hatched but hasn't been named yet. */
+  function needsNaming(state) {
+    return !!(state && state.alive && state.stage !== "egg" && state.nameChosen === false);
+  }
+
+  function setNamingOverlay(show, state) {
+    if (!namingOverlay) { return; }
+    namingOverlay.classList.toggle("hidden", !show);
+    if (gameScreenEl) { gameScreenEl.inert = show || !!evolutionReveal; }
+    if (!show) { return; }
+    var cc = customCharBySpriteType ? customCharBySpriteType(state.spriteType) : null;
+    var animal = (cc && cc.characterLabel) ? cc.characterLabel
+      : (state.spriteType && state.spriteType !== "classic") ? state.spriteType : "";
+    if (namingTitle) { namingTitle.textContent = animal ? "🐣 It's a " + animal.toLowerCase() + "!" : "🐣 Your egg hatched!"; }
+    if (namingInput) { namingInput.value = state.name || ""; namingInput.focus(); namingInput.select(); }
+  }
+
+  /** Show, delay or hide the naming prompt for this state (called from renderState). */
+  function updateNamingPrompt(state) {
+    if (!needsNaming(state) || currentScreen !== "game") {
+      if (namingTimer !== null) { clearTimeout(namingTimer); namingTimer = null; }
+      if (namingFor !== null) { namingFor = null; setNamingOverlay(false); }
+      return;
+    }
+    if (namingFor === state.spawnedAt) { return; }   // already showing / waiting
+    namingFor = state.spawnedAt;
+    var justHatched = (state.events || []).indexOf("evolved_to_baby") !== -1 && !REDUCED_MOTION;
+    if (!justHatched) { setNamingOverlay(true, state); return; }
+    namingTimer = setTimeout(function () {
+      namingTimer = null;
+      if (namingFor === state.spawnedAt && needsNaming(lastState)) { setNamingOverlay(true, lastState); }
+    }, REACTION_DURATIONS.hatched + 300);
+  }
+
+  if (namingForm) {
+    namingForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = namingInput ? namingInput.value.trim() : "";
+      vscode.postMessage({ command: "rename", name: name || (lastState && lastState.name) || "" });
+      setNamingOverlay(false);
+      // namingFor stays set until the renamed state arrives, so it doesn't reopen
+    });
+  }
+
   // ── Speech bubble ─────────────────────────────────────────────────────────
 
   /**
@@ -4054,6 +4113,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
    */
   function renderState(state, mealsGiven, highScore) {
     if (!state.alive) {
+      updateNamingPrompt(null);
       // The "died" reaction is still playing — the timer shows the dead screen.
       if (pendingDeathTimer !== null) { return; }
       // Fire a death bubble once, on the transition tick
@@ -4127,6 +4187,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     renderSocial(state);
     renderCompanion(state);
     renderProgression(state);
+    updateNamingPrompt(state);
 
     // Update sleep/wake button label to match current state
     const sleepWakeBtn = document.getElementById("btn-sleep-wake");
@@ -4824,6 +4885,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       "meal_refused":            n + " refused the meal.",
       "meal_refused_sick":       n + " is too sick to eat — give medicine first!",
       "snack_refused_sick":      n + " is too sick for a snack — give medicine first!",
+      "renamed":                 "Say hello to " + n + "!",
       "meal_refused_egg":        n + " is still an egg — eggs don't eat yet!",
       "snack_refused_egg":       n + " is still an egg — eggs don't eat yet!",
       "play_refused_sick":       n + " is too sick to play — give medicine first!",
@@ -6443,6 +6505,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       hasActiveGame = false;
       holdForEvolutionReveal(null, 0);   // no pet: drop a waiting evolution reveal
       showScreen("setup");
+      updateNamingPrompt(null);
       renderDeathlessAction(null);
       return;
     }

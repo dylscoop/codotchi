@@ -606,6 +606,33 @@ describe("clean, scold and kick reactions (vscode/media/sprites.js window.sprite
   });
 });
 
+describe("naming the pet after it hatches (sidebar.js / sidebar.html)", () => {
+  const html = fs.readFileSync(path.join(media, "sidebar.html"), "utf8");
+
+  it("has no name box on the setup screen and a naming prompt instead", () => {
+    assert.ok(!html.includes('id="pet-name"'));
+    assert.match(html, /id="naming-overlay"/);
+    assert.match(html, /id="naming-input"[^>]*maxlength="16"/);
+  });
+
+  it("asks only for a hatched, unnamed, living pet, and posts rename", () => {
+    const start = sidebarSource.indexOf("  function needsNaming(state)");
+    const end = sidebarSource.indexOf("  function setNamingOverlay", start);
+    assert.ok(start >= 0 && end > start);
+    const ctx = vm.createContext({});
+    vm.runInContext(sidebarSource.slice(start, end), ctx);
+    const needs = (s: unknown): boolean => vm.runInContext("needsNaming", ctx)(s);
+    assert.equal(needs({ alive: true, stage: "baby", nameChosen: false }), true);
+    assert.equal(needs({ alive: true, stage: "egg", nameChosen: false }), false);
+    assert.equal(needs({ alive: true, stage: "baby", nameChosen: true }), false);
+    assert.equal(needs({ alive: true, stage: "adult" }), false, "old saves without the flag are named");
+    assert.equal(needs({ alive: false, stage: "baby", nameChosen: false }), false);
+    assert.match(sidebarSource, /vscode\.postMessage\(\{ command: "rename", name:/);
+    assert.match(sidebarSource, /REACTION_DURATIONS\.hatched \+ 300/);
+    assert.match(sidebarSource, /updateNamingPrompt\(state\);/);
+  });
+});
+
 describe("clean / scold / kick wiring in sidebar.js", () => {
   it("queues the reactions with their memo and draws the props and particles", () => {
     assert.match(sidebarSource, /cleaned:\s+1400/);

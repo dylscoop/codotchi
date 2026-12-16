@@ -773,6 +773,12 @@ export interface PetState {
   readonly evolutionHeldUntilDay: number | null;
 
   /**
+   * False from the egg until the player names the hatched pet (renamePet).
+   * The webview asks for a name once the egg hatches; old saves count as named.
+   */
+  readonly nameChosen: boolean;
+
+  /**
    * Monotonically-increasing fractional day counter.
    * `ageDays` is derived as `Math.floor(dayTimer)` each tick.
    * Advances by `1 / TICKS_PER_GAME_DAY_SLEEPING` per tick while sleeping,
@@ -1405,6 +1411,7 @@ export function createPet(
     medicineDosesGiven: 0,
     wasSickToday: false,
     evolutionHeldUntilDay: null,
+    nameChosen: false,
     careScoreHungerSum: 0,
     careScoreHappinessSum: 0,
     careScoreHealthSum: 0,
@@ -1583,6 +1590,19 @@ export function keepEggFull(state: PetState): PetState {
   if (state.hunger === STAT_MAX && state.happiness === STAT_MAX && state.energy === STAT_MAX) { return state; }
   const mood = moodFromStats(STAT_MAX, STAT_MAX, state.health, state.sleeping);
   return { ...state, hunger: STAT_MAX, happiness: STAT_MAX, energy: STAT_MAX, mood, sprite: `${state.stage}_${mood}` };
+}
+
+/** Longest pet name, the same as the setup screen's old name box. */
+export const PET_NAME_MAX_LENGTH = 16;
+
+/**
+ * Name (or rename) the pet. The webview asks once the egg hatches; the
+ * terminal plugins' rename command uses it too. A blank name keeps the
+ * current one but still counts as chosen.
+ */
+export function renamePet(state: PetState, name: string): PetState {
+  const chosen = (name ?? "").trim().slice(0, PET_NAME_MAX_LENGTH) || state.name;
+  return withDerivedFields({ ...state, name: chosen, nameChosen: true, events: ["renamed"] });
 }
 
 export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boolean = false, config: GameConfig = DEFAULT_GAME_CONFIG, nowMs: number = Date.now()): PetState {
@@ -4813,6 +4833,7 @@ export function serialiseState(state: PetState): Record<string, unknown> {
     medicineDosesGiven: state.medicineDosesGiven,
     wasSickToday: state.wasSickToday,
     evolutionHeldUntilDay: state.evolutionHeldUntilDay,
+    nameChosen: state.nameChosen,
     careScoreHungerSum: state.careScoreHungerSum,
     careScoreHappinessSum: state.careScoreHappinessSum,
     careScoreHealthSum: state.careScoreHealthSum,
@@ -4936,6 +4957,8 @@ export function deserialiseState(data: Record<string, unknown>): PetState {
     wasSickToday: getBool("wasSickToday", getBool("sick", false)),
     // Back-compat: old saves have no held evolution.
     evolutionHeldUntilDay: typeof data["evolutionHeldUntilDay"] === "number" ? data["evolutionHeldUntilDay"] : null,
+    // Back-compat: pets from before naming-after-hatch already have their name.
+    nameChosen: getBool("nameChosen", true),
     careScoreHungerSum: getNumber("careScoreHungerSum", 0),
     careScoreHappinessSum: getNumber("careScoreHappinessSum", 0),
     careScoreHealthSum: getNumber("careScoreHealthSum", 0),

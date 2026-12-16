@@ -82,6 +82,7 @@ import {
   declineProposal,
   socialSummaryLines,
   socialActionMessage,
+  renamePet,
 } from "./gameEngine.js";
 import { sealSerialisedState, verifySeal } from "./integrity.js";
 import { isStaleAgainst, writeAtomically } from "./safeStateFile.js";
@@ -1497,7 +1498,7 @@ const plugin: Plugin = async (ctx) => {
           return ret(notification + "No local OpenCode pet to rename.");
         }
         const oldName = localPetState.name;
-        localPetState = { ...localPetState, name: newName } as PetState;
+        localPetState = { ...renamePet(localPetState, newName), events: [] } as PetState;
         saveLocalState();
         const bubble = terminalEnabled && localPetState
           ? buildSpeechBubble(localPetState.stage, localPetState.mood,
