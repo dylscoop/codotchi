@@ -43,14 +43,14 @@ disappears).
 
 | Item | Status | Notes |
 |---|---|---|
-| `window.spriteClean` | `[ ]` | Shared routine: a broom sweeps across, the mess turns to sparkles, the pet shakes happily. New `cleaned` reaction |
-| Play: Classic kicks a ball | `[ ]` | Every pet keeps the after-game jump and spin (user's choice, 2026-12-16); only Classic gets a new move: a ball rolls in and it kicks it off-stage |
-| `window.spriteScold` | `[ ]` | Shared routine: a wagging-finger hand (drawn like the pat hand), then a sulk: sweat drop, "hmph", head down. Replaces the flinch |
-| Per-pet flair (Clean, Scold) | `[ ]` | Approved storyboard, below |
-| Answered calls | `[ ]` | Answering a poop or misbehaviour call plays the same animation |
+| `window.spriteCare` Clean | `[x]` | Shared routine: a broom sweeps across, the mess turns to sparkles, the pet shakes happily. New `cleaned` reaction |
+| Play: Classic kicks a ball | `[x]` | Every pet keeps the after-game jump and spin (user's choice, 2026-12-16); only Classic gets a new move: a ball rolls in and it kicks it off-stage |
+| `window.spriteCare` Scold | `[x]` | Shared routine: a wagging-finger hand (drawn like the pat hand), then a sulk: sweat drop, "hmph", head down. Replaces the flinch |
+| Per-pet flair (Clean, Scold) | `[x]` | Approved storyboard, below |
+| Answered calls | `[x]` | Answering a poop or misbehaviour call plays the same animation |
 | Name the pet after it hatches | `[ ]` | Since v2.42.0 the egg hides its animal, so the name is asked once the baby appears instead of on the setup screen. The setup name box goes; a naming prompt shows after the hatch animation, with the current default (custom-character default name or "Codotchi") prefilled. All hosts: webview + `rename` through the router; terminal plugins keep `/codotchi rename` |
-| Reduced motion | `[ ]` | Respected, as for Pat |
-| Tests | `[ ]` | Motion per species, particle kinds and durations, like the `spritePat` tests |
+| Reduced motion | `[x]` | Reduced motion draws a still pet with no reactions at all, as for Pat |
+| Tests | `[x]` | Motion per species, particle kinds and durations, like the `spritePat` tests |
 
 Approved storyboard (2026-12-16). Clean (~1.4 s): a broom sweeps three
 strokes across the floor, the poops turn to sparkles, then the pet's own

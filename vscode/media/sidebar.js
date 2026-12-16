@@ -78,7 +78,8 @@
     played:        700,
     fell_asleep:   600,
     woke_up:       400,
-    scolded:       500,
+    scolded:       1200,   // finger wag, then the pet's sulk (window.spriteCare)
+    cleaned:       1400,   // broom sweep, then the pet's reaction (window.spriteCare)
     praised:       600,
     evolved:       900,
     hatched:       900,
@@ -354,6 +355,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   let reactionQueue = [];     // [{ type, startMs, durationMs, startX, startY }]
   let moodParticles = [];     // sparkles / tears / crumbs / z's (window.spriteMood)
   let patParticles  = [];     // hearts / prr / smoke during a pat (window.spritePat)
+  let careParticles = [];     // dust, sparkles, sweat, "hmph" during a clean / scold (window.spriteCare)
   let lastMood      = null;   // mood drawn last frame — particles reset when it changes
   let lastMoodFrame = -1;     // flip-book frame drawn last frame
   let chompUntilMs  = 0;      // performance.now() until which a floor-snack chomp plays
@@ -2218,6 +2220,24 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
    * @param {number} nowMs  - performance.now() value
    * @param {number} [durationMs] - overrides REACTION_DURATIONS[type]
    */
+  /** x of each of the (up to 3) floor poops on a stage W wide; drawEnvironment draws them here. */
+  function pooFloorXs(W) {
+    return [Math.round(W * 0.12), Math.round(W * 0.52), Math.round(W * 0.78)];
+  }
+
+  /**
+   * Per-reaction memo for the Clean animation: where the poops were before the
+   * clean (prevState still has them), the ground, and the side the broom
+   * starts from (the side away from the pet).
+   */
+  function cleanMemo(prevState, petXNow) {
+    var W = spriteCanvas.width, H = spriteCanvas.height;
+    var n = Math.min((prevState && prevState.poops) || 0, 3);
+    var xs = pooFloorXs(W).slice(0, n).map(function (x) { return x + 3 * POO_SCALE; });
+    return { pooXs: xs, pooY: H - 12 - 7 * POO_SCALE, floorY: H - 12, done: {},
+             fromLeft: petXNow === null || petXNow === undefined ? true : petXNow > W / 2 };
+  }
+
   function pushReaction(type, nowMs, durationMs) {
     var dur = durationMs || REACTION_DURATIONS[type];
     if (!dur) { return; }
@@ -3150,6 +3170,21 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       window.spritePat.spawn(patParticles, lastState.spriteType, moodBox, petFacingLeft, dt, Math.random, patT);
     }
     window.spriteMood.step(patParticles, dt, floorY + bHeight);
+    // Clean / Scold / Classic's kick (window.spriteCare)
+    var careType = activeReaction && activeReaction.care !== undefined ? activeReaction.type : null;
+    var careT    = activeReaction ? Math.min(1, (nowMs - activeReaction.startMs) / activeReaction.durationMs) : 0;
+    var cleanPos = careType === "cleaned"
+      ? window.spriteCare.cleanToolPos(careT, spriteCanvas.width, activeReaction.care.fromLeft) : null;
+    if (careType === "cleaned") {
+      window.spriteCare.spawnClean(careParticles, lastState.spriteType, moodBox, petFacingLeft, dt, Math.random,
+                                   lastState.sleeping ? 0 : careT, activeReaction.care, cleanPos);
+    } else if (careType === "scolded") {
+      window.spriteCare.spawnScold(careParticles, lastState.spriteType, moodBox, petFacingLeft, dt, Math.random,
+                                   careT, activeReaction.care);
+    }
+    window.spriteMood.step(careParticles, dt, floorY + bHeight);
+    var kicking = activeReaction && activeReaction.type === "played" &&
+                  window.spriteCare.playKicks(lastState.spriteType, lastState.stage);
 
     // ── Draw ──────────────────────────────────────────────────────────────
     drawEnvironment(lastState);
@@ -3201,8 +3236,20 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     } else if (patting && activeReaction.prop) {
       window.spritePat.drawProp(spriteCtx, activeReaction.prop, patT, moodBox, moodPxSize);
     }
+    if (careType === "cleaned") {
+      // Sized to the poops (POO_SCALE), not the pet, so it's the same broom for everyone
+      window.spriteCare.drawCleanTool(spriteCtx, window.spriteCare.cleanTool(lastState.spriteType), cleanPos,
+                                      activeReaction.care.floorY, POO_SCALE);
+    } else if (careType === "scolded") {
+      window.spriteCare.drawScoldHand(spriteCtx, careT, moodBox, petFacingLeft, moodPxSize);
+    }
+    if (kicking) {
+      window.spriteCare.drawKickBall(spriteCtx, window.spriteCare.kickBallPos(careT, moodBox, petFacingLeft,
+                                     spriteCanvas.width), moodPxSize);
+    }
     window.spriteMood.drawParticles(spriteCtx, moodParticles, moodPxSize);
     window.spriteMood.drawParticles(spriteCtx, patParticles, moodPxSize);
+    window.spriteMood.drawParticles(spriteCtx, careParticles, moodPxSize);
     // AI-usage report: the pet holds a phone / tablet / laptop for as long as the bubble shows
     if (activeBubble && activeBubble.kind === "usage" && !lastState.sleeping) {
       window.spritePat.drawDevice(spriteCtx, window.spritePat.device(lastState.spriteType), moodBox, petFacingLeft,
@@ -3982,7 +4029,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
    */
   function emojiClearance(active, px) {
     var lingering = false;
-    var all = moodParticles.concat(patParticles);
+    var all = moodParticles.concat(patParticles, careParticles);
     for (var i = 0; i < all.length; i++) {
       if (all[i].kind === "z" || all[i].kind === "heart") { lingering = true; break; }
     }
@@ -4192,6 +4239,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       reactionQueue = [];
       moodParticles = [];
       patParticles  = [];
+      careParticles = [];
       lastMood      = null;
       chompUntilMs  = 0;
       giftBoxX      = null;
@@ -4261,7 +4309,16 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
     }
     if (events.indexOf("fed_snack")     !== -1) { pushReaction("fed_snack",     nowMs); }
-    if (events.indexOf("played")        !== -1) { pushReaction("played",        nowMs); }
+    if (events.indexOf("played")        !== -1) {
+      // Classic kicks a ball; everyone else keeps the jump and spin
+      pushReaction("played", nowMs, window.spriteCare.playKicks(state.spriteType, state.stage) ? window.spriteCare.KICK_MS : undefined);
+    }
+    if (events.indexOf("cleaned")       !== -1) {
+      // The broom sweeps where the poops were (they're already gone from state)
+      pushReaction("cleaned", nowMs);
+      var _cleanR = reactionQueue[reactionQueue.length - 1];
+      if (_cleanR && _cleanR.type === "cleaned") { _cleanR.care = cleanMemo(lastState, petX); }
+    }
     if (events.indexOf("patted")        !== -1) {
       // Tim's run and Stu's stickers take longer than a pat
       pushReaction("patted", nowMs, window.spritePat.durationMs(state.spriteType, REACTION_DURATIONS.patted));
@@ -4292,7 +4349,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       pushReaction("woke_up",       nowMs);
       if (smokoSide !== 0) { boostAnim(nowMs + SMOKO_HOP_BOOST_MS); }   // Skippy hops back from smoko
     }
-    if (events.indexOf("scolded")       !== -1) { pushReaction("scolded", nowMs); }
+    if (events.indexOf("scolded")       !== -1) {
+      pushReaction("scolded", nowMs);
+      var _scoldR = reactionQueue[reactionQueue.length - 1];
+      if (_scoldR && _scoldR.type === "scolded") { _scoldR.care = {}; }
+    }
     if (events.indexOf("praised")       !== -1) { pushReaction("praised", nowMs); }
     if (events.indexOf("became_sick")   !== -1) { pushReaction("became_sick",   nowMs); }
     if (events.indexOf("cured")         !== -1) { pushReaction("healed",        nowMs); }
@@ -5383,11 +5444,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var pW = POO_PIXELS[0].length * PS;
     var pH = POO_PIXELS.length    * PS;
     var pooGroundY = H - 12 - pH;
-    var pooXPositions = [
-      Math.round(W * 0.12),
-      Math.round(W * 0.52),
-      Math.round(W * 0.78),
-    ];
+    var pooXPositions = pooFloorXs(W);
     var numPoos = Math.min(state.poops || 0, 3);
     for (var pi = 0; pi < numPoos; pi++) {
       var pooX = pooXPositions[pi];
@@ -5636,6 +5693,28 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
    * @param {number}      [moodScaleY] - mood squash/stretch (1 = none); a reaction overrides it
    * @param {boolean}     [walking]  - the pet is walking (no tail wag)
    */
+  /**
+   * Draw the body with a window.spriteCare motion ({dx, dy, sx, sy, rot, flip},
+   * dx and rot forward-relative), anchored at the feet. blushT > 0 adds the
+   * humans' blush (0..1 through the sulk).
+   */
+  function drawCareMotion(state, x, bodyY, feetY, bWidth, bHeight, facingLeft, legFrame, m, blushT) {
+    var fwd    = facingLeft ? -1 : 1;
+    var facing = m.flip ? !facingLeft : facingLeft;
+    var cx     = x + bWidth / 2;
+    spriteCtx.save();
+    spriteCtx.translate(cx + m.dx * fwd, feetY + m.dy);
+    spriteCtx.rotate(m.rot * fwd);
+    spriteCtx.scale(m.sx, m.sy);
+    spriteCtx.translate(-cx, -feetY);
+    drawBody(state, x, bodyY, facing, legFrame);
+    if (blushT > 0) {
+      window.spritePat.drawBlush(spriteCtx, state.spriteType, blushT, { x: x, y: bodyY, w: bWidth, h: bHeight },
+                                 Math.max(1, Math.round(bWidth / 16)));
+    }
+    spriteCtx.restore();
+  }
+
   function drawBodyWithReaction(state, x, bodyY, facingLeft, legFrame, reaction, nowMs, moodScaleY, walking) {
     if (!reaction) {
       var wag = isWagging(state, walking) ? Math.sin(nowMs / 1000 * Math.PI * 2 * TAIL_WAG_HZ) * TAIL_WAG_ROT : 0;
@@ -5699,6 +5778,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
 
       case "played": {
+        if (window.spriteCare.playKicks(state.spriteType, state.stage)) {
+          // Classic winds up and kicks the ball (drawn in the animation loop)
+          drawCareMotion(state, x, bodyY, feetY, bWidth, bHeight, facingLeft, legFrame,
+                         window.spriteCare.kickMotion(t), 0);
+          break;
+        }
         // Jump + spin: yOff = -sin(t*π)*20, rotate t*2π around body centre
         var yOff2 = -Math.sin(t * Math.PI) * 20;
         var cx2   = x + bWidth / 2;
@@ -5725,10 +5810,19 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
 
       case "scolded": {
-        // Recoil away from direction of travel
-        var dir  = facingLeft ? 1 : -1;
-        var xOff = Math.sin(t * Math.PI) * 10 * dir;
-        drawBody(state, x + xOff, bodyY, facingLeft, legFrame);
+        // Flinch under the wagging finger, then the pet's own sulk; Tim and
+        // Stu blush while they look away (window.spriteCare)
+        drawCareMotion(state, x, bodyY, feetY, bWidth, bHeight, facingLeft, legFrame,
+                       window.spriteCare.scoldMotion(state.spriteType, t), window.spriteCare.scoldSulk(t));
+        break;
+      }
+
+      case "cleaned": {
+        // The broom sweeps first (animation loop), then the pet's own reaction;
+        // a sleeping pet just keeps sleeping
+        var cm = state.sleeping ? window.spriteCare.cleanMotion(state.spriteType, 0)
+                                : window.spriteCare.cleanMotion(state.spriteType, t);
+        drawCareMotion(state, x, bodyY, feetY, bWidth, bHeight, facingLeft, legFrame, cm, 0);
         break;
       }
 

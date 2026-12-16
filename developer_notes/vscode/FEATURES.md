@@ -487,10 +487,11 @@ hands control back.
 | Event string | Animation | Duration |
 |--------------|-----------|----------|
 | `fed_meal` / `fed_snack` | Bob at the bowl: one bob for a snack, two for a meal | meal 1000 ms (v2.24.3), snack 500 ms |
-| `played` | Jump with 360° spin (canvas rotate transform) | 700 ms |
+| `played` | Jump with 360° spin (canvas rotate transform). v2.43.0: Classic (and every species drawn as classic) kicks a ball instead: a ball rolls in, Classic winds up and kicks it off-stage in an arc (`window.spriteCare.kickMotion` / `kickBallPos`) | 700 ms (Classic kick 1100 ms) |
 | `fell_asleep` | Slow drift downward to bottom-centre, then stop | 600 ms |
 | `woke_up` | Stretch scale from 0.8→1.0 upward | 400 ms |
-| `scolded` | Recoil: dart left or right ~10 px, then return | 500 ms |
+| `scolded` | v2.43.0 (`window.spriteCare`): a wagging-finger hand over the head while the pet flinches (first half), then each pet's sulk (`SCOLD_MOTION`): cat, sheep, kangaroo, Tim and Stu turn their backs (sheep stamps first, kangaroo leans back, Tim and Stu blush); dog ducks low; snake shrinks into a coil; dragon sinks with sulky smoke; classic deflates (unknown types use classic). A sweat drop and a grey "hmph" (dog "...", snake "sss") by the head (`careParticles`). Was a 500 ms recoil | 1200 ms |
+| `cleaned` | v2.43.0 (`window.spriteCare`): a broom (Stu: a hand-vac), sized to the poops, sweeps three strokes across the floor from the side away from the pet, kicking up dust; each poop that was there turns to sparkles as the broom reaches it. Then each pet's reaction (`CLEAN_MOTION`): cat licks a paw, dog shakes off water, snake stretches up, sheep fluffs out, kangaroo one big hop, dragon blows a smoke ring, Tim stretches, Stu hops, classic squish-bounces. A sleeping pet only gets the broom. Answering a poop call plays it too | 1400 ms |
 | `praised` | Jump + brief yellow flash behind sprite | 600 ms |
 | `evolved` | Scale up from 1.0→1.3→1.0 with colour flash | 900 ms |
 | `hatched` (`evolved_to_baby`) | Baby grows 0.5→1.0 out of the egg; shell halves fly apart; gold sparkles | 900 ms |

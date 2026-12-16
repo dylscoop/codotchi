@@ -482,6 +482,147 @@ describe("pat reaction (vscode/media/sprites.js window.spritePat)", () => {
   });
 });
 
+describe("clean, scold and kick reactions (vscode/media/sprites.js window.spriteCare)", () => {
+  const w = loadSpriteWindow();
+  const care = w.spriteCare;
+  const pets = ["classic", "sheep", "snake", "tim", "stu", "kangaroo", "dog", "cat", "dragon"];
+  const box = { x: 40, y: 20, w: 32, h: 32 };
+  const rest = (m: any) => Math.abs(m.dx) < 1e-6 && Math.abs(m.dy) < 1e-6 && Math.abs(m.rot) < 1e-6 &&
+    Math.abs(m.sx - 1) < 1e-6 && Math.abs(m.sy - 1) < 1e-6 && !m.flip;
+  const moved = (m: any) => Math.abs(m.dx) + Math.abs(m.dy) + Math.abs(m.sx - 1) + Math.abs(m.sy - 1) +
+    Math.abs(m.rot) + (m.flip ? 1 : 0);
+
+  it("gives every built-in pet its own Clean and Scold reaction", () => {
+    for (const type of pets) {
+      assert.equal(typeof care.CLEAN_MOTION[type], "function", type);
+      assert.equal(typeof care.SCOLD_MOTION[type], "function", type);
+    }
+  });
+
+  it("starts and ends at rest, stays finite, and falls back to Classic for other species", () => {
+    for (const type of [...pets, "rat", "unknown"]) {
+      for (const fn of [care.cleanMotion, care.scoldMotion]) {
+        assert.ok(rest(fn(type, 0)) && rest(fn(type, 1)), type);
+        for (const t of [0.2, 0.55, 0.7, 0.85]) {
+          const m = fn(type, t);
+          for (const v of [m.dx, m.dy, m.sx, m.sy, m.rot]) { assert.ok(Number.isFinite(v), `${type} ${t}`); }
+        }
+      }
+    }
+    assert.deepEqual(care.cleanMotion("rat", 0.8), care.cleanMotion("classic", 0.8));
+    assert.deepEqual(care.scoldMotion("unknown", 0.75), care.scoldMotion("classic", 0.75));
+  });
+
+  it("holds still while the broom sweeps, then every pet reacts", () => {
+    for (const type of pets) {
+      assert.ok(rest(care.cleanMotion(type, 0.3)), type);
+      assert.ok(moved(care.cleanMotion(type, 0.78)) > 0.01, type);
+      assert.ok(moved(care.scoldMotion(type, 0.75)) > 0.01, type);
+    }
+  });
+
+  it("turns the cat, sheep, Skippy, Tim and Stu away while they sulk", () => {
+    for (const type of ["cat", "sheep", "kangaroo", "tim", "stu"]) {
+      assert.equal(care.scoldMotion(type, 0.85).flip, true, type);
+    }
+    for (const type of ["dog", "snake", "dragon", "classic"]) {
+      assert.equal(care.scoldMotion(type, 0.85).flip, false, type);
+    }
+  });
+
+  it("sweeps the broom across the floor and stops once the sweep ends", () => {
+    const a = care.cleanToolPos(0.05, 300, true), b = care.cleanToolPos(0.55, 300, true);
+    assert.ok(a && b && a.x < b.x);
+    const r = care.cleanToolPos(0.05, 300, false);
+    assert.ok(r && r.x > 150);
+    assert.equal(care.cleanToolPos(0.7, 300, true), null);
+    assert.equal(care.cleanTool("stu"), "vac");
+    assert.equal(care.cleanTool("dog"), "broom");
+    for (const tool of ["broom", "vac"]) {
+      const { ctx, calls } = mockCtx();
+      care.drawCleanTool(ctx, tool, care.cleanToolPos(0.3, 300, true), 120, 2);
+      assert.ok((calls.fillRect ?? 0) >= 5, tool);
+    }
+  });
+
+  it("turns each poop to sparkles once as the broom reaches it", () => {
+    const memo: any = { pooXs: [100, 200], pooY: 100, floorY: 120, done: {} };
+    const particles: any[] = [];
+    care.spawnClean(particles, "dog", box, false, 0.016, () => 0.9, 0.2, memo, { x: 101, alpha: 1, stroke: 0 });
+    assert.equal(particles.filter((p) => p.kind === "sparkle").length, 4);
+    care.spawnClean(particles, "dog", box, false, 0.016, () => 0.9, 0.21, memo, { x: 102, alpha: 1, stroke: 0 });
+    assert.equal(particles.filter((p) => p.kind === "sparkle").length, 4);
+    assert.deepEqual(memo.done, { 0: true });
+  });
+
+  it("shakes water off the dog and blows one smoke ring for the dragon", () => {
+    const dog: any[] = [];
+    care.spawnClean(dog, "dog", box, false, 1, () => 0, 0.8, { done: {} }, null);
+    assert.ok(dog.some((p) => p.kind === "drop"));
+    const dragon: any[] = [];
+    const memo: any = { done: {} };
+    for (const t of [0.75, 0.8, 0.9]) { care.spawnClean(dragon, "dragon", box, false, 0.016, () => 0, t, memo, null); }
+    assert.equal(dragon.filter((p) => p.kind === "ring").length, 1);
+  });
+
+  it("scold: one sweat drop and one word per scold, with the dog's dots and the snake's hiss", () => {
+    for (const [type, word] of [["cat", "hmph"], ["dog", "..."], ["snake", "sss"]]) {
+      const particles: any[] = [];
+      const memo: any = {};
+      for (const t of [0.3, 0.6, 0.7, 0.9]) { care.spawnScold(particles, type, box, false, 0.016, () => 0.99, t, memo); }
+      assert.equal(particles.filter((p) => p.kind === "sweat").length, 1, type);
+      assert.deepEqual(particles.filter((p) => p.kind === "word").map((p) => p.text), [word]);
+    }
+    const { ctx, calls } = mockCtx();
+    care.drawScoldHand(ctx, 0.2, box, false, 4);
+    assert.equal(calls.fillRect, 4);   // cuff, fist, raised finger, knuckles
+    const after = mockCtx();
+    care.drawScoldHand(after.ctx, 0.6, box, false, 4);
+    assert.equal(after.calls.fillRect ?? 0, 0);
+    const parts = mockCtx();
+    w.spriteMood.drawParticles(parts.ctx, [
+      { kind: "sweat", x: 1, y: 1, age: 0, life: 1 }, { kind: "word", text: "hmph", x: 1, y: 1, age: 0, life: 1 },
+      { kind: "drop", x: 1, y: 1, age: 0, life: 1 }, { kind: "ring", x: 9, y: 9, age: 0, life: 1 },
+    ], 2);
+    assert.ok((parts.calls.fillRect ?? 0) >= 4 && parts.calls.fillText === 1 && parts.calls.arc === 1);
+  });
+
+  it("only Classic (and pets drawn as classic) kicks a ball; the kick rests at both ends", () => {
+    assert.equal(care.playKicks("classic", "adult"), true);
+    assert.equal(care.playKicks("rat", "adult"), true);
+    for (const type of ["dog", "cat", "sheep", "snake", "kangaroo", "dragon", "tim", "stu"]) {
+      assert.equal(care.playKicks(type, "adult"), false, type);
+    }
+    assert.ok(rest(care.kickMotion(0)) && rest(care.kickMotion(1)));
+    assert.ok(moved(care.kickMotion(0.45)) > 0.01);
+    const rolling = care.kickBallPos(0.2, box, false, 300);
+    const atFeet = care.kickBallPos(0.45, box, false, 300);
+    const flying = care.kickBallPos(0.7, box, false, 300);
+    assert.ok(rolling.x > atFeet.x && flying.x > atFeet.x && flying.y < atFeet.y);
+    assert.ok(care.kickBallPos(0.7, box, true, 300).x < box.x);
+    const { ctx, calls } = mockCtx();
+    care.drawKickBall(ctx, atFeet, 2);
+    assert.equal(calls.fillRect, 4);
+  });
+});
+
+describe("clean / scold / kick wiring in sidebar.js", () => {
+  it("queues the reactions with their memo and draws the props and particles", () => {
+    assert.match(sidebarSource, /cleaned:\s+1400/);
+    assert.match(sidebarSource, /scolded:\s+1200/);
+    assert.match(sidebarSource, /pushReaction\("cleaned", nowMs\);/);
+    assert.match(sidebarSource, /_cleanR\.care = cleanMemo\(lastState, petX\)/);
+    assert.match(sidebarSource, /window\.spriteCare\.playKicks\(state\.spriteType, state\.stage\) \? window\.spriteCare\.KICK_MS/);
+    assert.match(sidebarSource, /case "cleaned":/);
+    assert.match(sidebarSource, /window\.spriteCare\.scoldMotion\(state\.spriteType, t\)/);
+    assert.match(sidebarSource, /window\.spriteCare\.drawCleanTool\(/);
+    assert.match(sidebarSource, /window\.spriteCare\.drawScoldHand\(/);
+    assert.match(sidebarSource, /window\.spriteCare\.drawKickBall\(/);
+    assert.match(sidebarSource, /drawParticles\(spriteCtx, careParticles/);
+    assert.match(sidebarSource, /careParticles = \[\];/);
+  });
+});
+
 describe("AI-usage device (vscode/media/sprites.js window.spritePat)", () => {
   const w = loadSpriteWindow();
   const pat = w.spritePat;
