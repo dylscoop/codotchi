@@ -36,18 +36,6 @@
     "verified": true
   },
   {
-    "username": "dylscoop",
-    "petName": "Phony Beta",
-    "petRunId": "someValue.machineId",
-    "spawnedAt": 1797384060421,
-    "ageDays": 0,
-    "stage": "baby",
-    "petType": "shellscript",
-    "updatedAt": 1797463141505,
-    "clientVersion": "2.43.0",
-    "verified": true
-  },
-  {
     "username": "dsiowlee",
     "petName": "Wee Stu",
     "petRunId": "b68ca4c6f25d5c541f9eb73d12e36859b0333c31516adffe676bd4e6e703fd1f",
@@ -81,6 +69,18 @@
     "petType": "codeling",
     "updatedAt": 1797463377330,
     "clientVersion": "2.42.1",
+    "verified": true
+  },
+  {
+    "username": "dylscoop",
+    "petName": "Phony Beta",
+    "petRunId": "someValue.machineId",
+    "spawnedAt": 1797384060421,
+    "ageDays": 0,
+    "stage": "baby",
+    "petType": "shellscript",
+    "updatedAt": 1797464041245,
+    "clientVersion": "2.43.0",
     "verified": true
   }
 ]
