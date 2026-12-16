@@ -195,7 +195,15 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   // When the user last acted on the pet in this IDE (the Sync button's "played with last").
   const PLAYED_KEY = "phoneLinkPlayedAt";
-  const playedAt = (): number | undefined => context.globalState.get<number>(PLAYED_KEY);
+  // Never unset: before the first action here it's stamped once, so a save or a Sync isn't
+  // mistaken for play (the fallback to "saved" time keeps moving and always won).
+  const playedAt = (): number => {
+    const t = context.globalState.get<number>(PLAYED_KEY);
+    if (typeof t === "number" && t > 0) { return t; }
+    const now = Date.now();
+    void context.globalState.update(PLAYED_KEY, now);
+    return now;
+  };
   const phoneLinkSaved = (state: PetState): void => {
     if (phoneLinkEnabled()) { phoneLink.onSaved(serialiseState(state) as Record<string, unknown>, Date.now(), playedAt()); }
   };
