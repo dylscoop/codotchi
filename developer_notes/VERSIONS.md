@@ -14,8 +14,9 @@
 | `vscode/README.md`, `pycharm/README.md`, `plugin.xml` | Quick start: name the pet once it hatches. |
 | Engine test fixtures (vscode, PyCharm, Claude Code, mobile) | Test pets that are fed or ticked are hatched first (`stage: "baby"`, hunger 50); new egg-rule tests in `gameEngine.test.ts`, `GameEngineTest.kt` and `sickAndNap.test.mjs`. |
 | `vscode/tests/unit/webviewAnimations.test.ts` | spriteCare motions rest at both ends, per-pet coverage, broom path and one sparkle burst per poop, sulk turn-aways, scold particles, kick ball path, sidebar wiring. |
+| `opencode-codotchi/src/pricing.ts`, `tests/unit/pricing.test.ts`, `tests/unit/usageBackfill.test.ts`, `README.md` | Claude Agent spend: `claude-agent/opus` / `sonnet` / `haiku` / `fable` rates; `claudeFamilyRates` prices `claude-agent` and $0 `anthropic` messages by model family, so the daily / hourly / session cost no longer leaves them at $0 (BUGFIX-234). |
 
-## v2.42.1 — unreleased
+## v2.42.1 - unreleased
 
 | Files | What changed |
 |-------|--------------|
