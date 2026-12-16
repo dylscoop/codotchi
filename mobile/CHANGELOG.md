@@ -18,6 +18,16 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.1.39: leaderboard pets keep their status
+- 2026-12-16 · `fix/mobile-device-check` · `6d01303` · **Draft**
+- **Sync:** a leaderboard pet keeps its leaderboard status when it syncs
+  between the phone and the IDE. Nothing makes it deathless, and the IDE no
+  longer asks to swap it.
+- Otherwise the same app as 1.1.37.
+
+## 1.1.38: no beta
+- 2026-12-09 · push build on `leaderboard`; it made no APK.
+
 ## 1.1.37: leaderboard pets sync both ways
 - 2026-12-09 · `feat/mobile-pacing` · `adc4589` · **Draft**
 - **Sync:** a leaderboard pet now syncs both ways. Play it on the phone and
@@ -41,7 +51,7 @@ new entry is a beta.
   release.
 
 ## 1.1.30: Auto-sync with your IDE
-- 2026-12-03 · `feat/mobile-pacing` · `03ab664` · **Draft**
+- 2026-12-03 · `feat/mobile-pacing` · `03ab664` · **Archived** (`codotchi-beta-1.1.30.apk`)
 - **Auto-sync:** with an IDE pet linked, the phone checks for a newer copy
   by itself when the app opens, when you come back to it, and every 2
   minutes while it's open. It takes the IDE's copy only when you played with
