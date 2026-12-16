@@ -175,7 +175,7 @@ See `evolutionBlocked` / `checkStageProgression` in
 | Stage | dayTimer span | Codeling (1×) | Bytebug (1.5×) | Pixelpup (1.25×) | Shellscript (0.75×) |
 |-------|--------------|--------------|----------------|-----------------|---------------------|
 | Egg → Baby | 0 → 0.04 | ~36 s | ~27 s | ~36 s | ~54 s |
-| Baby → Child | 0.396 → 5.988 | ~84 min (~1.4 hr) | ~56 min | ~67 min | ~112 min (~1.9 hr) |
+| Baby → Child | 0.04 → 5.988 | ~84 min (~1.4 hr) | ~56 min | ~67 min | ~112 min (~1.9 hr) |
 | Child → Teen | 5.988 → 23.988 | ~270 min (4.5 hr) | ~180 min (3 hr) | ~216 min (3.6 hr) | ~360 min (6 hr) |
 | Teen → Adult | 23.988 → 95.988 | ~1080 min (18 hr) | ~720 min (12 hr) | ~864 min (14.4 hr) | ~1440 min (24 hr) |
 | Adult → Senior | 95.988 → 287.988 | ~2880 min (48 hr) | ~1920 min (32 hr) | ~2304 min (38.4 hr) | ~3840 min (64 hr) |
