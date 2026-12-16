@@ -119,7 +119,7 @@ before building; **later** means it's parked.
 - Custom sprites from pet photos (§Later): the uploader needs real work, or a source of good no-background images.
 - High-score recording on the phone, and what a phone write means for a
   leaderboard IDE pet (review items 2 and 3).
-- From `FEATURES_SEPTEMBER_2026.md`: several pets with a switcher, visiting
+- From `FUTURE_IDEAS.md` (was `FEATURES_SEPTEMBER_2026.md`): several pets with a switcher, visiting
   and browsing other players' live pets, language packs (en-SCO, en-AU, moo),
   and importing sprites inside the IDE.
 - 3.0.0: the demo videos.

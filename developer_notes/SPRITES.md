@@ -70,7 +70,7 @@ The 12 Chinese zodiac animals. Not in the random rotation pool — accessible on
 
 > Note: `dragon`, `snake`, `sheep` and `dog` appear in both pools — they can be obtained via random hatch **or** unlocked via character code.
 >
-> Only the rotation animals currently have sprite art. The other zodiac animals (rat, ox, tiger, rabbit, horse, monkey, rooster, pig) are drawn as the procedural classic creature until their new art lands (bulk sprite upload, `FEATURES_SEPTEMBER_2026.md` §2.2).
+> Only the rotation animals currently have sprite art. The other zodiac animals (rat, ox, tiger, rabbit, horse, monkey, rooster, pig) are drawn as the procedural classic creature until their new art lands (bulk sprite upload; tracked in `FUTURE_IDEAS.md` §1.4).
 
 The zodiac names are part of the `SpriteType` union in `packages/core/src/gameEngine.ts`.
 

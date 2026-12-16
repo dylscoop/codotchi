@@ -2074,7 +2074,7 @@
 
   // =========================================================================
   // Mood layer — props, body motion and particles drawn around the pet
-  // (FEATURES_2.md §3.1). The sprite pixels themselves are never changed;
+  // (developer_notes/history/FEATURES_2.md §3.1). The sprite pixels themselves are never changed;
   // real per-mood art can be added as DEFS[type][stage + "_" + mood] and is
   // picked up by the grid lookup in renderSpriteGrid.
   // =========================================================================

@@ -1,5 +1,10 @@
 # vscode_gotchi — Tamagotchi Parity Gap Features
 
+> **Archived 2026-12-16** (moved from `developer_notes/vscode/`). Open rows
+> are now in [`../FUTURE_IDEAS.md`](../FUTURE_IDEAS.md) or scheduled in
+> [`../RELEASE_PLAN.md`](../RELEASE_PLAN.md) (sound, secret characters, the
+> shop). Kept for history; don't update it.
+
 Features identified by comparing the original Tamagotchi (P1/P2) and Connection-era
 gameplay against the current codotchi implementation. Items here do not duplicate
 anything already tracked in `FEATURES.md`.

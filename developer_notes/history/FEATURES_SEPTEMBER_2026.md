@@ -1,5 +1,10 @@
 # codotchi — September 2026 Backlog
 
+> **Archived 2026-12-16. Superseded by
+> [`../RELEASE_PLAN.md`](../RELEASE_PLAN.md) (what ships next, replacing the
+> §4 triage) and [`../FUTURE_IDEAS.md`](../FUTURE_IDEAS.md) (every other open
+> item, with §2.3–2.10.1 copied over).** Kept for history; don't update it.
+
 Snapshot of the repository state on **2026-09-24** (v2.20.12), plus the new
 features, bugs, clean-up work and marketing drafts planned for this cycle.
 Items here do not replace `developer_notes/vscode/FEATURES.md` or

@@ -1,0 +1,240 @@
+# Codotchi: public release plan to 3.0.0
+
+The live plan for what ships next, one release at a time. Written
+2026-12-16. It replaces the triage in the archived
+`history/FEATURES_SEPTEMBER_2026.md` §4. Everything open that is **not** here
+is in [`FUTURE_IDEAS.md`](FUTURE_IDEAS.md).
+
+The mobile app is planned in [`MOBILE_PLAN.md`](MOBILE_PLAN.md) and built in a
+separate repo; it is out of scope here.
+
+Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
+
+---
+
+## Release train
+
+| Release | Status | Contents |
+|---|---|---|
+| **2.43.0** | `[~]` | Ships the unreleased v2.40.1–v2.42.1 work, plus clean, play and scold animations for every pet |
+| **2.44.0** | `[ ]` | Scoop Coin currency and the Codotchi shop, items for everyone, hats |
+| **2.45.0** | `[ ]` | Friends made public, plus the first friend follow-ups |
+| **2.46.0** | `[ ]` | Sound effects with mute, and art for the secret characters |
+| **3.0.0** | `[ ]` | Demo videos, launch screenshot, ASCII art credits, final README and listing pass |
+
+Rules for every release:
+
+- Its own feature branch (ask the user for the name), one commit per finished
+  item, a PR to `main` (rebase or squash, never a merge commit).
+- The `release-checklist`, `release-management`, `doc-sync` and
+  `integration-testing` skills.
+- Shared logic goes in `packages/core` (`shared-base`), mirrored to Kotlin
+  (`ide-parity`) and the terminal plugins (`opencode-claude-parity`).
+- Each release goes out before the next one starts.
+
+---
+
+## 2.43.0: clean, play and scold animations
+
+Today only **Pat** has proper per-pet animations (`window.spritePat` in
+`vscode/media/sprites.js`). Play is the same jump and spin for every pet,
+Scold is the same 10 px flinch, and Clean has no animation (the poop just
+disappears).
+
+| Item | Status | Notes |
+|---|---|---|
+| `window.spriteClean` | `[ ]` | Shared routine: a broom sweeps across, the mess turns to sparkles, the pet shakes happily. New `cleaned` reaction |
+| `window.spritePlay` | `[ ]` | Shared routine: a ball comes in, the pet chases or bats it, then celebrates. Replaces the jump and spin |
+| `window.spriteScold` | `[ ]` | Shared routine: a wagging-finger hand (drawn like the pat hand), then a sulk: sweat drop, "hmph", head down. Replaces the flinch |
+| Per-pet flair | `[ ]` | Cat, dog, snake, sheep, classic, kangaroo, dragon, Tim, Stu, Skippy. Examples: cat licks a paw and turns its back; dog shakes off, fetches, ducks its tail; dragon puffs smoke; Stu hand-vacs and blushes |
+| Answered calls | `[ ]` | Answering a poop, misbehaviour or play call plays the same animation |
+| Reduced motion | `[ ]` | Respected, as for Pat |
+| Tests | `[ ]` | Motion per species, particle kinds and durations, like the `spritePat` tests |
+
+- Motion, props and particles only: **no sprite pixel changes**, so the
+  sprite-drawing rules are untouched. Each per-pet routine is storyboarded
+  for the user before it is coded.
+- The animations live in the shared webview, so VS Code, PyCharm and the
+  mobile app all get them.
+
+---
+
+## 2.44.0: Scoop Coin and the Codotchi shop
+
+Scoop Coin sits **alongside** XP and levels (both are kept). Coins belong to
+the trainer, like XP: they carry over to the next pet and survive death. They
+never affect leaderboard eligibility.
+
+### Earning
+
+| Source | Scoop Coins | Daily cap | XP (for comparison) |
+|---|---|---|---|
+| Answer an attention call | 5 | 50 | 10 (100/day) |
+| Win a mini-game | 5 | 30 | 10 (50/day) |
+| Lose a mini-game | 1 | 5 | 0 |
+| Coding activity | 1 per reward | 20 | 2 (40/day) |
+| Commit | 5 | 30 | 15 (90/day) |
+| Each daily challenge | 10 | 30 | 25 |
+| All three dailies (bonus) | 15 | 15 | 25 |
+| Pet evolves | 25 | none | 30 |
+| Achievement unlocked | 25 | none | 50 |
+| Friend visit or Play together (from 2.45) | 3 | 15 | none |
+
+A typical IDE day is about 100–130 coins, with a hard ceiling of about 230. A
+phone day without coding is about 60–90.
+
+### Prices
+
+Shop items are a boost on top of the free actions, never a replacement.
+
+| Tab | Item | Price | Effect |
+|---|---|---|---|
+| Food and snacks | Treat snack | 15 | Snack-level hunger, extra happiness, doesn't count toward over-snacking |
+| | Gourmet meal | 30 | About 25 hunger (Feed gives 15) |
+| Medicine and care | Vitamin | 25 | Small health boost; not sold while sick |
+| | Quick cure | 60 | Cures in one dose |
+| | Energy drink | 35 | Some energy back; once per game day |
+| Toys | The existing toy items | 50–80 | Cheer the pet up; reusable, with a cooldown |
+| Decorations | The existing decor items | 100–200 | Floor decor (max 3); kept between pets |
+| Hats | Cap, beanie, bow, party hat, crown | 250–600 | Worn on the pet; owned forever |
+
+A day buys a couple of consumables, a toy takes about a day, and a hat about
+2–5 days.
+
+### Work items
+
+| Item | Status | Notes |
+|---|---|---|
+| `trainer.scoopCoins` + daily cap buckets | `[ ]` | Core `gameEngine.ts` and Kotlin `Progression.kt`; bump `schemaVersion`, default 0 |
+| Items for everyone | `[ ]` | Take the bag, `ITEM_CATALOG` and `use_item` out of the `devModeSocial` gate; mini-game item drops stay |
+| Shop screen | `[ ]` | Tabs, coin balance, buy confirm, "Owned" for hats and decor; coin count on the level line |
+| Hats | `[ ]` | One head anchor per species and stage in the sprite metadata; drawn over the sprite, following walk, mood and reaction transforms. Each hat storyboarded for the user first |
+| Router | `[ ]` | `buy_item`, `wear_hat` in `commandRouter.ts` |
+| Terminal | `[ ]` | `/codotchi shop`, `/codotchi buy <item>`, coins in `status`; Claude Desktop tools to match |
+| Tests | `[ ]` | Earning caps, buying without enough coins, persistence and migration, Kotlin parity fixture |
+
+---
+
+## 2.45.0: friends made public
+
+The friends preview (v2.36.0–v2.37.1: CPU friends, gifts, Play together,
+marriage, matchmaker) is behind `codotchi.devModeSocial`.
+
+| Item | Status | Notes |
+|---|---|---|
+| Public setting | `[ ]` | Swap `codotchi.devModeSocial` for `codotchi.friends.enabled` (PyCharm to match); restore README, `plugin.xml` and user-guide sections |
+| First follow-ups | `[ ]` | Agree the list with the user at the start of the release. Candidates: friend greeting reactions, shared meal (uses shop food), friendship-level unlocks, friend album, souvenirs (rare items you can't buy) |
+
+The rest (sleepover, home visits, competing, rivalry, offspring redesign,
+real-user visits) stays in [`FUTURE_IDEAS.md`](FUTURE_IDEAS.md).
+
+---
+
+## 2.46.0: sound and secret characters
+
+| Item | Status | Notes |
+|---|---|---|
+| Sound effects | `[ ]` | Short synthesised sounds (WebAudio, so no asset licensing) for hatch, evolve, death, feed, play win/lose, sleep/wake and attention calls |
+| Mute | `[ ]` | `codotchi.soundEnabled` setting (default off) plus a mute toggle in the panel; Reduced motion also mutes; PyCharm to match |
+| Secret character art | `[ ]` | Dedicated art for the secret characters (today they reuse other sprites), hidden in the evolution preview. Follows the sprite-sketching flow: adult first, user confirms each step |
+
+---
+
+## 3.0.0 gate
+
+- [ ] 2.43.0–2.46.0 released
+- [ ] **ASCII art:** the user is keeping the six sourced pieces (see
+      `packages/core/ASCII_ART_CREDITS.md`). Record the GitHub repo and
+      licence they came from in all four copies of the credits file, then
+      remove the "do not publish" notices (e.g. `opencode-codotchi/README.md`).
+      Only the terminal plugins contain them; VS Code and PyCharm are not
+      affected.
+- [ ] **Demo videos**, 10–15 s each, recorded by the user: hatching,
+      answering a whim, the token-cost bubble, seasons, Deathless /
+      Afterlife, the shop and a hat. Embedded in the READMEs as GIF/MP4.
+- [ ] **Launch screenshot**, captured by the user: the pet in the IDE
+      sidebar, ideally showing the new animations, the shop and a hat.
+- [ ] Version 3.0.0 across all five platforms, CHANGELOG and `plugin.xml`
+      notes, GitHub release.
+
+---
+
+## Marketing drafts
+
+Copied unchanged from the archived September 2026 backlog (§5). Update them
+for 3.0.0 before posting.
+
+Suggested visuals: `dragon_adult_1x.png`, `dog_adult_1x.png`,
+`kangaroo_adult_1x.png` and `example_skippy.png` from the repo root, plus a
+short screen recording of the pet reacting to a save or commit and the
+"Today's Token Cost" readout.
+
+### 5.1 LinkedIn
+
+> I built a Tamagotchi that lives in my IDE. 🥚➡️🐉
+>
+> codotchi is a pixel-art virtual pet for developers. It hatches from an egg,
+> grows through five life stages, and evolves based on how well you look after
+> it. Feed it, play mini-games, put it to bed, clean up after it… and it
+> reacts to your real work: saves and commits make it happier.
+>
+> The part I'm most pleased with: it keeps an eye on your AI spend. Your pet
+> shows today's Claude Code / OpenCode token cost and GitHub Copilot quota, so
+> you get a gentle nudge before a long agent session gets expensive.
+>
+> It runs in:
+> 🔹 VS Code
+> 🔹 JetBrains IDEs (PyCharm, IntelliJ…)
+> 🔹 Claude Code
+> 🔹 OpenCode
+> 🔹 Claude Desktop
+>
+> There's a public leaderboard too. Submit your pet when it dies, or push live
+> progress while it's still going.
+>
+> It's free and open source: github.com/dylscoop/codotchi
+> Coming soon: bulk sprites for all the zodiac animals, Scottish and Aussie
+> language packs, and visiting your friends' codotchis.
+>
+> What would you want your coding pet to react to? 👇
+>
+> #DeveloperTools #VSCode #JetBrains #ClaudeCode #AI #OpenSource #IndieDev #PixelArt
+
+### 5.2 Instagram — launch post
+
+> Meet your new coding buddy 🐣💻
+>
+> codotchi is a Tamagotchi that lives in your IDE. Feed it, play with it and
+> keep it clean, and it levels up every time you save or commit ✨
+>
+> 🐉 Dragons, dogs, cats, kangaroos and more
+> 🎮 Built-in mini-games
+> 💸 Tracks your AI token spend
+> 🏆 Public leaderboard
+>
+> Free for VS Code, JetBrains, Claude Code, OpenCode and Claude Desktop.
+> Link in bio 🔗
+>
+> #codinglife #programmer #developer #tamagotchi #pixelart #vscode #indiedev #techtok #100daysofcode #devlife
+
+**Suggested carousel:** 1) egg → 2) baby → 3) adult dragon → 4) the sidebar
+mid-mini-game → 5) the leaderboard page.
+
+### 5.3 Instagram — feature teaser (language packs)
+
+> Your codotchi's picking up an accent 🏴󠁧󠁢󠁳󠁣󠁴󠁿🇦🇺
+>
+> "Skippy's lookin' awfy peely-wally" 🤒
+> "Strewth, that's heaps of tokens!" 💸
+>
+> Scottish and Aussie language packs are coming soon. Which accent should
+> be next? 👇
+>
+> #codotchi #pixelart #developer #scotland #australia #codinghumour #indiedev
+
+### 5.4 X / Threads (short)
+
+> I made a Tamagotchi for your IDE 🥚 It evolves when you code, gets sick if
+> you ignore it, and tells you how much Claude has cost you today 💸
+> VS Code · JetBrains · Claude Code · OpenCode · Claude Desktop
+> github.com/dylscoop/codotchi

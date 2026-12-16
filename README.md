@@ -320,8 +320,10 @@ codotchi/
     ├── DEV_NOTES.md         Developer notes
     ├── SPRITES.md           Sprite index
     ├── sprites/             Per-pet-type sprite markdown files
+    ├── RELEASE_PLAN.md      Release plan to 3.0.0
+    ├── FUTURE_IDEAS.md      Open ideas not yet scheduled
     ├── MOBILE_PLAN.md       Phone app plan
-    ├── vscode/              VS Code-specific dev docs (FEATURES)
+    ├── vscode/              Feature spec (FEATURES.md)
     ├── history/             Older changelog, bug log and retired docs
     └── adr/                 Architecture Decision Records
 ```
