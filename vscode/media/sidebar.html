@@ -31,16 +31,6 @@
       </div>
     </div>
 
-    <label class="field-label" for="pet-name">Name</label>
-    <input
-      id="pet-name"
-      class="text-input"
-      type="text"
-      maxlength="16"
-      placeholder="Enter a name…"
-      value="Codotchi"
-    />
-
     <label class="field-label">Type</label>
     <div class="option-row" role="group" aria-label="Pet type">
       <button class="opt-btn selected" data-value="codeling">Codeling</button>
@@ -378,6 +368,16 @@
       <span id="evolution-prompt-title" class="evolution-prompt-title">✨ Your pet is evolving!</span>
       <span class="evolution-prompt-hint">Click to evolve</span>
     </button>
+  </div>
+
+  <!-- Naming: once the egg hatches, the player names the pet (it can't be named before, the egg keeps its animal secret) -->
+  <div id="naming-overlay" class="evolution-overlay naming-overlay hidden">
+    <form id="naming-form" class="evolution-prompt naming-prompt" autocomplete="off">
+      <span id="naming-title" class="evolution-prompt-title">🐣 Your egg hatched!</span>
+      <label class="evolution-prompt-hint" for="naming-input">What will you call it?</label>
+      <input id="naming-input" class="text-input" type="text" maxlength="16" placeholder="Enter a name…" />
+      <button id="btn-naming-ok" class="action-btn primary" type="submit">Name it</button>
+    </form>
   </div>
 
   <script src="{{spriteConstantsUri}}"></script>

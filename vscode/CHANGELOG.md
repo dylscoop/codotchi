@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.43.0] - Unreleased
+
+- Every pet reacts to being cleaned up after and scolded in its own way: a
+  broom sweeps the mess away before your pet's happy reaction, and a scolding
+  ends in a sulk.
+- Classic kicks a ball after a game.
+- Eggs can't be fed, and their needs stay full until they hatch.
+- You name your pet once the egg hatches and you can see what it is, instead
+  of before hatching.
+
 ## [2.40.2] - Unreleased
 
 - New mascot, Scout, and a simpler README: pet types and mini-games first,

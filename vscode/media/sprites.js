@@ -1124,7 +1124,7 @@
    * @returns {number}
    */
   function eggHatchProgress(state) {
-    var hatchDays = window.SPRITE_EGG_HATCH_DAYS || 0.267;
+    var hatchDays = window.SPRITE_EGG_HATCH_DAYS || 0.04;
     return Math.max(0, Math.min(1, (state.dayTimer || 0) / hatchDays));
   }
 
@@ -2074,7 +2074,7 @@
 
   // =========================================================================
   // Mood layer — props, body motion and particles drawn around the pet
-  // (FEATURES_2.md §3.1). The sprite pixels themselves are never changed;
+  // (developer_notes/history/FEATURES_2.md §3.1). The sprite pixels themselves are never changed;
   // real per-mood art can be added as DEFS[type][stage + "_" + mood] and is
   // picked up by the grid lookup in renderSpriteGrid.
   // =========================================================================
@@ -2194,10 +2194,10 @@
     for (var i = particles.length - 1; i >= 0; i--) {
       var p = particles[i];
       p.age += dt;
-      if (p.kind === "tear" || p.kind === "crumb") { p.vy += MOOD_GRAVITY * dt; }
+      var falls = (p.kind === "tear" || p.kind === "crumb" || p.kind === "drop" || p.kind === "sweat");
+      if (falls) { p.vy += MOOD_GRAVITY * dt * (p.kind === "sweat" ? 0.25 : 1); }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      var falls = (p.kind === "tear" || p.kind === "crumb");
       if (p.age >= p.life || (falls && p.y >= floorY)) { particles.splice(i, 1); }
     }
   }
@@ -2241,6 +2241,26 @@
         ctx.fillRect(x, y, 2 * px, 2 * px);
         ctx.fillStyle = "#ffffff";                    // peel-corner shine
         ctx.fillRect(x, y, px, px);
+      } else if (p.kind === "drop") {                 // water shaken off
+        ctx.fillStyle = "#9fd4ff";
+        ctx.fillRect(x, y, px, px);
+      } else if (p.kind === "sweat") {                // scolded: a teardrop by the head
+        ctx.fillStyle = "#7fb8ff";
+        ctx.fillRect(x, y, px, px);                   // point
+        ctx.fillRect(x - px, y + px, 3 * px, 2 * px); // round body
+        ctx.fillRect(x, y + 3 * px, px, px);          // bottom
+        ctx.fillStyle = "#d8ecff";
+        ctx.fillRect(x - px, y + px, px, px);         // shine
+      } else if (p.kind === "word") {                 // "hmph", "...", "sss"
+        ctx.fillStyle = "#c8c8c8";
+        ctx.font = "bold 7px monospace";
+        ctx.fillText(p.text || "hmph", x, y);
+      } else if (p.kind === "ring") {                 // the dragon's smoke ring, growing as it drifts
+        ctx.strokeStyle = "#d0d0d0";
+        ctx.lineWidth = Math.max(1, px);
+        ctx.beginPath();
+        ctx.arc(x, y, (2 + 3 * p.age / p.life) * px, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
     ctx.restore();
@@ -2515,6 +2535,317 @@
   }
 
   // =========================================================================
+  // Care reactions — Clean and Scold for every pet, and Classic's Play kick
+  // =========================================================================
+  //
+  // Clean: a broom (Stu: a hand-vac) sweeps the floor for the first
+  // CLEAN_SWEEP_END of the reaction, the poops turning to sparkles as it
+  // passes, then the pet does its own little reaction.
+  // Scold: a wagging-finger hand over the head for the first SCOLD_HAND_END,
+  // then the pet sulks in its own way, with a sweat drop and a grey "hmph".
+  // Motions use the pat convention ({dx, dy, sx, sy, rot}, anchored at the
+  // feet, identity at t = 0 and 1) plus `flip`: true while the pet turns its
+  // back. dx and rot are forward-relative (the sidebar mirrors them for a pet
+  // facing left).
+
+  var CLEAN_DURATION_MS = 1400;
+  var SCOLD_DURATION_MS = 1200;
+  var KICK_DURATION_MS  = 1100;
+  var CLEAN_SWEEP_END   = 0.6;
+  var SCOLD_HAND_END    = 0.5;
+  var CARE_PARTICLE_MAX = 24;
+
+  var REST = { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, flip: false };
+  function careMove(m) {
+    return { dx: m.dx || 0, dy: m.dy || 0, sx: m.sx === undefined ? 1 : m.sx,
+             sy: m.sy === undefined ? 1 : m.sy, rot: m.rot || 0, flip: !!m.flip };
+  }
+  function clamp01(t) { return Math.max(0, Math.min(1, t)); }
+  /** True from a to b of the phase (u in 0..1), for turning the back. */
+  function within(u, a, b) { return u > a && u < b; }
+
+  // Each pet's reaction after the sweep, for u in [0, 1] (e = 0 → 1 → 0)
+  var CLEAN_MOTION = {
+    // Licks a paw: three little head dips
+    cat: function (u, e) { return careMove({ dy: Math.abs(Math.sin(u * Math.PI * 3)) * 2 * e, rot: 0.05 * e }); },
+    // Full-body shake-off
+    dog: function (u, e) { var s = Math.sin(u * Math.PI * 12) * e; return careMove({ dx: s * 3, rot: s * 0.08 }); },
+    // Proud stretch up out of its coil
+    snake: function (u, e) { return careMove({ sx: 1 - e * 0.06, sy: 1 + e * 0.15 }); },
+    // Fleece fluffs out
+    sheep: function (u, e) { return careMove({ sx: 1 + e * 0.12, sy: 1 + e * 0.06 }); },
+    // One big proud hop
+    kangaroo: function (u, e) { return careMove({ dy: -e * 16, sy: 1 + e * 0.06 }); },
+    // Bobs up to blow a smoke ring
+    dragon: function (u, e) { return careMove({ dy: -e * 4 }); },
+    // Proud stretch
+    tim: function (u, e) { return careMove({ sy: 1 + e * 0.08, sx: 1 - e * 0.03 }); },
+    // Pleased little hop after vacuuming
+    stu: function (u, e) { return careMove({ dy: -e * 5 }); },
+    // Happy squish bounce (also every species drawn as classic)
+    classic: function (u) {
+      var q = Math.abs(Math.sin(u * Math.PI * 2));
+      return careMove({ dy: -q * 6, sx: 1 + q * 0.06, sy: 1 - q * 0.08 });
+    },
+  };
+
+  // Each pet's sulk after the finger wag, for u in [0, 1]
+  var SCOLD_MOTION = {
+    // Turns its back
+    cat: function (u, e) { return careMove({ flip: within(u, 0.1, 0.92), sy: 1 - e * 0.03 }); },
+    // Ducks low, head and tail down
+    dog: function (u, e) { return careMove({ sx: 1 + e * 0.06, sy: 1 - e * 0.18, rot: e * 0.05 }); },
+    // Hisses and shrinks back into a coil
+    snake: function (u, e) {
+      return careMove({ dx: -e * 3, sx: 1 + e * 0.08, sy: 1 - e * 0.2 });
+    },
+    // Stamps, then turns away
+    sheep: function (u, e) {
+      var stamp = u < 0.4 ? Math.abs(Math.sin(u / 0.4 * Math.PI * 2)) * 2 : 0;
+      return careMove({ dy: -stamp, flip: within(u, 0.4, 0.92), sy: 1 - e * 0.03 });
+    },
+    // Leans back and turns away
+    kangaroo: function (u, e) { return careMove({ rot: -e * 0.12, flip: within(u, 0.3, 0.92) }); },
+    // Sulky smoke, sinks lower in its hover
+    dragon: function (u, e) { return careMove({ dy: e * 6, sy: 1 - e * 0.05 }); },
+    // Blushes and looks away
+    tim: function (u) { return careMove({ flip: within(u, 0.15, 0.9) }); },
+    stu: function (u) { return careMove({ flip: within(u, 0.15, 0.9) }); },
+    // Deflates (also every species drawn as classic)
+    classic: function (u, e) { return careMove({ sx: 1 + e * 0.1, sy: 1 - e * 0.25 }); },
+  };
+
+  function careKey(table, spriteType) { return table[spriteType] ? spriteType : "classic"; }
+
+  /** Body motion for the Clean reaction at t (0..1). */
+  function cleanMotion(spriteType, t) {
+    t = clamp01(t);
+    if (t <= CLEAN_SWEEP_END) { return careMove(REST); }
+    var u = (t - CLEAN_SWEEP_END) / (1 - CLEAN_SWEEP_END);
+    return CLEAN_MOTION[careKey(CLEAN_MOTION, spriteType)](u, Math.sin(u * Math.PI));
+  }
+
+  /** Body motion for the Scold reaction at t (0..1): a small flinch, then the sulk. */
+  function scoldMotion(spriteType, t) {
+    t = clamp01(t);
+    if (t <= SCOLD_HAND_END) {
+      var f = t / SCOLD_HAND_END;
+      return careMove({ dx: -Math.sin(f * Math.PI) * 3 });
+    }
+    var u = (t - SCOLD_HAND_END) / (1 - SCOLD_HAND_END);
+    return SCOLD_MOTION[careKey(SCOLD_MOTION, spriteType)](u, Math.sin(u * Math.PI));
+  }
+
+  /** How much of the sulk has played (0..1, 0 during the finger wag), for the blush. */
+  function scoldSulk(t) { t = clamp01(t); return t <= SCOLD_HAND_END ? 0 : (t - SCOLD_HAND_END) / (1 - SCOLD_HAND_END); }
+
+  /** Stu vacuums instead of sweeping. */
+  function cleanTool(spriteType) { return spriteType === "stu" ? "vac" : "broom"; }
+
+  /**
+   * Where the broom is at t: it crosses the floor from one side to the other
+   * in three strokes (a back-and-forth on top of the steady crossing), and is
+   * gone once the sweep is over. Returns { x, alpha, stroke } or null.
+   * fromLeft: which side it starts on. w: stage width.
+   */
+  function cleanToolPos(t, w, fromLeft) {
+    t = clamp01(t);
+    if (t >= CLEAN_SWEEP_END) { return null; }
+    var p = t / CLEAN_SWEEP_END;
+    var start = w * 0.04, end = w * 0.88;
+    var across = start + (end - start) * p;
+    var x = fromLeft ? across : w - across;
+    var stroke = Math.sin(p * Math.PI * 6);
+    return { x: x + stroke * w * 0.025, alpha: clamp01(Math.min(p, 1 - p) * 10), stroke: stroke };
+  }
+
+  /**
+   * Broom (or Stu's hand-vac) standing on the floor at x, tilting with the
+   * stroke. px = prop pixel size; floorY = the y of the ground under the pet.
+   */
+  function drawCleanTool(ctx, tool, pos, floorY, px) {
+    if (!pos) { return; }
+    var u = Math.max(1, Math.round(px * 0.75));
+    var lean = Math.round(pos.stroke * 2);
+    ctx.save();
+    ctx.globalAlpha = pos.alpha;
+    function cell(cx, cy, cw, ch, colour) {
+      ctx.fillStyle = colour;
+      ctx.fillRect(Math.round(pos.x + cx * u), Math.round(floorY + cy * u), cw * u, ch * u);
+    }
+    if (tool === "vac") {
+      cell(-1 + lean, -12, 1, 6, "#5a5a66");       // handle
+      cell(-3, -6, 6, 3, "#e05252");              // body
+      cell(-3, -6, 6, 1, "#ff8080");              // shine
+      cell(2, -4, 1, 1, "#ffd54a");               // power light
+      cell(-5, -3, 3, 2, "#8a8f98");              // nozzle
+      cell(-6, -1, 4, 1, "#5a5a66");              // nozzle tip on the floor
+    } else {
+      for (var i = 0; i < 9; i++) {               // handle, leaning with the stroke
+        cell(Math.round(lean * (9 - i) / 9), -13 + i, 1, 1, "#8b5a2b");
+      }
+      cell(-2, -4, 5, 1, "#c0392b");              // binding
+      cell(-3, -3, 7, 3, "#e8c15a");              // bristles
+      cell(-3, -1, 7, 1, "#c9a03c");
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Particles for the Clean reaction. care = per-reaction memo:
+   * { pooXs: [x...], pooY, done: {}, ringDone } — the poops' positions when
+   * the clean started; each turns to sparkles once the broom reaches it.
+   */
+  function spawnCleanParticles(particles, spriteType, box, facingLeft, dt, rand, t, care, toolPos) {
+    rand = rand || Math.random;
+    var add = [];
+    if (toolPos) {
+      if (rand() < dt * 14) {
+        add.push({ kind: "dust", x: toolPos.x + (rand() - 0.5) * 6, y: care.floorY - 2,
+                   vx: (rand() - 0.5) * 16, vy: -5, life: 0.45 });
+      }
+      for (var i = 0; i < (care.pooXs || []).length; i++) {
+        if (care.done[i] || Math.abs(toolPos.x - care.pooXs[i]) > 8) { continue; }
+        care.done[i] = true;
+        for (var s = 0; s < 4; s++) {
+          add.push({ kind: "sparkle", x: care.pooXs[i] + rand() * 10, y: care.pooY + rand() * 8,
+                     vx: (rand() - 0.5) * 12, vy: -14 - rand() * 8, life: 0.8 });
+        }
+      }
+    } else if (t > CLEAN_SWEEP_END) {
+      var headX = patHeadX(box, facingLeft);
+      if (spriteType === "dog" && rand() < dt * 18) {
+        var side = rand() < 0.5 ? -1 : 1;
+        add.push({ kind: "drop", x: box.x + box.w * (side < 0 ? 0.15 : 0.85), y: box.y + box.h * 0.4,
+                   vx: side * (20 + rand() * 14), vy: -18 - rand() * 8, life: 1 });
+      } else if (spriteType === "dragon" && !care.ringDone && t > CLEAN_SWEEP_END + 0.1) {
+        care.ringDone = true;
+        add.push({ kind: "ring", x: facingLeft ? box.x : box.x + box.w, y: box.y + box.h * 0.3,
+                   vx: (facingLeft ? -1 : 1) * 14, vy: -8, life: 1.2 });
+      } else if (spriteType === "cat" && rand() < dt * 4) {
+        add.push({ kind: "sparkle", x: facingLeft ? box.x + box.w * 0.15 : box.x + box.w * 0.85,
+                   y: box.y + box.h * 0.75, vx: 0, vy: -8, life: 0.5 });
+      } else if (spriteType !== "dog" && spriteType !== "dragon" && spriteType !== "cat" && rand() < dt * 3) {
+        add.push({ kind: "sparkle", x: headX + (rand() - 0.5) * box.w * 0.6, y: box.y,
+                   vx: 0, vy: -10, life: 0.6 });
+      }
+    }
+    pushCare(particles, add);
+  }
+
+  /** Particles for the Scold reaction: sweat drop, then "hmph" / "..." / "sss" (and smoke for the dragon). */
+  function spawnScoldParticles(particles, spriteType, box, facingLeft, dt, rand, t, care) {
+    rand = rand || Math.random;
+    var add = [];
+    // A pet that turns its back has its head on the other side while it sulks
+    if (scoldMotion(spriteType, SCOLD_HAND_END + (1 - SCOLD_HAND_END) * 0.5).flip) { facingLeft = !facingLeft; }
+    var headX = patHeadX(box, facingLeft);
+    if (t > SCOLD_HAND_END && !care.sweatDone) {
+      care.sweatDone = true;
+      add.push({ kind: "sweat", x: headX + (facingLeft ? -box.w * 0.15 : box.w * 0.15), y: box.y + box.h * 0.1,
+                 vx: 0, vy: 0, life: 1 });
+    }
+    if (t > SCOLD_HAND_END + 0.08 && !care.wordDone) {
+      care.wordDone = true;
+      var word = spriteType === "dog" ? "..." : spriteType === "snake" ? "sss" : "hmph";
+      add.push({ kind: "word", text: word, x: headX + (facingLeft ? -14 : 4), y: box.y - 2,
+                 vx: facingLeft ? -4 : 4, vy: -8, life: 1.1 });
+    }
+    if (spriteType === "dragon" && t > SCOLD_HAND_END && rand() < dt * 5) {
+      add.push({ kind: "puff", x: facingLeft ? box.x : box.x + box.w, y: box.y + box.h * 0.3,
+                 vx: (facingLeft ? -1 : 1) * 6, vy: -4, life: 0.9 });
+    }
+    pushCare(particles, add);
+  }
+
+  function pushCare(particles, add) {
+    for (var j = 0; j < add.length && particles.length < CARE_PARTICLE_MAX; j++) {
+      add[j].age = 0;
+      particles.push(add[j]);
+    }
+  }
+
+  /** The wagging finger over the head, for the first part of a scold. */
+  function drawScoldHand(ctx, t, box, facingLeft, px) {
+    t = clamp01(t);
+    if (t >= SCOLD_HAND_END) { return; }
+    var f = t / SCOLD_HAND_END;
+    var hp = px * PAT_HAND_SCALE;
+    var wag = Math.sin(f * Math.PI * 6) * 1.5 * hp;
+    var hx = patHeadX(box, facingLeft) - 2 * hp + wag;
+    var baseY = box.y - 3 * hp;
+    function cell(cx, cy, cw, ch) {
+      var x0 = Math.round(hx + cx * hp), y0 = Math.round(baseY + cy * hp);
+      ctx.fillRect(x0, y0, Math.max(1, Math.round(hx + (cx + cw) * hp) - x0),
+                           Math.max(1, Math.round(baseY + (cy + ch) * hp) - y0));
+    }
+    ctx.save();
+    ctx.globalAlpha = clamp01(Math.min(f, 1 - f) * 8);
+    ctx.fillStyle = "#4a90d9";                       // sleeve cuff
+    cell(0, 0, 4, 2);
+    ctx.fillStyle = "#f5c5a3";                       // fist
+    cell(0, -3, 4, 3);
+    cell(1, -7, 1, 4);                               // raised index finger
+    ctx.fillStyle = "#d9a07c";                       // knuckle shading
+    cell(0, -1, 4, 1);
+    ctx.restore();
+  }
+
+  /** True for pets whose after-game Play is kicking a ball (Classic). */
+  function playKicks(spriteType, stage) { return drawsAsClassic(spriteType, stage); }
+
+  /**
+   * Classic's kick: lean back to wind up, swing forward, small hop after.
+   * Identity at t = 0 and 1.
+   */
+  function kickMotion(t) {
+    t = clamp01(t);
+    if (t < 0.25) { return careMove(REST); }
+    if (t < 0.4) { var w = Math.sin((t - 0.25) / 0.15 * Math.PI / 2); return careMove({ rot: -0.15 * w, dx: -2 * w }); }
+    if (t < 0.5) { var k = (t - 0.4) / 0.1; return careMove({ rot: -0.15 + 0.35 * k, dx: -2 + 6 * k }); }
+    var r = (t - 0.5) / 0.5;
+    var back = 1 - r;
+    return careMove({ rot: 0.2 * back * back, dx: 4 * back, dy: -Math.sin(Math.min(1, r * 2) * Math.PI) * 6 });
+  }
+
+  /**
+   * Where the ball is: rolls in from ahead of the pet (t 0..0.45) to its
+   * feet, then flies off in an arc the way the pet faces. Returns
+   * { x, y, alpha } with y the ball's bottom, or null once it's gone.
+   */
+  function kickBallPos(t, box, facingLeft, stageW) {
+    t = clamp01(t);
+    var dir = facingLeft ? -1 : 1;
+    var foot = facingLeft ? box.x - 2 : box.x + box.w + 2;
+    var feetY = box.y + box.h;
+    if (t < 0.45) {
+      var r = t / 0.45;
+      var ease = 1 - (1 - r) * (1 - r);
+      return { x: foot + dir * (1 - ease) * box.w * 1.5, y: feetY, alpha: clamp01(r * 6) };
+    }
+    var f = (t - 0.45) / 0.55;
+    var dist = Math.max(stageW || 0, box.w * 6);
+    return { x: foot + dir * f * dist, y: feetY - Math.sin(Math.min(1, f * 1.4) * Math.PI) * box.h * 1.2,
+             alpha: clamp01((1 - f) * 4) };
+  }
+
+  /** A small black-and-white ball, bottom-centre at (pos.x, pos.y). */
+  function drawKickBall(ctx, pos, px) {
+    if (!pos || pos.alpha <= 0) { return; }
+    var u = Math.max(2, Math.round(px * 0.75));       // never smaller than 8 px across
+    var x = Math.round(pos.x - 2 * u), y = Math.round(pos.y - 4 * u);
+    ctx.save();
+    ctx.globalAlpha = pos.alpha;
+    ctx.fillStyle = "#f4f4f4";
+    ctx.fillRect(x + u, y, 2 * u, 4 * u);
+    ctx.fillRect(x, y + u, 4 * u, 2 * u);
+    ctx.fillStyle = "#2b2b2b";
+    ctx.fillRect(x + u, y + u, u, u);
+    ctx.fillRect(x + 2 * u, y + 2 * u, u, u);
+    ctx.restore();
+  }
+
+  // =========================================================================
   // AI-usage device — the pet pulls out a phone, tablet or laptop while the
   // token-cost bubble is showing
   // =========================================================================
@@ -2608,6 +2939,26 @@
     MOTION:      PAT_MOTION,
     DEVICES:     USAGE_DEVICE,
     DEVICE_GAP:  DEVICE_GAP,
+  };
+  window.spriteCare = {
+    CLEAN_MS:        CLEAN_DURATION_MS,
+    SCOLD_MS:        SCOLD_DURATION_MS,
+    KICK_MS:         KICK_DURATION_MS,
+    CLEAN_MOTION:    CLEAN_MOTION,
+    SCOLD_MOTION:    SCOLD_MOTION,
+    cleanMotion:     cleanMotion,
+    scoldMotion:     scoldMotion,
+    scoldSulk:       scoldSulk,
+    cleanTool:       cleanTool,
+    cleanToolPos:    cleanToolPos,
+    drawCleanTool:   drawCleanTool,
+    spawnClean:      spawnCleanParticles,
+    spawnScold:      spawnScoldParticles,
+    drawScoldHand:   drawScoldHand,
+    playKicks:       playKicks,
+    kickMotion:      kickMotion,
+    kickBallPos:     kickBallPos,
+    drawKickBall:    drawKickBall,
   };
   window.SPRITES          = SPRITES;
   window.renderSpriteGrid = renderSpriteGrid;

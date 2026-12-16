@@ -77,7 +77,7 @@ function runAction(tmpBase, action) {
 
 async function petWithCall(overrides) {
   const ge = await import(pathToFileURL(path.join(distDir, "gameEngine.js")).href);
-  const pet = { ...ge.createPet("WhimBuddy", "codeling"), energy: 80, hunger: 60, happiness: 60, ...overrides };
+  const pet = { ...ge.createPet("WhimBuddy", "codeling"), stage: "baby", energy: 80, hunger: 60, happiness: 60, ...overrides };
   return ge.serialiseState(pet);
 }
 

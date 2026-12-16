@@ -646,6 +646,13 @@ class CodotchiPlugin : Disposable {
                     nextState = declineProposal(state)
                 }
 
+                // Naming the pet after it hatches (core commandRouter "rename")
+                "rename" -> {
+                    state ?: return@withLock
+                    val name = message["name"] as? String ?: return@withLock
+                    nextState = renamePet(state, name)
+                }
+
                 "new_game" -> {
                     val rawName = (message["name"]    as? String)?.trim() ?: ""
                     val petType = (message["petType"] as? String) ?: "codeling"

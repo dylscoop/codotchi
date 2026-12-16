@@ -21,7 +21,7 @@ class ProgressionTest {
     private val oneAm = at(1)
 
     /** A pet with no daily challenges today, so XP amounts are exact. */
-    private fun pet(): PetState = createPet("Pixel", "codeling", "neon").copy(dailies = DailyChallenges(day = localDayKey(noon)))
+    private fun pet(): PetState = createPet("Pixel", "codeling", "neon").copy(stage = "baby", dailies = DailyChallenges(day = localDayKey(noon)))
 
     private fun petWithPicks(now: Long, streak: Int = 0, streakDay: String = ""): PetState =
         createPet("Pixel", "codeling", "neon").copy(

@@ -347,3 +347,17 @@ the snowman.
 
 **Fix:** In winter the Christmas tree stays and both cat trees stand in the
 middle of the stage. Other seasons are unchanged.
+
+## BUGFIX-234 - OpenCode spend left out replies through Claude Agent
+
+**Status:** Fixed (branch `feat/2.43.0-animations`)
+**File:** `opencode-codotchi/src/pricing.ts`
+
+**Problem:** OpenCode records $0 for every reply through the Claude Agent
+provider (`claude-agent/opus`), so the codotchi cost line, hourly rate and
+cost alerts left out all Claude usage.
+
+**Fix:** Claude Agent replies, and Anthropic replies recorded at $0, are now
+priced from their tokens at API-equivalent rates per model family
+(`claude-agent/opus`, `sonnet`, `haiku`, `fable`). These can be overridden in
+`codotchi-config.json`.

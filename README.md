@@ -247,12 +247,23 @@ OpenCode's own price table charges $0 for GitHub Copilot cache writes, so the
 plugin recomputes each reply's cost from its tokens using
 [GitHub's published Copilot rates](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing)
 for Claude models (e.g. Opus 5.5: $4 input, $0.20 cached input, $5 cache
-write, $20 output per 1M tokens). Other models use OpenCode's figure. To
-change a rate or price another model, add a `pricing` entry (USD per 1M
-tokens, any field optional) to `codotchi-config.json`:
+write, $20 output per 1M tokens). OpenCode records $0 for replies through
+**Claude Agent** (your Claude plan via Claude Code), so the plugin prices
+those at API-equivalent rates for each model family: `claude-agent/opus`,
+`sonnet`, `haiku` and `fable`. The same rates apply to an `anthropic` reply
+that OpenCode records at $0 (a Claude Pro/Max sign-in). Other models use
+OpenCode's figure. To change a rate or price another model, add a `pricing`
+entry (USD per 1M tokens, any field optional) to `codotchi-config.json`:
 
 ```json
-{ "pricing": { "github-copilot/claude-opus-5.5": { "cacheWrite": 5 } } }
+{ "pricing": { "github-copilot/claude-opus-5.5": { "cacheWrite": 5 }, "claude-agent/opus": { "output": 20 } } }
+```
+
+To make OpenCode's own spend display count Claude Agent too, give the models
+a `cost` in `~/.config/opencode/opencode.jsonc`:
+
+```jsonc
+{ "providers": { "claude-agent": { "models": { "opus": { "cost": { "input": 4, "output": 20, "cache": { "read": 0.2, "write": 5 } } } } } } }
 ```
 
 Both sides honour `XDG_CONFIG_HOME`, so set it (or leave it unset) the same
@@ -320,8 +331,10 @@ codotchi/
     ├── DEV_NOTES.md         Developer notes
     ├── SPRITES.md           Sprite index
     ├── sprites/             Per-pet-type sprite markdown files
+    ├── RELEASE_PLAN.md      Release plan to 3.0.0
+    ├── FUTURE_IDEAS.md      Open ideas not yet scheduled
     ├── MOBILE_PLAN.md       Phone app plan
-    ├── vscode/              VS Code-specific dev docs (FEATURES)
+    ├── vscode/              Feature spec (FEATURES.md)
     ├── history/             Older changelog, bug log and retired docs
     └── adr/                 Architecture Decision Records
 ```
@@ -336,7 +349,7 @@ Requires Node.js ≥ 18.
 cd vscode
 npm install
 npx vsce package
-# produces codotchi-2.42.1.vsix
+# produces codotchi-2.43.0.vsix
 ```
 
 ### JetBrains plugin
@@ -352,7 +365,7 @@ cd pycharm
 # Windows
 gradlew.bat buildPlugin
 
-# produces pycharm/build/distributions/pycharm-codotchi-2.42.1.zip
+# produces pycharm/build/distributions/pycharm-codotchi-2.43.0.zip
 ```
 
 ## Version history

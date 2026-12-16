@@ -59,6 +59,12 @@ data class PetState(
     val evolutionHeldUntilDay: Double? = null,
 
     /**
+     * False from the egg until the player names the hatched pet (renamePet).
+     * The webview asks for a name once the egg hatches; old saves count as named.
+     */
+    val nameChosen: Boolean = true,
+
+    /**
      * Monotonically-increasing fractional day counter.
      * `ageDays` is derived as `dayTimer.toInt()` each tick.
      * Advances by `1.0 / TICKS_PER_GAME_DAY_SLEEPING` per tick while sleeping,

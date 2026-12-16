@@ -80,6 +80,8 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   meal_refused: "Meal allowance used up — finish a full sleep to replenish it.",
   snack_refused: "Snack allowance used up or three snacks are already on the floor.",
   snack_refused_sick: "Too sick for a snack — give me medicine first.",
+  meal_refused_egg:   "I'm still an egg — eggs don't eat yet.",
+  snack_refused_egg:  "I'm still an egg — eggs don't eat yet.",
   play_refused_sick:  "Too sick to play — give me medicine first.",
   break_nap_no_wake:  "Shh... break nap. I'll wake up on my own soon.",
 };

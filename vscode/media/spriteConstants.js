@@ -75,7 +75,7 @@
   // ── Egg hatch progress ────────────────────────────────────────────────────
   /** dayTimer at which the egg hatches. Must match EVOLUTION_DAY_THRESHOLDS.egg
    *  in packages/core/src/gameEngine.ts (and Constants.kt); a test checks this. */
-  var EGG_HATCH_DAYS = 0.267;
+  var EGG_HATCH_DAYS = 0.04;
 
   // ── Sprite orientation ────────────────────────────────────────────────────
   /** Sprite types that use a portrait (32 cols × 48 rows) grid. */

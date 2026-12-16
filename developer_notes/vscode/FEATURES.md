@@ -33,7 +33,7 @@ Status legend:
 
 | Stage  | Duration (game days) | Status | Notes |
 |--------|----------------------|--------|-------|
-| Egg    | ~1d                  | `[x]`  | Auto-hatches after timer |
+| Egg    | ~0.04d (under 1 min) | `[x]`  | Auto-hatches after timer |
 | Baby   | ~6d                  | `[x]`  | Requires minimal care |
 | Child  | ~18d                 | `[x]`  | First stage of active care |
 | Teen   | ~72d                 | `[x]`  | 2 possible evolution variants per type |
@@ -59,11 +59,13 @@ See `DEV_NOTES.md` for the full per-type breakdown.
 | Care-score-based evolution tiers (best / mid / low) | `[x]` | |
 | Distinct character names per type × stage × tier | `[x]` | |
 | Visual difference between character variants | `[x]` | 14 zodiac pixel-art grids via sprites.js |
-| Tamagotchi-style sprite redesign | `[x]` | Redesigned (v1.4.0): rabbit, pig, sheep, dog — Redesigned (v1.6.0): monkey — Redesigned (v1.7.0): rooster — Redesigned (v1.8.0): dragon (Chinese imperial, floating, 5-coil serpentine body, gold pearl) — Redesigned (v1.9.0): cat (Tamagotchi-style generic house cat, pointy ears, whiskers, upward-curling tail, tabby stripes teen+) — Redesigned (v1.10.0): rat (low-slung elongated body, small round ears none on baby, pointed snout, whiskers teen+, long thin diagonal tail) — Redesigned (v1.11.0): horse (arched neck, diagonal mane cascade, long muzzle, flowing tail, tapered body, colour-3 hooves) — Tiger redesigned later; ox never redesigned. Ox, tiger and the other zodiac sprites have since been archived (`media/archived_sprites/`). New art for them is tracked under bulk sprite upload (see `developer_notes/FEATURES_SEPTEMBER_2026.md` §2.2) |
+| Tamagotchi-style sprite redesign | `[x]` | Redesigned (v1.4.0): rabbit, pig, sheep, dog — Redesigned (v1.6.0): monkey — Redesigned (v1.7.0): rooster — Redesigned (v1.8.0): dragon (Chinese imperial, floating, 5-coil serpentine body, gold pearl) — Redesigned (v1.9.0): cat (Tamagotchi-style generic house cat, pointy ears, whiskers, upward-curling tail, tabby stripes teen+) — Redesigned (v1.10.0): rat (low-slung elongated body, small round ears none on baby, pointed snout, whiskers teen+, long thin diagonal tail) — Redesigned (v1.11.0): horse (arched neck, diagonal mane cascade, long muzzle, flowing tail, tapered body, colour-3 hooves) — Tiger redesigned later; ox never redesigned. Ox, tiger and the other zodiac sprites have since been archived (`media/archived_sprites/`). New art for them is tracked under bulk sprite upload (see `developer_notes/FUTURE_IDEAS.md` §1.4) |
 | In-IDE sprite preview gallery | `[x]` | `codotchi.openSpritePreview` (dev mode) — uses real `renderSpriteGrid()` with mood/color/weight/facing/animate controls |
 | Evolution notification in event log | `[x]` | `evolved_to_*` event queues the `evolved` reaction (scale 1.0→1.3→1.0 with gold flash, 900 ms); no sound |
 | Click to evolve | `[x]` | Every evolution except the egg hatching: the webview keeps drawing the old form with a pulsing gold glow and covers the sidebar with "✨ <Name> is evolving! Click to evolve" (`#evolution-overlay`, game screen `inert`), so no button works until the click. The click plays the `evolved` reaction on the latest state. The engine has already evolved the pet; only the display waits (`holdForEvolutionReveal` in `sidebar.js`). A death, new game or no-game message drops the prompt |
 | Evolution held while unwell | `[x]` | A pet that reaches its threshold while sick or with hunger, happiness, energy or health at 0 does not evolve: `evolutionHeldUntilDay` is set to the next whole day and `evolution_held` is logged ("<Name> is ready to grow up, but has to be well first. Try again tomorrow."). It evolves on the first active tick of that day if well, or is held another day. The egg always hatches on time (`evolutionBlocked`, mirrored in the PyCharm engine) |
+| Name after hatching | `[x]` | v2.43.0: the setup screen has no name box; the egg starts with the default name (custom character's or "Codotchi") and `nameChosen: false`. Once it hatches (after the hatch animation) a prompt covers the sidebar ("🐣 It's a cat! What will you call it?", `#naming-overlay`) with the name prefilled; submitting posts `rename`, which the router (and PyCharm) send to `renamePet` (trimmed, max `PET_NAME_MAX_LENGTH` 16, blank keeps the name). Saved as `nameChosen`; old saves count as named. The terminal plugins' `/codotchi rename` uses `renamePet` too |
+| Egg has no needs | `[x]` | v2.43.0: a new pet starts with hunger, happiness and energy at 100 and `keepEggFull` holds them there after every tick and offline catch-up until it hatches, so the baby starts full. The egg can't be fed: `feedMeal` / `startSnack` / food items refuse with `meal_refused_egg` / `snack_refused_egg` (no allowance used), Feed and Snack are greyed out, and the terminal plugins say it's still an egg. No attention calls fire while it's an egg. Core engine + PyCharm `GameEngine.kt` |
 | Egg keeps its animal secret | `[x]` | While the pet is an egg the info line shows `???` instead of the animal and pet type, and the VS Code status bar tooltip leaves out `Sprite:` |
 | Egg-hatch animation | `[x]` | v2.22.0: the rocking widens 5°→12° as `dayTimer` nears the hatch threshold, with a faster wobble from 50% and shake bursts from 80%; cracks at 50% and 80%; `hatched` burst reaction on `evolved_to_baby` |
 
@@ -487,10 +489,11 @@ hands control back.
 | Event string | Animation | Duration |
 |--------------|-----------|----------|
 | `fed_meal` / `fed_snack` | Bob at the bowl: one bob for a snack, two for a meal | meal 1000 ms (v2.24.3), snack 500 ms |
-| `played` | Jump with 360° spin (canvas rotate transform) | 700 ms |
+| `played` | Jump with 360° spin (canvas rotate transform). v2.43.0: Classic (and every species drawn as classic) kicks a ball instead: a ball rolls in, Classic winds up and kicks it off-stage in an arc (`window.spriteCare.kickMotion` / `kickBallPos`) | 700 ms (Classic kick 1100 ms) |
 | `fell_asleep` | Slow drift downward to bottom-centre, then stop | 600 ms |
 | `woke_up` | Stretch scale from 0.8→1.0 upward | 400 ms |
-| `scolded` | Recoil: dart left or right ~10 px, then return | 500 ms |
+| `scolded` | v2.43.0 (`window.spriteCare`): a wagging-finger hand over the head while the pet flinches (first half), then each pet's sulk (`SCOLD_MOTION`): cat, sheep, kangaroo, Tim and Stu turn their backs (sheep stamps first, kangaroo leans back, Tim and Stu blush); dog ducks low; snake shrinks into a coil; dragon sinks with sulky smoke; classic deflates (unknown types use classic). A sweat drop and a grey "hmph" (dog "...", snake "sss") by the head (`careParticles`). Was a 500 ms recoil | 1200 ms |
+| `cleaned` | v2.43.0 (`window.spriteCare`): a broom (Stu: a hand-vac), sized to the poops, sweeps three strokes across the floor from the side away from the pet, kicking up dust; each poop that was there turns to sparkles as the broom reaches it. Then each pet's reaction (`CLEAN_MOTION`): cat licks a paw, dog shakes off water, snake stretches up, sheep fluffs out, kangaroo one big hop, dragon blows a smoke ring, Tim stretches, Stu hops, classic squish-bounces. A sleeping pet only gets the broom. Answering a poop call plays it too | 1400 ms |
 | `praised` | Jump + brief yellow flash behind sprite | 600 ms |
 | `evolved` | Scale up from 1.0→1.3→1.0 with colour flash | 900 ms |
 | `hatched` (`evolved_to_baby`) | Baby grows 0.5→1.0 out of the egg; shell halves fly apart; gold sparkles | 900 ms |
@@ -925,24 +928,24 @@ These are lower-priority ideas that require design work before implementation. A
 | **— Cosmetics & economy —** | | |
 | Gotchi Points currency | `[ ]` | Earned from minigame wins; spent in an in-game shop. Persisted in `PetState`. |
 | In-game shop | `[ ]` | Buy accessories, background skins, or extra colour palettes using Gotchi Points. |
-| Sprite animation frames | `[x]` | v2.39.0: dog/cat/sheep have an eight-pose distance-driven gait (see §17); other callers/species retain the legacy two-frame walk. Happy, sad, sleeping and eating retain their 2–3 frame flip-book mood layer; see FEATURES_2.md §3.1 |
+| Sprite animation frames | `[x]` | v2.39.0: dog/cat/sheep have an eight-pose distance-driven gait (see §17); other callers/species retain the legacy two-frame walk. Happy, sad, sleeping and eating retain their 2–3 frame flip-book mood layer; see `developer_notes/history/FEATURES_2.md` §3.1 |
 | Redesign minigame art | `[x]` | v2.22.2: `vscode/media/minigameArt.js` draws the Left / Right doors, the Higher or Lower number card, a spinning Coin Flip coin and a 3×5 bitmap font on the `#mg-canvas` overlay (was `#lr-canvas`), whole-pixel `fillRect` like the mood layer. See §4.1, §4.4, §4.6 |
 | Egg-hatch animation | `[x]` | Wiggle → crack → burst sequence before baby stage (v2.22.0; see §2.2). |
 | Seasonal / holiday characters | `[ ]` | Special evolution paths unlocked on calendar dates (e.g. Christmas, Halloween). |
 | Kangaroo character | `[x]` | Web-image-derived pixel-art sprite type (baby through senior stages) in the existing `sprites.js` pipeline; included in random hatch rotation and unlockable with character passcode `straya`. v2.33.1: boxes instead of Left / Right, Bounce is three big hops, and it speaks Aussie (see §14 custom characters). |
 | **— Platform & social —** | | |
-| Multiple simultaneous pets | `[ ]` | Tabbed or scrollable sidebar; pets can interact with each other. Expanded (multi-pet, visiting and emoting with other people's pets): see `developer_notes/FEATURES_SEPTEMBER_2026.md` §2.4 |
+| Multiple simultaneous pets | `[ ]` | Tabbed or scrollable sidebar; pets can interact with each other. Expanded (multi-pet, visiting and emoting with other people's pets): see `developer_notes/FUTURE_IDEAS.md` §2.4 |
 | New pet types via extension pack | `[ ]` | Contribution point so third-party packs can add sprite types. |
 | Leaderboard | `[x]` | GitHub Pages leaderboard at `https://dylscoop.github.io/codotchi/leaderboard/`. Submit via VS Code (GitHub OAuth → issue POST) or PyCharm (pre-filled issue URL). Auto-refreshes every hour in the browser (localStorage opt-out). One-time IDE death notification (VS Code setting `codotchi.leaderboard.autoRefresh`; PyCharm via `PropertiesComponent`). Admin delete via `workflow_dispatch` in `.github/workflows/delete-leaderboard-score.yml`. Live rank indicator: "Rank #X of Y" shown in VS Code sidebar, PyCharm tool window, Claude Code statusline, and OpenCode while pet is alive (5-min cache); rank pool combines `scores.json` + fresh `live.json` entries (<48h), ranked like the page (stage then stored ageDays) with the pet's own live entry excluded by `spawnedAt` (v2.26.3, BUGFIX-191). "View Leaderboard" link on game screen while pet is alive. Subscribe toggle above Menu link pushes hourly live progress to `leaderboard/live.json` via `leaderboard-live` GitHub issue (VS Code and PyCharm via PasswordSafe PAT). All-time leaderboard tab shows live pets inline with "live" badge and "last seen" time; stale threshold 48h. Manual death submission requires typing the pet's name to confirm (blocks automated API submissions). Server validates: stage-age consistency (bounds from `EVOLUTION_DAY_THRESHOLDS` + 9-day care-mistake tolerance), timestamp sanity (future or >3yr-old timestamps rejected), physics floor. Ranked by stage descending (senior → egg) then ageDays descending; live ages shown as-submitted (no extrapolation). |
 | Export / import pet via JSON | `[ ]` | Already tracked in §11; listed here for visibility. Allows sharing or backup of a pet. |
 | State schema versioning | `[~]` | Already tracked in §11; listed here for visibility. Defaults fill-in migration exists; still need a `schemaVersion` field on `PetState` for safe migrations. |
-| Language packs | `[ ]` | Localise all UI strings into regional language variants; initial packs: Australian English, Scottish English. Community-contributed packs loadable at runtime. Full design and sample phrases: see `developer_notes/FEATURES_SEPTEMBER_2026.md` §2.3 |
+| Language packs | `[ ]` | Localise all UI strings into regional language variants; initial packs: Australian English, Scottish English. Community-contributed packs loadable at runtime. Full design and sample phrases: see `developer_notes/FUTURE_IDEAS.md` §2.3 |
 
 ---
 
 ## 15. Suggested Implementation Order
 
-Superseded by the 2026-09-30 triage: see `developer_notes/FEATURES_SEPTEMBER_2026.md` §4.
+Superseded: what ships next is in `developer_notes/RELEASE_PLAN.md`, and every other open idea in `developer_notes/FUTURE_IDEAS.md`.
 
 ---
 

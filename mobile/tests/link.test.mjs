@@ -205,7 +205,7 @@ describe("Bring to phone (MobileHost.adoptPet)", () => {
   }
 
   it("backs up the phone save, then makes a copy that keeps its leaderboard status, caught up from the IDE save", async () => {
-    const ide = { ...(await idePetJson("Byte")), hunger: 90, leaderboardIneligible: "" };
+    const ide = { ...(await idePetJson("Byte")), stage: "baby", hunger: 90, leaderboardIneligible: "" };
     const ideCopy = JSON.stringify(ide);
     const now = { t: NOW };
     const { store, host } = await hostWithPet("Pocket", now);

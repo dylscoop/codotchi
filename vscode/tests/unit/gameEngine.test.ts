@@ -82,6 +82,11 @@ import {
   GameConfig,
   AttentionCallType,
   minigameStatsKey,
+  projectOffline,
+  useItem,
+  ITEM_CATALOG,
+  renamePet,
+  PET_NAME_MAX_LENGTH,
 } from "../../src/gameEngine";
 
 /** Config with attention calls off, so random calls don't perturb deterministic tick tests. */
@@ -91,9 +96,18 @@ const NO_CALLS: GameConfig = { ...DEFAULT_GAME_CONFIG, attentionCallsEnabled: fa
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Create a default codeling pet for use in tests. */
+/**
+ * A default codeling pet for tests: already hatched (an egg can't be fed and
+ * its needs stay full), with hunger and happiness at 50 so tests see decay
+ * and gains. Pass `stage: "egg"` for egg behaviour.
+ */
 function makePet(overrides: Partial<PetState> = {}): PetState {
-  return { ...createPet("Pixel", "codeling"), ...overrides };
+  return hatchedPet("Pixel", "codeling", overrides);
+}
+
+/** createPet, hatched into a baby with hunger and happiness at 50. */
+function hatchedPet(name: string, petType: string, overrides: Partial<PetState> = {}): PetState {
+  return { ...createPet(name, petType), stage: "baby", hunger: 50, happiness: 50, ...overrides };
 }
 
 // ---------------------------------------------------------------------------
@@ -198,13 +212,13 @@ describe("createPet", () => {
     assert.equal(pet.stage, "egg");
   });
 
-  it("starts alive with default stats", () => {
+  it("starts alive, as an egg whose needs are full", () => {
     const pet = createPet("X", "codeling");
     assert.equal(pet.alive, true);
     assert.equal(pet.sick, false);
     assert.equal(pet.sleeping, false);
-    assert.equal(pet.hunger, 50);
-    assert.equal(pet.happiness, 50);
+    assert.equal(pet.hunger, 100);
+    assert.equal(pet.happiness, 100);
     assert.equal(pet.energy, 100);
   });
 
@@ -227,6 +241,79 @@ describe("createPet", () => {
   it("care score defaults to 0.5 with no ticks accumulated", () => {
     const pet = createPet("X", "codeling");
     assert.equal(pet.careScore, 0.5);
+  });
+});
+
+describe("egg rules (no feeding; needs stay full until it hatches)", () => {
+  const egg = (o: Partial<PetState> = {}): PetState => ({ ...createPet("Eggy", "codeling"), ...o });
+
+  it("refuses meals, snacks and food items, without using an allowance", () => {
+    const meal = feedMeal(egg());
+    assert.deepEqual(meal.events, ["meal_refused_egg"]);
+    assert.equal(meal.mealsGivenThisCycle, 0);
+    const snack = startSnack(egg());
+    assert.deepEqual(snack.events, ["snack_refused_egg"]);
+    assert.equal(snack.snacksOnFloor, 0);
+    assert.equal(snack.snacksGivenThisCycle, 0);
+    const food = ITEM_CATALOG.find((i) => i.kind === "food")!;
+    const item = useItem(egg({ items: [food.id] }), food.id);
+    assert.deepEqual(item.events, ["meal_refused_egg"]);
+    assert.deepEqual(item.items, [food.id]);
+  });
+
+  it("keeps hunger, happiness and energy at 100 through ticks, idle and offline time", () => {
+    let pet = egg({ hunger: 40, happiness: 30, energy: 20 });
+    pet = tick(pet);
+    assert.deepEqual([pet.hunger, pet.happiness, pet.energy], [100, 100, 100]);
+    assert.equal(pet.mood, moodFromStats(100, 100, pet.health, pet.sleeping));
+    for (let i = 0; i < 8; i++) { pet = tick(pet, i % 2 === 0, false); }
+    assert.equal(pet.stage, "egg");
+    assert.deepEqual([pet.hunger, pet.happiness, pet.energy], [100, 100, 100]);
+    const offline = applyOfflineDecay(egg(), 6 * 3600);
+    assert.deepEqual([offline.hunger, offline.happiness, offline.energy], [100, 100, 100]);
+    const phone = projectOffline(egg(), 6 * 3600);
+    assert.deepEqual([phone.hunger, phone.happiness, phone.energy], [100, 100, 100]);
+  });
+
+  it("never calls for attention while an egg", () => {
+    const realRandom = Math.random;
+    Math.random = () => 0;
+    try {
+      let pet = egg({ ticksSinceLastCraving: 10_000, ticksSinceLastPlayCall: 10_000, ticksSinceLastPatCall: 10_000 });
+      for (let i = 0; i < 8; i++) { pet = tick(pet); assert.equal(pet.activeAttentionCall, null); }
+    } finally {
+      Math.random = realRandom;
+    }
+  });
+
+  it("starts unnamed; renamePet names it, trims, caps the length and keeps the old name for a blank", () => {
+    const egg = createPet("Codotchi", "codeling");
+    assert.equal(egg.nameChosen, false);
+    const named = renamePet({ ...egg, stage: "baby" }, "  Pixel  ");
+    assert.equal(named.name, "Pixel");
+    assert.equal(named.nameChosen, true);
+    assert.deepEqual(named.events, ["renamed"]);
+    assert.equal(renamePet(egg, "A".repeat(30)).name.length, PET_NAME_MAX_LENGTH);
+    const blank = renamePet(egg, "   ");
+    assert.equal(blank.name, "Codotchi");
+    assert.equal(blank.nameChosen, true);
+  });
+
+  it("saves nameChosen, and old saves without it count as named", () => {
+    const egg = createPet("Codotchi", "codeling");
+    assert.equal(deserialiseState(serialiseState(egg)).nameChosen, false);
+    const old = serialiseState(egg) as Record<string, unknown>;
+    delete old["nameChosen"];
+    assert.equal(deserialiseState(old).nameChosen, true);
+  });
+
+  it("lets a hatched baby be fed and decay as normal", () => {
+    const baby = makePet();
+    assert.ok(feedMeal(baby).events.includes("fed_meal"));
+    assert.ok(startSnack(baby).events.includes("snack_placed"));
+    let later = baby;
+    for (let i = 0; i < 20; i++) { later = tick(later, false, false, NO_CALLS); }
+    assert.ok(later.hunger < 50);
   });
 });
 
@@ -391,8 +478,8 @@ describe("tick — stat decay", () => {
   it("bytebug decays hunger faster than codeling", () => {
     // bytebug hungerInterval=round(6/1.5)=4, codeling hungerInterval=round(6/1.0)=6.
     // Run 4 ticks: at tick 4 bytebug fires (4%4=0), codeling does not (4%6≠0).
-    let codeling = createPet("A", "codeling");
-    let bytebug = createPet("B", "bytebug");
+    let codeling = hatchedPet("A", "codeling");
+    let bytebug = hatchedPet("B", "bytebug");
     for (let i = 0; i < 4; i++) {
       codeling = tick(codeling);
       bytebug  = tick(bytebug);
@@ -406,8 +493,8 @@ describe("tick — stat decay", () => {
   it("pixelpup decays happiness faster than codeling", () => {
     // pixelpup happinessInterval=round(6/1.5)=4, codeling happinessInterval=round(6/1.0)=6.
     // Run 4 ticks: at tick 4 pixelpup fires (4%4=0), codeling does not (4%6≠0).
-    let codeling = createPet("A", "codeling");
-    let pixelpup = createPet("B", "pixelpup");
+    let codeling = hatchedPet("A", "codeling");
+    let pixelpup = hatchedPet("B", "pixelpup");
     for (let i = 0; i < 4; i++) {
       codeling = tick(codeling);
       pixelpup = tick(pixelpup);
@@ -422,8 +509,8 @@ describe("tick — stat decay", () => {
     // decayThisTick fires when ticksAlive % 3 === 0; createPet starts at ticksAlive=0.
     // After tick 1: ticksAlive=1 → no aging. After tick 3: ticksAlive=3 → aging fires.
     // Run 3 ticks so aging fires once; bytebug ageMultiplier=1.5 advances dayTimer faster.
-    let codeling = createPet("A", "codeling");
-    let bytebug = createPet("B", "bytebug");
+    let codeling = hatchedPet("A", "codeling");
+    let bytebug = hatchedPet("B", "bytebug");
     for (let i = 0; i < 3; i++) {
       codeling = tick(codeling);
       bytebug  = tick(bytebug);
@@ -436,8 +523,8 @@ describe("tick — stat decay", () => {
 
   it("shellscript accumulates dayTimer slower than codeling per tick", () => {
     // Same reasoning: run 3 ticks so decayThisTick fires once.
-    let codeling = createPet("A", "codeling");
-    let shellscript = createPet("B", "shellscript");
+    let codeling = hatchedPet("A", "codeling");
+    let shellscript = hatchedPet("B", "shellscript");
     for (let i = 0; i < 3; i++) {
       codeling    = tick(codeling);
       shellscript = tick(shellscript);
@@ -1155,23 +1242,36 @@ describe("tick — care-score accumulation", () => {
 // ---------------------------------------------------------------------------
 
 describe("tick — stage progression", () => {
+  it("hatches a new egg in under a minute of active time for every pet type", () => {
+    for (const petType of VALID_PET_TYPES) {
+      let pet = createPet("Eggy", petType);
+      let seconds = 0;
+      while (pet.stage === "egg" && seconds < 600) {
+        pet = tick(pet, false, false, NO_CALLS);
+        seconds += TICK_INTERVAL_SECONDS;
+      }
+      assert.equal(pet.stage, "baby", petType);
+      assert.ok(seconds < 60, `${petType} hatched after ${seconds} s`);
+    }
+  });
+
   it("promotes egg to baby when dayTimer reaches threshold", () => {
-    // dayTimer just below 0.396 → next tick pushes it over.
+    // dayTimer just below the 0.04 hatch point → next tick pushes it over.
     // ticksAlive=38 → after tick=39 → 39%3=0 → decayThisTick fires → ageIncrement added.
-    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.039 });
     const next = tick(pet);
     assert.equal(next.stage, "baby");
     assert.ok(next.events.includes("evolved_to_baby"));
   });
 
   it("resets ticksAlive to 0 on evolution", () => {
-    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.039 });
     const next = tick(pet);
     assert.equal(next.ticksAlive, 0);
   });
 
   it("does not evolve while idle even if dayTimer threshold is reached", () => {
-    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.039 });
     const next = tick(pet, true); // isIdle=true
     assert.equal(next.stage, "egg");
     assert.ok(!next.events.includes("evolved_to_baby"));
@@ -1180,10 +1280,10 @@ describe("tick — stage progression", () => {
   it("evolves on the first non-idle tick after threshold was reached while idle", () => {
     // ticksAlive 59→60 hits the idle aging gate (60 % 3 === 0 && 60 % 20 === 0),
     // so dayTimer actually crosses the threshold on this idle tick.
-    const pet = makePet({ stage: "egg", ticksAlive: 59, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 59, dayTimer: 0.039 });
     const idled = tick(pet, true); // isIdle=true — threshold crossed but evolution deferred
     assert.equal(idled.stage, "egg");
-    assert.ok(idled.dayTimer >= 0.396);
+    assert.ok(idled.dayTimer >= 0.04);
     const next = tick(idled, false); // user returns — deferred evolution fires now
     assert.equal(next.stage, "baby");
     assert.ok(next.events.includes("evolved_to_baby"));
@@ -2764,8 +2864,8 @@ describe("applyOfflineDecay", () => {
   });
 
   it("applies faster decay for bytebug (higher hunger multiplier)", () => {
-    const codeling = createPet("A", "codeling");
-    const bytebug = createPet("B", "bytebug");
+    const codeling = hatchedPet("A", "codeling");
+    const bytebug = hatchedPet("B", "bytebug");
     const nextCodeling = applyOfflineDecay({ ...codeling, hunger: 80 } as PetState, 100);
     const nextBytebug = applyOfflineDecay({ ...bytebug, hunger: 80 } as PetState, 100);
     assert.ok(
@@ -3053,7 +3153,7 @@ describe("integration — food and sleep balance", () => {
 
 describe("integration — action sequence", () => {
   it("new pet can be fed, played with until tired, and put to sleep", () => {
-    let pet = createPet("Gotchi", "codeling");
+    let pet = hatchedPet("Gotchi", "codeling");
     pet = feedMeal(pet, 0);
     assert.ok(pet.events.includes("fed_meal"));
 
@@ -3085,7 +3185,7 @@ describe("integration — action sequence", () => {
   });
 
   it("consecutive snacks → sick → medicine → cured", () => {
-    let pet = createPet("Sickly", "codeling");
+    let pet = hatchedPet("Sickly", "codeling");
     // Use the two-step snack model: startSnack (button press) + consumeSnack (pet eats).
     // consecutiveSnacks is incremented in consumeSnack; sickness fires when it reaches 3.
     pet = consumeSnack(startSnack(pet));                              // snack 1
@@ -3101,7 +3201,7 @@ describe("integration — action sequence", () => {
   });
 
   it("starving pet loses health over time and dies", () => {
-    let pet = createPet("Starved", "codeling");
+    let pet = hatchedPet("Starved", "codeling");
     // Zero out hunger and simulate HUNGER_ZERO_TICKS_BEFORE_RISK+1 ticks
     pet = { ...pet, hunger: 0, hungerZeroTicks: 0 } as PetState;
     // Run enough ticks so health drains to 0 (100 health / 5 per tick = 20 ticks after risk)

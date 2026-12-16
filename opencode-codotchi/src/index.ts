@@ -82,6 +82,7 @@ import {
   declineProposal,
   socialSummaryLines,
   socialActionMessage,
+  renamePet,
 } from "./gameEngine.js";
 import { sealSerialisedState, verifySeal } from "./integrity.js";
 import { isStaleAgainst, writeAtomically } from "./safeStateFile.js";
@@ -1497,7 +1498,7 @@ const plugin: Plugin = async (ctx) => {
           return ret(notification + "No local OpenCode pet to rename.");
         }
         const oldName = localPetState.name;
-        localPetState = { ...localPetState, name: newName } as PetState;
+        localPetState = { ...renamePet(localPetState, newName), events: [] } as PetState;
         saveLocalState();
         const bubble = terminalEnabled && localPetState
           ? buildSpeechBubble(localPetState.stage, localPetState.mood,
@@ -1600,6 +1601,11 @@ const plugin: Plugin = async (ctx) => {
                feedLines.push(`[${pLabel}] ${s.name} is too sick to eat — give medicine first (/codotchi medicine).`);
                continue;
              }
+              // An egg can't eat yet; its needs stay full until it hatches.
+              if (s.stage === "egg") {
+                feedLines.push(`[${pLabel}] ${s.name} is still an egg — eggs don't eat yet.`);
+                continue;
+              }
               const next = feedMeal(s);
              const refused = next.events.includes("meal_refused");
              setPetState(p.ide, next);
@@ -1636,6 +1642,10 @@ const plugin: Plugin = async (ctx) => {
                continue;
              }
              // The IDE drops the snack on the floor and the pet walks to it; here it's eaten straight away.
+             if (s.stage === "egg") {
+               snackLines.push(`[${pLabel}] ${s.name} is still an egg — eggs don't eat yet.`);
+               continue;
+             }
              const placed = startSnack(s);
              if (placed.events.includes("snack_refused")) {
                snackLines.push(`[${pLabel}] Snack refused — no more snacks for ${s.name} right now.`);
