@@ -228,6 +228,9 @@ object PhoneLinkService {
         // Auto-sync only acts when the phone's copy is newer; the publisher sends ours.
         if (auto && decision != SyncDecision.TAKE) return
         if (decision == SyncDecision.DIFFERENT) {
+            // Still send this IDE's pet: it only writes this IDE's own gist file, and it's
+            // how a new pet reaches the phone's IDE pets list.
+            persistence.petStateJson?.let { publishNow(it, persistence.lastSaveTimestamp) }
             notify(syncResultText(decision, petName))
             return
         }

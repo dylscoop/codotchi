@@ -521,8 +521,9 @@ export function activate(context: vscode.ExtensionContext): void {
       await context.globalState.update(PLAYED_KEY, syncPlayedAt(phone));
       handleStateUpdate({ ...applyOfflineDecay(taken, elapsed), events: [] });
     }
-    // Every outcome (except a different pet) sends this IDE's pet now.
-    if (check.decision !== "different") { phoneLinkPublishNow(); }
+    // Every outcome sends this IDE's pet now, a different pet included: it only writes
+    // this IDE's own gist file, and it's how a new pet reaches the phone's IDE pets list.
+    phoneLinkPublishNow();
     const shown = check.decision === "take" && currentState !== null ? currentState.name : state.name;
     void vscode.window.showInformationMessage("Codotchi: " + (auto
       ? syncAutoText(shown, "the phone")
