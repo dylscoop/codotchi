@@ -49,7 +49,7 @@ describe("MOBILE_GAME_CONFIG", () => {
 });
 
 describe("catchUp", () => {
-  const pet = { ...createPet("Pip", "codeling"), hunger: 80, happiness: 80 };
+  const pet = { ...createPet("Pip", "codeling"), stage: "baby", hunger: 80, happiness: 80 };
   const now = 1_000_000_000;
 
   it("matches applyOfflineDecay for the elapsed time", () => {
@@ -67,7 +67,7 @@ describe("catchUp", () => {
 
 describe("projectOffline (the phone's offline rule)", () => {
   const HOUR = 3_600;
-  const pet = { ...createPet("Pip", "codeling"), hunger: 90, happiness: 80, energy: 70, sleeping: false, breakNapTicksRemaining: 0 };
+  const pet = { ...createPet("Pip", "codeling"), stage: "baby", hunger: 90, happiness: 80, energy: 70, sleeping: false, breakNapTicksRemaining: 0 };
 
   it("loses about 5 points an hour (half the IDE idle rate), never below the idle floor", () => {
     assert.equal(OFFLINE_IDLE_POINTS_PER_HOUR, 5);

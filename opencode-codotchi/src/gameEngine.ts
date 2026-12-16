@@ -1385,10 +1385,11 @@ export function createPet(
     name: resolvedName,
     petType,
     spriteType: resolvedSprite,
-    hunger: 50,
-    happiness: 50,
+    // A new pet is an egg, and an egg's needs stay full until it hatches (keepEggFull)
+    hunger: STAT_MAX,
+    happiness: STAT_MAX,
     discipline: 50,
-    energy: 100,
+    energy: STAT_MAX,
     health: baseHealth,
     weight: 40,
     ageDays: 0,
@@ -1574,7 +1575,23 @@ export function applyDailyAgeBump(state: PetState, nowMs: number = Date.now()): 
  * @param state - The current pet state.
  * @returns A new PetState after one tick.
  */
+/**
+ * An egg has no needs: hunger, happiness and energy stay at STAT_MAX until it
+ * hatches, so the baby starts full. Applied after every tick and offline
+ * catch-up; the egg can't be fed (feedMeal / startSnack / food items refuse).
+ */
+export function keepEggFull(state: PetState): PetState {
+  if (state.stage !== "egg" || !state.alive) { return state; }
+  if (state.hunger === STAT_MAX && state.happiness === STAT_MAX && state.energy === STAT_MAX) { return state; }
+  const mood = moodFromStats(STAT_MAX, STAT_MAX, state.health, state.sleeping);
+  return { ...state, hunger: STAT_MAX, happiness: STAT_MAX, energy: STAT_MAX, mood, sprite: `${state.stage}_${mood}` };
+}
+
 export function tick(state: PetState, isIdle: boolean = false, isDeepIdle: boolean = false, config: GameConfig = DEFAULT_GAME_CONFIG, nowMs: number = Date.now()): PetState {
+  return keepEggFull(tickStep(state, isIdle, isDeepIdle, config, nowMs));
+}
+
+function tickStep(state: PetState, isIdle: boolean, isDeepIdle: boolean, config: GameConfig, nowMs: number): PetState {
   const bumped = applyDailyAgeBump(state, nowMs);
   const agedOvernight = bumped.dayTimer !== state.dayTimer;
   state = bumped;
@@ -1903,7 +1920,8 @@ function tickCore(state: PetState, isIdle: boolean, isDeepIdle: boolean, config:
   // Compute mood for gift condition (uses post-decay stats)
   const currentMood = moodFromStats(hunger, happiness, health, sleeping);
 
-  if (activeAttentionCall === null) {
+  // An egg has no needs, so it never calls (it can't be fed either).
+  if (activeAttentionCall === null && state.stage !== "egg") {
     const cooldownClear = (t: AttentionCallType): boolean => !(attentionCallCooldowns[t] ?? 0);
     const rd = config.attentionCallRateDivisor;
     let cravingPick: CravingFood | null = null;
@@ -2325,6 +2343,9 @@ export function feedMeal(
   const mealsUsed = Math.max(state.mealsGivenThisCycle, mealsGivenThisCycle);
   const baseHungerBoost = state.spriteType === "stu" ? STU_MEAL_HUNGER_BOOST : FEED_MEAL_HUNGER_BOOST;
   const hungerBoost = Math.round(baseHungerBoost * (opts?.hungerMult ?? 1));
+  if (state.stage === "egg") {
+    return withDerivedFields({ ...state, events: ["meal_refused_egg"] });
+  }
   if (state.sick) {
     return withDerivedFields({ ...state, events: ["meal_refused_sick"] });
   }
@@ -2369,6 +2390,9 @@ export function feedMeal(
  * @returns A new PetState after the action.
  */
 export function startSnack(state: PetState, opts?: { maxPerCycle?: number }): PetState {
+  if (state.stage === "egg") {
+    return withDerivedFields({ ...state, events: ["snack_refused_egg"] });
+  }
   if (state.sick) {
     return withDerivedFields({ ...state, events: ["snack_refused_sick"] });
   }
@@ -3086,6 +3110,10 @@ export function resume(state: PetState): PetState {
  * @returns A new PetState after offline decay is applied.
  */
 export function applyOfflineDecay(state: PetState, elapsedSeconds: number): PetState {
+  return keepEggFull(offlineDecayStep(state, elapsedSeconds));
+}
+
+function offlineDecayStep(state: PetState, elapsedSeconds: number): PetState {
   if (elapsedSeconds <= 0 || !state.alive || state.paused) {
     return state;
   }
@@ -3252,6 +3280,10 @@ export function offlineStatAt(state: PetState, stat: OfflineStat, seconds: numbe
  * A dead or paused pet, or no elapsed time, is returned unchanged.
  */
 export function projectOffline(state: PetState, elapsedSeconds: number, options: OfflineOptions = {}): PetState {
+  return keepEggFull(projectOfflineStep(state, elapsedSeconds, options));
+}
+
+function projectOfflineStep(state: PetState, elapsedSeconds: number, options: OfflineOptions): PetState {
   if (!(elapsedSeconds > 0) || !Number.isFinite(elapsedSeconds) || !state.alive || state.paused) {
     return state;
   }
@@ -3509,6 +3541,9 @@ export function useItem(state: PetState, itemId: string): PetState {
   const item = itemById(itemId);
   if (!state.alive || state.sleeping || !item || !state.items.includes(itemId)) {
     return withDerivedFields({ ...state, events: ["item_refused"] });
+  }
+  if (item.kind === "food" && state.stage === "egg") {
+    return withDerivedFields({ ...state, events: ["meal_refused_egg"] });
   }
   const items = withoutItem(state.items, itemId);
   const events = [`item_used_${itemId}`];

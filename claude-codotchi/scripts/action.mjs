@@ -87,7 +87,8 @@ async function main() {
 
     case "feed": {
       state = ge.feedMeal(state);
-      message = state.events.includes("meal_refused_sick") ? "Too sick to eat — give medicine first."
+      message = state.events.includes("meal_refused_egg") ? "Still an egg — eggs don't eat yet."
+        : state.events.includes("meal_refused_sick") ? "Too sick to eat — give medicine first."
         : state.events.includes("meal_refused") ? "Meal allowance used up — finish a full sleep to replenish it."
         : state.events?.includes("attention_call_answered_craving") ? whimSpeech("craving")
         : "Nom nom! Hunger restored.";
@@ -121,7 +122,9 @@ async function main() {
       // The IDE drops a snack on the floor and the pet walks to it; in the
       // terminal it's eaten straight away. startSnack answers a snack craving.
       const placed = ge.startSnack(state);
-      if (placed.events.includes("snack_refused_sick")) {
+      if (placed.events.includes("snack_refused_egg")) {
+        message = "Still an egg — eggs don't eat yet.";
+      } else if (placed.events.includes("snack_refused_sick")) {
         message = "Too sick for a snack — give medicine first.";
       } else if (placed.events.includes("snack_refused")) {
         message = "No more snacks right now.";

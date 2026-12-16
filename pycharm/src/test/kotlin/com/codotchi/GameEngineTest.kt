@@ -18,7 +18,10 @@ class GameEngineTest {
     @TempDir
     lateinit var tempDir: Path
 
-    /** Minimal pet state for testing — all defaults via createPet. */
+    /**
+     * Minimal pet state for testing: createPet, already hatched (an egg can't
+     * be fed and its needs stay full), with hunger at 50.
+     */
     private fun makePet(
         snacksOnFloor: Int = 0,
         snacksGivenThisCycle: Int = 0,
@@ -29,6 +32,8 @@ class GameEngineTest {
     ): PetState {
         val base = createPet("Pixel", "codeling", "neon")
         return base.copy(
+            stage                = "baby",
+            hunger               = 50,
             snacksOnFloor        = snacksOnFloor,
             snacksGivenThisCycle = snacksGivenThisCycle,
             paused               = paused,
@@ -36,6 +41,38 @@ class GameEngineTest {
             happiness            = happiness,
             weight               = weight,
         )
+    }
+
+    // ── egg rules ────────────────────────────────────────────────────────────
+
+    @Test
+    fun `an egg starts full, refuses meals snacks and food items, and never calls`() {
+        val egg = createPet("Eggy", "codeling", "neon")
+        assertEquals(listOf(100, 100, 100), listOf(egg.hunger, egg.happiness, egg.energy))
+        assertEquals(listOf("meal_refused_egg"), feedMeal(egg).events)
+        assertEquals(0, feedMeal(egg).mealsGivenThisCycle)
+        assertEquals(listOf("snack_refused_egg"), startSnack(egg).events)
+        assertEquals(0, startSnack(egg).snacksOnFloor)
+        val food = ITEM_CATALOG.first { it.kind == "food" }
+        val fed = useItem(egg.copy(items = listOf(food.id)), food.id)
+        assertEquals(listOf("meal_refused_egg"), fed.events)
+        assertEquals(listOf(food.id), fed.items)
+        var pet = egg.copy(ticksSinceLastCraving = 10_000, ticksSinceLastPlayCall = 10_000, ticksSinceLastPatCall = 10_000)
+        repeat(20) {
+            pet = tick(pet, rand = { 0.0 })
+            if (pet.stage == "egg") assertNull(pet.activeAttentionCall)
+        }
+    }
+
+    @Test
+    fun `an egg's hunger happiness and energy stay at 100 through ticks and offline time`() {
+        val low = createPet("Eggy", "codeling", "neon").copy(hunger = 40, happiness = 30, energy = 20)
+        val ticked = tick(low)
+        assertEquals(listOf(100, 100, 100), listOf(ticked.hunger, ticked.happiness, ticked.energy))
+        assertEquals(moodFromStats(100, 100, ticked.health, ticked.sleeping), ticked.mood)
+        val offline = applyOfflineDecay(createPet("Eggy", "codeling", "neon"), 6 * 3600)
+        assertEquals(listOf(100, 100, 100), listOf(offline.hunger, offline.happiness, offline.energy))
+        assertTrue("fed_meal" in feedMeal(makePet()).events)
     }
 
     // ── manual sleep ─────────────────────────────────────────────────────────

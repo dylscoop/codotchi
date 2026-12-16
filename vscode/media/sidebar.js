@@ -4161,6 +4161,19 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
         if (btn) { btn.disabled = true; }
       });
     }
+    // An egg can't eat (the engine refuses meals and snacks until it hatches)
+    const isEggStage = state.stage === "egg";
+    if (isEggStage) {
+      ["btn-feed-meal", "btn-feed-snack"].forEach(function (id) {
+        const btn = document.getElementById(id);
+        if (btn) { btn.disabled = true; btn.title = "Eggs don't eat yet — wait for it to hatch"; }
+      });
+    } else {
+      ["btn-feed-meal", "btn-feed-snack"].forEach(function (id) {
+        const btn = document.getElementById(id);
+        if (btn && btn.title === "Eggs don't eat yet — wait for it to hatch") { btn.title = ""; }
+      });
+    }
     // Keep Sleep clickable at any energy so the engine can explain a refusal.
     // Pause and uninterruptible break naps still disable Sleep/Wake.
     if (sleepWakeBtn) { sleepWakeBtn.disabled = isPaused || napTicks > 0; }
@@ -4188,7 +4201,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       snacksLeftEl.textContent = snacksLeft > 0 ? snacksLeft + "" : "";
     }
     var snackBtn = document.getElementById("btn-feed-snack");
-    if (snackBtn && !isSleeping && !isPaused && !isSick) {
+    if (snackBtn && !isSleeping && !isPaused && !isSick && !isEggStage) {
       snackBtn.disabled = snacksLeft <= 0 || Math.max(state.snacksOnFloor || 0, snackItems.length) >= floorSnackCap(state);
     }
 
@@ -4811,6 +4824,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       "meal_refused":            n + " refused the meal.",
       "meal_refused_sick":       n + " is too sick to eat — give medicine first!",
       "snack_refused_sick":      n + " is too sick for a snack — give medicine first!",
+      "meal_refused_egg":        n + " is still an egg — eggs don't eat yet!",
+      "snack_refused_egg":       n + " is still an egg — eggs don't eat yet!",
       "play_refused_sick":       n + " is too sick to play — give medicine first!",
       "praise_refused_sick":     n + " is too sick for praise — give medicine first!",
       "break_nap_no_wake":       n + " is on a break nap and will wake up on their own.",

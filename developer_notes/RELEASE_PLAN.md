@@ -48,6 +48,7 @@ disappears).
 | `window.spriteCare` Scold | `[x]` | Shared routine: a wagging-finger hand (drawn like the pat hand), then a sulk: sweat drop, "hmph", head down. Replaces the flinch |
 | Per-pet flair (Clean, Scold) | `[x]` | Approved storyboard, below |
 | Answered calls | `[x]` | Answering a poop or misbehaviour call plays the same animation |
+| Egg rules | `[x]` | While it's an egg: no meals and no snacks (engine refuses, buttons disabled, terminal commands say so); hunger, happiness and energy stay at 100 (no decay), so the baby hatches with full stats; no food cravings while an egg. Core engine + Kotlin mirror + webview + terminal plugins |
 | Name the pet after it hatches | `[ ]` | Since v2.42.0 the egg hides its animal, so the name is asked once the baby appears instead of on the setup screen. The setup name box goes; a naming prompt shows after the hatch animation, with the current default (custom-character default name or "Codotchi") prefilled. All hosts: webview + `rename` through the router; terminal plugins keep `/codotchi rename` |
 | Reduced motion | `[x]` | Reduced motion draws a still pet with no reactions at all, as for Pat |
 | Tests | `[x]` | Motion per species, particle kinds and durations, like the `spritePat` tests |

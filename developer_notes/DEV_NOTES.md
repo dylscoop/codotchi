@@ -155,6 +155,13 @@ in game days. The real-world clock time depends on `agingMultiplier`:
 | Adult  | 95.988 → 287.988       | ~192d                | ~288d          |
 | Senior | 287.988 → ∞            | Indefinite           | Natural death ≥ 365d |
 
+**The egg has no needs.** A new pet starts with hunger, happiness and energy
+at 100, and `keepEggFull` keeps them there after every tick and offline
+catch-up until it hatches. It can't be fed (`meal_refused_egg` /
+`snack_refused_egg`, food items refused too) and no attention calls fire
+while it's an egg. See `keepEggFull` in `packages/core/src/gameEngine.ts`
+(mirrored in the PyCharm `GameEngine.kt`).
+
 **Evolution needs a well pet.** If the pet reaches a threshold (any stage after
 the egg) while sick or with hunger, happiness, energy or health at 0, it does
 not evolve. `evolutionHeldUntilDay` is set to `floor(dayTimer) + 1` and an

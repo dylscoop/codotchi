@@ -724,6 +724,12 @@ export declare function applyDailyAgeBump(state: PetState, nowMs?: number): PetS
  * @param state - The current pet state.
  * @returns A new PetState after one tick.
  */
+/**
+ * An egg has no needs: hunger, happiness and energy stay at STAT_MAX until it
+ * hatches, so the baby starts full. Applied after every tick and offline
+ * catch-up; the egg can't be fed (feedMeal / startSnack / food items refuse).
+ */
+export declare function keepEggFull(state: PetState): PetState;
 export declare function tick(state: PetState, isIdle?: boolean, isDeepIdle?: boolean, config?: GameConfig, nowMs?: number): PetState;
 /**
  * True when a pet that has reached its evolution threshold must not evolve

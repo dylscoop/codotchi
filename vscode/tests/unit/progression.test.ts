@@ -56,7 +56,7 @@ const ONE_AM = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate(), 
 /** A pet with no daily challenges today, so XP amounts are exact. */
 function makePet(overrides: Partial<PetState> = {}): PetState {
   const dailies = { ...createDailies(), day: localDayKey(NOON) };
-  return { ...createPet("Pixel", "codeling"), dailies, ...overrides };
+  return { ...createPet("Pixel", "codeling"), stage: "baby", dailies, ...overrides };
 }
 
 describe("level curve", () => {
