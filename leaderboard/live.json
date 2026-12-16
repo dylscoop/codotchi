@@ -76,11 +76,11 @@
     "petName": "Scout",
     "petRunId": "0",
     "spawnedAt": 1793879580943,
-    "ageDays": 348,
+    "ageDays": 347,
     "stage": "senior",
     "petType": "pixelpup",
-    "updatedAt": 1797385857276,
-    "clientVersion": "2.42.1",
+    "updatedAt": 1797388515087,
+    "clientVersion": "2.43.0",
     "verified": true
   }
 ]
