@@ -266,10 +266,12 @@ fun createPet(
             color              = color,
             spriteType         = resolvedSprite,
             companion          = newCompanionFor(resolvedSprite),
-            hunger             = 50,
-            happiness          = 50,
+            nameChosen         = false,   // named once it hatches (renamePet)
+            // A new pet is an egg, and an egg's needs stay full until it hatches (keepEggFull)
+            hunger             = STAT_MAX,
+            happiness          = STAT_MAX,
             discipline         = 50,
-            energy             = 100,
+            energy             = STAT_MAX,
             health             = modifiers.baseHealth,
             weight             = 40,
             ageDays            = 0,
@@ -379,7 +381,32 @@ fun tick(
     if (next.events.any { it.startsWith("evolved_to_") }) next = awardXp(next, "evolve")
     if ("friend_made" in next.events) next = awardXp(next, "befriend")
     if ("best_friends" in next.events) next = awardXp(next, "best_friend")
-    return next
+    return keepEggFull(next)
+}
+
+/** Longest pet name, the same as the setup screen's old name box. */
+const val PET_NAME_MAX_LENGTH = 16
+
+/**
+ * Name (or rename) the pet; the webview asks once the egg hatches. A blank
+ * name keeps the current one but still counts as chosen. Mirrors renamePet()
+ * in gameEngine.ts.
+ */
+fun renamePet(state: PetState, name: String): PetState {
+    val chosen = name.trim().take(PET_NAME_MAX_LENGTH).ifEmpty { state.name }
+    return withDerivedFields(state.copy(name = chosen, nameChosen = true, events = listOf("renamed")))
+}
+
+/**
+ * An egg has no needs: hunger, happiness and energy stay at STAT_MAX until it
+ * hatches, so the baby starts full. Applied after every tick and offline
+ * catch-up; the egg can't be fed. Mirrors keepEggFull() in gameEngine.ts.
+ */
+fun keepEggFull(state: PetState): PetState {
+    if (state.stage != "egg" || !state.alive) return state
+    if (state.hunger == STAT_MAX && state.happiness == STAT_MAX && state.energy == STAT_MAX) return state
+    val mood = moodFromStats(STAT_MAX, STAT_MAX, state.health, state.sleeping)
+    return state.copy(hunger = STAT_MAX, happiness = STAT_MAX, energy = STAT_MAX, mood = mood, sprite = "${state.stage}_$mood")
 }
 
 private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, config: GameConfig): PetState {
@@ -678,7 +705,8 @@ private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, conf
     // ── Step 3: Fire new call if none active ────────────────────────────────────
     val currentMood = moodFromStats(hunger, happiness, health, sleeping)
 
-    if (activeAttentionCall == null) {
+    // An egg has no needs, so it never calls (it can't be fed either).
+    if (activeAttentionCall == null && state.stage != "egg") {
         fun cooldownClear(t: String) = (attentionCallCooldowns[t] ?: 0) == 0
         val rd = config.attentionCallRateDivisor
         var cravingPick: String? = null
@@ -953,6 +981,8 @@ fun feedMeal(state: PetState, mealsGivenThisCycle: Int = state.mealsGivenThisCyc
     val mealsUsed = max(state.mealsGivenThisCycle, mealsGivenThisCycle)
     val baseHungerBoost = if (state.spriteType == "stu") STU_MEAL_HUNGER_BOOST else FEED_MEAL_HUNGER_BOOST
     val hungerBoost = (baseHungerBoost * (feedHungerMult ?: 1.0)).roundToInt()
+    if (state.stage == "egg")
+        return withDerivedFields(state.copy(events = listOf("meal_refused_egg")))
     if (state.sick)
         return withDerivedFields(state.copy(events = listOf("meal_refused_sick")))
     if (mealsUsed >= cap)
@@ -996,6 +1026,8 @@ fun feedMeal(state: PetState, mealsGivenThisCycle: Int = state.mealsGivenThisCyc
  * `snack_refused` if the cap has been reached.
  */
 fun startSnack(state: PetState, feedSnackMaxPerCycle: Int? = null): PetState {
+    if (state.stage == "egg")
+        return withDerivedFields(state.copy(events = listOf("snack_refused_egg")))
     if (state.sick)
         return withDerivedFields(state.copy(events = listOf("snack_refused_sick")))
     if (state.snacksOnFloor >= maxFloorSnacks(state.spriteType))
@@ -1551,7 +1583,10 @@ fun rollOldAgeSickness(state: PetState): PetState {
 // Offline decay
 // ---------------------------------------------------------------------------
 
-fun applyOfflineDecay(state: PetState, elapsedSeconds: Int): PetState {
+fun applyOfflineDecay(state: PetState, elapsedSeconds: Int): PetState =
+    keepEggFull(offlineDecayStep(state, elapsedSeconds))
+
+private fun offlineDecayStep(state: PetState, elapsedSeconds: Int): PetState {
     if (elapsedSeconds <= 0 || !state.alive || state.paused) return state
     val modifiers = PET_TYPE_MODIFIERS[state.petType] ?: PET_TYPE_MODIFIERS["codeling"]!!
     // A break nap in progress keeps stats frozen for its remaining time; only
@@ -1892,6 +1927,9 @@ fun useItem(state: PetState, itemId: String): PetState {
     val item = itemById(itemId)
     if (!state.alive || state.sleeping || item == null || itemId !in state.items) {
         return withDerivedFields(state.copy(events = listOf("item_refused")))
+    }
+    if (item.kind == "food" && state.stage == "egg") {
+        return withDerivedFields(state.copy(events = listOf("meal_refused_egg")))
     }
     val items = withoutItem(state.items, itemId)
     val events = listOf("item_used_$itemId")

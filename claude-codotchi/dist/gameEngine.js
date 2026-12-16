@@ -800,10 +800,11 @@ export function createPet(name, petType, unlockedCharacter = null, trainer = nul
         name: resolvedName,
         petType,
         spriteType: resolvedSprite,
-        hunger: 50,
-        happiness: 50,
+        // A new pet is an egg, and an egg's needs stay full until it hatches (keepEggFull)
+        hunger: STAT_MAX,
+        happiness: STAT_MAX,
         discipline: 50,
-        energy: 100,
+        energy: STAT_MAX,
         health: baseHealth,
         weight: 40,
         ageDays: 0,
@@ -821,6 +822,7 @@ export function createPet(name, petType, unlockedCharacter = null, trainer = nul
         medicineDosesGiven: 0,
         wasSickToday: false,
         evolutionHeldUntilDay: null,
+        nameChosen: false,
         careScoreHungerSum: 0,
         careScoreHappinessSum: 0,
         careScoreHealthSum: 0,
@@ -999,7 +1001,36 @@ export function applyDailyAgeBump(state, nowMs = Date.now()) {
  * @param state - The current pet state.
  * @returns A new PetState after one tick.
  */
+/**
+ * An egg has no needs: hunger, happiness and energy stay at STAT_MAX until it
+ * hatches, so the baby starts full. Applied after every tick and offline
+ * catch-up; the egg can't be fed (feedMeal / startSnack / food items refuse).
+ */
+export function keepEggFull(state) {
+    if (state.stage !== "egg" || !state.alive) {
+        return state;
+    }
+    if (state.hunger === STAT_MAX && state.happiness === STAT_MAX && state.energy === STAT_MAX) {
+        return state;
+    }
+    const mood = moodFromStats(STAT_MAX, STAT_MAX, state.health, state.sleeping);
+    return { ...state, hunger: STAT_MAX, happiness: STAT_MAX, energy: STAT_MAX, mood, sprite: `${state.stage}_${mood}` };
+}
+/** Longest pet name, the same as the setup screen's old name box. */
+export const PET_NAME_MAX_LENGTH = 16;
+/**
+ * Name (or rename) the pet. The webview asks once the egg hatches; the
+ * terminal plugins' rename command uses it too. A blank name keeps the
+ * current one but still counts as chosen.
+ */
+export function renamePet(state, name) {
+    const chosen = (name ?? "").trim().slice(0, PET_NAME_MAX_LENGTH) || state.name;
+    return withDerivedFields({ ...state, name: chosen, nameChosen: true, events: ["renamed"] });
+}
 export function tick(state, isIdle = false, isDeepIdle = false, config = DEFAULT_GAME_CONFIG, nowMs = Date.now()) {
+    return keepEggFull(tickStep(state, isIdle, isDeepIdle, config, nowMs));
+}
+function tickStep(state, isIdle, isDeepIdle, config, nowMs) {
     const bumped = applyDailyAgeBump(state, nowMs);
     const agedOvernight = bumped.dayTimer !== state.dayTimer;
     state = bumped;
@@ -1345,7 +1376,8 @@ function tickCore(state, isIdle, isDeepIdle, config) {
         // ── Step 3: Fire new call if none active ────────────────────────────────────
         // Compute mood for gift condition (uses post-decay stats)
         const currentMood = moodFromStats(hunger, happiness, health, sleeping);
-        if (activeAttentionCall === null) {
+        // An egg has no needs, so it never calls (it can't be fed either).
+        if (activeAttentionCall === null && state.stage !== "egg") {
             const cooldownClear = (t) => !(attentionCallCooldowns[t] ?? 0);
             const rd = config.attentionCallRateDivisor;
             let cravingPick = null;
@@ -1585,7 +1617,7 @@ function tickBreakNap(state, isIdle, isDeepIdle, config, modifiers) {
  * Scaled so that real-world evolution timing (in active ticks) is preserved:
  * 1 game day = 50 ticks (5 min awake). */
 const EVOLUTION_DAY_THRESHOLDS = {
-    egg: 0.267, // ≈ tick 13 for codeling 1× (~2 min awake)
+    egg: 0.04, // ≈ 36 s awake for codeling 1× (under 1 min for every type)
     baby: 5.988, // ≈ tick 300 cumulative for codeling 1× (~30 min)
     child: 23.988, // ≈ tick 1200 cumulative for codeling 1× (~2 hr)
     teen: 95.988, // ≈ tick 4800 cumulative for codeling 1× (~8 hr)
@@ -1744,6 +1776,9 @@ export function feedMeal(state, mealsGivenThisCycle = state.mealsGivenThisCycle,
     const mealsUsed = Math.max(state.mealsGivenThisCycle, mealsGivenThisCycle);
     const baseHungerBoost = state.spriteType === "stu" ? STU_MEAL_HUNGER_BOOST : FEED_MEAL_HUNGER_BOOST;
     const hungerBoost = Math.round(baseHungerBoost * (opts?.hungerMult ?? 1));
+    if (state.stage === "egg") {
+        return withDerivedFields({ ...state, events: ["meal_refused_egg"] });
+    }
     if (state.sick) {
         return withDerivedFields({ ...state, events: ["meal_refused_sick"] });
     }
@@ -1789,6 +1824,9 @@ export function feedMeal(state, mealsGivenThisCycle = state.mealsGivenThisCycle,
  * @returns A new PetState after the action.
  */
 export function startSnack(state, opts) {
+    if (state.stage === "egg") {
+        return withDerivedFields({ ...state, events: ["snack_refused_egg"] });
+    }
     if (state.sick) {
         return withDerivedFields({ ...state, events: ["snack_refused_sick"] });
     }
@@ -2513,6 +2551,9 @@ export function resume(state) {
  * @returns A new PetState after offline decay is applied.
  */
 export function applyOfflineDecay(state, elapsedSeconds) {
+    return keepEggFull(offlineDecayStep(state, elapsedSeconds));
+}
+function offlineDecayStep(state, elapsedSeconds) {
     if (elapsedSeconds <= 0 || !state.alive || state.paused) {
         return state;
     }
@@ -2640,6 +2681,9 @@ export function offlineStatAt(state, stat, seconds) {
  * A dead or paused pet, or no elapsed time, is returned unchanged.
  */
 export function projectOffline(state, elapsedSeconds, options = {}) {
+    return keepEggFull(projectOfflineStep(state, elapsedSeconds, options));
+}
+function projectOfflineStep(state, elapsedSeconds, options) {
     if (!(elapsedSeconds > 0) || !Number.isFinite(elapsedSeconds) || !state.alive || state.paused) {
         return state;
     }
@@ -2865,6 +2909,9 @@ export function useItem(state, itemId) {
     const item = itemById(itemId);
     if (!state.alive || state.sleeping || !item || !state.items.includes(itemId)) {
         return withDerivedFields({ ...state, events: ["item_refused"] });
+    }
+    if (item.kind === "food" && state.stage === "egg") {
+        return withDerivedFields({ ...state, events: ["meal_refused_egg"] });
     }
     const items = withoutItem(state.items, itemId);
     const events = [`item_used_${itemId}`];
@@ -4085,6 +4132,7 @@ export function serialiseState(state) {
         medicineDosesGiven: state.medicineDosesGiven,
         wasSickToday: state.wasSickToday,
         evolutionHeldUntilDay: state.evolutionHeldUntilDay,
+        nameChosen: state.nameChosen,
         careScoreHungerSum: state.careScoreHungerSum,
         careScoreHappinessSum: state.careScoreHappinessSum,
         careScoreHealthSum: state.careScoreHealthSum,
@@ -4198,6 +4246,8 @@ export function deserialiseState(data) {
         wasSickToday: getBool("wasSickToday", getBool("sick", false)),
         // Back-compat: old saves have no held evolution.
         evolutionHeldUntilDay: typeof data["evolutionHeldUntilDay"] === "number" ? data["evolutionHeldUntilDay"] : null,
+        // Back-compat: pets from before naming-after-hatch already have their name.
+        nameChosen: getBool("nameChosen", true),
         careScoreHungerSum: getNumber("careScoreHungerSum", 0),
         careScoreHappinessSum: getNumber("careScoreHappinessSum", 0),
         careScoreHealthSum: getNumber("careScoreHealthSum", 0),

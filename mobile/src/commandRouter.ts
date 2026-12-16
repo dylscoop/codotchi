@@ -40,6 +40,7 @@ import {
   declineProposal,
   hatchHeir,
   createPet,
+  renamePet,
 } from "./gameEngine.js";
 import { getCustomCharacterByPasscode, getCustomCharacterBySpriteType } from "./customCharacters.js";
 import {
@@ -207,6 +208,9 @@ export function routeCommand(state: PetState | null, message: CommandMessage, de
       return next(giveFriendGift(pet, typeof message.itemId === "string" ? message.itemId : undefined));
     case "use_item":
       return typeof message.itemId === "string" ? next(useItem(pet, message.itemId)) : { kind: "ignored" };
+    case "rename":
+      // Naming the pet after it hatches (or renaming it later)
+      return typeof message.name === "string" ? next(renamePet(pet, message.name)) : { kind: "ignored" };
     case "friend_goodbye":   return next(sayGoodbyeToFriend(pet));
     case "pet_companion":    return next(petCompanion(pet));
     case "accept_proposal":  return next(acceptProposal(pet));

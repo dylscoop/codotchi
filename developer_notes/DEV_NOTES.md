@@ -120,7 +120,7 @@ always witnessed rather than happening silently in the background.
 ### EVOLUTION_DAY_THRESHOLDS (cumulative from birth)
 
 ```ts
-egg:   0.396    // hatch         (~2 min awake for codeling 1×)
+egg:   0.04     // hatch         (~36 s awake for codeling 1×; under 1 min for every type)
 baby:  5.988    // grow to child (~30 min awake)
 child: 23.988   // grow to teen  (~2 hr awake)
 teen:  95.988   // grow to adult (~8 hr awake)
@@ -148,12 +148,19 @@ in game days. The real-world clock time depends on `agingMultiplier`:
 
 | Stage  | dayTimer span          | Duration (game days) | Evolves at age |
 |--------|------------------------|----------------------|----------------|
-| Egg    | 0 → 0.396              | ~0d                  | ~0d            |
-| Baby   | 0.396 → 5.988          | ~6d                  | ~6d            |
+| Egg    | 0 → 0.04               | ~0d                  | ~0d            |
+| Baby   | 0.04 → 5.988           | ~6d                  | ~6d            |
 | Child  | 5.988 → 23.988         | ~18d                 | ~24d           |
 | Teen   | 23.988 → 95.988        | ~72d                 | ~96d           |
 | Adult  | 95.988 → 287.988       | ~192d                | ~288d          |
 | Senior | 287.988 → ∞            | Indefinite           | Natural death ≥ 365d |
+
+**The egg has no needs.** A new pet starts with hunger, happiness and energy
+at 100, and `keepEggFull` keeps them there after every tick and offline
+catch-up until it hatches. It can't be fed (`meal_refused_egg` /
+`snack_refused_egg`, food items refused too) and no attention calls fire
+while it's an egg. See `keepEggFull` in `packages/core/src/gameEngine.ts`
+(mirrored in the PyCharm `GameEngine.kt`).
 
 **Evolution needs a well pet.** If the pet reaches a threshold (any stage after
 the egg) while sick or with hunger, happiness, energy or health at 0, it does
@@ -167,8 +174,8 @@ See `evolutionBlocked` / `checkStageProgression` in
 
 | Stage | dayTimer span | Codeling (1×) | Bytebug (1.5×) | Pixelpup (1.25×) | Shellscript (0.75×) |
 |-------|--------------|--------------|----------------|-----------------|---------------------|
-| Egg → Baby | 0 → 0.396 | ~6 min | ~4 min | ~4.8 min | ~8 min |
-| Baby → Child | 0.396 → 5.988 | ~84 min (~1.4 hr) | ~56 min | ~67 min | ~112 min (~1.9 hr) |
+| Egg → Baby | 0 → 0.04 | ~36 s | ~27 s | ~36 s | ~54 s |
+| Baby → Child | 0.04 → 5.988 | ~84 min (~1.4 hr) | ~56 min | ~67 min | ~112 min (~1.9 hr) |
 | Child → Teen | 5.988 → 23.988 | ~270 min (4.5 hr) | ~180 min (3 hr) | ~216 min (3.6 hr) | ~360 min (6 hr) |
 | Teen → Adult | 23.988 → 95.988 | ~1080 min (18 hr) | ~720 min (12 hr) | ~864 min (14.4 hr) | ~1440 min (24 hr) |
 | Adult → Senior | 95.988 → 287.988 | ~2880 min (48 hr) | ~1920 min (32 hr) | ~2304 min (38.4 hr) | ~3840 min (64 hr) |

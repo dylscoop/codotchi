@@ -13,7 +13,7 @@ const repo = path.join(__dirname, "../../../..");
 const read = (p: string): string => fs.readFileSync(path.join(repo, p), "utf8").replace(/\r\n/g, "\n");
 
 function makePet(spriteType: string, overrides: Partial<PetState> = {}): PetState {
-  return { ...createPet("Pixel", "codeling"), spriteType, ...overrides };
+  return { ...createPet("Pixel", "codeling"), stage: "baby", spriteType, ...overrides };
 }
 
 describe("custom character attention-call text", () => {

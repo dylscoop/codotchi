@@ -69,8 +69,19 @@ function runAction(tmpBase, action) {
 
 async function pet(overrides) {
   const ge = await import(pathToFileURL(path.join(distDir, "gameEngine.js")).href);
-  return ge.serialiseState({ ...ge.createPet("SickBuddy", "codeling"), energy: 80, hunger: 40, happiness: 60, ...overrides });
+  return ge.serialiseState({ ...ge.createPet("SickBuddy", "codeling"), stage: "baby", energy: 80, hunger: 40, happiness: 60, ...overrides });
 }
+
+describe("action.mjs — an egg refuses feed / snack (integration)", () => {
+  for (const action of ["feed", "snack"]) {
+    it(`/codotchi ${action} is refused while it's still an egg`, async () => {
+      await withRunFixture(async (tmpBase) => {
+        writeVSCodeState(tmpBase, await pet({ stage: "egg" }));
+        assert.match(runAction(tmpBase, action), /Still an egg/);
+      });
+    });
+  }
+});
 
 describe("action.mjs — sick pets refuse feed / snack / play (integration)", () => {
   for (const [action, phrase] of [["feed", "Too sick to eat"], ["snack", "Too sick for a snack"], ["play", "Too sick to play"]]) {

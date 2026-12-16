@@ -851,6 +851,18 @@ body[data-reduced-motion="true"] .evolution-prompt {
   animation: none;
 }
 
+/* ── Naming after hatch ── same card as the evolution reveal, but a form */
+.naming-overlay,
+.naming-prompt {
+  cursor: default;
+}
+
+.naming-prompt .text-input {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .evolution-prompt { animation: none; }
 }

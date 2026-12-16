@@ -1,6 +1,23 @@
 # Version History
 
-## v2.42.1 — current (unreleased)
+## v2.43.0 — current (unreleased)
+
+| Files | What changed |
+|-------|--------------|
+| `developer_notes/RELEASE_PLAN.md`, `developer_notes/FUTURE_IDEAS.md`, `developer_notes/history/` | New release plan to 3.0.0 and future-ideas doc; `FEATURES_SEPTEMBER_2026.md` and `vscode/FEATURES_2.md` archived to `history/`. |
+| `vscode/media/sprites.js` (`window.spriteCare`), `vscode/media/sidebar.js` | Clean, Scold and Classic's Play kick animations: broom / hand-vac sweep with poop sparkles then a per-pet reaction (`CLEAN_MOTION`); wagging finger then a per-pet sulk (`SCOLD_MOTION`) with sweat drop and "hmph"; Classic kicks a ball after games, every other pet keeps the jump and spin. New particle kinds `drop`, `sweat`, `word`, `ring`. `REACTION_DURATIONS`: `scolded` 1200, new `cleaned` 1400; Classic kick 1100. |
+| `packages/core/src/gameEngine.ts` (+ synced copies, `claude-codotchi/dist`), PyCharm `GameEngine.kt` | Egg rules: `createPet` starts hunger / happiness / energy at 100 (was 50 / 50 / 100); new `keepEggFull` holds them at 100 after `tick`, `applyOfflineDecay` and `projectOffline` until it hatches; `feedMeal` / `startSnack` / food `useItem` refuse with `meal_refused_egg` / `snack_refused_egg`; no attention calls while an egg. |
+| `vscode/media/sidebar.js`, `opencode-codotchi/src/index.ts`, `claude-codotchi/scripts/action.mjs`, `claude-desktop-codotchi/src/tools.ts` | Feed and Snack greyed out while an egg; "still an egg — eggs don't eat yet" messages. |
+| `packages/core/src/gameEngine.ts` / `commandRouter.ts` (+ synced copies), PyCharm `PetState.kt`, `GameEngine.kt`, `CodotchiPersistence.kt`, `CodotchiPlugin.kt` | Name after hatching: new saved `nameChosen` (false for a new egg, true for old saves), `renamePet` + `PET_NAME_MAX_LENGTH` (16), `rename` command. |
+| `vscode/media/sidebar.html`, `sidebar.js`, `sidebar.css` | Setup screen name box removed; naming prompt (`#naming-overlay`) after the hatch animation while `nameChosen` is false; `renamed` log line. |
+| `opencode-codotchi/src/index.ts`, `claude-codotchi/scripts/action.mjs` | `/codotchi rename` goes through `renamePet`. |
+| `vscode/README.md`, `pycharm/README.md`, `plugin.xml` | Quick start: name the pet once it hatches. |
+| Engine test fixtures (vscode, PyCharm, Claude Code, mobile) | Test pets that are fed or ticked are hatched first (`stage: "baby"`, hunger 50); new egg-rule tests in `gameEngine.test.ts`, `GameEngineTest.kt` and `sickAndNap.test.mjs`. |
+| `vscode/tests/unit/webviewAnimations.test.ts` | spriteCare motions rest at both ends, per-pet coverage, broom path and one sparkle burst per poop, sulk turn-aways, scold particles, kick ball path, sidebar wiring. |
+| `packages/core/src/gameEngine.ts` (+ synced copies, `claude-codotchi/dist`), PyCharm `Constants.kt`, `vscode/media/spriteConstants.js`, `sprites.js` | Egg hatches in under a minute: `EVOLUTION_DAY_THRESHOLDS.egg` / `EGG_HATCH_DAYS` 0.267 → 0.04 (~36 s awake for a codeling, 27–54 s across types; was ~4–5.4 min). Egg-rule and egg-crack tests shortened to match. |
+| `opencode-codotchi/src/pricing.ts`, `tests/unit/pricing.test.ts`, `tests/unit/usageBackfill.test.ts`, `README.md` | Claude Agent spend: `claude-agent/opus` / `sonnet` / `haiku` / `fable` rates; `claudeFamilyRates` prices `claude-agent` and $0 `anthropic` messages by model family, so the daily / hourly / session cost no longer leaves them at $0 (BUGFIX-234). |
+
+## v2.42.1 - unreleased
 
 | Files | What changed |
 |-------|--------------|

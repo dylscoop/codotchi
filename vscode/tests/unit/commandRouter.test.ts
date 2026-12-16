@@ -62,6 +62,16 @@ describe("routeCommand", () => {
     assert.equal(nextOf(routeCommand(pet, { command: "pause" }, deps())).paused, true);
   });
 
+  it("names the hatched pet with rename, even while asleep, and ignores a rename with no name", () => {
+    const unnamed = { ...hatched(), nameChosen: false, sleeping: true };
+    const named = nextOf(routeCommand(unnamed, { command: "rename", name: "Biscuit" }, deps()));
+    assert.equal(named.name, "Biscuit");
+    assert.equal(named.nameChosen, true);
+    assert.equal(routeCommand(unnamed, { command: "rename" }, deps()).kind, "ignored");
+    const egg = nextOf(routeCommand(null, { command: "new_game" }, deps()));
+    assert.equal(egg.nameChosen, false);
+  });
+
   it("hatches a deathless pet unless leaderboard mode is chosen, and settles the afterlife", () => {
     const d = deps();
     const fresh = nextOf(routeCommand(null, { command: "new_game", name: " Pip ", petType: "codeling" }, d));

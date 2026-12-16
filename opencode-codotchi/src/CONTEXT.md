@@ -8,7 +8,7 @@ OpenCode server-plugin sources, bundled into `dist-plugin/codotchi.js`. Host fil
 - `commandTemplate.ts` — GENERATED from `commands/codotchi.md` by `scripts/gen-command-template.js`; `/codotchi` registered via config hook. Do not edit.
 - `statePathResolver.ts` — finds newest VS Code `state.json` (incl. per-workspace hashes), config dirs → exports `resolveVSCodeStatePath`, `getIDEBase`, `getOpenCodeConfigDir`.
 - `usageBackfill.ts` — pure cost/token totals from OpenCode messages or the OpenCode DB → exports `sumCompletedAssistantUsage`, `queryDailyUsageFromDb`.
-- `pricing.ts` — per-model token rates (GitHub Copilot pricing) → exports `DEFAULT_PRICING`, `buildPricingTable`, `messageCost`.
+- `pricing.ts` — per-model token rates (GitHub Copilot pricing, plus `claude-agent/<family>` rates for Claude Agent / $0 Anthropic messages matched by family) → exports `DEFAULT_PRICING`, `buildPricingTable`, `claudeFamilyRates`, `messageCost`.
 - `ioThrottle.ts` — limits per-tick disk writes/refreshes across windows → exports `shouldPersistTick`, `PulseGate`.
 - `v2Events.ts` — maps OpenCode V2 events to V1 shapes → exports `translateV2Event`, `summariseNotification`.
 - `gameEngine.ts` — GENERATED from `packages/core/src/gameEngine.ts` by `scripts/sync-core.mjs`. Do not edit here.

@@ -448,6 +448,22 @@ describe("queryDailyUsageFromDb — direct SQLite read", () => {
     db.close();
     assert.deepEqual(await queryDailyUsageFromDb(file, midnight), { costUSD: 26.45, tokens: 3_000_007, messages: 3 });
   });
+
+  it("prices Claude Agent messages that OpenCode stores at $0", async () => {
+    const { DatabaseSync } = require("node:sqlite");
+    const fs = require("fs"), os = require("os"), path = require("path");
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "codotchi-db-")), "opencode.db");
+    const db = new DatabaseSync(file);
+    db.exec("CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, seq INT, time_created INT, time_updated INT, data TEXT)");
+    const add = (model: object, tokens: object) =>
+      db.prepare("INSERT INTO session_message VALUES (?, 's', 'assistant', 0, ?, ?, ?)").run(String(Math.random()), midnight + 1, midnight + 1,
+        JSON.stringify({ model, cost: 0, tokens, time: { created: midnight + 1, completed: midnight + 2 } }));
+    add({ id: "opus", providerID: "claude-agent", variant: "default" }, { output: 1_000_000 });        // 20
+    add({ id: "opus", providerID: "claude-agent", variant: "high" },    { cache: { read: 1_000_000 } }); // 0.2
+    add({ id: "sonnet[1m]", providerID: "claude-agent" },               { input: 1_000_000 });           // 2
+    db.close();
+    assert.deepEqual(await queryDailyUsageFromDb(file, midnight), { costUSD: 22.2, tokens: 3_000_000, messages: 3 });
+  });
 });
 
 describe("defaultOpencodeDbPath", () => {

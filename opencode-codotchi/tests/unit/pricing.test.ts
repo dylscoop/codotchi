@@ -56,6 +56,36 @@ describe("messageCost", () => {
   });
 });
 
+describe("Claude plan pricing", () => {
+  // Real claude-agent message: OpenCode stored cost 0 for these tokens.
+  const tokens = { input: 2, output: 619, reasoning: 41, cache: { read: 31772, write: 819 } };
+  const opusCost = (2 * 4 + 660 * 20 + 31772 * 0.2 + 819 * 5) / 1e6;
+
+  it("prices claude-agent/opus messages that OpenCode stores at $0", () => {
+    close(messageCost(DEFAULT_PRICING, { cost: 0, model: { providerID: "claude-agent", id: "opus" }, tokens }), opusCost);
+  });
+
+  it("matches other Claude model IDs by family", () => {
+    close(messageCost(DEFAULT_PRICING, { cost: 0, model: { providerID: "claude-agent", id: "opus[1m]" }, tokens }), opusCost);
+    close(messageCost(DEFAULT_PRICING, { cost: 0, providerID: "anthropic", modelID: "claude-opus-5-5", tokens }), opusCost);
+    close(messageCost(DEFAULT_PRICING, { cost: 0, model: { providerID: "claude-agent", id: "claude-haiku-5-5" }, tokens: { output: 1_000_000 } }), 5);
+  });
+
+  it("keeps a real stored cost for Anthropic API-key messages", () => {
+    assert.equal(messageCost(DEFAULT_PRICING, { cost: 0.42, providerID: "anthropic", modelID: "claude-opus-5-5", tokens }), 0.42);
+  });
+
+  it("leaves unknown families and other providers at their stored cost", () => {
+    assert.equal(messageCost(DEFAULT_PRICING, { cost: 0, model: { providerID: "claude-agent", id: "default" }, tokens }), 0);
+    assert.equal(messageCost(DEFAULT_PRICING, { cost: 0, providerID: "openai", modelID: "opus-like", tokens }), 0);
+  });
+
+  it("applies claude-agent overrides to family matches", () => {
+    const t = buildPricingTable({ "claude-agent/opus": { output: 30 } });
+    close(messageCost(t, { cost: 0, providerID: "anthropic", modelID: "claude-opus-5-5", tokens: { output: 1_000_000 } }), 30);
+  });
+});
+
 describe("buildPricingTable", () => {
   it("returns the defaults when there are no overrides", () => {
     assert.deepEqual(buildPricingTable(undefined), DEFAULT_PRICING);
