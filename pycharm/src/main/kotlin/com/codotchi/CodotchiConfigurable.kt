@@ -31,6 +31,7 @@ import javax.swing.SpinnerNumberModel
 class CodotchiConfigurable : Configurable {
 
     private var leaderboardModeByDefaultCheck: JCheckBox? = null
+    private var livePushIntervalCombo: JComboBox<String>? = null
     private var afterlifeNameField:        JTextField?         = null
     private var fontSizeCombo:             JComboBox<String>? = null
     private var colorPanel:                ColorPanel?         = null
@@ -78,6 +79,9 @@ class CodotchiConfigurable : Configurable {
         val leaderboardDefaultCheckbox = JCheckBox("Leaderboard mode by default")
         leaderboardDefaultCheckbox.toolTipText = "Preselect for new pets, which die if health reaches 0. Existing pets and score sharing are unaffected."
         leaderboardModeByDefaultCheck = leaderboardDefaultCheckbox
+        val livePushCombo = JComboBox(arrayOf("Every 10 minutes", "Every 30 minutes", "Every 60 minutes"))
+        livePushCombo.toolTipText = "How often a subscribed pet's live progress is sent to the leaderboard."
+        livePushIntervalCombo = livePushCombo
         val afterlifeNameTextField = JTextField(16)
         afterlifeNameField = afterlifeNameTextField
         val combo   = JComboBox(arrayOf("Small", "Normal", "Large"))
@@ -211,6 +215,7 @@ class CodotchiConfigurable : Configurable {
 
         addFull(panel, leaderboardDefaultCheckbox)
         addLabeled(panel, "Afterlife name:", afterlifeNameTextField)
+        addLabeled(panel, "Live leaderboard updates:", livePushCombo)
 
         // General
         addFull(panel, attentionCheck)
@@ -292,6 +297,7 @@ class CodotchiConfigurable : Configurable {
     override fun isModified(): Boolean {
         val settings = service<CodotchiSettings>()
         return (leaderboardModeByDefaultCheck?.isSelected == true) != settings.leaderboardModeByDefault
+            || selectedLivePushMinutes() != settings.livePushIntervalMinutes
             || (phoneLinkCheck?.isSelected == true) != settings.phoneLinkEnabled
             || (phoneLinkAutoSyncCheck?.isSelected == true) != settings.phoneLinkAutoSync
             || otherSettingsModified(settings)
@@ -366,9 +372,13 @@ class CodotchiConfigurable : Configurable {
             || uiTokenCostCopilot != settings.tokenCostIncludeCopilot
     }
 
+    private fun selectedLivePushMinutes(): Int =
+        CodotchiSettings.LIVE_PUSH_MINUTES.getOrElse(livePushIntervalCombo?.selectedIndex ?: 1) { 30 }
+
     override fun apply() {
         val settings = service<CodotchiSettings>()
         settings.leaderboardModeByDefault = leaderboardModeByDefaultCheck?.isSelected == true
+        settings.livePushIntervalMinutes = selectedLivePushMinutes()
         val plugin = ApplicationManager.getApplication().service<CodotchiPlugin>()
         // Phone link: applied on its own (it doesn't need the webview reloaded).
         val uiPhoneLink = phoneLinkCheck?.isSelected == true
@@ -439,6 +449,7 @@ class CodotchiConfigurable : Configurable {
     override fun reset() {
         val settings = service<CodotchiSettings>()
         leaderboardModeByDefaultCheck?.isSelected = settings.leaderboardModeByDefault
+        livePushIntervalCombo?.selectedIndex = CodotchiSettings.LIVE_PUSH_MINUTES.indexOf(settings.livePushIntervalMinutes)
         afterlifeNameField?.text           = settings.afterlifeName
         fontSizeCombo?.selectedItem        = settings.fontSize.replaceFirstChar { it.uppercaseChar() }
         colorPanel?.selectedColor          = hexToColor(settings.textColor)

@@ -1,6 +1,15 @@
 # Version History
 
-## v2.43.0 — current (unreleased)
+## v2.43.1 — current (unreleased)
+
+| Files | What changed |
+|-------|--------------|
+| `vscode/package.json`, `vscode/src/extension.ts` | New `codotchi.leaderboard.livePushIntervalMinutes` (10 / 30 / 60, default 30); the live push timer checks every minute and pushes once the chosen interval has passed (was a fixed 15 min). Later General settings' `order` shifted by one. |
+| PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiPlugin.kt` | Matching `livePushIntervalMinutes` (normalised to 10 / 30 / 60) and a **Live leaderboard updates** dropdown; replaces `LIVE_PUSH_INTERVAL_MS`. |
+| `vscode/tests/unit/livePushInterval.test.ts`, PyCharm `LivePushIntervalTest.kt` | Allowed values, default and fallback. |
+| All manifests and lockfiles | Version 2.43.1. |
+
+## v2.43.0 — unreleased
 
 | Files | What changed |
 |-------|--------------|

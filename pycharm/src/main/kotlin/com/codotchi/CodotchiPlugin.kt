@@ -162,7 +162,6 @@ class CodotchiPlugin : Disposable {
     private val SCORES_JSON_URL = "https://raw.githubusercontent.com/dylscoop/codotchi/leaderboard/leaderboard/scores.json"
     private val LIVE_JSON_URL   = "https://raw.githubusercontent.com/dylscoop/codotchi/leaderboard/leaderboard/live.json"
     private val GITHUB_ISSUES_API = "https://api.github.com/repos/dylscoop/codotchi/issues"
-    private val LIVE_PUSH_INTERVAL_MS = 15 * 60_000L
     /** How long (ms) a Codotchi balloon stays on screen before hiding itself (matches VS Code). */
     private val NOTIFY_HIDE_MS = 10_000
     @Volatile private var liveLastPushedAtMs: Long = 0L
@@ -1747,9 +1746,10 @@ class CodotchiPlugin : Disposable {
         // Kick off a background rank refresh when subscribed and alive.
         if (liveSubscribed && state != null && state.alive) {
             fetchLiveRankAsync(state.ageDays, state.stage, state.spawnedAt)
-            // Hourly live push — optimistically update timestamp to prevent duplicate launches.
+            // Live push at the chosen interval — optimistically update timestamp to prevent duplicate launches.
             val now = System.currentTimeMillis()
-            if (now - liveLastPushedAtMs >= LIVE_PUSH_INTERVAL_MS) {
+            val intervalMs = CodotchiSettings.normalizeLivePushMinutes(service<CodotchiSettings>().livePushIntervalMinutes) * 60_000L
+            if (now - liveLastPushedAtMs >= intervalMs) {
                 liveLastPushedAtMs = now
                 pushLiveScoreAsync(state, promptIfNoToken = false)
             }

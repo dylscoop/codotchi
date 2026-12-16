@@ -2,7 +2,7 @@
   "name": "codotchi",
   "displayName": "Codotchi",
   "description": "Raise a virtual pet while you code",
-  "version": "2.43.0",
+  "version": "2.43.1",
   "publisher": "dylscoop",
   "license": "MIT",
   "repository": {
@@ -327,20 +327,28 @@
           "codotchi.leaderboard.livePush": {
             "type": "boolean",
             "default": false,
-            "description": "When enabled via the sidebar toggle button, pushes your pet's current age to the leaderboard hourly while it is alive. Requires a GitHub sign-in (prompted on first push).",
+            "description": "When enabled via the sidebar toggle button, pushes your pet's current age to the leaderboard while it is alive, as often as Live Push Interval Minutes says. Requires a GitHub sign-in (prompted on first push).",
             "order": 28
+          },
+          "codotchi.leaderboard.livePushIntervalMinutes": {
+            "type": "number",
+            "enum": [10, 30, 60],
+            "enumDescriptions": ["Every 10 minutes", "Every 30 minutes", "Every 60 minutes"],
+            "default": 30,
+            "description": "How often a subscribed pet's live progress is sent to the leaderboard.",
+            "order": 29
           },
           "codotchi.phoneLink.enabled": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "(Beta) Show this pet in the Codotchi phone app. After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account, which the phone app reads. Asks for a GitHub sign-in with the `gist` scope only. While it's on, **Sync with phone** under your pet keeps it in step with the phone: whichever copy you played with last wins. VS Code also syncs by itself when it starts, when its window comes to the front and every 2 minutes (see **Auto-sync**). It takes the phone's copy only when that was played with later; it asks the first time and keeps a backup. A leaderboard pet never takes it.",
-            "order": 29
+            "order": 30
           },
           "codotchi.phoneLink.autoSync": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "(Beta) While `#codotchi.phoneLink.enabled#` is on, sync with the phone by itself: when VS Code starts, when its window comes to the front, and every 2 minutes while it's in front. It only acts when the phone's copy of your pet was played with later, and stays quiet otherwise. Turn it off to sync only with the **Sync with phone** button.",
-            "order": 30
+            "order": 31
           }
         }
       },
@@ -403,7 +411,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "node ../scripts/sync-core.mjs",
-    "test": "tsc -p tsconfig.test.json && node --test out-test/tests/unit/gameEngine.test.js out-test/tests/unit/copilotQuota.test.js out-test/tests/unit/claudeUsage.test.js out-test/tests/unit/githubAuth.test.js out-test/tests/unit/stageHeight.test.js out-test/tests/unit/whimSpeech.test.js out-test/tests/unit/spriteData.test.js out-test/tests/unit/spriteImportBulk.test.js out-test/tests/unit/webviewAnimations.test.js out-test/tests/unit/minigameArt.test.js out-test/tests/unit/bossArt.test.js out-test/tests/unit/backgroundArt.test.js out-test/tests/unit/criticalStatNotifier.test.js out-test/tests/unit/tokenCostBubble.test.js out-test/tests/unit/statusBarText.test.js out-test/tests/unit/tickLease.test.js out-test/tests/unit/integrity.test.js out-test/tests/unit/customCharacterText.test.js out-test/tests/unit/liveProgress.test.js out-test/tests/unit/progression.test.js out-test/tests/unit/attentionNotification.test.js out-test/tests/unit/petHosts.test.js out-test/tests/unit/deathless.test.js out-test/tests/unit/social.test.js out-test/tests/unit/companion.test.js out-test/tests/unit/dailyAgeBump.test.js out-test/tests/unit/safeStateFile.test.js out-test/tests/unit/commandRouter.test.js out-test/tests/unit/hostShim.test.js out-test/tests/unit/gameConfig.test.js out-test/tests/unit/phoneLink.test.js out-test/tests/unit/phoneLinkPublisher.test.js"
+    "test": "tsc -p tsconfig.test.json && node --test out-test/tests/unit/gameEngine.test.js out-test/tests/unit/copilotQuota.test.js out-test/tests/unit/claudeUsage.test.js out-test/tests/unit/githubAuth.test.js out-test/tests/unit/stageHeight.test.js out-test/tests/unit/whimSpeech.test.js out-test/tests/unit/spriteData.test.js out-test/tests/unit/spriteImportBulk.test.js out-test/tests/unit/webviewAnimations.test.js out-test/tests/unit/minigameArt.test.js out-test/tests/unit/bossArt.test.js out-test/tests/unit/backgroundArt.test.js out-test/tests/unit/criticalStatNotifier.test.js out-test/tests/unit/tokenCostBubble.test.js out-test/tests/unit/statusBarText.test.js out-test/tests/unit/tickLease.test.js out-test/tests/unit/integrity.test.js out-test/tests/unit/customCharacterText.test.js out-test/tests/unit/liveProgress.test.js out-test/tests/unit/progression.test.js out-test/tests/unit/attentionNotification.test.js out-test/tests/unit/petHosts.test.js out-test/tests/unit/deathless.test.js out-test/tests/unit/social.test.js out-test/tests/unit/companion.test.js out-test/tests/unit/dailyAgeBump.test.js out-test/tests/unit/safeStateFile.test.js out-test/tests/unit/commandRouter.test.js out-test/tests/unit/hostShim.test.js out-test/tests/unit/gameConfig.test.js out-test/tests/unit/phoneLink.test.js out-test/tests/unit/phoneLinkPublisher.test.js out-test/tests/unit/livePushInterval.test.js"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
