@@ -263,7 +263,7 @@ To make OpenCode's own spend display count Claude Agent too, give the models
 a `cost` in `~/.config/opencode/opencode.jsonc`:
 
 ```jsonc
-{ "providers": { "claude-agent": { "models": { "opus": { "cost": { "input": 4, "output": 20, "cache_read": 0.2, "cache_write": 5 } } } } } }
+{ "providers": { "claude-agent": { "models": { "opus": { "cost": { "input": 4, "output": 20, "cache": { "read": 0.2, "write": 5 } } } } } } }
 ```
 
 Both sides honour `XDG_CONFIG_HOME`, so set it (or leave it unset) the same
