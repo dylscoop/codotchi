@@ -266,7 +266,7 @@ describe("egg rules (no feeding; needs stay full until it hatches)", () => {
     pet = tick(pet);
     assert.deepEqual([pet.hunger, pet.happiness, pet.energy], [100, 100, 100]);
     assert.equal(pet.mood, moodFromStats(100, 100, pet.health, pet.sleeping));
-    for (let i = 0; i < 20; i++) { pet = tick(pet, i % 2 === 0, false); }
+    for (let i = 0; i < 8; i++) { pet = tick(pet, i % 2 === 0, false); }
     assert.equal(pet.stage, "egg");
     assert.deepEqual([pet.hunger, pet.happiness, pet.energy], [100, 100, 100]);
     const offline = applyOfflineDecay(egg(), 6 * 3600);
@@ -280,7 +280,7 @@ describe("egg rules (no feeding; needs stay full until it hatches)", () => {
     Math.random = () => 0;
     try {
       let pet = egg({ ticksSinceLastCraving: 10_000, ticksSinceLastPlayCall: 10_000, ticksSinceLastPatCall: 10_000 });
-      for (let i = 0; i < 20; i++) { pet = tick(pet); assert.equal(pet.activeAttentionCall, null); }
+      for (let i = 0; i < 8; i++) { pet = tick(pet); assert.equal(pet.activeAttentionCall, null); }
     } finally {
       Math.random = realRandom;
     }
@@ -1242,23 +1242,36 @@ describe("tick — care-score accumulation", () => {
 // ---------------------------------------------------------------------------
 
 describe("tick — stage progression", () => {
+  it("hatches a new egg in under a minute of active time for every pet type", () => {
+    for (const petType of VALID_PET_TYPES) {
+      let pet = createPet("Eggy", petType);
+      let seconds = 0;
+      while (pet.stage === "egg" && seconds < 600) {
+        pet = tick(pet, false, false, NO_CALLS);
+        seconds += TICK_INTERVAL_SECONDS;
+      }
+      assert.equal(pet.stage, "baby", petType);
+      assert.ok(seconds < 60, `${petType} hatched after ${seconds} s`);
+    }
+  });
+
   it("promotes egg to baby when dayTimer reaches threshold", () => {
-    // dayTimer just below 0.396 → next tick pushes it over.
+    // dayTimer just below the 0.04 hatch point → next tick pushes it over.
     // ticksAlive=38 → after tick=39 → 39%3=0 → decayThisTick fires → ageIncrement added.
-    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.039 });
     const next = tick(pet);
     assert.equal(next.stage, "baby");
     assert.ok(next.events.includes("evolved_to_baby"));
   });
 
   it("resets ticksAlive to 0 on evolution", () => {
-    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.039 });
     const next = tick(pet);
     assert.equal(next.ticksAlive, 0);
   });
 
   it("does not evolve while idle even if dayTimer threshold is reached", () => {
-    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 38, dayTimer: 0.039 });
     const next = tick(pet, true); // isIdle=true
     assert.equal(next.stage, "egg");
     assert.ok(!next.events.includes("evolved_to_baby"));
@@ -1267,10 +1280,10 @@ describe("tick — stage progression", () => {
   it("evolves on the first non-idle tick after threshold was reached while idle", () => {
     // ticksAlive 59→60 hits the idle aging gate (60 % 3 === 0 && 60 % 20 === 0),
     // so dayTimer actually crosses the threshold on this idle tick.
-    const pet = makePet({ stage: "egg", ticksAlive: 59, dayTimer: 0.395 });
+    const pet = makePet({ stage: "egg", ticksAlive: 59, dayTimer: 0.039 });
     const idled = tick(pet, true); // isIdle=true — threshold crossed but evolution deferred
     assert.equal(idled.stage, "egg");
-    assert.ok(idled.dayTimer >= 0.396);
+    assert.ok(idled.dayTimer >= 0.04);
     const next = tick(idled, false); // user returns — deferred evolution fires now
     assert.equal(next.stage, "baby");
     assert.ok(next.events.includes("evolved_to_baby"));

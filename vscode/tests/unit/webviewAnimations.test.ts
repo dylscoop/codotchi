@@ -175,13 +175,13 @@ describe("hatching egg (vscode/media/sprites.js)", () => {
     });
 
     it(`${spriteType}: one crack from half-way`, () => {
-      const calls = drawEgg(spriteType, 0.267 * 0.6);
+      const calls = drawEgg(spriteType, 0.04 * 0.6);
       assert.equal(calls["stroke"], 1);
       assert.equal(calls["lineTo"], 5);
     });
 
     it(`${spriteType}: second crack from 80%`, () => {
-      const calls = drawEgg(spriteType, 0.267 * 0.9);
+      const calls = drawEgg(spriteType, 0.04 * 0.9);
       assert.equal(calls["stroke"], 1);
       assert.equal(calls["lineTo"], 7);
     });

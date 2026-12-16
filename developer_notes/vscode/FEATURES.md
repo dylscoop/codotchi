@@ -33,7 +33,7 @@ Status legend:
 
 | Stage  | Duration (game days) | Status | Notes |
 |--------|----------------------|--------|-------|
-| Egg    | ~1d                  | `[x]`  | Auto-hatches after timer |
+| Egg    | ~0.04d (under 1 min) | `[x]`  | Auto-hatches after timer |
 | Baby   | ~6d                  | `[x]`  | Requires minimal care |
 | Child  | ~18d                 | `[x]`  | First stage of active care |
 | Teen   | ~72d                 | `[x]`  | 2 possible evolution variants per type |

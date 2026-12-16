@@ -1617,7 +1617,7 @@ function tickBreakNap(state, isIdle, isDeepIdle, config, modifiers) {
  * Scaled so that real-world evolution timing (in active ticks) is preserved:
  * 1 game day = 50 ticks (5 min awake). */
 const EVOLUTION_DAY_THRESHOLDS = {
-    egg: 0.267, // ≈ tick 13 for codeling 1× (~2 min awake)
+    egg: 0.04, // ≈ 36 s awake for codeling 1× (under 1 min for every type)
     baby: 5.988, // ≈ tick 300 cumulative for codeling 1× (~30 min)
     child: 23.988, // ≈ tick 1200 cumulative for codeling 1× (~2 hr)
     teen: 95.988, // ≈ tick 4800 cumulative for codeling 1× (~8 hr)

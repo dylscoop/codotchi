@@ -1124,7 +1124,7 @@
    * @returns {number}
    */
   function eggHatchProgress(state) {
-    var hatchDays = window.SPRITE_EGG_HATCH_DAYS || 0.267;
+    var hatchDays = window.SPRITE_EGG_HATCH_DAYS || 0.04;
     return Math.max(0, Math.min(1, (state.dayTimer || 0) / hatchDays));
   }
 
