@@ -181,6 +181,8 @@ export type FetchFn = (url: string, init?: {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  /** "no-store" skips the WebView's HTTP cache (GitHub's API answers with max-age=60). */
+  cache?: "no-store";
 }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }>;
 
 export interface GistApi {
@@ -208,6 +210,8 @@ async function call(api: GistApi, method: string, path: string, body?: unknown):
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      // GitHub answers gist reads with max-age=60; a stale read hides a pet that was just sent.
+      cache: "no-store",
     });
   } catch {
     return { ok: false, reason: "network" };
