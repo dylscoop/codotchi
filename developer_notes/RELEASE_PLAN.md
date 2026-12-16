@@ -44,12 +44,30 @@ disappears).
 | Item | Status | Notes |
 |---|---|---|
 | `window.spriteClean` | `[ ]` | Shared routine: a broom sweeps across, the mess turns to sparkles, the pet shakes happily. New `cleaned` reaction |
-| `window.spritePlay` | `[ ]` | Shared routine: a ball comes in, the pet chases or bats it, then celebrates. Replaces the jump and spin |
+| Play: Classic kicks a ball | `[ ]` | Every pet keeps the after-game jump and spin (user's choice, 2026-12-16); only Classic gets a new move: a ball rolls in and it kicks it off-stage |
 | `window.spriteScold` | `[ ]` | Shared routine: a wagging-finger hand (drawn like the pat hand), then a sulk: sweat drop, "hmph", head down. Replaces the flinch |
-| Per-pet flair | `[ ]` | Cat, dog, snake, sheep, classic, kangaroo, dragon, Tim, Stu, Skippy. Examples: cat licks a paw and turns its back; dog shakes off, fetches, ducks its tail; dragon puffs smoke; Stu hand-vacs and blushes |
-| Answered calls | `[ ]` | Answering a poop, misbehaviour or play call plays the same animation |
+| Per-pet flair (Clean, Scold) | `[ ]` | Approved storyboard, below |
+| Answered calls | `[ ]` | Answering a poop or misbehaviour call plays the same animation |
+| Name the pet after it hatches | `[ ]` | Since v2.42.0 the egg hides its animal, so the name is asked once the baby appears instead of on the setup screen. The setup name box goes; a naming prompt shows after the hatch animation, with the current default (custom-character default name or "Codotchi") prefilled. All hosts: webview + `rename` through the router; terminal plugins keep `/codotchi rename` |
 | Reduced motion | `[ ]` | Respected, as for Pat |
 | Tests | `[ ]` | Motion per species, particle kinds and durations, like the `spritePat` tests |
+
+Approved storyboard (2026-12-16). Clean (~1.4 s): a broom sweeps three
+strokes across the floor, the poops turn to sparkles, then the pet's own
+reaction. Scold (~1.2 s): a wagging-finger hand over the head, then the
+pet's sulk with a sweat drop and a grey "hmph".
+
+| Pet | Clean | Scold |
+|---|---|---|
+| Cat | Licks a paw | Turns its back, tail flick |
+| Dog | Full-body shake-off with droplets | Ducks low, "…" |
+| Snake | Proud stretch up out of its coil | Hisses ("sss") and shrinks into a coil |
+| Sheep | Fleece fluffs out | Stamps, grumpy puff, turns away |
+| Classic (and any other species) | Happy squish bounce | Deflates |
+| Skippy (kangaroo) | One big proud hop | Leans back and turns away |
+| Dragon | Blows a smoke ring | Sulky smoke, sinks lower |
+| Tim | Proud stretch | Blushes and looks away |
+| Stu | Little hand-vac instead of the broom | Blushes and looks away |
 
 - Motion, props and particles only: **no sprite pixel changes**, so the
   sprite-drawing rules are untouched. Each per-pet routine is storyboarded
