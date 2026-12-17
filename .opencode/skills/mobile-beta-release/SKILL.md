@@ -1,15 +1,18 @@
 ---
 name: mobile-beta-release
-description: Cut a Codotchi mobile (Android) beta for the owner to test, and keep the beta releases tidy — once all the requested work is finished, trigger the mobile-android build (manual only; version 1.1.<build>), which publishes a private DRAFT release, then archive the APKs of older beta releases locally and delete those releases so at most 3 remain and none is public. Use whenever the user asks for a mobile beta, a new APK, a test build for their phone, or to clean up mobile beta releases.
+description: Cut a Codotchi mobile (Android) beta for the owner to test, and keep the beta releases tidy — once all the requested work is finished, trigger the mobile-android build (manual only; version 1.2.<patch>), which publishes a private DRAFT release, then archive the APKs of older beta releases locally and delete those releases so at most 3 remain and none is public. Use whenever the user asks for a mobile beta, a new APK, a test build for their phone, or to clean up mobile beta releases.
 ---
 
 # Mobile beta release
 
 Each beta is a **draft** GitHub release, `Codotchi mobile beta <version> (draft)`,
-with one asset, `codotchi-beta-<version>.apk`. The version is **`1.1.<build>`**
-(e.g. `1.1.25`): `MOBILE_VERSION` in `.github/workflows/mobile-android.yml` is
-the `1.1`, and the build is the workflow run number. Change `MOBILE_VERSION`
-only when the user asks for a new major or minor version. Drafts make no tag
+with one asset, `codotchi-beta-<version>.apk`. The version is **`1.2.<patch>`**
+(e.g. `1.2.0`): `MOBILE_VERSION` in `.github/workflows/mobile-android.yml` is
+the `1.2`, and the patch is the workflow run number (the build) minus
+`MOBILE_PATCH_BASE` (40). Builds up to 39 were `1.1.<build>`. Change
+`MOBILE_VERSION` only when the user asks for a new major or minor version, and
+set `MOBILE_PATCH_BASE` to the next run number in the same commit so the new
+version starts at `.0`. Drafts make no tag
 and are visible only to repo admins, so **only the owner can see them**. Never
 publish a beta draft, never make a public beta, and never edit the workflow to
 publish one.
@@ -47,7 +50,7 @@ APKs are slow to build, so keep rebuilds to a minimum:
 
 3. Find the run and wait for it. It appears within seconds; it's the newest
    run on the branch. Its `number` is the build, so the version is
-   `1.1.<number>`.
+   `1.2.<number - 40>`.
 
    ```bash
    gh run list --workflow mobile-android.yml --branch <branch> --limit 3 --json databaseId,number,event,status,headSha
@@ -65,7 +68,8 @@ APKs are slow to build, so keep rebuilds to a minimum:
 
 5. **Summarise what changed since the previous beta** in the draft's notes.
    The previous beta is the newest other `Codotchi mobile beta` release; its
-   commit is in its notes ("Beta <version> from <branch> (<sha>)", or "Beta
+   commit is in its notes ("Beta <version> (build N) from <branch> (<sha>)",
+   "Beta <version> from <branch> (<sha>)" before 1.2, or "Beta
    build N from ..." for builds up to 24). Read `git log <prev sha>..<new sha>`
    and the diff of `mobile/`, `packages/core/` and `vscode/media/`, then write
    a short, plain-English list of what a tester will notice (no internal
@@ -81,13 +85,13 @@ APKs are slow to build, so keep rebuilds to a minimum:
    mobile/BETA_TESTING.md.`). Check the release is still a draft afterwards.
 
 6. **Add the build to `mobile/CHANGELOG.md`**, the full history of every APK
-   build. Put the new entry at the top, in the same layout: `## 1.1.N: <short
+   build. Put the new entry at the top, in the same layout: `## 1.2.N: <short
    title>`, then a line with the date, branch, short sha and where to get it
    (**Draft**), then the player-facing bullets (the same summary as the notes).
    If a run failed before it (see "When to build"), add a one-line entry for it
    too, so the numbers have no gaps. Keep it plain, as for players: no tuning
    values or internal names. Commit it on the feature branch
-   (`docs(mobile): changelog for beta 1.1.N`) with the step 2.6 changes, and
+   (`docs(mobile): changelog for beta 1.2.N`) with the step 2.6 changes, and
    push. That push doesn't build anything.
 
 ## 2. Prune to at most 3, archiving the APKs
