@@ -1,0 +1,417 @@
+/* touchUi.css: the phone app's touch layer (touchUi.js). Everything here is
+   scoped to body.touch-ui, which sidebar.js sets only when the host sends
+   hostFeatures.touchUi (the mobile app). */
+
+/* ── Hide the IDE controls; touchUi.js drives them from the phone ── */
+body.touch-ui .btn-grid,
+body.touch-ui #game-screen > #stats-game-area,
+body.touch-ui #game-screen > #info-line,
+body.touch-ui #game-screen > #level-line,
+body.touch-ui #game-screen > .xp-track,
+body.touch-ui #game-screen > #achievements-panel,
+body.touch-ui #game-screen > #social-panel,
+body.touch-ui #game-screen > #companion-panel,
+body.touch-ui #game-screen > #btn-sync-link,
+body.touch-ui #game-screen > #btn-new-game,
+body.touch-ui #game-screen > .mobile-settings-link,
+body.touch-ui #mg-select #btn-mg-pat {
+  display: none !important;
+}
+
+/* The Stats toggle brings the bars and info line back under the pet */
+body.touch-ui.touch-show-stats #game-screen > #stats-game-area,
+body.touch-ui.touch-show-stats #game-screen > #info-line {
+  display: revert !important;
+}
+body.touch-ui.touch-show-stats #game-screen > #stats-game-area { display: block !important; }
+
+body.touch-ui #game-screen {
+  padding-bottom: 84px; /* room for the phone button */
+}
+body.touch-ui .event-log {
+  max-height: 120px;
+}
+body.touch-ui .pet-name {
+  font-size: 1.3em;
+}
+
+/* Minigames: a swipe works too */
+body.touch-ui .mg-btn-row::after {
+  content: "or swipe on the stage";
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 0.8em;
+  opacity: 0.55;
+  margin-top: 4px;
+}
+body.touch-ui .mg-btn-row { flex-wrap: wrap; }
+body.touch-ui #mg-laser .mg-btn-row::after,
+body.touch-ui #mg-boss .mg-btn-row::after { content: none; }
+
+/* ── The stage ── */
+body.touch-ui .sprite-container {
+  touch-action: none; /* rubs and swipes, not page scrolls */
+  border-radius: 12px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.touch-ui .sprite-container.touch-drop-target {
+  outline: 2px dashed rgba(255, 220, 120, 0.7);
+  outline-offset: -2px;
+}
+
+.touch-thought,
+.touch-cord,
+.touch-hint,
+.touch-tool,
+.touch-heart { display: none; }
+body.touch-ui .touch-thought,
+body.touch-ui .touch-cord,
+body.touch-ui .touch-hint,
+body.touch-ui .touch-tool,
+body.touch-ui .touch-heart { display: block; }
+body.touch-ui .touch-thought.hidden,
+body.touch-ui .touch-hint.hidden,
+body.touch-ui .touch-tool.hidden { display: none; }
+
+/* The thought bubble over the pet's head */
+body.touch-ui .touch-thought {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 34px;
+  height: 30px;
+  padding: 3px 6px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #222;
+  font-size: 18px;
+  line-height: 24px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s linear;
+  cursor: pointer;
+  z-index: 3;
+}
+body.touch-ui .touch-thought::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  bottom: -7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+}
+body.touch-ui .touch-thought.touch-pop { animation: touch-pop 0.35s ease-out; }
+@keyframes touch-pop {
+  0% { scale: 0.3; }
+  70% { scale: 1.15; }
+  100% { scale: 1; }
+}
+
+/* The lamp cord (top right of the stage) */
+body.touch-ui .touch-cord {
+  --pull: 0px;
+  position: absolute;
+  top: 0;
+  right: 14px;
+  width: 28px;
+  height: calc(30px + var(--pull));
+  cursor: grab;
+  z-index: 3;
+  touch-action: none;
+}
+body.touch-ui .touch-cord::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: rgba(230, 230, 230, 0.75);
+}
+body.touch-ui .touch-cord-knob {
+  position: absolute;
+  left: 8px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e8a33d;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+body.touch-ui .touch-hint {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 0.9em;
+  text-align: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* A care tool waiting on the stage (sponge, pill) */
+body.touch-ui .touch-tool {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  width: 52px;
+  height: 52px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 28px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  animation: touch-bob 1.2s ease-in-out infinite;
+  touch-action: none;
+  z-index: 4;
+}
+@keyframes touch-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+
+body.touch-ui .touch-heart {
+  position: absolute;
+  color: #ff5d8f;
+  font-size: 16px;
+  pointer-events: none;
+  animation: touch-float 1.3s ease-out forwards;
+  z-index: 3;
+}
+@keyframes touch-float {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 -46px; }
+}
+
+body.touch-ui .sprite-container.touch-shake { animation: touch-shake 0.35s; }
+@keyframes touch-shake {
+  20%, 60% { translate: -5px 0; }
+  40%, 80% { translate: 5px 0; }
+}
+body.touch-ui .sprite-container.touch-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  pointer-events: none;
+  animation: touch-flash 0.4s ease-out forwards;
+}
+@keyframes touch-flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+
+/* A dragged food or tool, under the finger */
+.touch-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  font-size: 40px;
+  pointer-events: none;
+  z-index: 200;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+}
+
+/* ── The phone button ── */
+.touch-phone-btn { display: none; }
+body.touch-ui .touch-phone-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #3a3f58, #23263a);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  z-index: 60;
+}
+body.touch-ui .touch-phone-btn.hidden { display: none; }
+.touch-phone-icon { font-size: 32px; }
+.touch-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ff4d4d;
+  border: 2px solid #23263a;
+}
+.touch-badge.hidden { display: none; }
+
+/* ── The phone sheet ── */
+.touch-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 70;
+}
+.touch-sheet {
+  position: fixed;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  border: 3px solid #4a5070;
+  background: #181a26;
+  color: #eee;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  z-index: 80;
+  animation: touch-slide-up 0.2s ease-out;
+}
+@keyframes touch-slide-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+body[data-reduced-motion="true"] .touch-sheet,
+body[data-reduced-motion="true"] .touch-tool { animation: none; }
+.touch-sheet-notch {
+  width: 60px;
+  height: 6px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: #4a5070;
+}
+.touch-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 4px;
+}
+.touch-sheet-title {
+  flex: 1;
+  font-weight: bold;
+  font-size: 1.1em;
+  text-align: center;
+}
+.touch-sheet-back,
+.touch-sheet-close {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.5em;
+}
+.touch-sheet-back.hidden { visibility: hidden; display: block !important; }
+.touch-sheet-body {
+  overflow-y: auto;
+  padding: 6px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* App grid */
+.touch-app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 6px;
+}
+.touch-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.touch-app-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #343a55, #262a3e);
+  font-size: 28px;
+}
+.touch-app-label { font-size: 0.85em; text-align: center; }
+.touch-app.off .touch-app-icon { opacity: 0.4; }
+.touch-app.off .touch-app-label { opacity: 0.6; }
+.touch-app-off {
+  font-size: 0.7em;
+  opacity: 0.7;
+  text-align: center;
+}
+.touch-app .touch-badge { top: 2px; right: 14px; }
+
+/* Food stash */
+.touch-stash {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.touch-stash-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 8px;
+  border: 2px solid #3a3f58;
+  border-radius: 18px;
+  background: #222536;
+  color: inherit;
+  font: inherit;
+  touch-action: none;
+}
+.touch-stash-item.off { opacity: 0.5; }
+.touch-stash-icon { font-size: 44px; }
+.touch-stash-label { font-weight: bold; }
+.touch-stash-count { font-size: 0.85em; opacity: 0.75; }
+.touch-page-hint { font-size: 0.85em; opacity: 0.7; text-align: center; }
+
+/* Care list */
+.touch-list { display: flex; flex-direction: column; gap: 6px; }
+.touch-list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 14px;
+  background: #222536;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.touch-list-item.off { opacity: 0.45; }
+.touch-list-icon { font-size: 26px; width: 34px; text-align: center; }
+.touch-list-text { display: flex; flex-direction: column; }
+.touch-list-label { font-weight: bold; }
+.touch-list-hint { font-size: 0.8em; opacity: 0.7; }
+
+/* Stats page */
+.touch-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.touch-toggle input { width: 22px; height: 22px; }
+.touch-stats-copy,
+.touch-levels { display: flex; flex-direction: column; gap: 8px; }
+.touch-sheet .social-panel { display: flex; flex-direction: column; gap: 8px; }

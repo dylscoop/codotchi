@@ -17,11 +17,16 @@ describe("www/index.html", () => {
     assert.doesNotMatch(html, /Content-Security-Policy/);
   });
 
-  it("loads the shim and boot first, sidebar.js next to last and the host last", () => {
+  it("loads the shim and boot first, then sidebar.js, the touch layer and the host last", () => {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
     assert.deepEqual(scripts.slice(0, 2), ["hostShim.js", "boot.js"]);
-    assert.deepEqual(scripts.slice(-2), ["sidebar.js", "host.js"]);
+    assert.deepEqual(scripts.slice(-3), ["sidebar.js", "touchUi.js", "host.js"]);
     for (const s of scripts) { assert.ok(fs.existsSync(path.join(mobileDir, "www", s)), s); }
+  });
+
+  it("loads the touch layer's styles after sidebar.css", () => {
+    const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)" \/>/g)].map((m) => m[1]);
+    assert.deepEqual(sheets, ["sidebar.css", "touchUi.css"]);
   });
 
   it("uses a phone viewport and marks the body as the mobile host", () => {
