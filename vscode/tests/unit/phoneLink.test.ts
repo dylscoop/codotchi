@@ -107,6 +107,15 @@ describe("readSyncEntries", () => {
     assert.ok(gh.calls.every((c) => c.method === "GET"), "reading never writes");
   });
 
+  it("skips the HTTP cache, so a pet that was just sent shows up", async () => {
+    const gh = fakeGitHub({ gists: [{ id: "sync", description: SYNC_GIST_DESCRIPTION, files: {} }] });
+    const seen: unknown[] = [];
+    const spy: FetchFn = (url, init) => { seen.push(init?.cache); return gh.fetch(url, init); };
+    await readSyncEntries(api(spy), "sync");
+    assert.ok(seen.length > 0);
+    assert.ok(seen.every((c) => c === "no-store"), "GitHub answers gist reads with max-age=60");
+  });
+
   it("says when no IDE has linked yet", async () => {
     const r = await readSyncEntries(api(fakeGitHub().fetch), null);
     assert.deepEqual(r, { ok: true, gistId: null, entries: [] });

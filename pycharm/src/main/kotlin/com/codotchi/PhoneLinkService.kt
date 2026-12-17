@@ -99,11 +99,17 @@ object PhoneLinkService {
 
     /**
      * When the user last did something with the pet in PyCharm (a webview
-     * command that changed it; not ticks), or null before the first one.
+     * command that changed it; not ticks). Stamped once with the current time before the first one.
      * Sent as the entry's `playedAt`: Sync's "played with last".
      */
-    fun playedAt(): Long? =
-        PropertiesComponent.getInstance().getValue(PLAYED_AT_KEY)?.toLongOrNull()?.takeIf { it > 0L }
+    fun playedAt(): Long {
+        PropertiesComponent.getInstance().getValue(PLAYED_AT_KEY)?.toLongOrNull()?.takeIf { it > 0L }?.let { return it }
+        // Never unset: stamp it once, so a save or a Sync isn't mistaken for play (the
+        // fallback to "saved" time keeps moving and always won).
+        val now = System.currentTimeMillis()
+        setPlayedAt(now)
+        return now
+    }
 
     fun setPlayedAt(ms: Long) {
         PropertiesComponent.getInstance().setValue(PLAYED_AT_KEY, ms.toString())
@@ -228,6 +234,9 @@ object PhoneLinkService {
         // Auto-sync only acts when the phone's copy is newer; the publisher sends ours.
         if (auto && decision != SyncDecision.TAKE) return
         if (decision == SyncDecision.DIFFERENT) {
+            // Still send this IDE's pet: it only writes this IDE's own gist file, and it's
+            // how a new pet reaches the phone's IDE pets list.
+            persistence.petStateJson?.let { publishNow(it, persistence.lastSaveTimestamp) }
             notify(syncResultText(decision, petName))
             return
         }
