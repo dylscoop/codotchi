@@ -34,6 +34,15 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
     ],
   },
   {
+    title: "Touch",
+    fields: [
+      { key: "showStats", label: "Show stat bars", hint: "Bars under your pet. Off: your pet shows what it needs in a thought bubble. Also under Stats in the phone menu." },
+      { key: "haptics", label: "Vibration", hint: "A buzz when you pat, feed or clean." },
+      { key: "sounds", label: "Sounds" },
+      { key: "classicButtons", label: "Classic buttons", hint: "The IDE layout: a grid of buttons and the stat bars, instead of the phone menu and gestures." },
+    ],
+  },
+  {
     title: "Gameplay",
     fields: [
       { key: "enableAttentionCalls", label: "Attention calls", hint: "The pet calls you when it needs care." },
@@ -125,6 +134,12 @@ export class SettingsPanel {
     link.textContent = "Settings";
     link.addEventListener("click", () => this.open());
     anchor.insertAdjacentElement("afterend", link);
+  }
+
+  /** Change one setting from outside the screen (the phone menu's Stats toggle). */
+  setSetting<K extends Key>(key: K, value: MobileSettings[K]): void {
+    this.update(key, value);
+    if (this.isOpen) { this.render(); }
   }
 
   private update<K extends Key>(key: K, value: MobileSettings[K]): void {

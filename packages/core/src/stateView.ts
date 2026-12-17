@@ -27,6 +27,8 @@ export interface HostFeatures {
   leaderboard: boolean;
   /** Coding-themed achievements, dailies and hints. */
   codingAchievements: boolean;
+  /** The phone's touch layout (touchUi.js): no button grid, an in-game phone menu, gestures. */
+  touchUi?: boolean;
 }
 
 /** Every feature on: the IDE hosts. */

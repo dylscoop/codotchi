@@ -6,6 +6,9 @@
 import { App } from "@capacitor/app";
 import { Preferences } from "@capacitor/preferences";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
+import { Share } from "@capacitor/share";
+import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { CommandMessage } from "./commandRouter.js";
 import { type PetState, serialiseState } from "./gameEngine.js";
@@ -27,7 +30,21 @@ declare global {
     __codotchiSend?: (msg: unknown) => void;
     /** sidebar.js: close the innermost open screen; false when nothing is open. */
     __codotchiHandleBack?: () => boolean;
+    /** What touchUi.js (the phone's touch layer) needs from the app. */
+    __codotchiTouch?: TouchBridge;
   }
+}
+
+/** Kept in step with the bridge touchUi.js calls. */
+interface TouchBridge {
+  settings(): { showStats: boolean; haptics: boolean; sounds: boolean; reducedMotion: boolean };
+  setShowStats(on: boolean): void;
+  haptic(kind: "light" | "medium" | "heavy" | "success" | "error"): void;
+  /** Share a PNG data URL (the pet photo); false if sharing isn't possible. */
+  sharePhoto(dataUrl: string, name: string): Promise<boolean>;
+  openSettings(): void;
+  openIdePets(): void;
+  toast(text: string): void;
 }
 
 interface CodotchiWidgetPlugin { update(options: { snapshot: string }): Promise<void> }
@@ -242,6 +259,43 @@ linkPanel.addEntryAfter(document.getElementById("btn-new-game"));
 linkPanel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 panel.addEntryAfter(document.getElementById("btn-new-game"));
 panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
+
+// ── The touch layer's bridge (touchUi.js): settings, haptics, sharing, host screens.
+
+const IMPACT = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: ImpactStyle.Heavy } as const;
+
+window.__codotchiTouch = {
+  settings: () => ({ showStats: settings.showStats, haptics: settings.haptics, sounds: settings.sounds, reducedMotion: settings.reducedMotion }),
+  setShowStats: (on) => { panel.setSetting("showStats", on); },
+  haptic: (kind) => {
+    if (!settings.haptics || !Capacitor.isNativePlatform()) { return; }
+    const p = kind === "success" ? Haptics.notification({ type: NotificationType.Success })
+      : kind === "error" ? Haptics.notification({ type: NotificationType.Error })
+      : Haptics.impact({ style: IMPACT[kind] });
+    p.catch(() => { /* no vibrator */ });
+  },
+  sharePhoto: async (dataUrl, name) => {
+    const data = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const file = await Filesystem.writeFile({ path: `${name}.png`, data, directory: Directory.Cache });
+        await Share.share({ title: name, files: [file.uri] });
+        return true;
+      }
+      // A browser: download the picture instead.
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `${name}.png`;
+      a.click();
+      return true;
+    } catch {
+      return false; // cancelled, or no share target
+    }
+  },
+  openSettings: () => panel.open(),
+  openIdePets: () => linkPanel.open(),
+  toast,
+};
 
 // MobileHost queues every operation, so messages sent while the save is still
 // loading simply run after it. hostShim.js flushes anything posted before this.

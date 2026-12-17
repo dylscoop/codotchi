@@ -35,6 +35,8 @@ export const MEDIA_FILES = [
   "backgroundArt.js",
   "customCharacters.js",
   "sidebar.js",
+  "touchUi.css",
+  "touchUi.js",
 ];
 
 /** sidebar.html script placeholder → copied file. */
@@ -82,7 +84,10 @@ export function buildIndexHtml(template) {
   // hostShim.js must run before sidebar.js calls acquireVsCodeApi(), and
   // boot.js (the saved display settings) before sidebar.js reads <body>.
   html = html.replace('<script src="spriteConstants.js">', '<script src="hostShim.js"></script>\n  <script src="boot.js"></script>\n  <script src="spriteConstants.js">');
-  html = html.replace('<script src="sidebar.js"></script>', '<script src="sidebar.js"></script>\n  <script src="host.js"></script>');
+  // The touch layer (phone menu, gestures) runs over sidebar.js; it's on while
+  // the host's hostFeatures.touchUi is (Settings → Touch → Classic buttons off).
+  html = html.replace('<link rel="stylesheet" href="sidebar.css" />', '<link rel="stylesheet" href="sidebar.css" />\n  <link rel="stylesheet" href="touchUi.css" />');
+  html = html.replace('<script src="sidebar.js"></script>', '<script src="sidebar.js"></script>\n  <script src="touchUi.js"></script>\n  <script src="host.js"></script>');
   const left = html.match(/\{\{\w+\}\}/g);
   if (left) { throw new Error(`build.mjs: unfilled placeholders in sidebar.html: ${[...new Set(left)].join(", ")}`); }
   return html;

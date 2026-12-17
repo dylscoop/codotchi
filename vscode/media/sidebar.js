@@ -343,6 +343,9 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   let breathPhase   = 0;      // sleeping breath bob phase in radians
   let floatPhase    = 0;      // floating bob phase in radians (dragon only)
   let hopTimer      = HOP_INTERVAL; // seconds until next happy hop
+  let lastPetBoxW   = 0;      // the pet's box on the last frame (canvas px), for __codotchiUi.petBounds
+  let lastPetBoxH   = 0;
+  let nextSnackX    = null;   // __codotchiUi.placeSnackAt: { x (canvas px), at (ms) } for the next placed snack
   let idleTimer     = 0;      // seconds until next wander direction/pause change
   // A pet with a lying pose (the senior cat): lounge/stroll spell, pose blend
   // (0 standing … 1 lying) and when it last came to a stop
@@ -1114,6 +1117,37 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       return true;
     }
     return false;
+  };
+
+  /**
+   * Hooks for the phone's touch layer (touchUi.js, mobile only). The IDE hosts
+   * never load touchUi.js, so nothing calls these there.
+   */
+  window.__codotchiUi = {
+    /** Post a command to the host, as the buttons do. */
+    send: function (msg) { vscode.postMessage(msg); },
+    /** The pet's box on #sprite-canvas (canvas pixels) on the last frame, or null. */
+    petBounds: function () {
+      if (!lastState || !lastState.alive || petX === null || petY === null || lastPetBoxW <= 0) { return null; }
+      return { x: petX, y: petY, w: lastPetBoxW, h: lastPetBoxH };
+    },
+    /**
+     * A cosmetic reaction to a touch (no game effect): "hop", "look" (turn to
+     * face canvas x) or "grumpy" (a cross bubble).
+     */
+    react: function (kind, x) {
+      if (!lastState || !lastState.alive || lastState.sleeping) { return; }
+      if (kind === "hop") { hopTimer = 0; }
+      else if (kind === "look" && petX !== null && typeof x === "number") { petFacingLeft = x < petX + lastPetBoxW / 2; }
+      else if (kind === "grumpy") { showBubble("Hey! Stop poking me! 😠"); }
+      ensureAnimLoop();
+    },
+    /** The next placed snack lands at canvas x (used within 3 s). */
+    placeSnackAt: function (x) { nextSnackX = { x: x, at: Date.now() }; },
+    /** Snacks on the floor and the cap, for the food stash. */
+    floorSnacks: function () { return { count: snackItems.length, cap: floorSnackCap(lastState) }; },
+    /** Poops on the stage, for the sponge. */
+    poopCount: function () { return lastState ? (lastState.poops || 0) : 0; },
   };
 
   // ── Left / Right game ─────────────────────────────────────────────────────
@@ -2680,6 +2714,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var floorY     = spriteCanvas.height - bHeight - 12;
     var minX       = 4;
     var maxX       = spriteCanvas.width - bWidth - 4;
+    lastPetBoxW    = bWidth;
+    lastPetBoxH    = bHeight;
 
     // Keep floor snacks reachable after the sidebar is narrowed — otherwise the
     // pet chases an off-canvas snack against the right wall forever (BUGFIX-164).
@@ -4628,7 +4664,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       var siBWidth = effectiveBWidth(state.alive ? state : lastState, siBSize);
       var siMinX   = 4;
       var siMaxX   = siW - siBWidth - 4;
-      var siRawX   = 4 + Math.floor(Math.random() * Math.max(1, siW - 24));
+      // Dropped from the phone's food stash: land where it was dropped
+      var siDrop   = nextSnackX !== null && Date.now() - nextSnackX.at < 3000 ? nextSnackX.x : null;
+      var siRawX   = siDrop !== null ? Math.round(siDrop - 8)
+                   : 4 + Math.floor(Math.random() * Math.max(1, siW - 24));
+      nextSnackX   = null;
       snackItems.push({
         x:    Math.max(siMinX, Math.min(siMaxX, siRawX)),
         type: cravedSnackType(_cc)
@@ -5006,6 +5046,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       if (code === "fell_asleep" && (state.breakNapTicksRemaining || 0) > 0) { return null; }
     }
     var val = labels[code];
+    // "" marks a silent event (snack_placed): no log line, rather than the raw code
+    if (val === "") { return ""; }
     if (val) {
       // Tim-specific event message overrides
       if (_cc && state.spriteType === "tim") {
@@ -6377,6 +6419,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     document.body.classList.toggle("no-leaderboard", hostFeatures.leaderboard === false);
     document.body.classList.toggle("no-token-cost", hostFeatures.tokenCost === false);
     document.body.classList.toggle("no-coding-achievements", hostFeatures.codingAchievements === false);
+    document.body.classList.toggle("touch-ui", hostFeatures.touchUi === true);
 
     // The Sync button, while the host's phone link is on (stateView.ts syncLabel).
     if (btnSyncLink) {
