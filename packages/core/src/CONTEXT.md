@@ -10,7 +10,7 @@ The only place to edit the TypeScript shared by every Codotchi host. `node scrip
 - `integrityFlags.ts` — crypto-free `leaderboardBlockedReasonFor`, split out so browser hosts (mobile) avoid Node built-ins → vscode, opencode, claude-desktop.
 - `safeStateFile.ts` — `safeWriteStateFile`, atomic write, rotating backups, stale-overwrite guard for `state.json` → vscode, opencode.
 - `commandRouter.ts` — `routeCommand`: webview button message → engine call, with sleep/pause blocks and afterlife store deps → vscode.
-- `stateView.ts` — `buildStateUpdate` / `buildNoGameUpdate`: the webview `stateUpdate` message; `HostFeatures` / `IDE_HOST_FEATURES` flags → vscode.
+- `stateView.ts` — `buildStateUpdate` / `buildNoGameUpdate`: the webview `stateUpdate` message; `HostFeatures` / `IDE_HOST_FEATURES` flags (optional `touchUi`: the phone's touch layout) → vscode.
 - `afterlife.ts` — local Afterlife of cremated pets (`cremate`, `afterlifeView`, `settleBeforeNewPet`); mirrored by hand in PyCharm `Afterlife.kt` → vscode.
 - `customCharacters.ts` — `CUSTOM_CHARACTERS` registry and passcode/spriteType lookups; also mirrored in `vscode/media/customCharacters.js` and PyCharm → vscode.
 - `cravingItem.ts` — `cravingItemFor`: memoised snack a custom character craves, so toast/status/webview agree → vscode.
