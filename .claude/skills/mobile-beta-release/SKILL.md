@@ -130,6 +130,13 @@ not betas. Each beta's tag is unique (`mobile-beta-<version>`; older ones used
    (over 1 MB, starts with `PK`: `head -c 2`) before going on. If it isn't,
    stop and tell the user; don't delete that release.
 
+   **Keep its notes too.** Save the release's notes beside the APK as
+   `codotchi-beta-<version>.md` (a title line, the archive date, then
+   `gh release view <tag> --json body --jq .body`). After step 6, refresh
+   `README.md` in the archive folder: a list of every archived APK, newest
+   first, each with its `mobile/CHANGELOG.md` entry and a pointer to its `.md`
+   file if it has one.
+
 4. Then delete the release. Without `--cleanup-tag` no tag is touched (the
    old public release's `mobile-beta` tag stays, as the tag ruleset wants):
 

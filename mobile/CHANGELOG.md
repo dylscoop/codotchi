@@ -20,6 +20,31 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.2.0: a touch-first phone layout
+- 2026-12-17 · `feat/mobile-touch-ui` · `46a2e20` · **Draft** (build 40)
+- **New touch layout:** no button grid and no stat bars. Tap the phone icon
+  in the corner for an app menu: Food, Play, Care, Stats, Camera, Items,
+  Friends, Menu, IDE pets and Settings.
+- **Rub the pet to pat it.** Tap it to make it hop and look at you; poke it
+  too much and it gets cross.
+- **Food stash:** drag the meal onto the stage, or drop a snack where you
+  want it and the pet walks over to eat it.
+- **Care by touch:** scrub poop away with a sponge, drag the pill onto the
+  pet, pull the lamp cord for sleep and wake.
+- **Needs:** a thought bubble over the pet and a badge on the phone icon show
+  what it wants. Tap the bubble to open the app that helps. The Stats app
+  shows the bars and can keep them on screen.
+- **Minigames:** swipe on the stage as well as tapping the buttons.
+- **Vibration, sounds and a Camera app** that shares a picture of your pet.
+- **Settings → Touch:** show stat bars, vibration, sounds, and Classic
+  buttons to bring back the old layout.
+- **From the IDE 2.43.0 update:** care animations, new egg rules and faster
+  hatching.
+- **Sync:** pets newly made in the IDE now show up in the phone's IDE pets
+  list, and Sync no longer says both copies are newest.
+- The version moves to 1.2.0. It still installs over 1.1.x and keeps your
+  pet.
+
 ## 1.1.39: leaderboard pets keep their status
 - 2026-12-16 · `fix/mobile-device-check` · `6d01303` · **Draft**
 - **Sync:** a leaderboard pet keeps its leaderboard status when it syncs
@@ -38,7 +63,7 @@ new entry is a beta.
   of floating in the sky.
 
 ## 1.1.36: a smoother widget
-- 2026-12-07 · `feat/mobile-pacing` · `2f19e1e` · **Draft**
+- 2026-12-07 · `feat/mobile-pacing` · `2f19e1e` · **Archived** (`codotchi-beta-1.1.36.apk`)
 - **Widget:** the pet glides across in small steps instead of jumping.
 - **Widget:** an egg (or a pet that can't walk) shows one stage filling the
   widget, not a smaller stage on top of the scenery.
