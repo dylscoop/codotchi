@@ -126,11 +126,11 @@ A day buys a couple of consumables, a toy takes about a day, and a hat about
 |---|---|---|
 | `trainer.scoopCoins` + daily cap buckets | `[x]` | Core `gameEngine.ts` and Kotlin `Progression.kt`; schema 3, existing trainers start at 0 |
 | Items for everyone | `[x]` | Bag, item use and floor decorations work with Friends off; mini-game item drops stay |
-| Shop screen | `[~]` | Food, care, toys and decor tabs with balance, purchase confirmation and durable ownership. Hats tab awaits the hat art. |
-| Hats | `[ ]` | One head anchor per species and stage in the sprite metadata; drawn over the sprite, following walk, mood and reaction transforms. Each hat storyboarded for the user first |
-| Router | `[~]` | `buy_item` is wired up; `wear_hat` awaits the hats. |
+| Shop screen | `[x]` | Food, care, toys, decor and hats with balance, purchase confirmation and durable ownership. |
+| Hats | `[x]` | Cap, beanie, bow, party hat and crown; trainer-owned and drawn over per-stage head anchors in the shared renderer. |
+| Router | `[x]` | `buy_item` and `wear_hat` are wired up. |
 | Terminal | `[x]` | `/codotchi shop`, `/codotchi buy <item>`, coins in `status`; Claude Desktop tools to match |
-| Tests | `[~]` | Earning caps, insufficient coins, item and wallet persistence, migration and Kotlin equivalents. Hat tests still pending. |
+| Tests | `[x]` | Earning caps, insufficient coins, item and wallet persistence, migration, Kotlin equivalents, and hat ownership and rendering. |
 
 ---
 

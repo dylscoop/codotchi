@@ -1929,17 +1929,27 @@ fun sayGoodbyeToFriend(state: PetState): PetState {
  * `item_refused`) when the pet doesn't own it, is asleep or has died.
  * Mirrors useItem() in gameEngine.ts; the catalogue is in Items.kt.
  */
+fun wearHat(state: PetState, itemId: String): PetState {
+    val hat = SHOP_HATS.firstOrNull { it.id == itemId }
+    if (!state.alive || state.paused || state.stage == "egg" ||
+        (itemId.isNotEmpty() && (hat == null || itemId !in state.trainer.shopOwned))) {
+        return withDerivedFields(state.copy(events = listOf("hat_unavailable")))
+    }
+    return withDerivedFields(state.copy(trainer = state.trainer.copy(wornHat = hat?.id),
+        events = listOf(if (hat == null) "hat_removed" else "hat_worn_${hat.id}")))
+}
+
 fun buyItem(state: PetState, itemId: String): PetState {
     val item = SHOP_CATALOG.firstOrNull { it.id == itemId }
     val owned = state.trainer.shopOwned
     val event = when {
         !state.alive || state.paused || item == null || itemId in owned || (itemId == "vitamin" && state.sick) -> "shop_unavailable"
         state.trainer.scoopCoins < item.price -> "shop_insufficient_coins"
-        item.kind != "toy" && item.kind != "decor" && state.items.size >= MAX_ITEMS -> "shop_bag_full"
+        (item.kind == "food" || item.kind == "care") && state.items.size >= MAX_ITEMS -> "shop_bag_full"
         else -> null
     }
     if (event != null || item == null) return withDerivedFields(state.copy(events = listOf(event ?: "shop_unavailable")))
-    val durable = item.kind == "toy" || item.kind == "decor"
+    val durable = item.kind == "toy" || item.kind == "decor" || item.kind == "hat"
     return withDerivedFields(state.copy(
         items = if (durable) state.items else withItem(state.items, itemId),
         trainer = state.trainer.copy(scoopCoins = state.trainer.scoopCoins - item.price, shopOwned = if (durable) owned + itemId else owned),
@@ -1948,6 +1958,9 @@ fun buyItem(state: PetState, itemId: String): PetState {
 }
 
 fun useItem(state: PetState, itemId: String): PetState {
+    if (SHOP_HATS.any { it.id == itemId }) {
+        return wearHat(state, if (state.trainer.wornHat == itemId) "" else itemId)
+    }
     val item = itemById(itemId)
     val durable = itemId in state.trainer.shopOwned
     if (!state.alive || state.paused || state.sleeping || item == null || (!durable && itemId !in state.items)) {

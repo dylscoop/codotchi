@@ -329,6 +329,9 @@ fun trainerFromRaw(raw: Map<*, *>?): TrainerProgress {
             ?.mapNotNull { (k, n) -> if (k is String && n is Number && n.toDouble().isFinite()) k to n.toInt() else null }
             ?.toMap() ?: emptyMap()
     val xp = max(0, (raw["xp"] as? Number)?.toInt() ?: 0)
+    val hats = SHOP_HATS.map { it.id }.toSet()
+    val owned = (raw["shopOwned"] as? List<*>)?.filterIsInstance<String>()
+        ?.filter { it in SHOP_DURABLE_PRICES || it in hats }?.distinct().orEmpty()
     return TrainerProgress(
         xp = xp,
         level = levelProgress(xp).level,
@@ -347,10 +350,10 @@ fun trainerFromRaw(raw: Map<*, *>?): TrainerProgress {
             val amount = ((raw["coinsToday"] as? Map<*, *>)?.get(source) as? Number)?.toDouble()
             amount?.takeIf { it >= 0 && it <= cap && it % 1.0 == 0.0 }?.let { source to it.toInt() }
         }.toMap(),
-        shopOwned = (raw["shopOwned"] as? List<*>)?.filterIsInstance<String>()
-            ?.filter { it in SHOP_DURABLE_PRICES }?.distinct().orEmpty(),
+        shopOwned = owned,
         lastShopToyAt = (raw["lastShopToyAt"] as? Number)?.toLong(),
         shopEnergyUse = raw["shopEnergyUse"] as? String,
+        wornHat = (raw["wornHat"] as? String)?.takeIf { it in hats && it in owned },
     )
 }
 

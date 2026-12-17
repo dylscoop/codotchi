@@ -2895,13 +2895,31 @@ const SHOP_DURABLE_PRICES = {
     ball: 50, yarn: 60, kite: 70, teddy: 80, plant: 100, flower: 125, lantern: 150, star: 200,
 };
 const SHOP_TOY_COOLDOWN_MS = 60000;
+const SHOP_HATS = [
+    { id: "cap", kind: "hat", emoji: "🧢", name: "baseball cap", price: 250 },
+    { id: "beanie", kind: "hat", emoji: "🧶", name: "beanie", price: 300 },
+    { id: "bow", kind: "hat", emoji: "🎀", name: "bow", price: 350 },
+    { id: "party_hat", kind: "hat", emoji: "🎉", name: "party hat", price: 450 },
+    { id: "crown", kind: "hat", emoji: "👑", name: "crown", price: 600 },
+];
 export const SHOP_CATALOG = [
     ...SHOP_CONSUMABLES,
     ...ITEM_CATALOG.flatMap((item) => {
         const price = SHOP_DURABLE_PRICES[item.id];
         return price === undefined ? [] : [{ ...item, price }];
     }),
+    ...SHOP_HATS,
 ];
+export function wearHat(state, itemId) {
+    const hat = SHOP_HATS.find((entry) => entry.id === itemId);
+    if (!state.alive || state.paused || state.stage === "egg" ||
+        (itemId !== "" && (!hat || !state.trainer.shopOwned?.includes(itemId)))) {
+        return withDerivedFields({ ...state, events: ["hat_unavailable"] });
+    }
+    const { wornHat: _previous, ...trainer } = state.trainer;
+    return withDerivedFields({ ...state, trainer: hat ? { ...trainer, wornHat: hat.id } : trainer,
+        events: [hat ? `hat_worn_${hat.id}` : "hat_removed"] });
+}
 export function buyItem(state, itemId) {
     const item = SHOP_CATALOG.find((entry) => entry.id === itemId);
     const owned = state.trainer.shopOwned ?? [];
@@ -2911,7 +2929,7 @@ export function buyItem(state, itemId) {
     if (state.trainer.scoopCoins < item.price) {
         return withDerivedFields({ ...state, events: ["shop_insufficient_coins"] });
     }
-    const durable = item.kind === "toy" || item.kind === "decor";
+    const durable = item.kind === "toy" || item.kind === "decor" || item.kind === "hat";
     if (!durable && state.items.length >= MAX_ITEMS) {
         return withDerivedFields({ ...state, events: ["shop_bag_full"] });
     }
@@ -2930,7 +2948,7 @@ export function shopLines(trainer, command = "/codotchi buy ") {
 }
 export function shopPurchaseMessage(state, itemId) {
     if (state.events.includes(`shop_bought_${itemId}`)) {
-        return `Bought ${itemById(itemId)?.name}. Scoop Coins: ${state.trainer.scoopCoins}.`;
+        return `Bought ${SHOP_CATALOG.find((item) => item.id === itemId)?.name}. Scoop Coins: ${state.trainer.scoopCoins}.`;
     }
     if (state.events.includes("shop_insufficient_coins")) {
         return "You don't have enough Scoop Coins.";
@@ -2964,6 +2982,9 @@ function withoutItem(items, id) {
  * `item_refused`) when the pet doesn't own it, is asleep or has died.
  */
 export function useItem(state, itemId) {
+    if (SHOP_HATS.some((hat) => hat.id === itemId)) {
+        return wearHat(state, state.trainer.wornHat === itemId ? "" : itemId);
+    }
     const item = itemById(itemId);
     const durable = state.trainer.shopOwned?.includes(itemId) ?? false;
     if (!state.alive || state.paused || state.sleeping || !item || (!durable && !state.items.includes(itemId))) {
@@ -3038,9 +3059,9 @@ export function itemListLines(state, cmd = "/codotchi ") {
         lines.push(`🏠 On the floor: ${state.decor.map((id) => itemById(id)?.emoji ?? "").join(" ")}`);
     }
     for (const id of state.trainer?.shopOwned ?? []) {
-        const item = itemById(id);
+        const item = SHOP_CATALOG.find((entry) => entry.id === id);
         if (item) {
-            lines.push(`  ${item.emoji} ${item.name} (owned) — ${cmd}use ${id}`);
+            lines.push(`  ${item.emoji} ${item.name} (${id === state.trainer?.wornHat ? "worn" : "owned"}) — ${cmd}use ${id}`);
         }
     }
     return lines;
@@ -3051,6 +3072,16 @@ export function withArticle(name) {
 }
 /** One-line result for useItem(), read from its events. */
 export function itemActionMessage(state, itemId) {
+    const hat = SHOP_HATS.find((entry) => entry.id === itemId);
+    if (hat) {
+        if (state.events.includes(`hat_worn_${itemId}`)) {
+            return `${state.name} put on the ${hat.name}. ${hat.emoji}`;
+        }
+        if (state.events.includes("hat_removed")) {
+            return `${state.name} took off the ${hat.name}.`;
+        }
+        return `${state.name} can't wear that hat right now.`;
+    }
     const it = itemById(itemId);
     if (state.events.includes("item_refused") || state.events.includes("meal_refused_egg") || !it) {
         return it ? `${state.name} can't use ${withArticle(it.name)} right now (or doesn't have one).` : `There's no item called "${itemId}".`;
@@ -4063,7 +4094,10 @@ export function deserialiseTrainer(raw) {
         coinDay: typeof r.coinDay === "string" ? r.coinDay : "",
         coinsToday: Object.fromEntries(Object.entries(validBuckets(numRecord(r.coinsToday), COIN_DAILY_CAPS))
             .filter(([, amount]) => Number.isInteger(amount) && amount >= 0)),
-        ...(Array.isArray(r.shopOwned) ? { shopOwned: [...new Set(r.shopOwned.filter((id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(SHOP_DURABLE_PRICES, id)))] } : {}),
+        ...(Array.isArray(r.shopOwned) ? { shopOwned: [...new Set(r.shopOwned.filter((id) => typeof id === "string" && (Object.prototype.hasOwnProperty.call(SHOP_DURABLE_PRICES, id) ||
+                    SHOP_HATS.some((hat) => hat.id === id))))] } : {}),
+        ...(typeof r.wornHat === "string" && Array.isArray(r.shopOwned) && r.shopOwned.includes(r.wornHat) &&
+            SHOP_HATS.some((hat) => hat.id === r.wornHat) ? { wornHat: r.wornHat } : {}),
         ...(typeof r.lastShopToyAt === "number" && Number.isFinite(r.lastShopToyAt) ? { lastShopToyAt: r.lastShopToyAt } : {}),
         ...(typeof r.shopEnergyUse === "string" ? { shopEnergyUse: r.shopEnergyUse } : {}),
     };

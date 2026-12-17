@@ -928,7 +928,7 @@ These are lower-priority ideas that require design work before implementation. A
 | Generation counter display | `[ ]` | Display current generation number in the info line (requires generation stat from §1). |
 | **— Cosmetics & economy —** | | |
 | Scoop Coin currency | `[x]` | Earned through care, games, coding, challenges, evolution and achievements. The wallet and daily earning caps carry across pets with the trainer. |
-| In-game shop | `[~]` | Spend Scoop Coins on consumables, toys and decorations. Hats are still pending. |
+| In-game shop | `[x]` | Spend Scoop Coins on consumables, toys, decorations and hats. Keep hats across pets and wear one at a time. |
 | Sprite animation frames | `[x]` | v2.39.0: dog/cat/sheep have an eight-pose distance-driven gait (see §17); other callers/species retain the legacy two-frame walk. Happy, sad, sleeping and eating retain their 2–3 frame flip-book mood layer; see `developer_notes/history/FEATURES_2.md` §3.1 |
 | Redesign minigame art | `[x]` | v2.22.2: `vscode/media/minigameArt.js` draws the Left / Right doors, the Higher or Lower number card, a spinning Coin Flip coin and a 3×5 bitmap font on the `#mg-canvas` overlay (was `#lr-canvas`), whole-pixel `fillRect` like the mood layer. See §4.1, §4.4, §4.6 |
 | Egg-hatch animation | `[x]` | Wiggle → crack → burst sequence before baby stage (v2.22.0; see §2.2). |

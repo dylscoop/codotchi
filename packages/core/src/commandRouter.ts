@@ -35,6 +35,7 @@ import {
   startFriendGame,
   useItem,
   buyItem,
+  wearHat,
   acceptProposal,
   declineProposal,
   hatchHeir,
@@ -209,6 +210,8 @@ export function routeCommand(state: PetState | null, message: CommandMessage, de
       return typeof message.itemId === "string" ? next(useItem(pet, message.itemId)) : { kind: "ignored" };
     case "buy_item":
       return typeof message.itemId === "string" ? next(buyItem(pet, message.itemId)) : { kind: "ignored" };
+    case "wear_hat":
+      return typeof message.itemId === "string" ? next(wearHat(pet, message.itemId)) : { kind: "ignored" };
     case "rename":
       // Naming the pet after it hatches (or renaming it later)
       return typeof message.name === "string" ? next(renamePet(pet, message.name)) : { kind: "ignored" };

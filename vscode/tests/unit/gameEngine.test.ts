@@ -14,6 +14,7 @@ import {
   createPet,
   awardXp,
   buyItem,
+  wearHat,
   localDayKey,
   randomSpriteType,
   tick,
@@ -135,6 +136,22 @@ describe("integration — Scoop Coins", () => {
 });
 
 describe("integration — Codotchi Shop", () => {
+  it("buys, equips, saves and removes a hat without consuming it", () => {
+    const pet = makePet();
+    assert.equal(wearHat(pet, "cap").events[0], "hat_unavailable");
+    const funded = { ...pet, trainer: { ...pet.trainer, scoopCoins: 250 } };
+    const bought = buyItem(funded, "cap");
+    assert.equal(bought.trainer.scoopCoins, 0);
+    assert.deepEqual(bought.items, []);
+    const dressed = wearHat(bought, "cap");
+    const restored = deserialiseState(serialiseState(dressed));
+    assert.equal(restored.trainer.wornHat, "cap");
+    assert.equal(wearHat({ ...restored, stage: "egg" }, "cap").events[0], "hat_unavailable");
+    const removed = useItem(restored, "cap");
+    assert.equal(removed.trainer.wornHat, undefined);
+    assert.deepEqual(removed.trainer.shopOwned, ["cap"]);
+  });
+
   it("buys a meal, keeps it in a save and consumes it only once", () => {
     const pet = makePet({ hunger: 90 });
     const funded = { ...pet, trainer: { ...pet.trainer, scoopCoins: 30 } };

@@ -59,9 +59,17 @@ internal val SHOP_DURABLE_PRICES = mapOf(
 )
 internal const val SHOP_TOY_COOLDOWN_MS = 60_000L
 
+internal val SHOP_HATS = listOf(
+    ShopEntry("cap", "hat", "🧢", "baseball cap", 250),
+    ShopEntry("beanie", "hat", "🧶", "beanie", 300),
+    ShopEntry("bow", "hat", "🎀", "bow", 350),
+    ShopEntry("party_hat", "hat", "🎉", "party hat", 450),
+    ShopEntry("crown", "hat", "👑", "crown", 600),
+)
+
 val SHOP_CATALOG = SHOP_CONSUMABLES + ITEM_CATALOG.mapNotNull { item ->
     SHOP_DURABLE_PRICES[item.id]?.let { ShopEntry(item.id, item.kind, item.emoji, item.name, it) }
-}
+} + SHOP_HATS
 
 /** The item with this id, or null. */
 fun itemById(id: String): ItemDef? = ITEM_CATALOG.firstOrNull { it.id == id }

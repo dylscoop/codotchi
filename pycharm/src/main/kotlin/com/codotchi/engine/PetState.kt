@@ -311,4 +311,5 @@ data class TrainerProgress(
     val shopOwned: List<String> = emptyList(),
     val lastShopToyAt: Long? = null,
     val shopEnergyUse: String? = null,
+    val wornHat: String? = null,
 )

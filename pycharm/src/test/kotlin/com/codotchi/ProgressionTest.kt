@@ -62,6 +62,21 @@ class ProgressionTest {
     }
 
     @Test
+    fun `a hat stays owned when taken off`() {
+        val funded = pet().copy(trainer = TrainerProgress(scoopCoins = 250))
+        assertEquals(listOf("hat_unavailable"), wearHat(funded, "cap").events)
+        val dressed = wearHat(buyItem(funded, "cap"), "cap")
+        val persistence = CodotchiPersistence()
+        assertTrue(persistence.savePetState(dressed))
+        val restored = persistence.loadPetState()!!
+        assertEquals(0, restored.trainer.scoopCoins)
+        assertEquals("cap", restored.trainer.wornHat)
+        val removed = useItem(restored, "cap")
+        assertNull(removed.trainer.wornHat)
+        assertEquals(listOf("cap"), removed.trainer.shopOwned)
+    }
+
+    @Test
     fun `level curve matches TypeScript`() {
         assertEquals(50, xpToNextLevel(1))
         assertEquals(141, xpToNextLevel(2))

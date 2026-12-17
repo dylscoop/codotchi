@@ -554,6 +554,7 @@ export interface TrainerProgress {
     readonly shopOwned?: readonly string[];
     readonly lastShopToyAt?: number;
     readonly shopEnergyUse?: string;
+    readonly wornHat?: string;
 }
 /** A pet's daily challenges (see DAILY_CHALLENGES) and its streak. */
 export interface DailyChallenges {
@@ -1210,9 +1211,12 @@ export declare const ITEM_DECOR_HAPPINESS: number;
 export declare const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>>;
 /** Every this-many minigame wins finds an item. */
 export declare const MINIGAME_WINS_PER_ITEM: number;
-export declare const SHOP_CATALOG: (ItemDef & {
+type ShopEntry = Omit<ItemDef, "kind"> & {
+    kind: ItemKind | "hat";
     price: number;
-})[];
+};
+export declare const SHOP_CATALOG: readonly ShopEntry[];
+export declare function wearHat(state: PetState, itemId: string): PetState;
 export declare function buyItem(state: PetState, itemId: string): PetState;
 export declare function shopLines(trainer: TrainerProgress, command?: string): string[];
 export declare function shopPurchaseMessage(state: PetState, itemId: string): string;
@@ -1529,4 +1533,5 @@ export declare function serialiseState(state: PetState): Record<string, unknown>
  * @returns A fully typed PetState.
  */
 export declare function deserialiseState(data: Record<string, unknown>): PetState;
+export {};
 //# sourceMappingURL=gameEngine.d.ts.map

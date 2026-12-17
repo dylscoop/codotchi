@@ -91,9 +91,9 @@ describe("old-age care score display", () => {
   });
 });
 
-function loadSpriteWindow(): Record<string, any> {
+function loadSpriteWindow(document?: { createElement(): unknown }): Record<string, any> {
   const window: Record<string, unknown> = {};
-  const context = vm.createContext({ window });
+  const context = vm.createContext({ window, document });
   for (const file of ["spriteConstants.js", "sprites.generated.js", "sprites.js"]) {
     const source = fs.readFileSync(path.join(media, file), "utf8").replace(/^﻿/, "");
     vm.runInContext(source, context, { filename: file });
@@ -124,6 +124,28 @@ function drawEgg(spriteType: string, dayTimer: number): Record<string, number> {
     w.spriteHeightRatio, w.spriteQuadBellySag);
   return calls;
 }
+
+describe("shop hats on the shared canvas", () => {
+  it("draws hats for every stage and shipped species, including the senior cat lying down", () => {
+    const w = loadSpriteWindow({ createElement: () => ({ getContext: () => mockCtx().ctx }) });
+    const state = { alive: true, weight: 50, trainer: { wornHat: "crown" } };
+    function draw(spriteType: string, stage: string, resting = false): number {
+      let goldPixels = 0;
+      const { ctx } = mockCtx();
+      ctx.fillRect = () => { if (ctx.fillStyle === "#ffcb47") { goldPixels++; } };
+      w.renderSpriteGrid(ctx, { ...state, spriteType, stage, resting }, 20, 45, false, -1, 0,
+        w.SPRITE_STAGE_SCALES, w.spriteWeightWidthMult, w.spriteGetPalette, w.spriteHeightRatio, w.spriteQuadBellySag);
+      return goldPixels;
+    }
+    for (const species of ["classic", "cat", "dog", "dragon", "kangaroo", "sheep", "snake", "tim", "stu"]) {
+      for (const stage of ["baby", "child", "teen", "adult", "senior"]) {
+        assert.ok(draw(species, stage) > 0, `${species} ${stage}`);
+      }
+      assert.equal(draw(species, "egg"), 0, `${species} egg`);
+    }
+    assert.ok(draw("cat", "senior", true) > 0);
+  });
+});
 
 function reactionDurationKeys(): string[] {
   const block = /const REACTION_DURATIONS = \{([\s\S]*?)\};/.exec(sidebarSource);

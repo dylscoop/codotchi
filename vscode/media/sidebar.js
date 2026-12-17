@@ -622,18 +622,31 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     }
     if (pendingPurchase && cannotBuy(pendingPurchase)) { setPendingPurchase(null); }
     (state.events || []).forEach(function (event) {
-      if (event.indexOf("shop_") === 0) { shopStatus.textContent = humaniseEvent(event, state.name, state) || ""; }
+      if (event.indexOf("shop_") === 0 || event.indexOf("hat_") === 0) {
+        shopStatus.textContent = humaniseEvent(event, state.name, state) || "";
+      }
     });
-    var key = [shopKind, balance, owned.join(","), state.sick, state.paused].join("|");
+    var key = [shopKind, balance, owned.join(","), trainer.wornHat, state.stage, state.sick, state.paused].join("|");
     if (key === shopKey) { return; }
     shopKey = key;
     shopList.textContent = "";
     shopCatalog.filter(function (item) { return item.kind === shopKind; }).forEach(function (item) {
       var button = document.createElement("button");
       button.className = "action-btn";
-      button.disabled = cannotBuy(item);
-      button.textContent = item.emoji + " " + item.name + " · " + (owned.indexOf(item.id) !== -1 ? "Owned" : item.price + " coins");
-      button.addEventListener("click", function () { setPendingPurchase(item); });
+      var isOwned = owned.indexOf(item.id) !== -1;
+      var wearable = isOwned && item.kind === "hat";
+      var worn = wearable && trainer.wornHat === item.id;
+      button.disabled = wearable ? state.paused || state.stage === "egg" : cannotBuy(item);
+      button.textContent = item.emoji + " " + item.name + " · " +
+        (wearable ? (worn ? "Remove" : "Wear · Owned") : (isOwned ? "Owned" : item.price + " coins"));
+      button.addEventListener("click", function () {
+        if (wearable) {
+          setPendingPurchase(null);
+          vscode.postMessage({ command: "wear_hat", itemId: worn ? "" : item.id });
+        } else {
+          setPendingPurchase(item);
+        }
+      });
       shopList.appendChild(button);
     });
   }
@@ -647,7 +660,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var items = state.alive ? (state.items || []) : [];
     if (!socialEnabled || !state.visit || !state.friend || state.visit.gifted || state.sleeping) { giftPicking = false; }
     var owned = state.alive && !giftPicking && state.trainer ? (state.trainer.shopOwned || []) : [];
-    items = items.concat(owned.filter(function (id) { return items.indexOf(id) === -1; }));
+    items = items.concat(owned.filter(function (id) { return ITEM_INFO[id] && ITEM_INFO[id][2] !== "hat" && items.indexOf(id) === -1; }));
     itemsBar.classList.toggle("hidden", items.length === 0);
     if (items.length === 0) { itemsKey = ""; return; }
     itemsHint.textContent = giftPicking
@@ -4942,6 +4955,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       "shop_unavailable":        "That item is not available right now.",
       "shop_bag_full":           "The item bag is full.",
       "shop_insufficient_coins": "You don't have enough Scoop Coins.",
+      "hat_unavailable":        n + " can't wear that hat right now.",
+      "hat_removed":            n + " took off their hat.",
       "best_friends":            n + " and " + _fr + " are best friends now! 💛",
       "proposal_received":       _fr + " wants to marry " + n + "! 💍",
       "matchmaker_arrived":      "The matchmaker brought " + _pr + " to meet " + n + ". 💌",
@@ -5138,6 +5153,10 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (code.indexOf("shop_bought_") === 0) {
       var bought = ITEM_INFO[code.slice("shop_bought_".length)];
       return bought ? "Bought " + withArticleJs(bought[1]) + ". " + bought[0] : "Purchase complete.";
+    }
+    if (code.indexOf("hat_worn_") === 0) {
+      var hat = ITEM_INFO[code.slice("hat_worn_".length)];
+      return hat ? n + " put on the " + hat[1] + ". " + hat[0] : "";
     }
     if (code.indexOf("friend_gift_item_") === 0) { return ""; }   // the gift line says it
     return code;

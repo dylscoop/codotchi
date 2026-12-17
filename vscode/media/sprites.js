@@ -1408,7 +1408,73 @@
       }
     }
 
+    drawHat(ctx, state, x + bodyWidth / 2, bobY, bodyWidth * 0.62, false);
     ctx.restore();
+  }
+
+  // Accessories are drawn separately from the original pet pixels.
+  var HATS = {
+    cap: { colors: ["#2b69ba", "#15417c", "#79c6ff"], rows: ["..111...", ".11311..", ".11111..", "22222222"] },
+    beanie: { colors: ["#87428c", "#542559", "#c777af"], rows: ["..111..", ".13311.", ".11111.", "2222222", "2222222"] },
+    bow: { colors: ["#e84156", "#aa213e", "#ff9a9f"], rows: ["11...11", "131.131", "1122211", "11.2.11", "1.....1"] },
+    party_hat: { colors: ["#af61cf", "#5b3d9b", "#ffda66"], rows: ["...3...", "..333..", "...1...", "..121..", "..212..", ".21112.", ".11211.", "2222222"] },
+    crown: { colors: ["#ffcb47", "#ad691e", "#fff0a2"], rows: ["...3...", "3..1..3", "11.1.11", "1111111", "2222222"] },
+  };
+
+  // Head columns in each standing source grid (baby through senior), plus the
+  // width of the hat relative to the grid. Use the first solid pixel in that
+  // column, so transparent padding, ears and tails don't determine the height.
+  var HAT_HEADS = {
+    cat:      { columns: [0.30, 0.29, 0.23, 0.15, 0.15], width: 0.26, lying: 0.29 },
+    dog:      { columns: [0.20, 0.14, 0.13, 0.15, 0.15], width: 0.25 },
+    sheep:    { columns: [0.41, 0.41, 0.31, 0.24, 0.24], width: 0.25 },
+    snake:    { columns: [0.35, 0.31, 0.27, 0.22, 0.22], width: 0.28 },
+    kangaroo: { columns: [0.62, 0.65, 0.59, 0.61, 0.76], width: 0.24 },
+    dragon:   { columns: [0.32, 0.23, 0.24, 0.22, 0.39], width: 0.27 },
+    tim:      { columns: [0.50, 0.50, 0.50, 0.48, 0.48], width: 0.46 },
+    stu:      { columns: [0.50, 0.50, 0.50, 0.49, 0.49], width: 0.43 },
+  };
+  var HAT_STAGES = ["baby", "child", "teen", "adult", "senior"];
+  var HAT_WIDTH_BY_STAGE = [0.64, 0.75, 0.87, 1, 1];
+  var hatAnchors = new WeakMap();
+
+  function drawHat(ctx, state, x, y, width, facesLeft) {
+    var id = state.trainer && state.trainer.wornHat;
+    if (!state.alive || state.stage === "egg" || !Object.prototype.hasOwnProperty.call(HATS, id)) { return; }
+    var hat = HATS[id];
+    var cols = hat.rows[0].length;
+    var pixel = Math.max(1, Math.round(width / cols));
+    var left = Math.round(x - cols * pixel / 2 + (id === "bow" ? (facesLeft ? pixel : -pixel) * 2 : 0));
+    var top = Math.round(y - (hat.rows.length - 1) * pixel);
+    for (var row = 0; row < hat.rows.length; row++) {
+      for (var col = 0; col < cols; col++) {
+        // The cap's brim points in the sprite's native facing direction.
+        var color = hat.rows[row][id === "cap" && facesLeft ? cols - 1 - col : col];
+        if (color === ".") { continue; }
+        ctx.fillStyle = hat.colors[Number(color) - 1];
+        ctx.fillRect(left + col * pixel, top + row * pixel, pixel, pixel);
+      }
+    }
+  }
+
+  function drawGridHat(ctx, state, spriteType, stage, gridKey, grid, x, y, cellW, cellH, width) {
+    if (!state.trainer || !state.trainer.wornHat || !state.alive) { return; }
+    var head = HAT_HEADS[spriteType];
+    if (!head) { return; }
+    var stageIndex = Math.max(0, HAT_STAGES.indexOf(stage));
+    var lying = gridKey === "senior_lying";
+    var anchorsForGrid = hatAnchors.get(grid);
+    if (!anchorsForGrid) { anchorsForGrid = {}; hatAnchors.set(grid, anchorsForGrid); }
+    var anchor = anchorsForGrid[gridKey];
+    if (!anchor) {
+      var column = Math.floor(grid[0].length * (lying ? head.lying : head.columns[stageIndex]));
+      var row = grid.findIndex(function (cells) { return cells[column]; });
+      if (row < 0) { return; }
+      anchor = { row: row, column: column };
+      anchorsForGrid[gridKey] = anchor;
+    }
+    drawHat(ctx, state, x + (anchor.column + 0.5) * cellW, y + anchor.row * cellH,
+      width * head.width * HAT_WIDTH_BY_STAGE[stageIndex], spriteType !== "tim" && spriteType !== "stu");
   }
 
   // =========================================================================
@@ -1945,6 +2011,7 @@
         }
       }
 
+      drawGridHat(ctx, state, spriteType, stage, gridKey, grid, gx, bobY + gridBottomAlign + gaitBody, cellW, cellH, bodyWidth);
     } else {
       // ── OFFSCREEN PATH (high-res imports and exact-size mature Stu/Tim) — CACHED ──
       // Scale the grid exactly, either below 1 px/cell or for mature Stu/Tim.
@@ -2067,6 +2134,9 @@
         bodyWidth,
         bodyHeight + sagRows * Math.round(bodyHeight / ROWS)
       );
+      var rasterCellH = (bodyHeight + sagRows * Math.round(bodyHeight / ROWS)) / ofcH;
+      drawGridHat(ctx, state, spriteType, stage, gridKey, grid, x, bobY + oGridBottomAlign + rasterBody * rasterCellH,
+        cellWExact, rasterCellH, bodyWidth);
     }
 
     ctx.restore();
