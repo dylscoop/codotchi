@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.43.1] - Unreleased
+
+- New **Live leaderboard updates** setting: choose how often a subscribed pet's
+  progress is sent to the leaderboard: every 10, 30 (default) or 60 minutes.
+  It was every 15 minutes before.
+
 ## [2.43.0] - Unreleased
 
 - Every pet reacts to being cleaned up after and scolded in its own way: a

@@ -902,13 +902,17 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
-  // Live score push every 15 minutes when the user has subscribed.
+  // Live score push at the chosen interval (10, 30 or 60 min) when the user has subscribed.
+  let lastLivePushAt = Date.now();
   const livePushInterval = setInterval(() => {
+    const minutes = livePushIntervalMinutes(vscode.workspace.getConfiguration("codotchi").get<number>("leaderboard.livePushIntervalMinutes", 30));
+    if (Date.now() - lastLivePushAt < minutes * 60 * 1000 - 5_000) { return; }
+    lastLivePushAt = Date.now();
     const subscribed = context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
     if (subscribed && currentState !== null && currentState.alive) {
       void sidebar?.pushLiveScore(currentState);
     }
-  }, 15 * 60 * 1000);
+  }, 60 * 1000);
   context.subscriptions.push({ dispose(): void { clearInterval(livePushInterval); } });
 
   // Auto-sync with the phone while this window is in front.
@@ -919,6 +923,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Register disposables
   context.subscriptions.push(statusBar, eventsManager);
+}
+
+/** Live push interval in minutes: 10, 30 or 60; anything else falls back to 30. */
+export function livePushIntervalMinutes(value: unknown): number {
+  return value === 10 || value === 30 || value === 60 ? value : 30;
 }
 
 /** Deactivate the extension — stop the tick timer and release resources. */

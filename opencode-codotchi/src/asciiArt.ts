@@ -588,9 +588,11 @@ function applyHeadOverride(baseHead: string, override: string): string {
 /**
  * Return the visual (terminal column) width of a plain-text string.
  * Emoji and other wide Unicode codepoints count as 2 columns; everything
- * else counts as 1.  ANSI escape codes must be stripped before calling.
+ * else counts as 1.  ANSI colour codes are ignored (they take no columns).
  */
 function visualLength(s: string): number {
+  // ANSI escape codes are invisible - strip them before measuring.
+  s = stripAnsi(s);
   // Iterate over Unicode codepoints (handles surrogate pairs correctly).
   let width = 0;
   for (const ch of s) {

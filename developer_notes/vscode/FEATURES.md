@@ -851,6 +851,7 @@ Since v2.23.0 `contributes.configuration` is an array of two categories, each wi
 | Setting | Type | Default | Description | Status |
 |---------|------|---------|-------------|--------|
 | `codotchi.leaderboardModeByDefault` | boolean | `false` | Preselect Leaderboard mode in the hatch menu. Does not change existing pets or sharing preferences. | `[x]` |
+| `codotchi.leaderboard.livePushIntervalMinutes` | enum | `30` | How often a subscribed pet's live progress is pushed: `10` / `30` / `60` minutes (v2.43.1; was a fixed 15). PyCharm: **Live leaderboard updates**. | `[x]` |
 | `gotchi.fontSize` | enum | `normal` | Sidebar font size: `small` / `normal` / `large` | `[x]` |
 | `gotchi.reducedMotion` | boolean | `false` | Disable all pet movement and reaction animations | `[x]` |
 | `gotchi.codingRewards` | boolean | `true` | Enable coding-activity stat rewards | `[ ]` |

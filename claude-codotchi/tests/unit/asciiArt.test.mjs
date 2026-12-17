@@ -19,7 +19,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildContextualSpeech, formatTokens, attentionCallKey, attentionCallSpeech, ATTENTION_CALL_TEXT, getArt } from "../../dist/asciiArt.js";
+import { buildContextualSpeech, formatTokens, attentionCallKey, attentionCallSpeech, ATTENTION_CALL_TEXT, getArt, buildBubble, stripAnsi } from "../../dist/asciiArt.js";
 import { ATTENTION_CALL_TYPES } from "../../dist/gameEngine.js";
 
 /** claude-codotchi always asks for the Claude Code cost wording. */
@@ -161,5 +161,13 @@ describe("getArt species head alignment", () => {
 
   it("dog sleeping preserves the approved sourced silhouette", () => {
     assert.deepEqual(getArt("teen", "sleeping", "dog"), getArt("adult", "happy", "dog"));
+  });
+});
+
+describe("buildBubble with ANSI colour", () => {
+  it("ignores colour codes when sizing the bubble", () => {
+    const plain = buildBubble("Hello there").map(stripAnsi);
+    const coloured = buildBubble("Hello \x1b[33mthere\x1b[0m").map(stripAnsi);
+    assert.deepEqual(coloured, plain);
   });
 });

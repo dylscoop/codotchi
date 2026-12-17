@@ -55,6 +55,7 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
     /** Plain bean-style class required by IntelliJ's XmlSerializer. */
     class State {
         var leaderboardModeByDefault: Boolean = true
+        var livePushIntervalMinutes: Int = 30  // 10 | 30 | 60
         var afterlifeName: String = "Afterlife"
         var fontSize:  String  = "normal"    // "small" | "normal" | "large"
         var textColor: String  = "#cccccc"   // any CSS hex colour
@@ -105,6 +106,17 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
     var leaderboardModeByDefault: Boolean
         get() = _state.leaderboardModeByDefault
         set(v) { _state.leaderboardModeByDefault = v }
+
+    var livePushIntervalMinutes: Int
+        get() = normalizeLivePushMinutes(_state.livePushIntervalMinutes)
+        set(v) { _state.livePushIntervalMinutes = normalizeLivePushMinutes(v) }
+
+    companion object {
+        val LIVE_PUSH_MINUTES = listOf(10, 30, 60)
+
+        /** Any value other than 10, 30 or 60 falls back to 30. */
+        fun normalizeLivePushMinutes(minutes: Int): Int = if (minutes in LIVE_PUSH_MINUTES) minutes else 30
+    }
 
     var afterlifeName: String
         get() = _state.afterlifeName

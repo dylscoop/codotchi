@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.43.0</version>
+    <version>2.43.1</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -160,6 +160,10 @@ any time.</p>
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>2.43.1</h3>
+<ul>
+  <li>New <b>Live leaderboard updates</b> setting: choose how often a subscribed pet's progress is sent to the leaderboard: every 10, 30 (default) or 60 minutes.</li>
+</ul>
 <h3>2.43.0</h3>
 <ul>
   <li>Every pet reacts to being cleaned up after and scolded in its own way: a broom sweeps the mess away before your pet's happy reaction, and a scolding ends in a sulk.</li>
