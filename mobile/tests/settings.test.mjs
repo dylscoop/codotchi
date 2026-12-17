@@ -20,6 +20,33 @@ describe("parseSettings", () => {
   });
 });
 
+describe("touch layout", () => {
+  it("is on by default: phone menu, no stat bars, vibration and sounds", () => {
+    assert.equal(DEFAULT_SETTINGS.classicButtons, false);
+    assert.equal(DEFAULT_SETTINGS.showStats, false);
+    assert.equal(DEFAULT_SETTINGS.haptics, true);
+    assert.equal(DEFAULT_SETTINGS.sounds, true);
+    const s = parseSettings({ showStats: true, haptics: "no", classicButtons: 1 });
+    assert.equal(s.showStats, true);
+    assert.equal(s.haptics, true);
+    assert.equal(s.classicButtons, false);
+  });
+
+  it("Classic buttons turns hostFeatures.touchUi off; the other features stay off either way", async () => {
+    const store = { get: async () => null, set: async () => {} };
+    let settings = DEFAULT_SETTINGS;
+    const posted = [];
+    const host = new MobileHost({ store, post: (m) => posted.push(m), now: () => 0, settings: () => settings });
+    await host.start();
+    assert.equal(posted.at(-1).hostFeatures.touchUi, true);
+    await host.handleMessage({ command: "new_game", name: "Pip" });
+    assert.equal(posted.at(-1).hostFeatures.touchUi, true);
+    settings = { ...DEFAULT_SETTINGS, classicButtons: true };
+    await host.refresh();
+    assert.deepEqual(posted.at(-1).hostFeatures, { tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: false });
+  });
+});
+
 describe("developer mode", () => {
   it("needs both the toggle and the passcode, as in the IDEs", () => {
     assert.equal(devModeOn({ ...DEFAULT_SETTINGS, devModeEnabled: true }), false);
