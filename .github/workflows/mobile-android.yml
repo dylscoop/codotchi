@@ -3,7 +3,9 @@
 # see. It runs only by hand ("Run workflow", or the mobile-beta-release skill),
 # once at the end of a piece of work: pushes don't build, so there are few
 # rebuilds. The mobile tests still run on pull requests (tests.yml). The version
-# is MOBILE_VERSION.<run number> (e.g. 1.1.25). The skill keeps at most 3
+# is MOBILE_VERSION.<run number - MOBILE_PATCH_BASE> (e.g. 1.2.0, 1.2.1). The
+# Android versionCode stays the run number, so each beta installs as an
+# update. The skill keeps at most 3
 # drafts. See mobile/BETA_TESTING.md.
 name: mobile-android
 
@@ -14,8 +16,12 @@ permissions:
   contents: write
 
 env:
-  # Major.minor of the mobile beta; the patch is the run number.
-  MOBILE_VERSION: "1.1"
+  # Major.minor of the mobile beta. The patch is the run number minus
+  # MOBILE_PATCH_BASE: whenever MOBILE_VERSION changes, set the base to the
+  # next run number so the new minor starts at .0. (1.1 used the plain run
+  # number; 1.2 starts at run 40.)
+  MOBILE_VERSION: "1.2"
+  MOBILE_PATCH_BASE: "40"
 
 concurrency:
   # One beta build per branch at a time; a running build is never cancelled.
@@ -39,6 +45,12 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Work out the version
+        run: |
+          patch=$(( ${{ github.run_number }} - MOBILE_PATCH_BASE ))
+          if [ "$patch" -lt 0 ]; then echo "::error::run number is below MOBILE_PATCH_BASE"; exit 1; fi
+          echo "VERSION=$MOBILE_VERSION.$patch" >> "$GITHUB_ENV"
+
       - run: npm ci
         working-directory: mobile
       - name: Test (builds www/ first)
@@ -51,7 +63,7 @@ jobs:
         working-directory: mobile/android
         env:
           CODOTCHI_VERSION_CODE: ${{ github.run_number }}
-          CODOTCHI_VERSION_NAME: ${{ env.MOBILE_VERSION }}.${{ github.run_number }}
+          CODOTCHI_VERSION_NAME: ${{ env.VERSION }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
@@ -59,7 +71,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: codotchi-beta-${{ env.MOBILE_VERSION }}.${{ github.run_number }}
+          name: codotchi-beta-${{ env.VERSION }}
           path: codotchi-beta.apk
 
       # The repo's tag ruleset blocks the Actions bot from creating tags, and
@@ -71,10 +83,9 @@ jobs:
       - name: Publish the APK as a draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ env.MOBILE_VERSION }}.${{ github.run_number }}
         run: |
           cp codotchi-beta.apk "codotchi-beta-$VERSION.apk"
-          notes="Beta $VERSION from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+          notes="Beta $VERSION (build ${{ github.run_number }}) from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
 
           Android only. Install codotchi-beta-$VERSION.apk on your phone: see mobile/BETA_TESTING.md."
           gh release create "mobile-beta-$VERSION" --draft --prerelease --target "$GITHUB_SHA" --title "Codotchi mobile beta $VERSION (draft)" --notes "$notes" "codotchi-beta-$VERSION.apk"

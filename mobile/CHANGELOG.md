@@ -4,6 +4,8 @@ Every Android APK build, newest first. The build number is the
 `mobile-android` workflow run number. From build 25 the version is
 **1.1.<build>** (e.g. 1.1.25), in the release title, the APK name and
 Settings → Apps → Codotchi Beta; builds up to 24 were `0.1.0-beta.<build>`.
+From build 40 the version is **1.2.<patch>**, where the patch counts from 0
+(build 40 is 1.2.0).
 From build 25, only a requested beta builds an APK (pushes don't), so each
 new entry is a beta.
 
@@ -229,12 +231,14 @@ new entry is a beta.
   from storage.
 
 ## Build 3: first installable beta
+
 - 2026-11-30 · `feat/mobile-spike` · `8f9c1be` · Replaced
 - **The full game** from the IDE sidebar on Android: hatch, feed, play the
   minigames, sleep, clean, medicine, items and the afterlife. The pet is
   saved on the phone.
 
 ## Builds 1 and 2: failed
+
 - 2026-11-30 · `feat/mobile-spike` · `689facf`, `efe8e35`
 - **Build 1:** the Android build failed (the version code was computed too
   late). Build 2 fixed that.

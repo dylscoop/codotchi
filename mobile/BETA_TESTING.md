@@ -73,10 +73,10 @@ There's no leaderboard, token cost or coding achievements on mobile by design.
 4. Open **Codotchi Beta** from your app drawer.
 
 Updates install over the previous beta and keep your pet, because every beta
-APK is signed with the same key. Each beta has a version like **1.1.25**: the
-last number is the build, and it only goes up. You'll find it in the release
-title and under **Settings → Apps → Codotchi Beta**. Builds up to 24 were
-numbered on their own (`0.1.0-beta.<build>`).
+APK is signed with the same key. Each beta has a version like **1.2.0**: the
+last number goes up with each beta. You'll find it in the release title and
+under **Settings → Apps → Codotchi Beta**. Earlier betas were `1.1.<build>`
+(up to 1.1.39) and, up to build 24, `0.1.0-beta.<build>`.
 
 ## What changed in each build
 
