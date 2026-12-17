@@ -141,10 +141,6 @@
         <button class="action-btn" id="btn-friend-gift">🎁 Give gift</button>
         <button class="action-btn" id="btn-friend-goodbye">👋 Goodbye</button>
       </div>
-      <div id="items-bar" class="items-bar hidden">
-        <p id="items-hint" class="social-line"></p>
-        <div id="items-list" class="social-actions"></div>
-      </div>
       <div id="proposal-bar" class="proposal-bar hidden">
         <p id="proposal-text" class="social-line"></p>
         <div class="social-actions">
@@ -153,6 +149,25 @@
         </div>
       </div>
     </div>
+    <div id="items-bar" class="items-bar hidden" aria-label="Items">
+      <p id="items-hint" class="social-line"></p>
+      <div id="items-list" class="social-actions"></div>
+    </div>
+    <button id="btn-shop" class="action-btn hidden" aria-expanded="false" aria-controls="shop-panel">Shop</button>
+    <section id="shop-panel" class="social-panel hidden" aria-label="Codotchi Shop">
+      <div id="shop-tabs" class="social-actions" aria-label="Shop categories">
+        <button class="action-btn" data-shop-kind="food" aria-pressed="true">Food &amp; snacks</button>
+        <button class="action-btn" data-shop-kind="care" aria-pressed="false">Medicine &amp; care</button>
+        <button class="action-btn" data-shop-kind="toy" aria-pressed="false">Toys</button>
+        <button class="action-btn" data-shop-kind="decor" aria-pressed="false">Decorations</button>
+      </div>
+      <div id="shop-list" class="social-actions"></div>
+      <p id="shop-status" class="social-line" role="status"></p>
+      <div id="shop-confirm" class="social-actions hidden">
+        <button id="btn-shop-confirm" class="action-btn primary">Buy</button>
+        <button id="btn-shop-cancel" class="action-btn">Cancel</button>
+      </div>
+    </section>
     <!-- Trainer / pet levels; click to show achievements -->
     <button id="level-line" class="level-line hidden" aria-expanded="false" aria-controls="achievements-panel" title="Show achievements"></button>
     <div class="bar-track xp-track hidden" role="progressbar" aria-label="Trainer XP">

@@ -80,7 +80,7 @@ describe("social: save format", () => {
     old.schemaVersion = 1;
     const loaded = deserialiseState(old);
     assert.equal(loaded.schemaVersion, SCHEMA_VERSION);
-    assert.equal(SCHEMA_VERSION, 2);
+    assert.equal(SCHEMA_VERSION, 3);
     assert.equal(loaded.generation, 1);
     assert.equal(loaded.friend, null);
     assert.equal(loaded.visit, null);

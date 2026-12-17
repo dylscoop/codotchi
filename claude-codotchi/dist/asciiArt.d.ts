@@ -86,6 +86,7 @@ export declare function buildStatusBlock(state: {
         xp: number;
         achievements: readonly string[];
         counters?: Readonly<Record<string, number>>;
+        scoopCoins?: number;
     };
     /** With dailies and spawnedAt, today's challenges and the streak are listed too. */
     spawnedAt?: number;

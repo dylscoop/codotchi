@@ -548,6 +548,12 @@ export interface TrainerProgress {
     readonly xpHour: string;
     /** XP earned this hour per hourly-capped source (see XP_HOURLY_CAPS). */
     readonly xpThisHour: Readonly<Record<string, number>>;
+    readonly scoopCoins: number;
+    readonly coinDay: string;
+    readonly coinsToday: Readonly<Record<string, number>>;
+    readonly shopOwned?: readonly string[];
+    readonly lastShopToyAt?: number;
+    readonly shopEnergyUse?: string;
 }
 /** A pet's daily challenges (see DAILY_CHALLENGES) and its streak. */
 export interface DailyChallenges {
@@ -1180,7 +1186,7 @@ export declare const PARTNER_FRIENDSHIP: number;
 /** Names CPU friends and matchmaker matches are drawn from. */
 export declare const FRIEND_NAMES: readonly string[];
 /** What an item does when used: food feeds, a toy cheers up, decor goes on the floor. */
-export type ItemKind = "food" | "toy" | "decor";
+export type ItemKind = "food" | "toy" | "decor" | "care";
 /** One kind of item the pet can own. */
 export interface ItemDef {
     readonly id: string;
@@ -1204,6 +1210,12 @@ export declare const ITEM_DECOR_HAPPINESS: number;
 export declare const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>>;
 /** Every this-many minigame wins finds an item. */
 export declare const MINIGAME_WINS_PER_ITEM: number;
+export declare const SHOP_CATALOG: (ItemDef & {
+    price: number;
+})[];
+export declare function buyItem(state: PetState, itemId: string): PetState;
+export declare function shopLines(trainer: TrainerProgress, command?: string): string[];
+export declare function shopPurchaseMessage(state: PetState, itemId: string): string;
 /** The item with this id, or undefined. */
 export declare function itemById(id: string): ItemDef | undefined;
 /** A random item id. */
@@ -1220,7 +1232,9 @@ export declare function useItem(state: PetState, itemId: string): PetState;
  *
  * @param cmd - How the plugin's commands are written, e.g. "/codotchi ".
  */
-export declare function itemListLines(state: Pick<PetState, "name" | "items" | "decor">, cmd?: string): string[];
+export declare function itemListLines(state: Pick<PetState, "name" | "items" | "decor"> & {
+    trainer?: TrainerProgress;
+}, cmd?: string): string[];
 /** "an apple", "a kite". */
 export declare function withArticle(name: string): string;
 /** One-line result for useItem(), read from its events. */

@@ -16,8 +16,8 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 | Release | Status | Contents |
 |---|---|---|
-| **2.43.0** | `[~]` | Ships the unreleased v2.40.1–v2.42.1 work, plus clean, play and scold animations for every pet |
-| **2.44.0** | `[ ]` | Scoop Coin currency and the Codotchi shop, items for everyone, hats |
+| **2.43.x** | `[x]` | IDE builds published as [2.43.1](https://github.com/dylscoop/codotchi/releases/tag/v2.43.1): care animations, faster hatching and live leaderboard controls |
+| **2.44.0** | `[~]` | Scoop Coin currency and the Codotchi shop, items for everyone, hats |
 | **2.45.0** | `[ ]` | Friends made public, plus the first friend follow-ups |
 | **2.46.0** | `[ ]` | Sound effects with mute, and art for the secret characters |
 | **3.0.0** | `[ ]` | Demo videos, launch screenshot, ASCII art credits, final README and listing pass |
@@ -124,13 +124,13 @@ A day buys a couple of consumables, a toy takes about a day, and a hat about
 
 | Item | Status | Notes |
 |---|---|---|
-| `trainer.scoopCoins` + daily cap buckets | `[ ]` | Core `gameEngine.ts` and Kotlin `Progression.kt`; bump `schemaVersion`, default 0 |
-| Items for everyone | `[ ]` | Take the bag, `ITEM_CATALOG` and `use_item` out of the `devModeSocial` gate; mini-game item drops stay |
-| Shop screen | `[ ]` | Tabs, coin balance, buy confirm, "Owned" for hats and decor; coin count on the level line |
+| `trainer.scoopCoins` + daily cap buckets | `[x]` | Core `gameEngine.ts` and Kotlin `Progression.kt`; schema 3, existing trainers start at 0 |
+| Items for everyone | `[x]` | Bag, item use and floor decorations work with Friends off; mini-game item drops stay |
+| Shop screen | `[~]` | Food, care, toys and decor tabs with balance, purchase confirmation and durable ownership. Hats tab awaits the hat art. |
 | Hats | `[ ]` | One head anchor per species and stage in the sprite metadata; drawn over the sprite, following walk, mood and reaction transforms. Each hat storyboarded for the user first |
-| Router | `[ ]` | `buy_item`, `wear_hat` in `commandRouter.ts` |
-| Terminal | `[ ]` | `/codotchi shop`, `/codotchi buy <item>`, coins in `status`; Claude Desktop tools to match |
-| Tests | `[ ]` | Earning caps, buying without enough coins, persistence and migration, Kotlin parity fixture |
+| Router | `[~]` | `buy_item` is wired up; `wear_hat` awaits the hats. |
+| Terminal | `[x]` | `/codotchi shop`, `/codotchi buy <item>`, coins in `status`; Claude Desktop tools to match |
+| Tests | `[~]` | Earning caps, insufficient coins, item and wallet persistence, migration and Kotlin equivalents. Hat tests still pending. |
 
 ---
 

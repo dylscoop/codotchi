@@ -1737,6 +1737,12 @@ describe("integration — partner visits and exclusive guest handoffs (sidebar.j
 });
 
 describe("item catalogue in the webview (sidebar.js ITEM_INFO)", () => {
+  it("renders the inventory and floor decorations when Friends is off", () => {
+    const html = fs.readFileSync(path.join(media, "sidebar.html"), "utf8");
+    assert.match(html, /id="proposal-bar"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<div id="items-bar"/);
+    assert.match(sidebarSource, /renderSocial\(state\);\s*renderItems\(state\);/);
+    assert.match(sidebarSource, /var decor = state && state\.alive/);
+  });
   it("matches ITEM_CATALOG in gameEngine.ts and Items.kt", () => {
     const ts = fs.readFileSync(path.join(repoRoot, "packages/core/src/gameEngine.ts"), "utf8");
     const kt = fs.readFileSync(path.join(repoRoot, "pycharm/src/main/kotlin/com/codotchi/engine/Items.kt"), "utf8");

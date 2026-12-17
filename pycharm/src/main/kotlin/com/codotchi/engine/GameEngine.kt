@@ -1244,7 +1244,13 @@ fun applyMinigameResult(state: PetState, game: String, result: String, bossAcces
             events    = events,
             pendingBosses = if (game == "boss_battle" && won) state.pendingBosses.drop(1) else state.pendingBosses,
         )
-    ).let { if (won) awardXp(it, if (game == "boss_battle") "boss_battle" else "minigame") else it }
+    ).let {
+        when {
+            won -> awardXp(it, if (game == "boss_battle") "boss_battle" else "minigame")
+            result == "lose" -> it.copy(trainer = earnScoopCoins(it.trainer, listOf("minigame_loss"), localDayKey(System.currentTimeMillis())))
+            else -> it
+        }
+    }
         .let { s ->
             // Every MINIGAME_WINS_PER_ITEM wins finds an item, cycling through the catalogue
             val found = if (won && s.items.size < MAX_ITEMS) minigameItemFor(s.trainer.counters["minigameWins"] ?: 0) else null
@@ -1923,19 +1929,59 @@ fun sayGoodbyeToFriend(state: PetState): PetState {
  * `item_refused`) when the pet doesn't own it, is asleep or has died.
  * Mirrors useItem() in gameEngine.ts; the catalogue is in Items.kt.
  */
+fun buyItem(state: PetState, itemId: String): PetState {
+    val item = SHOP_CATALOG.firstOrNull { it.id == itemId }
+    val owned = state.trainer.shopOwned
+    val event = when {
+        !state.alive || state.paused || item == null || itemId in owned || (itemId == "vitamin" && state.sick) -> "shop_unavailable"
+        state.trainer.scoopCoins < item.price -> "shop_insufficient_coins"
+        item.kind != "toy" && item.kind != "decor" && state.items.size >= MAX_ITEMS -> "shop_bag_full"
+        else -> null
+    }
+    if (event != null || item == null) return withDerivedFields(state.copy(events = listOf(event ?: "shop_unavailable")))
+    val durable = item.kind == "toy" || item.kind == "decor"
+    return withDerivedFields(state.copy(
+        items = if (durable) state.items else withItem(state.items, itemId),
+        trainer = state.trainer.copy(scoopCoins = state.trainer.scoopCoins - item.price, shopOwned = if (durable) owned + itemId else owned),
+        events = listOf("shop_bought_$itemId"),
+    ))
+}
+
 fun useItem(state: PetState, itemId: String): PetState {
     val item = itemById(itemId)
-    if (!state.alive || state.sleeping || item == null || itemId !in state.items) {
+    val durable = itemId in state.trainer.shopOwned
+    if (!state.alive || state.paused || state.sleeping || item == null || (!durable && itemId !in state.items)) {
         return withDerivedFields(state.copy(events = listOf("item_refused")))
     }
     if (item.kind == "food" && state.stage == "egg") {
         return withDerivedFields(state.copy(events = listOf("meal_refused_egg")))
     }
-    val items = withoutItem(state.items, itemId)
+    val now = System.currentTimeMillis()
+    val gameDay = "${state.spawnedAt}:${state.ageDays}"
+    if ((durable && item.kind == "toy" && now - (state.trainer.lastShopToyAt ?: 0) < SHOP_TOY_COOLDOWN_MS) ||
+        (itemId == "energy_drink" && state.trainer.shopEnergyUse == gameDay) ||
+        (itemId == "vitamin" && state.sick) || (itemId == "quick_cure" && !state.sick) ||
+        (durable && item.kind == "decor" && itemId in state.decor)) {
+        return withDerivedFields(state.copy(events = listOf("item_refused")))
+    }
+    val items = if (durable) state.items else withoutItem(state.items, itemId)
     val events = listOf("item_used_$itemId")
+    when (itemId) {
+        "treat_snack" -> return withDerivedFields(state.copy(items = items, hunger = clampStat(state.hunger + 5),
+            happiness = clampStat(state.happiness + 10), events = events))
+        "gourmet_meal" -> return withDerivedFields(state.copy(items = items, hunger = clampStat(state.hunger + 25), events = events))
+        "vitamin" -> return withDerivedFields(state.copy(items = items, health = clampStat(state.health + 10), events = events))
+        "quick_cure" -> {
+            val cured = giveMedicine(state.copy(items = items, medicineDosesGiven = MEDICINE_DOSES_TO_CURE - 1))
+            return cured.copy(events = events + cured.events)
+        }
+        "energy_drink" -> return withDerivedFields(state.copy(items = items, energy = clampStat(state.energy + 20),
+            trainer = state.trainer.copy(shopEnergyUse = gameDay), events = events))
+    }
     return withDerivedFields(when (item.kind) {
         "food" -> state.copy(items = items, hunger = clampStat(state.hunger + ITEM_FOOD_HUNGER), events = events)
-        "toy" -> state.copy(items = items, happiness = clampStat(state.happiness + ITEM_TOY_HAPPINESS), events = events)
+        "toy" -> state.copy(items = items, trainer = if (durable) state.trainer.copy(lastShopToyAt = now) else state.trainer,
+            happiness = clampStat(state.happiness + ITEM_TOY_HAPPINESS), events = events)
         else -> state.copy(
             items = items,
             decor = (state.decor + itemId).takeLast(MAX_DECOR),

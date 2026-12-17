@@ -766,6 +766,9 @@ export function buildStatusBlock(state) {
         ...(trainerLevel
             ? [`${FG_GRAY}Level   : ${RESET}Pet ${state.petLevel ?? 1} · Trainer ${trainerLevel.level}`]
             : []),
+        ...(state.trainer?.scoopCoins !== undefined
+            ? [`${FG_GRAY}Scoop Coins: ${RESET}${state.trainer.scoopCoins}`]
+            : []),
     ];
     const maxH = Math.max(art.length, headerLines.length);
     const artW = Math.max(...art.map((l) => l.length), 1);

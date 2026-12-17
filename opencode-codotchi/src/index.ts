@@ -76,6 +76,9 @@ import {
   petCompanion,
   companionActionMessage,
   useItem,
+  buyItem,
+  shopLines,
+  shopPurchaseMessage,
   itemListLines,
   itemActionMessage,
   acceptProposal,
@@ -1422,7 +1425,7 @@ const plugin: Plugin = async (ctx) => {
       "This tool reads state from VS Code, PyCharm, and the local OpenCode pet — do NOT use any other codotchi tool.",
     args: {
       action: tool.schema
-        .enum(["status", "feed", "snack", "pat", "play", "sleep", "clean", "medicine", "friend", "playfriend", "gift", "goodbye", "petcat", "items", "use", "accept", "decline", "on", "off", "warnthreshold", "shoutthreshold", "rename"])
+        .enum(["status", "feed", "snack", "pat", "play", "sleep", "clean", "medicine", "friend", "playfriend", "gift", "goodbye", "petcat", "items", "use", "shop", "buy", "accept", "decline", "on", "off", "warnthreshold", "shoutthreshold", "rename"])
         .describe("The action to perform"),
       value: tool.schema
         .number()
@@ -1577,7 +1580,7 @@ const plugin: Plugin = async (ctx) => {
             // Each pet prints once: the stat block, or a one-line summary when art is off.
             if (statusBlock) { return `${ideLabel}\n${statusBlock}`; }
             const r = Math.round;
-            return `${ideLabel} ${s.name} | Stage: ${s.stage} | Hunger: ${r(s.hunger)} | Happiness: ${r(s.happiness)} | Energy: ${r(s.energy)} | Health: ${r(s.health)} | Weight: ${r(s.weight)}`;
+             return `${ideLabel} ${s.name} | Stage: ${s.stage} | Hunger: ${r(s.hunger)} | Happiness: ${r(s.happiness)} | Energy: ${r(s.energy)} | Health: ${r(s.health)} | Weight: ${r(s.weight)} | Scoop Coins: ${s.trainer.scoopCoins}`;
           });
           return ret(notification + blocks.join("\n\n──────────────────────\n\n"));
         }
@@ -1750,8 +1753,10 @@ const plugin: Plugin = async (ctx) => {
          case "playfriend":
          case "gift":
          case "goodbye":
-         case "items":
-         case "use":
+          case "items":
+          case "use":
+          case "shop":
+          case "buy":
          case "accept":
          case "decline": {
            // Social (v2.36.0): friend visits, gifts, items and proposals live on the IDE pets.
@@ -1762,7 +1767,21 @@ const plugin: Plugin = async (ctx) => {
                if (action === "friend") { socialLines.push(`[OpenCode] I'm just a companion — no visitors here.`); }
                continue;
              }
-             const pLabel = p.ide === "vscode" ? "VS Code" : "PyCharm";
+              const pLabel = p.ide === "vscode" ? "VS Code" : "PyCharm";
+              if (action === "shop") {
+                socialLines.push(`[${pLabel}] ${shopLines(p.state.trainer).join("\n")}`);
+                continue;
+              }
+              if (action === "buy") {
+                const id = itemId ?? "";
+                const bought = buyItem(p.state, id);
+                if (bought.events.includes(`shop_bought_${id}`)) {
+                  setPetState(p.ide, bought);
+                  saveIDEState(p.ide);
+                }
+                socialLines.push(`[${pLabel}] ${shopPurchaseMessage(bought, id)}`);
+                continue;
+              }
              if (action === "friend") {
                const lines = socialSummaryLines(p.state);
                socialLines.push(`[${pLabel}] ` + (lines.length > 0
@@ -2151,7 +2170,7 @@ const CODOTCHI_TOOL_INPUT = {
   properties: {
     action: {
       type: "string",
-      enum: ["status", "feed", "snack", "pat", "play", "sleep", "clean", "medicine", "friend", "playfriend", "gift", "goodbye", "petcat", "items", "use", "accept", "decline", "on", "off", "warnthreshold", "shoutthreshold", "rename"],
+       enum: ["status", "feed", "snack", "pat", "play", "sleep", "clean", "medicine", "friend", "playfriend", "gift", "goodbye", "petcat", "items", "use", "shop", "buy", "accept", "decline", "on", "off", "warnthreshold", "shoutthreshold", "rename"],
       description: "The action to perform",
     },
     value: { type: "number", description: "Numeric USD value for warnthreshold or shoutthreshold actions" },

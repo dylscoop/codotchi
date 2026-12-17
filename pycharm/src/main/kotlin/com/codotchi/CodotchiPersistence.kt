@@ -675,6 +675,12 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             "xpToday" to s.trainer.xpToday,
             "xpHour" to s.trainer.xpHour,
             "xpThisHour" to s.trainer.xpThisHour,
+            "scoopCoins" to s.trainer.scoopCoins,
+            "coinDay" to s.trainer.coinDay,
+            "coinsToday" to s.trainer.coinsToday,
+            "shopOwned" to s.trainer.shopOwned,
+            "lastShopToyAt" to s.trainer.lastShopToyAt,
+            "shopEnergyUse" to s.trainer.shopEnergyUse,
         ),
         dailies                    = mapOf(
             "day" to s.dailies.day,

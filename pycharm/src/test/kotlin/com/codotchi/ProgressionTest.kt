@@ -35,6 +35,33 @@ class ProgressionTest {
     }
 
     @Test
+    fun `Scoop Coin caps and migration match TypeScript`() {
+        val now = oct(14)
+        var s = pet()
+        repeat(25) { s = awardXp(s, "code", now) }
+        assertEquals(20, s.trainer.coinsToday["code"])
+        assertEquals(10, s.trainer.xpThisHour["code"])
+        val next = createPet("Nova", "codeling", "neon", trainer = s.trainer)
+        assertEquals(20, awardXp(next, "code", now).trainer.coinsToday["code"])
+        assertEquals(1, awardXp(next, "code", oct(15)).trainer.coinsToday["code"])
+        assertEquals(0, trainerFromRaw(mapOf("xp" to 30)).scoopCoins)
+        assertEquals(30, trainerFromRaw(mapOf("xp" to 30)).xp)
+    }
+
+    @Test
+    fun `shop purchase consumes coins and persists the item`() {
+        val funded = pet().copy(hunger = 90, trainer = TrainerProgress(scoopCoins = 30))
+        val purchased = buyItem(funded, "gourmet_meal")
+        assertEquals(0, purchased.trainer.scoopCoins)
+        val persistence = CodotchiPersistence()
+        assertTrue(persistence.savePetState(purchased))
+        val fed = useItem(persistence.loadPetState()!!, "gourmet_meal")
+        assertEquals(100, fed.hunger)
+        assertTrue(fed.items.isEmpty())
+        assertEquals(listOf("shop_insufficient_coins"), buyItem(fed, "gourmet_meal").events)
+    }
+
+    @Test
     fun `level curve matches TypeScript`() {
         assertEquals(50, xpToNextLevel(1))
         assertEquals(141, xpToNextLevel(2))

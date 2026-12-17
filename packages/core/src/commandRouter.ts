@@ -34,6 +34,7 @@ import {
   petCompanion,
   startFriendGame,
   useItem,
+  buyItem,
   acceptProposal,
   declineProposal,
   hatchHeir,
@@ -57,7 +58,7 @@ export interface CommandMessage {
   floorSnacks?: number;
   game?: string;
   result?: string;
-  /** use_item / friend_gift: which item (ITEM_CATALOG id). */
+  /** buy_item / use_item / friend_gift: which item. */
   itemId?: string;
   name?: string;
   petType?: string;
@@ -206,6 +207,8 @@ export function routeCommand(state: PetState | null, message: CommandMessage, de
       return next(giveFriendGift(pet, typeof message.itemId === "string" ? message.itemId : undefined));
     case "use_item":
       return typeof message.itemId === "string" ? next(useItem(pet, message.itemId)) : { kind: "ignored" };
+    case "buy_item":
+      return typeof message.itemId === "string" ? next(buyItem(pet, message.itemId)) : { kind: "ignored" };
     case "rename":
       // Naming the pet after it hatches (or renaming it later)
       return typeof message.name === "string" ? next(renamePet(pet, message.name)) : { kind: "ignored" };

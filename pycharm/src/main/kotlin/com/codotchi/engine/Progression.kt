@@ -14,7 +14,34 @@ import kotlin.math.roundToInt
 // ---------------------------------------------------------------------------
 
 /** Current save-format version. Bump when a migration step is added to the loader. */
-const val SCHEMA_VERSION: Int = 2
+const val SCHEMA_VERSION: Int = 3
+
+private val COIN_REWARDS = mapOf(
+    "call" to 5, "minigame" to 5, "minigame_loss" to 1, "code" to 1, "commit" to 5,
+    "daily" to 10, "daily_bonus" to 15, "evolve" to 25, "achievement" to 25,
+)
+private val COIN_DAILY_CAPS = mapOf(
+    "call" to 50, "minigame" to 30, "minigame_loss" to 5, "code" to 20,
+    "commit" to 30, "daily" to 30, "daily_bonus" to 15,
+)
+
+internal fun earnScoopCoins(trainer: TrainerProgress, sources: List<String>, day: String): TrainerProgress {
+    val coinsToday = if (trainer.coinDay == day) trainer.coinsToday.toMutableMap() else mutableMapOf()
+    var scoopCoins = trainer.scoopCoins.toLong()
+    for (source in sources) {
+        val reward = COIN_REWARDS[source] ?: continue
+        val cap = COIN_DAILY_CAPS[source]
+        if (cap == null) {
+            scoopCoins += reward
+        } else {
+            val alreadyEarned = coinsToday[source] ?: 0
+            val earned = minOf(reward, cap - alreadyEarned)
+            coinsToday[source] = alreadyEarned + earned
+            scoopCoins += earned
+        }
+    }
+    return trainer.copy(scoopCoins = minOf(scoopCoins, Int.MAX_VALUE.toLong()).toInt(), coinDay = day, coinsToday = coinsToday)
+}
 
 /**
  * XP per source ("code", "commit", "call", "care", "snack", "clean", "cure", "minigame", "evolve", "debug", "boss_kill", "boss_battle",
@@ -241,6 +268,11 @@ fun awardXp(state: PetState, source: String, now: Long = System.currentTimeMilli
     }
     val daily = advanceDailies(state, t.counters, counters, day)
     amount += daily.xp
+    val coinSources = sources.map { if (it == "boss_battle") "minigame" else it }.toMutableList()
+    for (event in daily.events) {
+        if (event.startsWith("daily_challenge_done_")) coinSources.add("daily")
+        if (event == "daily_challenges_all_done") coinSources.add("daily_bonus")
+    }
 
     val events = daily.events.toMutableList()
     var xp = t.xp + amount
@@ -257,6 +289,7 @@ fun awardXp(state: PetState, source: String, now: Long = System.currentTimeMilli
         for (a in fresh) {
             achievements.add(a.id)
             events.add("achievement_unlocked_${a.id}")
+            coinSources.add("achievement")
             xp += XP_ACHIEVEMENT_BONUS
             // Each achievement finds an item: the same one every time for that achievement
             val found = achievementItemFor(ACHIEVEMENTS.indexOf(a))
@@ -280,7 +313,8 @@ fun awardXp(state: PetState, source: String, now: Long = System.currentTimeMilli
         petXp = petXp,
         petLevel = petLevel,
         pendingBosses = if (unlocked.isNotEmpty()) (state.pendingBosses + unlocked).take(BOSS_QUEUE_MAX) else state.pendingBosses,
-        trainer = TrainerProgress(xp, level, achievements, counters, day, xpToday, hour, xpThisHour),
+        trainer = earnScoopCoins(t.copy(xp = xp, level = level, achievements = achievements, counters = counters,
+            xpDay = day, xpToday = xpToday, xpHour = hour, xpThisHour = xpThisHour), coinSources, day),
         dailies = daily.dailies,
         events = state.events + events,
         recentEventLog = if (events.isNotEmpty()) (state.recentEventLog + events).takeLast(RECENT_EVENT_LOG_MAX) else state.recentEventLog,
@@ -306,6 +340,17 @@ fun trainerFromRaw(raw: Map<*, *>?): TrainerProgress {
         xpToday = numMap(raw["xpToday"]).filter { (k, v) -> XP_DAILY_CAPS[k]?.let { v <= it } ?: false },
         xpHour = raw["xpHour"] as? String ?: "",
         xpThisHour = numMap(raw["xpThisHour"]).filter { (k, v) -> XP_HOURLY_CAPS[k]?.let { v <= it } ?: false },
+        scoopCoins = (raw["scoopCoins"] as? Number)?.toDouble()
+            ?.takeIf { it.isFinite() && it % 1.0 == 0.0 }?.toInt()?.coerceAtLeast(0) ?: 0,
+        coinDay = raw["coinDay"] as? String ?: "",
+        coinsToday = COIN_DAILY_CAPS.mapNotNull { (source, cap) ->
+            val amount = ((raw["coinsToday"] as? Map<*, *>)?.get(source) as? Number)?.toDouble()
+            amount?.takeIf { it >= 0 && it <= cap && it % 1.0 == 0.0 }?.let { source to it.toInt() }
+        }.toMap(),
+        shopOwned = (raw["shopOwned"] as? List<*>)?.filterIsInstance<String>()
+            ?.filter { it in SHOP_DURABLE_PRICES }?.distinct().orEmpty(),
+        lastShopToyAt = (raw["lastShopToyAt"] as? Number)?.toLong(),
+        shopEnergyUse = raw["shopEnergyUse"] as? String,
     )
 }
 

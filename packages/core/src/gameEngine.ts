@@ -1007,6 +1007,12 @@ export interface TrainerProgress {
   readonly xpHour: string;
   /** XP earned this hour per hourly-capped source (see XP_HOURLY_CAPS). */
   readonly xpThisHour: Readonly<Record<string, number>>;
+  readonly scoopCoins: number;
+  readonly coinDay: string;
+  readonly coinsToday: Readonly<Record<string, number>>;
+  readonly shopOwned?: readonly string[];
+  readonly lastShopToyAt?: number;
+  readonly shopEnergyUse?: string;
 }
 
 /** A pet's daily challenges (see DAILY_CHALLENGES) and its streak. */
@@ -2695,7 +2701,11 @@ export function applyMinigameResult(
     events,
     pendingBosses: game === "boss_battle" && won ? queued.slice(1) : queued,
   });
-  if (!won) { return next; }
+  if (!won) {
+    return result === "lose"
+      ? { ...next, trainer: earnScoopCoins(next.trainer, ["minigame_loss"], localDayKey(Date.now())) }
+      : next;
+  }
   const awarded = awardXp(next, game === "boss_battle" ? "boss_battle" : "minigame");
   // Every MINIGAME_WINS_PER_ITEM wins finds an item, cycling through the catalogue
   const wins = awarded.trainer.counters["minigameWins"] ?? 0;
@@ -3488,7 +3498,7 @@ const FRIEND_PET_TYPES: readonly string[] = ["codeling", "bytebug", "pixelpup", 
 // wins and achievements, used on the pet or given to a visiting friend ──
 
 /** What an item does when used: food feeds, a toy cheers up, decor goes on the floor. */
-export type ItemKind = "food" | "toy" | "decor";
+export type ItemKind = "food" | "toy" | "decor" | "care";
 
 /** One kind of item the pet can own. */
 export interface ItemDef {
@@ -3524,13 +3534,72 @@ export const ITEM_TOY_HAPPINESS: number = 10;
 /** Happiness from placing a decoration. */
 export const ITEM_DECOR_HAPPINESS: number = 5;
 /** Friendship from giving the visiting friend an item, by kind. */
-export const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>> = { food: 12, toy: FRIENDSHIP_PER_GIVEN_GIFT, decor: 20 };
+export const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>> = { food: 12, toy: FRIENDSHIP_PER_GIVEN_GIFT, decor: 20, care: 12 };
 /** Every this-many minigame wins finds an item. */
 export const MINIGAME_WINS_PER_ITEM: number = 4;
 
+const SHOP_CONSUMABLES: readonly (ItemDef & { price: number })[] = [
+  { id: "treat_snack", kind: "food", emoji: "🍬", name: "treat snack", price: 15 },
+  { id: "gourmet_meal", kind: "food", emoji: "🍱", name: "gourmet meal", price: 30 },
+  { id: "vitamin", kind: "care", emoji: "💊", name: "vitamin", price: 25 },
+  { id: "quick_cure", kind: "care", emoji: "🩹", name: "quick cure", price: 60 },
+  { id: "energy_drink", kind: "care", emoji: "🧃", name: "energy drink", price: 35 },
+];
+
+const SHOP_DURABLE_PRICES: Readonly<Partial<Record<string, number>>> = {
+  ball: 50, yarn: 60, kite: 70, teddy: 80, plant: 100, flower: 125, lantern: 150, star: 200,
+};
+const SHOP_TOY_COOLDOWN_MS = 60_000;
+
+export const SHOP_CATALOG = [
+  ...SHOP_CONSUMABLES,
+  ...ITEM_CATALOG.flatMap((item) => {
+    const price = SHOP_DURABLE_PRICES[item.id];
+    return price === undefined ? [] : [{ ...item, price }];
+  }),
+];
+
+export function buyItem(state: PetState, itemId: string): PetState {
+  const item = SHOP_CATALOG.find((entry) => entry.id === itemId);
+  const owned = state.trainer.shopOwned ?? [];
+  if (!state.alive || state.paused || !item || owned.includes(itemId) || (itemId === "vitamin" && state.sick)) {
+    return withDerivedFields({ ...state, events: ["shop_unavailable"] });
+  }
+  if (state.trainer.scoopCoins < item.price) {
+    return withDerivedFields({ ...state, events: ["shop_insufficient_coins"] });
+  }
+  const durable = item.kind === "toy" || item.kind === "decor";
+  if (!durable && state.items.length >= MAX_ITEMS) {
+    return withDerivedFields({ ...state, events: ["shop_bag_full"] });
+  }
+  return withDerivedFields({
+    ...state,
+    items: durable ? state.items : withItem(state.items, itemId),
+    trainer: {
+      ...state.trainer, scoopCoins: state.trainer.scoopCoins - item.price,
+      shopOwned: durable ? [...owned, itemId] : owned,
+    },
+    events: [`shop_bought_${itemId}`],
+  });
+}
+
+export function shopLines(trainer: TrainerProgress, command = "/codotchi buy "): string[] {
+  return [`Scoop Coins: ${trainer.scoopCoins}`, ...SHOP_CATALOG.map((item) =>
+    `${item.emoji} ${item.name} — ${trainer.shopOwned?.includes(item.id) ? "Owned" : `${item.price} coins · ${command}${item.id}`}`)];
+}
+
+export function shopPurchaseMessage(state: PetState, itemId: string): string {
+  if (state.events.includes(`shop_bought_${itemId}`)) {
+    return `Bought ${itemById(itemId)?.name}. Scoop Coins: ${state.trainer.scoopCoins}.`;
+  }
+  if (state.events.includes("shop_insufficient_coins")) { return "You don't have enough Scoop Coins."; }
+  if (state.events.includes("shop_bag_full")) { return "The item bag is full."; }
+  return "That item is not available right now.";
+}
+
 /** The item with this id, or undefined. */
 export function itemById(id: string): ItemDef | undefined {
-  return ITEM_CATALOG.find((i) => i.id === id);
+  return ITEM_CATALOG.find((i) => i.id === id) ?? SHOP_CONSUMABLES.find((i) => i.id === id);
 }
 
 /** A random item id. */
@@ -3557,19 +3626,44 @@ function withoutItem(items: readonly string[], id: string): readonly string[] {
  */
 export function useItem(state: PetState, itemId: string): PetState {
   const item = itemById(itemId);
-  if (!state.alive || state.sleeping || !item || !state.items.includes(itemId)) {
+  const durable = state.trainer.shopOwned?.includes(itemId) ?? false;
+  if (!state.alive || state.paused || state.sleeping || !item || (!durable && !state.items.includes(itemId))) {
     return withDerivedFields({ ...state, events: ["item_refused"] });
   }
   if (item.kind === "food" && state.stage === "egg") {
     return withDerivedFields({ ...state, events: ["meal_refused_egg"] });
   }
-  const items = withoutItem(state.items, itemId);
+  const now = Date.now();
+  const gameDay = `${state.spawnedAt}:${state.ageDays}`;
+  if ((durable && item.kind === "toy" && now - (state.trainer.lastShopToyAt ?? 0) < SHOP_TOY_COOLDOWN_MS) ||
+      (itemId === "energy_drink" && state.trainer.shopEnergyUse === gameDay) ||
+      (itemId === "vitamin" && state.sick) || (itemId === "quick_cure" && !state.sick) ||
+      (durable && item.kind === "decor" && state.decor.includes(itemId))) {
+    return withDerivedFields({ ...state, events: ["item_refused"] });
+  }
+  const items = durable ? state.items : withoutItem(state.items, itemId);
   const events = [`item_used_${itemId}`];
+  switch (itemId) {
+    case "treat_snack":
+      return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + 5), happiness: clampStat(state.happiness + 10), events });
+    case "gourmet_meal":
+      return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + 25), events });
+    case "vitamin":
+      return withDerivedFields({ ...state, items, health: clampStat(state.health + 10), events });
+    case "quick_cure": {
+      const cured = giveMedicine({ ...state, items, medicineDosesGiven: MEDICINE_DOSES_TO_CURE - 1 });
+      return { ...cured, events: [...events, ...cured.events] };
+    }
+    case "energy_drink":
+      return withDerivedFields({ ...state, items, energy: clampStat(state.energy + 20),
+        trainer: { ...state.trainer, shopEnergyUse: gameDay }, events });
+  }
   if (item.kind === "food") {
     return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + ITEM_FOOD_HUNGER), events });
   }
   if (item.kind === "toy") {
-    return withDerivedFields({ ...state, items, happiness: clampStat(state.happiness + ITEM_TOY_HAPPINESS), events });
+    const trainer = durable ? { ...state.trainer, lastShopToyAt: now } : state.trainer;
+    return withDerivedFields({ ...state, items, trainer, happiness: clampStat(state.happiness + ITEM_TOY_HAPPINESS), events });
   }
   return withDerivedFields({
     ...state, items,
@@ -3584,7 +3678,7 @@ export function useItem(state: PetState, itemId: string): PetState {
  *
  * @param cmd - How the plugin's commands are written, e.g. "/codotchi ".
  */
-export function itemListLines(state: Pick<PetState, "name" | "items" | "decor">, cmd: string = "/codotchi "): string[] {
+export function itemListLines(state: Pick<PetState, "name" | "items" | "decor"> & { trainer?: TrainerProgress }, cmd: string = "/codotchi "): string[] {
   const lines: string[] = [];
   if (state.items.length === 0) {
     lines.push(`${state.name} has no items yet. Friends bring them, and minigame wins and achievements find them.`);
@@ -3600,6 +3694,10 @@ export function itemListLines(state: Pick<PetState, "name" | "items" | "decor">,
   if (state.decor.length > 0) {
     lines.push(`🏠 On the floor: ${state.decor.map((id) => itemById(id)?.emoji ?? "").join(" ")}`);
   }
+  for (const id of state.trainer?.shopOwned ?? []) {
+    const item = itemById(id);
+    if (item) { lines.push(`  ${item.emoji} ${item.name} (owned) — ${cmd}use ${id}`); }
+  }
   return lines;
 }
 
@@ -3611,11 +3709,12 @@ export function withArticle(name: string): string {
 /** One-line result for useItem(), read from its events. */
 export function itemActionMessage(state: Pick<PetState, "name" | "events">, itemId: string): string {
   const it = itemById(itemId);
-  if (state.events.includes("item_refused") || !it) {
+  if (state.events.includes("item_refused") || state.events.includes("meal_refused_egg") || !it) {
     return it ? `${state.name} can't use ${withArticle(it.name)} right now (or doesn't have one).` : `There's no item called "${itemId}".`;
   }
   return it.kind === "food" ? `${state.name} ate the ${it.name}. ${it.emoji}`
     : it.kind === "toy" ? `${state.name} played with the ${it.name}! ${it.emoji}`
+    : it.kind === "care" ? `${state.name} used the ${it.name}. ${it.emoji}`
     : `${state.name} put the ${it.name} on the floor. ${it.emoji}`;
 }
 
@@ -4218,7 +4317,7 @@ export function companionActionMessage(state: Pick<PetState, "name" | "events" |
 // ---------------------------------------------------------------------------
 
 /** Current save-format version. Bump when a migration step is added to deserialiseState(). */
-export const SCHEMA_VERSION: number = 2;
+export const SCHEMA_VERSION: number = 3;
 
 /** What earned the XP. Each source maps to an amount, optional hourly / daily caps and counters. */
 export type XpSource =
@@ -4391,7 +4490,37 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
 
 /** A fresh trainer with no XP. */
 export function createTrainer(): TrainerProgress {
-  return { xp: 0, level: 1, achievements: [], counters: {}, xpDay: "", xpToday: {}, xpHour: "", xpThisHour: {} };
+  return {
+    xp: 0, level: 1, achievements: [], counters: {}, xpDay: "", xpToday: {}, xpHour: "", xpThisHour: {},
+    scoopCoins: 0, coinDay: "", coinsToday: {},
+  };
+}
+
+const MAX_SCOOP_COINS = 2147483647; // Kotlin Int maximum, shared save format.
+const COIN_REWARDS: Readonly<Partial<Record<string, number>>> = {
+  call: 5, minigame: 5, minigame_loss: 1, code: 1, commit: 5,
+  daily: 10, daily_bonus: 15, evolve: 25, achievement: 25,
+};
+const COIN_DAILY_CAPS: Readonly<Partial<Record<string, number>>> = {
+  call: 50, minigame: 30, minigame_loss: 5, code: 20, commit: 30, daily: 30, daily_bonus: 15,
+};
+
+function earnScoopCoins(trainer: TrainerProgress, sources: readonly string[], day: string): TrainerProgress {
+  const coinsToday: Record<string, number> = trainer.coinDay === day ? { ...trainer.coinsToday } : {};
+  let scoopCoins = trainer.scoopCoins;
+  for (const source of sources) {
+    const reward = COIN_REWARDS[source] ?? 0;
+    const cap = COIN_DAILY_CAPS[source];
+    if (cap === undefined) {
+      scoopCoins += reward;
+    } else {
+      const alreadyEarned = coinsToday[source] ?? 0;
+      const earned = Math.min(reward, cap - alreadyEarned);
+      coinsToday[source] = alreadyEarned + earned;
+      scoopCoins += earned;
+    }
+  }
+  return { ...trainer, scoopCoins: Math.min(scoopCoins, MAX_SCOOP_COINS), coinDay: day, coinsToday };
 }
 
 /** XP needed to go from `level` to `level + 1`. */
@@ -4475,6 +4604,11 @@ export function awardXp(state: PetState, source: XpSource, now: number = Date.no
   }
   const daily = advanceDailies(state.dailies, state, t.counters, counters, day);
   amount += daily.xp;
+  const coinSources: string[] = sources.map((src) => src === "boss_battle" ? "minigame" : src);
+  for (const event of daily.events) {
+    if (event.startsWith("daily_challenge_done_")) { coinSources.push("daily"); }
+    if (event === "daily_challenges_all_done") { coinSources.push("daily_bonus"); }
+  }
 
   const events: string[] = [...daily.events];
   let xp = t.xp + amount;
@@ -4491,6 +4625,7 @@ export function awardXp(state: PetState, source: XpSource, now: number = Date.no
     for (const a of fresh) {
       achievements.push(a.id);
       events.push(`achievement_unlocked_${a.id}`);
+      coinSources.push("achievement");
       xp += XP_ACHIEVEMENT_BONUS;
       // Each achievement finds an item: the same one every time for that achievement
       const found = ITEM_CATALOG[ACHIEVEMENTS.indexOf(a) % ITEM_CATALOG.length].id;
@@ -4516,7 +4651,7 @@ export function awardXp(state: PetState, source: XpSource, now: number = Date.no
     petXp,
     petLevel,
     pendingBosses: unlocked.length > 0 ? [...pending, ...unlocked].slice(0, BOSS_QUEUE_MAX) : pending,
-    trainer: { xp, level, achievements, counters, xpDay: day, xpToday, xpHour: hour, xpThisHour },
+    trainer: earnScoopCoins({ ...t, xp, level, achievements, counters, xpDay: day, xpToday, xpHour: hour, xpThisHour }, coinSources, day),
     dailies: daily.dailies,
     events: [...state.events, ...events],
     recentEventLog: events.length > 0
@@ -4592,6 +4727,15 @@ export function deserialiseTrainer(raw: unknown): TrainerProgress {
     xpToday: validBuckets(numRecord(r.xpToday), XP_DAILY_CAPS),
     xpHour: typeof r.xpHour === "string" ? r.xpHour : "",
     xpThisHour: validBuckets(numRecord(r.xpThisHour), XP_HOURLY_CAPS),
+    scoopCoins: typeof r.scoopCoins === "number" && Number.isInteger(r.scoopCoins)
+      ? Math.max(0, Math.min(r.scoopCoins, MAX_SCOOP_COINS)) : 0,
+    coinDay: typeof r.coinDay === "string" ? r.coinDay : "",
+    coinsToday: Object.fromEntries(Object.entries(validBuckets(numRecord(r.coinsToday), COIN_DAILY_CAPS))
+      .filter(([, amount]) => Number.isInteger(amount) && amount >= 0)),
+    ...(Array.isArray(r.shopOwned) ? { shopOwned: [...new Set(r.shopOwned.filter((id): id is string =>
+      typeof id === "string" && Object.prototype.hasOwnProperty.call(SHOP_DURABLE_PRICES, id)))] } : {}),
+    ...(typeof r.lastShopToyAt === "number" && Number.isFinite(r.lastShopToyAt) ? { lastShopToyAt: r.lastShopToyAt } : {}),
+    ...(typeof r.shopEnergyUse === "string" ? { shopEnergyUse: r.shopEnergyUse } : {}),
   };
 }
 
