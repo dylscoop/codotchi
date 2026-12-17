@@ -32,6 +32,7 @@ Node `node:test` unit tests for the VS Code extension, the shared core copies in
 - `minigameArt.test.ts` — `media/minigameArt.js`.
 - `bossArt.test.ts` — `media/bossArt.js` rules and art.
 - `backgroundArt.test.ts` — `media/backgroundArt.js`.
+- `touchUi.test.ts` — `media/touchUi.js` (the phone's touch layer): rub, swipe, tap and poke maths, the need bubble, and the `sidebar.js` hooks it calls.
 
 ## Notes for agents
 

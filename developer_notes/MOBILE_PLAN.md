@@ -69,8 +69,22 @@ before building; **later** means it's parked.
    **Update 2026-12-08:** done. An open app already ticks a linked pet at game
    pace (never faster), a closed one doesn't age, and auto-sync carries the
    result to the IDE. A host test now covers it.
-4. **Button revamp** (later, a big project). Rethink how the action buttons
-   work.
+4. **Button revamp** (done 2026-12-17, branch `feat/mobile-touch-ui`). Rethink how the action buttons
+   work. Built as a touch layer over the shared webview
+   (`vscode/media/touchUi.js`, mobile only, gated by `hostFeatures.touchUi`):
+   an in-game phone menu (Food, Play, Care, Stats, Camera, Items, Friends,
+   Sync, Menu, IDE pets, Settings) replaces the button grid; rub to pat; a
+   food stash to drag the meal or a snack onto the stage; a sponge, a pill
+   and a lamp cord for care; swipes for minigames; a thought bubble instead
+   of stat bars (Stats in the phone, or Settings → Touch → Show stat bars);
+   haptics, sounds and a shareable photo. Settings → Touch → Classic buttons
+   brings back the IDE layout. Every control proxies a hidden IDE button, so
+   no game rule is duplicated and the engine is unchanged. Needs a device
+   check (gesture feel, haptics, the share sheet). **Next ideas:** decor
+   items dragged into the room and kept in place; a photo album app built
+   from Camera shots; a widget tap that opens straight to the food stash
+   when hungry; a daily care-streak calendar; shake to wake or play; a
+   taller stage by default in the touch layout.
 5. **Widget: just the pet** (done 2026-12-02 on Android, see below). The
    widget shows the pet roaming around, with no action buttons, and can be
    resized between a small and a large size. This replaces the
