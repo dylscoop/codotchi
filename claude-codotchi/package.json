@@ -1,6 +1,6 @@
 {
   "name": "claude-codotchi",
-  "version": "2.44.2",
+  "version": "2.45.0",
   "description": "Claude Code plugin — Tamagotchi-style virtual pet in the statusline, interactable via /codotchi",
   "type": "module",
   "scripts": {
