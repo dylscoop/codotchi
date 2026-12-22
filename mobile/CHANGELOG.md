@@ -20,6 +20,18 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.2.2: Play fixed, and ageing only while open
+- 2026-12-22 · `docs/mobile-touch-feedback` · `f137697` · **Draft** (build 42)
+- **Play works again:** tap Play in the phone to pick a game.
+- **The age line** (age, stage, type and class) stays under the stage.
+- **The log** shows by default, at the bottom of the screen. Show the log
+  and Show stat bars are in Settings → Touch only; the Log app appears only
+  when the log is hidden.
+- **Ageing:** your pet only ages while the app is open, a day every 15
+  minutes awake. Putting it to sleep adds a day, at most once every 5
+  minutes (sooner for faster-ageing types). While the app is closed it
+  doesn't age, and its stats fall slowly but never below 20.
+
 ## 1.2.1: a tray under the stage, Bag and Shop
 - 2026-12-22 · `docs/mobile-touch-feedback` · `d2c5052` · **Draft** (build 41)
 - **Phone actions match the IDE:** Feed, Play, Care and Discipline (Praise
@@ -64,7 +76,7 @@ new entry is a beta.
   pet.
 
 ## 1.1.39: leaderboard pets keep their status
-- 2026-12-16 · `fix/mobile-device-check` · `6d01303` · **Draft**
+- 2026-12-16 · `fix/mobile-device-check` · `6d01303` · **Archived** (`codotchi-beta-1.1.39.apk`)
 - **Sync:** a leaderboard pet keeps its leaderboard status when it syncs
   between the phone and the IDE. Nothing makes it deathless, and the IDE no
   longer asks to swap it.
