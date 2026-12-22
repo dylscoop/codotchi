@@ -1,9 +1,9 @@
 apply plugin: 'com.android.application'
 
 // CI passes the run number so each beta installs as an update (1 for local
-// builds), and the version name, MOBILE_VERSION.<run number> (e.g. 1.1.25).
+// builds), and the version name, MOBILE_VERSION.<patch> (e.g. 1.2.0).
 def betaBuild = Integer.parseInt(System.getenv("CODOTCHI_VERSION_CODE") ?: "1")
-def betaVersion = System.getenv("CODOTCHI_VERSION_NAME") ?: "1.1.${betaBuild}"
+def betaVersion = System.getenv("CODOTCHI_VERSION_NAME") ?: "1.2.0-local"
 
 android {
     namespace = "io.github.dylscoop.codotchi"

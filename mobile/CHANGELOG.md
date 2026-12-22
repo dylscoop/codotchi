@@ -4,6 +4,8 @@ Every Android APK build, newest first. The build number is the
 `mobile-android` workflow run number. From build 25 the version is
 **1.1.<build>** (e.g. 1.1.25), in the release title, the APK name and
 Settings → Apps → Codotchi Beta; builds up to 24 were `0.1.0-beta.<build>`.
+From build 40 the version is **1.2.<patch>**, where the patch counts from 0
+(build 40 is 1.2.0).
 From build 25, only a requested beta builds an APK (pushes don't), so each
 new entry is a beta.
 
@@ -17,6 +19,31 @@ new entry is a beta.
     later build.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
+
+## 1.2.0: a touch-first phone layout
+- 2026-12-17 · `feat/mobile-touch-ui` · `46a2e20` · **Draft** (build 40)
+- **New touch layout:** no button grid and no stat bars. Tap the phone icon
+  in the corner for an app menu: Food, Play, Care, Stats, Camera, Items,
+  Friends, Menu, IDE pets and Settings.
+- **Rub the pet to pat it.** Tap it to make it hop and look at you; poke it
+  too much and it gets cross.
+- **Food stash:** drag the meal onto the stage, or drop a snack where you
+  want it and the pet walks over to eat it.
+- **Care by touch:** scrub poop away with a sponge, drag the pill onto the
+  pet, pull the lamp cord for sleep and wake.
+- **Needs:** a thought bubble over the pet and a badge on the phone icon show
+  what it wants. Tap the bubble to open the app that helps. The Stats app
+  shows the bars and can keep them on screen.
+- **Minigames:** swipe on the stage as well as tapping the buttons.
+- **Vibration, sounds and a Camera app** that shares a picture of your pet.
+- **Settings → Touch:** show stat bars, vibration, sounds, and Classic
+  buttons to bring back the old layout.
+- **From the IDE 2.43.0 update:** care animations, new egg rules and faster
+  hatching.
+- **Sync:** pets newly made in the IDE now show up in the phone's IDE pets
+  list, and Sync no longer says both copies are newest.
+- The version moves to 1.2.0. It still installs over 1.1.x and keeps your
+  pet.
 
 ## 1.1.39: leaderboard pets keep their status
 - 2026-12-16 · `fix/mobile-device-check` · `6d01303` · **Draft**
@@ -36,7 +63,7 @@ new entry is a beta.
   of floating in the sky.
 
 ## 1.1.36: a smoother widget
-- 2026-12-07 · `feat/mobile-pacing` · `2f19e1e` · **Draft**
+- 2026-12-07 · `feat/mobile-pacing` · `2f19e1e` · **Archived** (`codotchi-beta-1.1.36.apk`)
 - **Widget:** the pet glides across in small steps instead of jumping.
 - **Widget:** an egg (or a pet that can't walk) shows one stage filling the
   widget, not a smaller stage on top of the scenery.
@@ -229,12 +256,14 @@ new entry is a beta.
   from storage.
 
 ## Build 3: first installable beta
+
 - 2026-11-30 · `feat/mobile-spike` · `8f9c1be` · Replaced
 - **The full game** from the IDE sidebar on Android: hatch, feed, play the
   minigames, sleep, clean, medicine, items and the afterlife. The pet is
   saved on the phone.
 
 ## Builds 1 and 2: failed
+
 - 2026-11-30 · `feat/mobile-spike` · `689facf`, `efe8e35`
 - **Build 1:** the Android build failed (the version code was computed too
   late). Build 2 fixed that.

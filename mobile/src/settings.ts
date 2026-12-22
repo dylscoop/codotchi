@@ -33,6 +33,13 @@ export interface MobileSettings {
   enableLevels: boolean;
   characterPasscode: string;
   afterlifeName: string;
+  // Touch layout (phone only; touchUi.js reads them from the localStorage copy)
+  /** The IDE's button grid and stat bars instead of the phone menu and gestures. */
+  classicButtons: boolean;
+  /** Stat bars and the info line under the pet (the phone's Stats toggle). */
+  showStats: boolean;
+  haptics: boolean;
+  sounds: boolean;
   // Notifications (phone only)
   notifyLowStats: boolean;
   notifyCheckIn: boolean;
@@ -73,6 +80,10 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   enableLevels: true,
   characterPasscode: "",
   afterlifeName: "Afterlife",
+  classicButtons: false,
+  showStats: false,
+  haptics: true,
+  sounds: true,
   notifyLowStats: true,
   notifyCheckIn: true,
   autoSync: true,

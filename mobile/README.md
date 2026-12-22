@@ -26,7 +26,7 @@ npx cap run android
 
 Without it, run `.github/workflows/mobile-android.yml` on GitHub (manual only;
 pushes don't build). It builds the APK and publishes it as a private draft
-release, version `1.1.<build>` (see `BETA_TESTING.md` and the
+release, version `1.2.<patch>` (see `BETA_TESTING.md` and the
 `mobile-beta-release` skill).
 
 ## How it fits together

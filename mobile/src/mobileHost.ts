@@ -38,7 +38,12 @@ import {
 } from "./settings.js";
 
 /** No leaderboard (no key ships in the app), no token cost, no coding achievements. */
-export const MOBILE_HOST_FEATURES: HostFeatures = { tokenCost: false, leaderboard: false, codingAchievements: false };
+export const MOBILE_HOST_FEATURES: HostFeatures = { tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: true };
+
+/** The phone's features for these settings: "Classic buttons" turns the touch layout off. */
+export function mobileHostFeatures(s: MobileSettings): HostFeatures {
+  return { ...MOBILE_HOST_FEATURES, touchUi: !s.classicButtons };
+}
 
 /** The one storage key: the whole save is written as a single JSON document. */
 export const SAVE_KEY = "codotchi.save";
@@ -356,7 +361,7 @@ export class MobileHost {
         afterlifeName: s.afterlifeName,
         unlockedCharacter: character.spriteType,
         defaultPetName: character.defaultName,
-        hostFeatures: MOBILE_HOST_FEATURES,
+        hostFeatures: mobileHostFeatures(s),
       }));
       return;
     }
@@ -371,7 +376,7 @@ export class MobileHost {
       syncLabel: this.deps.syncLabel?.() ?? "",
       afterlife: this.afterlife,
       afterlifeName: s.afterlifeName,
-      hostFeatures: MOBILE_HOST_FEATURES,
+      hostFeatures: mobileHostFeatures(s),
     }));
   }
 }
