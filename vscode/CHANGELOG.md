@@ -1,14 +1,17 @@
 # Changelog
 
-## [2.44.0] - Unreleased
+## [2.44.1] - 2026-12-22
+
+- Tidier actions: **Feed** opens Meal and Snack, **Care** opens Clean and Medicine, and **Discipline** opens Praise and Scold. The shop and your items now live in a collapsible **Shop & Items** section below the actions.
+- Toys and decorations go on the stage: click one under **Items** to put it out or away. Your pet plays with the toys now and then. They wear out over time and break; a broken one stays in your items until you replace it in the shop. Decorations already on the floor move to the stage.
+- Scoop Coins are now earned differently: harder mini-games pay more, Pat and the tired (Sleep) call no longer pay, and levelling up your trainer pays a bonus.
+- New **Southern hemisphere** setting: the background seasons flip, so December is summer, with a summer Christmas tree. A kangaroo always uses southern seasons.
+
+## [2.44.0] - 2026-12-22
 
 - Earn Scoop Coins and spend them in the Codotchi Shop on food, care items, toys and decorations.
 - Use inventory items and place decorations without enabling the Friends preview.
 - Buy and wear five hats: baseball cap, beanie, bow, party hat and crown.
-- Tidier action bar: **Feed** opens Meal and Snack, **Care** opens Clean and Medicine, and **Discipline** opens Praise and Scold. The shop and your items sit in a collapsible **Shop & Items** section below the actions.
-- Scoop Coins now depend on the game: Coin Flip (and Fetch) pays 3, Left/Right 5 and Higher or Lower 7. Pat and the exhaustion (Sleep) call no longer pay coins. Each trainer level pays 5 coins, plus 20 on every fifth level.
-- Toys and decorations now go on the stage: click one under **Items** to put it out or away (up to 3 toys and 2 decorations). Your pet plays with the toys now and then. Toys break after 5–15 game days on the stage or 2 real days, decorations after 50–80 game days or 1–2 real weeks; a broken item stays in your items until you replace it in the shop. Decorations already on the floor move to the stage.
-- New **Southern hemisphere** setting (`codotchi.southernHemisphere`): the background's seasons flip, so December is summer, with a summer Christmas tree. A kangaroo always uses southern seasons.
 
 ## [2.43.1] - 2026-12-17
 

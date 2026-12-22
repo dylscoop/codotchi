@@ -48,7 +48,7 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
 
 ## Features
 
-On v2.44.0, open **Shop & Items** below the actions to spend Scoop Coins earned from mini-game wins, answered calls, coding, commits, daily challenges and trainer levels. Under **Items**, click a toy or decoration to put it on the stage or away again (up to 3 toys and 2 decorations); your pet plays with the toys now and then. Toys and decorations wear out over time and break; replace a broken one in the shop. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open **Hats** in the shop to wear or remove one.
+Open **Shop & Items** below the actions to spend Scoop Coins earned from mini-game wins, answered calls, coding, commits, daily challenges and trainer levels. Under **Items**, click a toy or decoration to put it on the stage or away again; your pet plays with the toys now and then. Toys and decorations wear out over time and break; replace a broken one in the shop. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open **Hats** in the shop to wear or remove one.
 
 - **Sidebar or editor tab** — Keep your animated pet beside your code.
 - **Evolution** — Watch your pet grow from egg to senior.

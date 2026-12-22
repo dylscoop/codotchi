@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.44.0</version>
+    <version>2.44.1</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -51,7 +51,7 @@ Your pet lives beside your code, reacts to your work, and evolves with care.</p>
 Visit <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotchi</a> to download the plugins — your pet's state is shared across VS Code, PyCharm, and the terminal.</p>
 
 <h2>Features</h2>
-<p>On v2.44.0, open <b>Shop &amp; Items</b> below the actions to spend Scoop Coins earned from mini-game wins, answered calls, coding, commits, daily challenges and trainer levels. Under <b>Items</b>, click a toy or decoration to put it on the stage or away again (up to 3 toys and 2 decorations); your pet plays with the toys now and then. Toys and decorations wear out over time and break; replace a broken one in the shop. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open <b>Hats</b> in the shop to wear or remove one.</p>
+<p>Open <b>Shop &amp; Items</b> below the actions to spend Scoop Coins earned from mini-game wins, answered calls, coding, commits, daily challenges and trainer levels. Under <b>Items</b>, click a toy or decoration to put it on the stage or away again; your pet plays with the toys now and then. Toys and decorations wear out over time and break; replace a broken one in the shop. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open <b>Hats</b> in the shop to wear or remove one.</p>
 <ul>
   <li><b>Tool window</b> — Keep your animated pet beside your code.</li>
   <li><b>Evolution</b> — Watch your pet grow from egg to senior.</li>
@@ -160,6 +160,13 @@ any time.</p>
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>2.44.1</h3>
+<ul>
+  <li>Tidier actions: <b>Feed</b> opens Meal and Snack, <b>Care</b> opens Clean and Medicine, and <b>Discipline</b> opens Praise and Scold. The shop and your items now live in a collapsible <b>Shop &amp; Items</b> section below the actions.</li>
+  <li>Toys and decorations go on the stage: click one under <b>Items</b> to put it out or away. Your pet plays with the toys now and then. They wear out over time and break; a broken one stays in your items until you replace it in the shop. Decorations already on the floor move to the stage.</li>
+  <li>Scoop Coins are now earned differently: harder mini-games pay more, Pat and the tired (Sleep) call no longer pay, and levelling up your trainer pays a bonus.</li>
+  <li>New <b>Southern hemisphere</b> setting: the background seasons flip, so December is summer, with a summer Christmas tree. A kangaroo always uses southern seasons.</li>
+</ul>
 <h3>2.44.0</h3>
 <ul>
   <li>Earn Scoop Coins and spend them in the Codotchi Shop.</li>
