@@ -428,7 +428,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     });
   });
 
-  startBtn.addEventListener("click", function () {
+  // Hatching replaces a pet that is still alive, so ask first.
+  const hatchConfirm     = document.getElementById("hatch-confirm");
+  const hatchConfirmText = document.getElementById("hatch-confirm-text");
+
+  function postNewGame() {
     // The pet is named after it hatches; the egg starts with the default name
     const name = (petNameInput && petNameInput.value.trim()) || setupDefaultName;
     pendingNewGame = true;
@@ -439,6 +443,28 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       leaderboardMode: setupLeaderboardMode.checked,
       heir: heirAvailable(lastState) && !!(setupHeir && setupHeir.checked),
     });
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (lastState && lastState.alive && !lastState.needs_new_game) {
+      hatchConfirmText.textContent = "This replaces " + (lastState.name || "your pet") +
+        ", who is still alive. Hatch a new egg anyway?";
+      hatchConfirm.classList.remove("hidden");
+      startBtn.classList.add("hidden");
+      return;
+    }
+    postNewGame();
+  });
+
+  document.getElementById("btn-hatch-yes").addEventListener("click", function () {
+    hatchConfirm.classList.add("hidden");
+    startBtn.classList.remove("hidden");
+    postNewGame();
+  });
+
+  document.getElementById("btn-hatch-cancel").addEventListener("click", function () {
+    hatchConfirm.classList.add("hidden");
+    startBtn.classList.remove("hidden");
   });
 
   // ── Social buttons (v2.36.0) ─────────────────────────────────────────────
@@ -1128,6 +1154,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (name === "setup" && currentScreen !== "setup") {
       hatchModeChanged = false;
       setupLeaderboardMode.checked = leaderboardModeByDefault;
+      hatchConfirm.classList.add("hidden");
+      startBtn.classList.remove("hidden");
     }
     currentScreen = name;
     setupScreen.classList.toggle("hidden", name !== "setup");

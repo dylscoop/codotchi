@@ -852,7 +852,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand("codotchi.newGame", () => {
+    vscode.commands.registerCommand("codotchi.newGame", async () => {
+      // Starting over replaces a pet that is still alive, so ask first.
+      if (currentState !== null && currentState.alive) {
+        const replace = "Replace";
+        const choice = await vscode.window.showWarningMessage(
+          `This replaces ${currentState.name}, who is still alive. Start a new game anyway?`,
+          { modal: true }, replace);
+        if (choice !== replace) { return; }
+      }
       // A dead pet with an heir egg is kept until the new-game form decides
       // between the heir and a fresh egg (the new_game message settles it).
       if (!(currentState !== null && !currentState.alive && currentState.heirEgg !== null)) {
