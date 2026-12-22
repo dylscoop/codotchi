@@ -145,15 +145,17 @@ Release status: merged to `main` as v2.44.0 and v2.44.1.
 
 ## Next steps (PyCharm)
 
-- `[~]` **Update without restarting (v2.45.0).** `idea.log` said "not
-  unload-safe because class loader cannot be unloaded". Fixed the likely
-  holders: the phone-link auto-sync and trailing-write tasks (a static
-  object, never cancelled) now stop in `CodotchiPlugin.dispose`, and the
-  file and git-commit watcher threads close their `WatchService` and are
-  joined on stop. **Needs the user to test:** install the 2.45.0 zip over
-  2.44.x. If it still asks, add `#com.intellij.ide.plugins.DynamicPlugins`
-  under Help → Diagnostic Tools → Debug Log Settings, retry and read
-  `idea.log` (also try with the tool window closed, in case JCEF holds on).
+- `[ ]` **Update without restarting: known issue (v2.45.1).** In July
+  `idea.log` said "not unload-safe because class loader cannot be unloaded".
+  v2.45.0 cleans up the likely holders (phone-link tasks cancelled in
+  `CodotchiPlugin.dispose`, watcher threads close their `WatchService` and
+  are joined), but installing 2.45.1 over a running 2.45.0 still asked for a
+  restart, and the log gave no reason (no "not unload-safe" line). Listed
+  under Known issues in `pycharm/README.md` and `plugin.xml`. Next time:
+  add `#com.intellij.ide.plugins` under Help → Diagnostic Tools → Debug Log
+  Settings, reinstall, cancel the restart and read `idea.log`. Suspects:
+  PyCharm always restarting for an enabled plugin, the JCEF web view, or low
+  memory (many LowMemoryWatcher signals before the install).
 - `[x]` **Settings page freeze (v2.45.0).** The sign-in status check, Sign
   out and turning on the phone link read or write `PasswordSafe` on a
   background thread now, and update the label when done.
