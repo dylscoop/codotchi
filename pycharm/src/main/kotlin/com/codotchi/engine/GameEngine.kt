@@ -2098,11 +2098,12 @@ fun useItem(
     }
     val items = withoutItem(state.items, itemId)
     val events = listOf("item_used_$itemId")
+    val b = if (itemId in SHOP_CARE_BOOST_ITEMS) withCareBoost(state) else state
     when (itemId) {
-        "treat_snack" -> return withDerivedFields(state.copy(items = items, hunger = clampStat(state.hunger + 5),
+        "treat_snack" -> return withDerivedFields(b.copy(items = items, hunger = clampStat(state.hunger + 5),
             happiness = clampStat(state.happiness + 10), events = events))
-        "gourmet_meal" -> return withDerivedFields(state.copy(items = items, hunger = clampStat(state.hunger + 25), events = events))
-        "vitamin" -> return withDerivedFields(state.copy(items = items, health = clampStat(state.health + 10), events = events))
+        "gourmet_meal" -> return withDerivedFields(b.copy(items = items, hunger = clampStat(state.hunger + 25), events = events))
+        "vitamin" -> return withDerivedFields(b.copy(items = items, health = clampStat(state.health + 10), events = events))
         "quick_cure" -> {
             val cured = giveMedicine(state.copy(items = items, medicineDosesGiven = MEDICINE_DOSES_TO_CURE - 1))
             return cured.copy(events = events + cured.events)

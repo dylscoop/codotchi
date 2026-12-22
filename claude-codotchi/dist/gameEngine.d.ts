@@ -1251,6 +1251,10 @@ export declare function itemById(id: string): ItemDef | undefined;
 export declare function randomItemId(rand?: () => number): string;
 /** True for items that go on the stage instead of being used up. */
 export declare function isStageItem(item: ItemDef | undefined): boolean;
+/** Shop items that quietly lift the care score (not shown to the player). */
+export declare const SHOP_CARE_BOOST_ITEMS: readonly string[];
+/** The care score counts each boost as this many ticks at full hunger, happiness and health. */
+export declare const SHOP_CARE_BOOST_TICKS: number;
 /**
  * Put an owned toy or decoration on the stage, or take it off again. At most
  * MAX_STAGE_TOYS toys and MAX_DECOR decorations are out at once. Its wear

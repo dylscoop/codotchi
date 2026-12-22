@@ -100,6 +100,7 @@ import {
   minigameStatsKey,
   projectOffline,
   useItem,
+  SHOP_CATALOG,
   ITEM_CATALOG,
   renamePet,
   PET_NAME_MAX_LENGTH,
@@ -109,6 +110,18 @@ import {
 const NO_CALLS: GameConfig = { ...DEFAULT_GAME_CONFIG, attentionCallsEnabled: false };
 
 describe("integration — Scoop Coins", () => {
+  it("sells vitamins but no medicine, and vitamins, treats and gourmet meals quietly lift the care score", () => {
+    assert.ok(!SHOP_CATALOG.some((e) => e.id === "quick_cure"));
+    assert.ok(SHOP_CATALOG.some((e) => e.id === "vitamin"));
+    for (const id of ["vitamin", "treat_snack", "gourmet_meal"]) {
+      const pet = makePet({ items: [id], careScoreTicks: 10, careScoreHungerSum: 0, careScoreHappinessSum: 0, careScoreHealthSum: 0 });
+      const used = useItem(pet, id);
+      assert.equal(used.careScoreTicks, 40, id);
+      assert.equal(used.careScoreHealthSum, 3000, id);
+    }
+    const ball = makePet({ items: ["energy_drink"], careScoreTicks: 10 });
+    assert.equal(useItem(ball, "energy_drink").careScoreTicks, 10);
+  });
   it("caps coding coins independently of XP and keeps the cap across save and next pet", () => {
     const now = new Date(2026, 11, 17, 12).getTime();
     let pet = makePet();
