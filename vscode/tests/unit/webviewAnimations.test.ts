@@ -1894,3 +1894,15 @@ describe("evolution reveal", () => {
     assert.ok(sidebarSource.includes('(isEgg ? "???" : typeLabelCap)'));
   });
 });
+
+describe("Play dropdown after a game", () => {
+  it("OK on the result reopens the Play dropdown when the game came from it", () => {
+    const ok = sidebarSource.slice(sidebarSource.indexOf('getElementById("btn-mg-ok")'));
+    const handler = ok.slice(0, ok.indexOf("});"));
+    assert.ok(handler.includes("var reopen = playMenuAfterGame"));
+    assert.ok(handler.includes('setActionGroup("play")'));
+    assert.ok(handler.includes("!lastState.sick"));
+    const pick = sidebarSource.slice(sidebarSource.indexOf('mgSelect.addEventListener("click"'));
+    assert.ok(pick.slice(0, pick.indexOf("}, true);")).includes("playMenuAfterGame = true"));
+  });
+});

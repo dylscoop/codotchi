@@ -630,6 +630,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   var actionGroups = Array.prototype.slice.call(document.querySelectorAll(".action-group"));
   var mgSelect = document.getElementById("mg-select");
   var playMenu = document.getElementById("group-play");
+  /** A game started from the Play dropdown returns to it when you tap OK on the result. */
+  var playMenuAfterGame = false;
 
   /** Put the game list back in the game panels (for Play together and the games themselves). */
   function restoreMgSelect() {
@@ -666,6 +668,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   // Picking a game from the Play dropdown opens the game panels as before
   mgSelect.addEventListener("click", function (e) {
     if (mgSelect.parentNode !== playMenu || !e.target.closest("button")) { return; }
+    playMenuAfterGame = true;
     setActionGroup(null);
     restoreMgSelect();
     showMgOverlay();
@@ -1228,6 +1231,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     mgPanels.classList.remove("hidden");
   }
   function hideMgOverlay() {
+    playMenuAfterGame = false;
     mgPanels.classList.add("hidden");
     btnGrid.classList.remove("hidden");
     mgClear();
@@ -1294,7 +1298,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     hideMgOverlay();
   });
   document.getElementById("btn-mg-ok").addEventListener("click", function () {
+    var reopen = playMenuAfterGame;
     hideMgOverlay();
+    // Leave the Play dropdown open after a game, unless the pet can't play now
+    if (reopen && lastState && !lastState.sick && lastState.energy >= PAT_ENERGY_COST) {
+      setActionGroup("play");
+    }
   });
 
   /**
