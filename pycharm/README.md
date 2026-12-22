@@ -48,7 +48,7 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
 
 ## Features
 
-On v2.44.0, use **Shop** in the pet sidebar to spend Scoop Coins earned through play, care and coding. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open **Hats** in the shop to wear or remove one.
+Open **Shop & Items** below the actions to spend Scoop Coins earned from mini-game wins, answered calls, coding, commits, daily challenges and trainer levels. Under **Items**, click a toy or decoration to put it on the stage or away again; your pet plays with the toys now and then. Toys and decorations wear out over time and break; replace a broken one in the shop. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open **Hats** in the shop to wear or remove one.
 
 - **Tool window** — Keep your animated pet beside your code.
 - **Evolution** — Watch your pet grow from egg to senior.
@@ -89,13 +89,12 @@ For manual installation, see the [root install guide](https://github.com/dylscoo
 
 | Action | What it does |
 | --- | --- |
-| **Feed** | Give your pet a meal. |
-| **Snack** | Give your pet a treat. |
+| **Feed** | Choose **Meal** for a full meal or **Snack** for a treat. |
 | **Play** | Play mini-games, pat your pet, or check Today's Token Cost. |
+| **Care** | **Clean** up after your pet, or give **Medicine** when it's sick. |
+| **Discipline** | **Praise** good behaviour or **Scold** bad behaviour. |
 | **Sleep** | Put your pet to bed, or wake it up. |
-| **Clean** | Clean up after your pet. |
-| **Medicine** | Help your pet when it's sick. |
-| **Praise / Scold** | Actions you can do to your pet. |
+| **Shop & Items** | Opens below the actions: spend Scoop Coins in the shop and use your items. |
 
 ## Today's Token Cost
 

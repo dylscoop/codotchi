@@ -1,6 +1,13 @@
 # Changelog
 
-## [2.44.0] - Unreleased
+## [2.44.1] - 2026-12-22
+
+- Tidier actions: **Feed** opens Meal and Snack, **Care** opens Clean and Medicine, and **Discipline** opens Praise and Scold. The shop and your items now live in a collapsible **Shop & Items** section below the actions.
+- Toys and decorations go on the stage: click one under **Items** to put it out or away. Your pet plays with the toys now and then. They wear out over time and break; a broken one stays in your items until you replace it in the shop. Decorations already on the floor move to the stage.
+- Scoop Coins are now earned differently: harder mini-games pay more, Pat and the tired (Sleep) call no longer pay, and levelling up your trainer pays a bonus.
+- New **Southern hemisphere** setting: the background seasons flip, so December is summer, with a summer Christmas tree. A kangaroo always uses southern seasons.
+
+## [2.44.0] - 2026-12-22
 
 - Earn Scoop Coins and spend them in the Codotchi Shop on food, care items, toys and decorations.
 - Use inventory items and place decorations without enabling the Friends preview.

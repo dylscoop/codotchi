@@ -88,9 +88,14 @@ never affect leaderboard eligibility.
 
 | Source | Scoop Coins | Daily cap | XP (for comparison) |
 |---|---|---|---|
-| Answer an attention call | 5 | 50 | 10 (100/day) |
-| Win a mini-game | 5 | 30 | 10 (50/day) |
+| Answer an attention call (not the exhaustion call, and not by Pat) | 5 | 50 | 10 (100/day) |
+| Win Coin Flip / Fetch / Blackjack | 3 | 30 (shared by all games) | 10 (50/day) |
+| Win Left/Right (and its variants) | 5 | 30 (shared) | 10 (50/day) |
+| Win Higher or Lower | 7 | 30 (shared) | 10 (50/day) |
+| Win a Boss Battle | 5 | 30 (shared) | boss XP |
 | Lose a mini-game | 1 | 5 | 0 |
+| Pat | 0 | — | care XP |
+| Trainer level up | 5 per level, +20 on every 5th level | none | — |
 | Coding activity | 1 per reward | 20 | 2 (40/day) |
 | Commit | 5 | 30 | 15 (90/day) |
 | Each daily challenge | 10 | 30 | 25 |
@@ -113,8 +118,8 @@ Shop items are a boost on top of the free actions, never a replacement.
 | Medicine and care | Vitamin | 25 | Small health boost; not sold while sick |
 | | Quick cure | 60 | Cures in one dose |
 | | Energy drink | 35 | Some energy back; once per game day |
-| Toys | The existing toy items | 50–80 | Cheer the pet up; reusable, with a cooldown |
-| Decorations | The existing decor items | 100–200 | Floor decor (max 3); kept between pets |
+| Toys | The existing toy items | 50–80 | Put on the stage from Items (max 3); the pet plays with them now and then. Breaks after 5–15 game days on the stage or 2 real days, whichever is first; replace it in the shop |
+| Decorations | The existing decor items | 100–200 | Put on the stage from Items (max 2); kept between pets. Breaks after 50–80 game days on the stage or 1–2 real weeks |
 | Hats | Cap, beanie, bow, party hat, crown | 250–600 | Worn on the pet; owned forever |
 
 A day buys a couple of consumables, a toy takes about a day, and a hat about
@@ -131,6 +136,7 @@ A day buys a couple of consumables, a toy takes about a day, and a hat about
 | Router | `[x]` | `buy_item` and `wear_hat` are wired up. |
 | Terminal | `[x]` | `/codotchi shop`, `/codotchi buy <item>`, coins in `status`; Claude Desktop tools to match |
 | Tests | `[x]` | Earning caps, insufficient coins, item and wallet persistence, migration, Kotlin equivalents, and hat ownership and rendering. |
+| Cleanup after playtesting | `[x]` | Grouped Feed / Care / Discipline buttons and a collapsible Shop & Items section; per-game coin rates, no coins for Pat or the exhaustion call, level-up coins; stage toys and decorations with wear, breaking and replacement (old floor decor migrates to the trainer) |
 
 Release status: local VS Code and PyCharm installers have been built and
 verified. Merge the PR and publish the IDE release before starting 2.45.0.

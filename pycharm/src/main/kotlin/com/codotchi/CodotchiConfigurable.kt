@@ -65,6 +65,7 @@ class CodotchiConfigurable : Configurable {
     private var backgroundStyleCombo:          JComboBox<String>?  = null
     private var backgroundOpacityCombo:        JComboBox<String>?  = null
     private var backgroundAnimationsCheck:     JCheckBox?          = null
+    private var southernHemisphereCheck:       JCheckBox?          = null
     private var perWorkspacePetCheck:          JCheckBox?          = null
     private var tokenCostIncludeClaudeCodeCheck: JCheckBox?        = null
     private var tokenCostIncludeOpenCodeCheck:   JCheckBox?        = null
@@ -122,6 +123,7 @@ class CodotchiConfigurable : Configurable {
         val bgStyleCombo = JComboBox(arrayOf("Scenic", "Legacy"))
         val bgOpacityCombo = JComboBox(arrayOf("Subtle", "Medium", "Vivid"))
         val bgAnimationsCheckbox = JCheckBox("Animate the background (clouds, stars, lights, weather, critters)")
+        val southernCheckbox = JCheckBox("Southern hemisphere seasons (summer in December; a kangaroo always uses these)")
         val perWorkspacePetCheckbox = JCheckBox("Per-project pet (each project gets its own independent pet)")
         val tokenCostClaudeCodeCheckbox = JCheckBox("Today's Token Cost: include Claude Code")
         val tokenCostOpenCodeCheckbox = JCheckBox("Today's Token Cost: include OpenCode")
@@ -182,6 +184,7 @@ class CodotchiConfigurable : Configurable {
         backgroundStyleCombo           = bgStyleCombo
         backgroundOpacityCombo         = bgOpacityCombo
         backgroundAnimationsCheck      = bgAnimationsCheckbox
+        southernHemisphereCheck        = southernCheckbox
         perWorkspacePetCheck           = perWorkspacePetCheckbox
         tokenCostIncludeClaudeCodeCheck = tokenCostClaudeCodeCheckbox
         tokenCostIncludeOpenCodeCheck   = tokenCostOpenCodeCheckbox
@@ -242,6 +245,7 @@ class CodotchiConfigurable : Configurable {
         addLabeled(panel, "Background style:", bgStyleCombo)
         addLabeled(panel, "Background opacity:", bgOpacityCombo)
         addFull(panel, bgAnimationsCheckbox)
+        addFull(panel, southernCheckbox)
         addLabeled(panel, "Font size:", combo)
         addLabeled(panel, "Text colour:", cp)
 
@@ -331,6 +335,7 @@ class CodotchiConfigurable : Configurable {
         val uiBgStyle = bgStyleIndexToKey(backgroundStyleCombo?.selectedIndex ?: 0)
         val uiBgOpacity = bgOpacityIndexToKey(backgroundOpacityCombo?.selectedIndex ?: 1)
         val uiBgAnimations = backgroundAnimationsCheck?.isSelected ?: true
+        val uiSouthern = southernHemisphereCheck?.isSelected ?: false
         val uiPerWorkspacePet = perWorkspacePetCheck?.isSelected ?: false
         val uiTokenCostClaudeCode = tokenCostIncludeClaudeCodeCheck?.isSelected ?: true
         val uiTokenCostOpenCode = tokenCostIncludeOpenCodeCheck?.isSelected ?: true
@@ -366,6 +371,7 @@ class CodotchiConfigurable : Configurable {
             || uiBgStyle != settings.backgroundStyle
             || uiBgOpacity != settings.backgroundOpacity
             || uiBgAnimations != settings.backgroundAnimations
+            || uiSouthern != settings.southernHemisphere
             || uiPerWorkspacePet != settings.perWorkspacePet
             || uiTokenCostClaudeCode != settings.tokenCostIncludeClaudeCode
             || uiTokenCostOpenCode != settings.tokenCostIncludeOpenCode
@@ -428,6 +434,7 @@ class CodotchiConfigurable : Configurable {
         settings.backgroundStyle           = bgStyleIndexToKey(backgroundStyleCombo?.selectedIndex ?: 0)
         settings.backgroundOpacity         = bgOpacityIndexToKey(backgroundOpacityCombo?.selectedIndex ?: 1)
         settings.backgroundAnimations      = backgroundAnimationsCheck?.isSelected ?: true
+        settings.southernHemisphere        = southernHemisphereCheck?.isSelected ?: false
         settings.tokenCostIncludeClaudeCode = tokenCostIncludeClaudeCodeCheck?.isSelected ?: true
         settings.tokenCostIncludeOpenCode   = tokenCostIncludeOpenCodeCheck?.isSelected ?: true
         settings.tokenCostIncludeCopilot    = tokenCostIncludeCopilotCheck?.isSelected ?: false
@@ -483,6 +490,7 @@ class CodotchiConfigurable : Configurable {
         backgroundStyleCombo?.selectedIndex        = bgStyleKeyToIndex(settings.backgroundStyle)
         backgroundOpacityCombo?.selectedIndex      = bgOpacityKeyToIndex(settings.backgroundOpacity)
         backgroundAnimationsCheck?.isSelected      = settings.backgroundAnimations
+        southernHemisphereCheck?.isSelected        = settings.southernHemisphere
         perWorkspacePetCheck?.isSelected           = settings.perWorkspacePet
         tokenCostIncludeClaudeCodeCheck?.isSelected = settings.tokenCostIncludeClaudeCode
         tokenCostIncludeOpenCodeCheck?.isSelected   = settings.tokenCostIncludeOpenCode

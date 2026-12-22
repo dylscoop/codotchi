@@ -375,6 +375,7 @@ fun tick(
 ): PetState {
     val bumped = applyDailyAgeBump(state, nowMs)
     var next = tickCompanion(tickSocial(bumped, tickCore(bumped, isIdle, isDeepIdle, config), isIdle, isDeepIdle, config, rand), isIdle, isDeepIdle)
+    next = tickStageItems(bumped, next, nowMs, rand)
     if (bumped.dayTimer != state.dayTimer && "aged_overnight" !in next.events) {
         next = next.copy(events = next.events + "aged_overnight")
     }
@@ -1156,7 +1157,7 @@ fun pat(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    ).let { awardXp(it, "care", answeredCall = answered != null) }
+    ).let { awardXp(it, "care", answeredCall = answered != null, coinOptions = CoinOptions(noActionCoins = true, noCallCoins = true)) }
 }
 
 /**
@@ -1246,7 +1247,8 @@ fun applyMinigameResult(state: PetState, game: String, result: String, bossAcces
         )
     ).let {
         when {
-            won -> awardXp(it, if (game == "boss_battle") "boss_battle" else "minigame")
+            won -> if (game == "boss_battle") awardXp(it, "boss_battle")
+                   else awardXp(it, "minigame", coinOptions = CoinOptions(minigame = game))
             result == "lose" -> it.copy(trainer = earnScoopCoins(it.trainer, listOf("minigame_loss"), localDayKey(System.currentTimeMillis())))
             else -> it
         }
@@ -1279,7 +1281,7 @@ fun sleep(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    ).let { if (answered != null) awardXp(it, "call") else it }
+    ).let { if (answered != null) awardXp(it, "call", coinOptions = CoinOptions(noCallCoins = true)) else it }
 }
 
 /**
@@ -1922,13 +1924,6 @@ fun sayGoodbyeToFriend(state: PetState): PetState {
     return withDerivedFields(state.copy(visit = null, events = listOf("friend_waved_goodbye", "friend_visit_ended")))
 }
 
-/**
- * Use an item the pet owns: food raises hunger, a toy raises happiness and a
- * decoration goes on the floor (the oldest goes back when MAX_DECOR are out)
- * for a little happiness. Emits `item_used_<id>`. Refused (event
- * `item_refused`) when the pet doesn't own it, is asleep or has died.
- * Mirrors useItem() in gameEngine.ts; the catalogue is in Items.kt.
- */
 fun wearHat(state: PetState, itemId: String): PetState {
     val hat = SHOP_HATS.firstOrNull { it.id == itemId }
     if (!state.alive || state.paused || state.stage == "egg" ||
@@ -1950,34 +1945,158 @@ fun buyItem(state: PetState, itemId: String): PetState {
     }
     if (event != null || item == null) return withDerivedFields(state.copy(events = listOf(event ?: "shop_unavailable")))
     val durable = item.kind == "toy" || item.kind == "decor" || item.kind == "hat"
+    val replaced = itemId in state.trainer.brokenItems
+    val trainer = state.trainer.copy(scoopCoins = state.trainer.scoopCoins - item.price, shopOwned = if (durable) owned + itemId else owned)
     return withDerivedFields(state.copy(
         items = if (durable) state.items else withItem(state.items, itemId),
-        trainer = state.trainer.copy(scoopCoins = state.trainer.scoopCoins - item.price, shopOwned = if (durable) owned + itemId else owned),
-        events = listOf("shop_bought_$itemId"),
+        trainer = if (replaced) trainer.copy(brokenItems = trainer.brokenItems - itemId, itemWear = trainer.itemWear - itemId) else trainer,
+        events = listOf(if (replaced) "shop_replaced_$itemId" else "shop_bought_$itemId"),
     ))
 }
 
-fun useItem(state: PetState, itemId: String): PetState {
+/** Fresh wear for a toy or decoration placed for the first time. */
+private fun newItemWear(kind: String, nowMs: Long, rand: () -> Double): ItemWear {
+    val days = if (kind == "toy") TOY_LIFE_DAYS else DECOR_LIFE_DAYS
+    val span = days.last - days.first
+    val daysLeft = days.first + min(span, floor(rand() * (span + 1)).toInt())
+    val lifeMs = if (kind == "toy") TOY_LIFE_MS
+        else DECOR_LIFE_MS.first + floor(rand() * (DECOR_LIFE_MS.last - DECOR_LIFE_MS.first)).toLong()
+    return ItemWear(breakAt = nowMs + lifeMs, daysLeft = daysLeft)
+}
+
+/** The trainer with [itemId] broken: off the stage, no longer owned, waiting to be replaced. */
+private fun withBrokenItem(trainer: TrainerProgress, itemId: String): TrainerProgress = trainer.copy(
+    shopOwned = trainer.shopOwned - itemId,
+    placedItems = trainer.placedItems - itemId,
+    itemWear = trainer.itemWear - itemId,
+    brokenItems = if (itemId in trainer.brokenItems) trainer.brokenItems else trainer.brokenItems + itemId,
+)
+
+/**
+ * Put an owned toy or decoration on the stage, or take it off again. At most
+ * MAX_STAGE_TOYS toys and MAX_DECOR decorations are out at once. Its wear
+ * starts the first time it goes out. Mirrors toggleStageItem() in gameEngine.ts.
+ */
+fun toggleStageItem(
+    state: PetState, itemId: String, nowMs: Long = System.currentTimeMillis(),
+    rand: () -> Double = { Random.nextDouble() },
+): PetState {
+    val item = itemById(itemId)
+    val t = state.trainer
+    if (!state.alive || state.paused || item == null || !isStageItem(item) || itemId !in t.shopOwned) {
+        return withDerivedFields(state.copy(events = listOf("item_refused")))
+    }
+    if (itemId in t.placedItems) {
+        return withDerivedFields(state.copy(trainer = t.copy(placedItems = t.placedItems - itemId),
+            events = listOf("item_removed_$itemId")))
+    }
+    val max = if (item.kind == "toy") MAX_STAGE_TOYS else MAX_DECOR
+    if (t.placedItems.count { itemById(it)?.kind == item.kind } >= max) {
+        return withDerivedFields(state.copy(events = listOf("stage_full_${item.kind}")))
+    }
+    val wear = t.itemWear[itemId] ?: newItemWear(item.kind, nowMs, rand)
+    return withDerivedFields(state.copy(
+        trainer = t.copy(placedItems = t.placedItems + itemId, itemWear = t.itemWear + (itemId to wear)),
+        happiness = clampStat(state.happiness + if (item.kind == "decor") ITEM_DECOR_HAPPINESS else 0),
+        events = listOf("item_placed_$itemId"),
+    ))
+}
+
+/**
+ * Wear on the stage items for one tick, and now and then an awake pet plays
+ * with a toy on the stage. Mirrors tickStageItems() in gameEngine.ts.
+ */
+fun tickStageItems(
+    before: PetState, state: PetState, nowMs: Long = System.currentTimeMillis(),
+    rand: () -> Double = { Random.nextDouble() },
+): PetState {
+    if (!state.alive || state.paused || state.trainer.placedItems.isEmpty()) return state
+    val daysPassed = if (before.spawnedAt == state.spawnedAt) max(0, state.ageDays - before.ageDays) else 0
+    val events = mutableListOf<String>()
+    var trainer = state.trainer
+    for (id in state.trainer.placedItems) {
+        val wear = trainer.itemWear[id] ?: continue
+        val daysLeft = wear.daysLeft - daysPassed
+        if (daysLeft <= 0 || nowMs >= wear.breakAt) {
+            trainer = withBrokenItem(trainer, id)
+            events.add("item_broke_$id")
+        } else if (daysPassed > 0) {
+            trainer = trainer.copy(itemWear = trainer.itemWear + (id to wear.copy(daysLeft = daysLeft)))
+        }
+    }
+    var happiness = state.happiness
+    val toys = trainer.placedItems.filter { itemById(it)?.kind == "toy" }
+    if (toys.isNotEmpty() && !state.sleeping && !state.sick && state.stage != "egg" &&
+        state.breakNapTicksRemaining == 0 && rand() < STAGE_TOY_PLAY_CHANCE) {
+        val toy = toys[min(toys.size - 1, floor(rand() * toys.size).toInt())]
+        happiness = clampStat(happiness + STAGE_TOY_PLAY_HAPPINESS)
+        events.add("toy_played_$toy")
+    }
+    if (events.isEmpty() && trainer == state.trainer) return state
+    return state.copy(trainer = trainer, happiness = happiness, events = state.events + events)
+}
+
+/**
+ * Move decorations from the old per-pet floor (decor) onto the trainer's
+ * stage: each becomes an owned decoration, placed while there is room.
+ */
+fun migrateFloorDecor(state: PetState): PetState {
+    if (state.decor.isEmpty()) return state
+    var trainer = state.trainer
+    for (id in state.decor) {
+        if (itemById(id)?.kind != "decor") continue
+        val placedDecor = trainer.placedItems.count { itemById(it)?.kind == "decor" }
+        trainer = trainer.copy(
+            shopOwned = if (id in trainer.shopOwned) trainer.shopOwned else trainer.shopOwned + id,
+            placedItems = if (id in trainer.placedItems || placedDecor >= MAX_DECOR) trainer.placedItems else trainer.placedItems + id,
+        )
+    }
+    return state.copy(decor = emptyList(), trainer = trainer)
+}
+
+/**
+ * Use an item: food raises hunger and care items heal or energise. An owned
+ * toy or decoration goes on the stage or comes off it (toggleStageItem). One
+ * from the bag becomes an owned one first, which also replaces a broken one.
+ * Emits `item_used_<id>`. Refused (event `item_refused`) when the pet doesn't
+ * own it, is asleep or has died. Mirrors useItem() in gameEngine.ts.
+ */
+fun useItem(
+    state: PetState, itemId: String, nowMs: Long = System.currentTimeMillis(),
+    rand: () -> Double = { Random.nextDouble() },
+): PetState {
     if (SHOP_HATS.any { it.id == itemId }) {
         return wearHat(state, if (state.trainer.wornHat == itemId) "" else itemId)
     }
     val item = itemById(itemId)
     val durable = itemId in state.trainer.shopOwned
-    if (!state.alive || state.paused || state.sleeping || item == null || (!durable && itemId !in state.items)) {
+    if (!state.alive || state.paused || item == null || (!durable && itemId !in state.items)) {
         return withDerivedFields(state.copy(events = listOf("item_refused")))
     }
+    if (isStageItem(item)) {
+        if (durable) return toggleStageItem(state, itemId, nowMs, rand)
+        val adopted = state.copy(
+            items = withoutItem(state.items, itemId),
+            trainer = state.trainer.copy(
+                shopOwned = state.trainer.shopOwned + itemId,
+                brokenItems = state.trainer.brokenItems - itemId,
+                itemWear = state.trainer.itemWear - itemId,
+            ),
+        )
+        val placed = toggleStageItem(adopted, itemId, nowMs, rand)
+        return if (placed.events.firstOrNull() == "item_placed_$itemId") placed
+            else withDerivedFields(adopted.copy(events = listOf("item_kept_$itemId")))
+    }
+    if (state.sleeping) return withDerivedFields(state.copy(events = listOf("item_refused")))
     if (item.kind == "food" && state.stage == "egg") {
         return withDerivedFields(state.copy(events = listOf("meal_refused_egg")))
     }
-    val now = System.currentTimeMillis()
     val gameDay = "${state.spawnedAt}:${state.ageDays}"
-    if ((durable && item.kind == "toy" && now - (state.trainer.lastShopToyAt ?: 0) < SHOP_TOY_COOLDOWN_MS) ||
-        (itemId == "energy_drink" && state.trainer.shopEnergyUse == gameDay) ||
-        (itemId == "vitamin" && state.sick) || (itemId == "quick_cure" && !state.sick) ||
-        (durable && item.kind == "decor" && itemId in state.decor)) {
+    if ((itemId == "energy_drink" && state.trainer.shopEnergyUse == gameDay) ||
+        (itemId == "vitamin" && state.sick) || (itemId == "quick_cure" && !state.sick)) {
         return withDerivedFields(state.copy(events = listOf("item_refused")))
     }
-    val items = if (durable) state.items else withoutItem(state.items, itemId)
+    val items = withoutItem(state.items, itemId)
     val events = listOf("item_used_$itemId")
     when (itemId) {
         "treat_snack" -> return withDerivedFields(state.copy(items = items, hunger = clampStat(state.hunger + 5),
@@ -1991,17 +2110,7 @@ fun useItem(state: PetState, itemId: String): PetState {
         "energy_drink" -> return withDerivedFields(state.copy(items = items, energy = clampStat(state.energy + 20),
             trainer = state.trainer.copy(shopEnergyUse = gameDay), events = events))
     }
-    return withDerivedFields(when (item.kind) {
-        "food" -> state.copy(items = items, hunger = clampStat(state.hunger + ITEM_FOOD_HUNGER), events = events)
-        "toy" -> state.copy(items = items, trainer = if (durable) state.trainer.copy(lastShopToyAt = now) else state.trainer,
-            happiness = clampStat(state.happiness + ITEM_TOY_HAPPINESS), events = events)
-        else -> state.copy(
-            items = items,
-            decor = (state.decor + itemId).takeLast(MAX_DECOR),
-            happiness = clampStat(state.happiness + ITEM_DECOR_HAPPINESS),
-            events = events,
-        )
-    })
+    return withDerivedFields(state.copy(items = items, hunger = clampStat(state.hunger + ITEM_FOOD_HUNGER), events = events))
 }
 
 /**
@@ -2159,7 +2268,8 @@ fun socialFromRaw(data: Map<String, Any?>): SocialFields {
         proposal = proposal,
         proposalCooldownTicks = max(0.0, num(data["proposalCooldownTicks"], 0.0)).toInt(),
         items = itemIds("items", MAX_ITEMS),
-        decor = itemIds("decor", MAX_DECOR).filter { itemById(it)!!.kind == "decor" },
+        // Old saves kept up to 3 decorations on the pet's floor; migrateFloorDecor moves them to the trainer
+        decor = itemIds("decor", 3).filter { itemById(it)!!.kind == "decor" },
         companion = companionFromRaw(data["companion"], (data["spriteType"] as? String) ?: "classic"),
     )
 }

@@ -49,6 +49,31 @@ class ProgressionTest {
     }
 
     @Test
+    fun `mini-game wins pay by game, Pat and the exhaustion call pay nothing, levels pay a bonus`() {
+        assertEquals(3, minigameWinCoins("coin_flip"))
+        assertEquals(3, minigameWinCoins("fetch"))
+        assertEquals(5, minigameWinCoins("left_right"))
+        assertEquals(7, minigameWinCoins("higher_lower"))
+        val base = pet()
+        assertEquals(7, applyMinigameResult(base, "higher_lower", "win").trainer.coinsToday["minigame"])
+        assertEquals(3, applyMinigameResult(base, "coin_flip", "win").trainer.coinsToday["minigame"])
+        val patted = pat(base.copy(activeAttentionCall = "pat", energy = 100))
+        assertTrue("attention_call_answered_pat" in patted.events)
+        assertEquals(base.trainer.scoopCoins, patted.trainer.scoopCoins)
+        val slept = sleep(base.copy(activeAttentionCall = "low_energy", energy = 10))
+        assertTrue("attention_call_answered_low_energy" in slept.events)
+        assertEquals(0, slept.trainer.coinsToday["call"] ?: 0)
+
+        var threshold = 0
+        while (levelProgress(threshold).level < 5) threshold++
+        val start = base.copy(trainer = base.trainer.copy(xp = threshold - 1, level = 4))
+        val next = awardXp(start, "commit", noon)
+        assertTrue("trainer_level_up" in next.events)
+        val achievements = next.events.count { it.startsWith("achievement_unlocked_") }
+        assertEquals(5 + 5 + 20 + 25 * achievements, next.trainer.scoopCoins - base.trainer.scoopCoins)
+    }
+
+    @Test
     fun `shop purchase consumes coins and persists the item`() {
         val funded = pet().copy(hunger = 90, trainer = TrainerProgress(scoopCoins = 30))
         val purchased = buyItem(funded, "gourmet_meal")

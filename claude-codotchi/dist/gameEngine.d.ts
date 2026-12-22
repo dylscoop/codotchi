@@ -555,6 +555,19 @@ export interface TrainerProgress {
     readonly lastShopToyAt?: number;
     readonly shopEnergyUse?: string;
     readonly wornHat?: string;
+    /** Owned toys and decorations out on the stage, in placement order (see MAX_STAGE_TOYS, MAX_DECOR). */
+    readonly placedItems?: readonly string[];
+    /** Wear on each owned toy or decoration, set the first time it goes on the stage. */
+    readonly itemWear?: Readonly<Record<string, ItemWear>>;
+    /** Toys and decorations that broke; buy one again in the shop to replace it. */
+    readonly brokenItems?: readonly string[];
+}
+/** How long an owned toy or decoration lasts: whichever runs out first breaks it. */
+export interface ItemWear {
+    /** Wall-clock ms when it breaks. */
+    readonly breakAt: number;
+    /** Game days on the stage left before it breaks. */
+    readonly daysLeft: number;
 }
 /** A pet's daily challenges (see DAILY_CHALLENGES) and its streak. */
 export interface DailyChallenges {
@@ -1199,8 +1212,20 @@ export interface ItemDef {
 export declare const ITEM_CATALOG: readonly ItemDef[];
 /** Most items the pet can carry; a new one is lost when the bag is full. */
 export declare const MAX_ITEMS: number;
-/** Most decorations on the floor at once; placing another replaces the oldest. */
+/** Most decorations on the stage at once. */
 export declare const MAX_DECOR: number;
+/** Most toys on the stage at once. */
+export declare const MAX_STAGE_TOYS: number;
+/** A toy breaks after this many game days on the stage (random in the range), or TOY_LIFE_MS, whichever is first. */
+export declare const TOY_LIFE_DAYS: readonly [number, number];
+export declare const TOY_LIFE_MS: number;
+/** A decoration breaks after this many game days on the stage, or 1–2 real weeks, whichever is first. */
+export declare const DECOR_LIFE_DAYS: readonly [number, number];
+export declare const DECOR_LIFE_MS: readonly [number, number];
+/** Chance each tick that an awake pet plays with a toy on the stage. */
+export declare const STAGE_TOY_PLAY_CHANCE: number;
+/** Happiness from playing with a toy on the stage. */
+export declare const STAGE_TOY_PLAY_HAPPINESS: number;
 /** Hunger from eating a food item. */
 export declare const ITEM_FOOD_HUNGER: number;
 /** Happiness from playing with a toy item. */
@@ -1224,13 +1249,35 @@ export declare function shopPurchaseMessage(state: PetState, itemId: string): st
 export declare function itemById(id: string): ItemDef | undefined;
 /** A random item id. */
 export declare function randomItemId(rand?: () => number): string;
+/** True for items that go on the stage instead of being used up. */
+export declare function isStageItem(item: ItemDef | undefined): boolean;
 /**
- * Use an item the pet owns: food raises hunger, a toy raises happiness and a
- * decoration goes on the floor (the oldest goes back when MAX_DECOR are out)
- * for a little happiness. Emits `item_used_<id>`. Refused (event
- * `item_refused`) when the pet doesn't own it, is asleep or has died.
+ * Put an owned toy or decoration on the stage, or take it off again. At most
+ * MAX_STAGE_TOYS toys and MAX_DECOR decorations are out at once. Its wear
+ * starts the first time it goes out. Emits `item_placed_<id>`,
+ * `item_removed_<id>`, `stage_full_toy` / `stage_full_decor` or `item_refused`.
  */
-export declare function useItem(state: PetState, itemId: string): PetState;
+export declare function toggleStageItem(state: PetState, itemId: string, nowMs?: number, rand?: () => number): PetState;
+/**
+ * Wear on the stage items for one tick: game days that passed (`before` to
+ * `state`) and the clock count down each placed item's life, and one that runs
+ * out breaks (`item_broke_<id>`). Now and then an awake pet plays with a toy
+ * on the stage for a little happiness (`toy_played_<id>`).
+ */
+export declare function tickStageItems(before: PetState, state: PetState, nowMs?: number, rand?: () => number): PetState;
+/**
+ * Use an item: food raises hunger and care items heal or energise. An owned
+ * toy or decoration goes on the stage or comes off it (toggleStageItem). One
+ * from the bag (a find or a gift) becomes an owned one first, which also
+ * replaces a broken one of the same kind. Emits `item_used_<id>`. Refused
+ * (event `item_refused`) when the pet doesn't own it, is asleep or has died.
+ */
+export declare function useItem(state: PetState, itemId: string, nowMs?: number, rand?: () => number): PetState;
+/**
+ * Move decorations from the old per-pet floor (`decor`) onto the trainer's
+ * stage: each becomes an owned decoration, placed while there is room.
+ */
+export declare function migrateFloorDecor<T extends Pick<PetState, "decor" | "trainer">>(state: T): T;
 /**
  * Plain-text list of the pet's items for the terminal plugins.
  *
@@ -1414,6 +1461,23 @@ export interface Achievement {
 export declare const ACHIEVEMENTS: readonly Achievement[];
 /** A fresh trainer with no XP. */
 export declare function createTrainer(): TrainerProgress;
+/** Scoop Coins for each trainer level reached; every LEVEL_COIN_MILESTONE-th level adds the milestone bonus. */
+export declare const LEVEL_UP_COINS: number;
+export declare const LEVEL_MILESTONE_COINS: number;
+export declare const LEVEL_COIN_MILESTONE: number;
+/** Coin source for a mini-game win: coin flip pays least, higher/lower most. */
+export declare function minigameCoinSource(game: string): string;
+/** Scoop Coins a mini-game win pays before the daily cap. */
+export declare function minigameWinCoins(game: string): number;
+/** Which Scoop Coins an XP award pays besides dailies, achievements and levels. */
+export interface CoinOptions {
+    /** The action pays no coins of its own (Pat). */
+    readonly noActionCoins?: boolean;
+    /** An answered call pays no coins (the exhaustion call, answered by Sleep). */
+    readonly noCallCoins?: boolean;
+    /** The mini-game won, for its own coin rate. */
+    readonly minigame?: string;
+}
 /** XP needed to go from `level` to `level + 1`. */
 export declare function xpToNextLevel(level: number): number;
 /** Level reached with `xp` total XP, plus the progress into that level. */
@@ -1448,7 +1512,7 @@ export declare function achievementProgress(a: Achievement, trainer: TrainerProg
  * @param answeredCall - The action answered an attention call.
  * @returns The state with progression applied.
  */
-export declare function awardXp(state: PetState, source: XpSource, now?: number, answeredCall?: boolean): PetState;
+export declare function awardXp(state: PetState, source: XpSource, now?: number, answeredCall?: boolean, coinOptions?: CoinOptions): PetState;
 /** Look up an achievement by id. */
 export declare function achievementById(id: string): Achievement | undefined;
 /**

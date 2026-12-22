@@ -596,7 +596,7 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             "decor" to r.decor,
             "companion" to r.companion,
             "spriteType" to partial.spriteType,
-        )))
+        ))).let { migrateFloorDecor(it) }
     }
 
     private fun toRaw(s: PetState): RawPetState = socialToRaw(s).let { social -> RawPetState(
@@ -682,6 +682,9 @@ class CodotchiPersistence : PersistentStateComponent<Element> {
             "lastShopToyAt" to s.trainer.lastShopToyAt,
             "shopEnergyUse" to s.trainer.shopEnergyUse,
             "wornHat" to s.trainer.wornHat,
+            "placedItems" to s.trainer.placedItems,
+            "itemWear" to s.trainer.itemWear.mapValues { (_, w) -> mapOf("breakAt" to w.breakAt, "daysLeft" to w.daysLeft) },
+            "brokenItems" to s.trainer.brokenItems,
         ),
         dailies                    = mapOf(
             "day" to s.dailies.day,

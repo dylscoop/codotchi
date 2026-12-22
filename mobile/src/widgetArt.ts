@@ -21,6 +21,7 @@ interface SpriteGlobals {
   backgroundArt?: {
     drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, mode: string, date: Date, opts: object): void;
     drawLegacyBackground(ctx: CanvasRenderingContext2D, w: number, h: number, mode: string, date: Date, backdrop: string): void;
+    setSouthernHemisphere?(on: boolean): void;
   };
 }
 
@@ -44,7 +45,13 @@ export function stageSize(): { w: number; h: number } {
 }
 
 /** The scenery settings the widget follows: the app's Background options. */
-type SceneSettings = Pick<MobileSettings, "background" | "backgroundStyle" | "backgroundOpacity" | "widgetBackground">;
+type SceneSettings = Pick<MobileSettings, "background" | "backgroundStyle" | "backgroundOpacity" | "widgetBackground"> &
+  Partial<Pick<MobileSettings, "southernHemisphere">>;
+
+/** Southern seasons: the setting, or always for a kangaroo (as sidebar.js). */
+function southernFor(pet: PetState | null, s: SceneSettings): boolean {
+  return !!s.southernHemisphere || pet?.spriteType === "kangaroo";
+}
 
 /** The pet palette's backdrop colour (the stage fill under the scenery). */
 function backdropFor(g: SpriteGlobals, pet: PetState | null): string {
@@ -74,6 +81,7 @@ export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date, 
     const ctx = c.getContext("2d");
     if (!ctx) { return []; }
     ctx.imageSmoothingEnabled = false;
+    art.setSouthernHemisphere?.(southernFor(pet, s));
     return SCENE_TIMES.map(({ at }) => {
       const date = new Date(today);
       date.setHours(Math.floor(at), Math.round((at % 1) * 60), 0, 0);
@@ -95,7 +103,7 @@ export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date, 
 export function sceneKey(pet: PetState | null, s: SceneSettings, today: Date, stage = stageSize()): string {
   if (s.widgetBackground !== "scene") { return "none"; }
   const look = pet ? [pet.spriteType, pet.stage === "egg" ? "egg" : pet.stage] : ["", ""];
-  return [s.background, s.backgroundStyle, s.backgroundOpacity, ...look, today.toDateString(), stage.w, stage.h].join("|");
+  return [s.background, s.backgroundStyle, s.backgroundOpacity, southernFor(pet, s), ...look, today.toDateString(), stage.w, stage.h].join("|");
 }
 
 /** The longest side of a pose, in pixels. Keeps the six poses well under Android's widget update limit. */

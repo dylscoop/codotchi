@@ -30,6 +30,7 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
       { key: "backgroundStyle", label: "Background style" },
       { key: "backgroundOpacity", label: "Background strength" },
       { key: "backgroundAnimations", label: "Animate the background" },
+      { key: "southernHemisphere", label: "Southern hemisphere seasons", hint: "Summer in December, with a summer Christmas. A kangaroo always uses these." },
       { key: "reducedMotion", label: "Reduce motion", hint: "Draw the pet still, with no walking or effects." },
     ],
   },

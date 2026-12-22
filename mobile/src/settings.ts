@@ -25,6 +25,7 @@ export interface MobileSettings {
   backgroundStyle: "scenic" | "legacy";
   backgroundOpacity: "subtle" | "medium" | "vivid";
   backgroundAnimations: boolean;
+  southernHemisphere: boolean;
   reducedMotion: boolean;
   // Gameplay
   enableAttentionCalls: boolean;
@@ -65,6 +66,7 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   backgroundStyle: "scenic",
   backgroundOpacity: "medium",
   backgroundAnimations: true,
+  southernHemisphere: false,
   reducedMotion: false,
   enableAttentionCalls: true,
   attentionCallRate: "fast",
@@ -104,7 +106,7 @@ export const SETTING_CHOICES: { [K in keyof MobileSettings]?: readonly string[] 
 /** Settings that sidebar.js only reads at page load: changing one reloads the page. */
 export const DISPLAY_KEYS: readonly (keyof MobileSettings)[] = [
   "fontSize", "petSize", "stageHeight", "background", "backgroundStyle",
-  "backgroundOpacity", "backgroundAnimations", "reducedMotion",
+  "backgroundOpacity", "backgroundAnimations", "southernHemisphere", "reducedMotion",
 ];
 
 /** Read stored settings, falling back to the default for anything missing or invalid. */
@@ -174,6 +176,7 @@ export function displayAttributes(s: MobileSettings): { bodyClass: string; data:
       backgroundStyle: s.backgroundStyle,
       backgroundOpacity: s.backgroundOpacity,
       backgroundAnimations: String(s.backgroundAnimations),
+      southernHemisphere: String(s.southernHemisphere),
     },
     stageHeightPx: stageHeightPx(s.stageHeight),
   };

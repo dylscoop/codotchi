@@ -13,6 +13,18 @@ import assert from "node:assert/strict";
 import {
   createPet,
   awardXp,
+  minigameWinCoins,
+  tickStageItems,
+  MAX_STAGE_TOYS,
+  MAX_DECOR,
+  TOY_LIFE_MS,
+  TOY_LIFE_DAYS,
+  DECOR_LIFE_DAYS,
+  DECOR_LIFE_MS,
+  STAGE_TOY_PLAY_HAPPINESS,
+  pickDailyChallenges,
+  DAILY_CHALLENGES,
+  levelProgress,
   buyItem,
   wearHat,
   localDayKey,
@@ -125,6 +137,63 @@ describe("integration — Scoop Coins", () => {
     assert.equal(applyMinigameResult(played, "boss_battle", "lose").trainer.scoopCoins, played.trainer.scoopCoins);
   });
 
+  it("pays 3, 5 and 7 coins for coin flip, left/right and higher/lower wins, sharing one daily cap", () => {
+    const pet = makePet();
+    const coins = (game: string) => applyMinigameResult(pet, game, "win").trainer.coinsToday.minigame;
+    assert.equal(minigameWinCoins("coin_flip"), 3);
+    assert.equal(minigameWinCoins("fetch"), 3);
+    assert.equal(minigameWinCoins("left_right"), 5);
+    assert.equal(minigameWinCoins("tug_of_war"), 5);
+    assert.equal(minigameWinCoins("higher_lower"), 7);
+    assert.equal(coins("coin_flip"), 3);
+    assert.equal(coins("left_right"), 5);
+    assert.equal(coins("higher_lower"), 7);
+    assert.equal(applyMinigameResult(pet, "coin_flip", "lose").trainer.coinsToday.minigame_loss, 1);
+    let capped = pet;
+    for (let i = 0; i < 10; i++) { capped = applyMinigameResult(capped, "higher_lower", "win"); }
+    assert.equal(capped.trainer.coinsToday.minigame, 30);
+  });
+
+  it("pays nothing for Pat, even when it answers a call", () => {
+    const pet = makePet({ activeAttentionCall: "pat", energy: 100 });
+    const patted = pat(pet);
+    assert.ok(patted.events.includes("attention_call_answered_pat"));
+    assert.equal(patted.trainer.scoopCoins, pet.trainer.scoopCoins);
+  });
+
+  it("pays nothing for answering the exhaustion call, but still for other calls", () => {
+    const tired = makePet({ activeAttentionCall: "low_energy", energy: 10 });
+    const slept = sleep(tired);
+    assert.ok(slept.events.includes("attention_call_answered_low_energy"));
+    assert.equal(slept.trainer.coinsToday.call ?? 0, 0);
+    const played = play(makePet({ activeAttentionCall: "play" }));
+    assert.equal(played.trainer.coinsToday.call, 5);
+  });
+
+  it("always includes a save (code activity) or commit objective in the day's challenges", () => {
+    for (let d = 1; d <= 60; d++) {
+      const day = localDayKey(new Date(2026, 0, d, 12).getTime());
+      const picks = pickDailyChallenges(day, { name: `Pet${d}`, spawnedAt: d * 1000 });
+      const coding = picks.some((id) => DAILY_CHALLENGES.find((c) => c.id === id)!.reqs
+        .some(([counter]) => counter === "codeActivity" || counter === "commits"));
+      assert.ok(coding, `${day}: ${picks.join(", ")}`);
+    }
+  });
+
+  it("pays 5 coins per trainer level and 20 more on every fifth level", () => {
+    let threshold = 0;
+    while (levelProgress(threshold).level < 5) { threshold++; }
+    const pet = makePet();
+    const start = { ...pet, trainer: { ...pet.trainer, xp: threshold - 1, level: 4 } };
+    const next = awardXp(start, "commit");
+    assert.ok(next.events.includes("trainer_level_up"));
+    const achievements = next.events.filter((e) => e.startsWith("achievement_unlocked_")).length;
+    const dailies = next.events.filter((e) => e.startsWith("daily_challenge_done_")).length;
+    const allDailies = next.events.includes("daily_challenges_all_done") ? 15 : 0;
+    assert.equal(next.trainer.scoopCoins - pet.trainer.scoopCoins,
+      5 + 5 + 20 + 25 * achievements + 10 * dailies + allDailies);
+  });
+
   it("starts migrated wallets at zero without taking earned XP", () => {
     const now = Date.now();
     const raw = { ...serialiseState(makePet()), schemaVersion: 2, trainer: { xp: 30, xpDay: localDayKey(now) } };
@@ -165,16 +234,96 @@ describe("integration — Codotchi Shop", () => {
     assert.deepEqual(buyItem(fed, "gourmet_meal").events, ["shop_insufficient_coins"]);
   });
 
-  it("keeps paid toys across pets, refuses duplicate purchases and enforces a cooldown", () => {
+  it("keeps paid toys across pets, refuses duplicate purchases and puts them on the stage", () => {
     const pet = makePet();
     const bought = buyItem({ ...pet, trainer: { ...pet.trainer, scoopCoins: 100 } }, "ball");
     assert.equal(bought.trainer.scoopCoins, 50);
     assert.equal(buyItem(bought, "ball").trainer.scoopCoins, 50);
     const replacement = makePet({ trainer: deserialiseState(serialiseState(bought)).trainer });
-    const played = useItem(replacement, "ball");
-    assert.equal(played.happiness, 60);
-    assert.equal(useItem(played, "ball").happiness, 60);
-    assert.deepEqual(played.trainer.shopOwned, ["ball"]);
+    const placed = useItem(replacement, "ball");
+    assert.deepEqual(placed.events, ["item_placed_ball"]);
+    assert.deepEqual(placed.trainer.placedItems, ["ball"]);
+    const removed = useItem(placed, "ball");
+    assert.deepEqual(removed.events, ["item_removed_ball"]);
+    assert.deepEqual(removed.trainer.placedItems, []);
+    assert.deepEqual(removed.trainer.shopOwned, ["ball"]);
+    assert.deepEqual(removed.trainer.itemWear, placed.trainer.itemWear, "wear is kept while off the stage");
+  });
+
+  it("holds at most 3 toys and 2 decorations on the stage", () => {
+    const pet = makePet();
+    let s: PetState = { ...pet, trainer: { ...pet.trainer,
+      shopOwned: ["ball", "yarn", "kite", "teddy", "plant", "flower", "lantern"] } };
+    for (const id of ["ball", "yarn", "kite", "plant", "flower"]) { s = useItem(s, id, 0, () => 0); }
+    assert.deepEqual(s.trainer.placedItems, ["ball", "yarn", "kite", "plant", "flower"]);
+    assert.deepEqual(useItem(s, "teddy").events, ["stage_full_toy"]);
+    assert.deepEqual(useItem(s, "lantern").events, ["stage_full_decor"]);
+    assert.equal(MAX_STAGE_TOYS, 3);
+    assert.equal(MAX_DECOR, 2);
+  });
+
+  it("breaks a toy after its game days or 2 real days, and the shop replaces it", () => {
+    const pet = makePet();
+    const owned: PetState = { ...pet, trainer: { ...pet.trainer, shopOwned: ["ball"], scoopCoins: 50 } };
+    const placed = useItem(owned, "ball", 1000, () => 0);
+    assert.deepEqual(placed.trainer.itemWear!.ball, { breakAt: 1000 + TOY_LIFE_MS, daysLeft: TOY_LIFE_DAYS[0] });
+    const later = tickStageItems(placed, { ...placed, ageDays: placed.ageDays + 2 }, 2000, () => 1);
+    assert.equal(later.trainer.itemWear!.ball.daysLeft, TOY_LIFE_DAYS[0] - 2);
+    const broken = tickStageItems(placed, placed, 1000 + TOY_LIFE_MS, () => 1);
+    assert.ok(broken.events.includes("item_broke_ball"));
+    assert.deepEqual(broken.trainer.placedItems, []);
+    assert.deepEqual(broken.trainer.shopOwned, []);
+    assert.deepEqual(broken.trainer.brokenItems, ["ball"]);
+    const byDays = tickStageItems(placed, { ...placed, ageDays: placed.ageDays + TOY_LIFE_DAYS[0] }, 2000, () => 1);
+    assert.ok(byDays.events.includes("item_broke_ball"));
+    const replaced = buyItem(broken, "ball");
+    assert.deepEqual(replaced.events, ["shop_replaced_ball"]);
+    assert.deepEqual(replaced.trainer.brokenItems, []);
+    assert.deepEqual(replaced.trainer.shopOwned, ["ball"]);
+    assert.equal(replaced.trainer.itemWear!.ball, undefined, "the new one starts with fresh wear");
+  });
+
+  it("gives a decoration 50–80 game days or 1–2 real weeks", () => {
+    const pet = makePet();
+    const owned: PetState = { ...pet, trainer: { ...pet.trainer, shopOwned: ["plant"] } };
+    const low = useItem(owned, "plant", 0, () => 0).trainer.itemWear!.plant;
+    const high = useItem(owned, "plant", 0, () => 0.999).trainer.itemWear!.plant;
+    assert.equal(low.daysLeft, DECOR_LIFE_DAYS[0]);
+    assert.equal(high.daysLeft, DECOR_LIFE_DAYS[1]);
+    assert.equal(low.breakAt, DECOR_LIFE_MS[0]);
+    assert.ok(high.breakAt < DECOR_LIFE_MS[1] && high.breakAt > DECOR_LIFE_MS[0]);
+  });
+
+  it("lets an awake pet play with a toy on the stage now and then", () => {
+    const pet = makePet({ happiness: 50 });
+    const placed = useItem({ ...pet, trainer: { ...pet.trainer, shopOwned: ["yarn"] } }, "yarn", 0, () => 0);
+    const played = tickStageItems(placed, placed, 1, () => 0);
+    assert.ok(played.events.includes("toy_played_yarn"));
+    assert.equal(played.happiness, 50 + STAGE_TOY_PLAY_HAPPINESS);
+    assert.equal(tickStageItems(placed, placed, 1, () => 0.5).events.length, placed.events.length);
+    const asleep = { ...placed, sleeping: true };
+    assert.ok(!tickStageItems(asleep, asleep, 1, () => 0).events.includes("toy_played_yarn"));
+  });
+
+  it("turns a found toy into an owned one on the stage, replacing a broken one", () => {
+    const pet = makePet({ items: ["kite"] });
+    const s: PetState = { ...pet, trainer: { ...pet.trainer, brokenItems: ["kite"] } };
+    const used = useItem(s, "kite", 0, () => 0);
+    assert.deepEqual(used.events, ["item_placed_kite"]);
+    assert.deepEqual(used.items, []);
+    assert.deepEqual(used.trainer.shopOwned, ["kite"]);
+    assert.deepEqual(used.trainer.brokenItems, []);
+  });
+
+  it("moves old floor decorations onto the trainer's stage when a save loads", () => {
+    const raw = serialiseState(makePet()) as Record<string, unknown>;
+    raw.decor = ["plant", "flower", "lantern"];
+    const loaded = deserialiseState(raw);
+    assert.deepEqual(loaded.decor, []);
+    assert.deepEqual(loaded.trainer.shopOwned, ["plant", "flower", "lantern"]);
+    assert.deepEqual(loaded.trainer.placedItems, ["plant", "flower"]);
+    const again = deserialiseState(serialiseState(loaded) as Record<string, unknown>);
+    assert.deepEqual(again.trainer.placedItems, ["plant", "flower"]);
   });
 });
 

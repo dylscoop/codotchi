@@ -308,6 +308,36 @@ body.font-large  { font-size: 16px; }
   grid-template-columns: 1fr 1fr;
   gap: 4px;
 }
+.btn-grid .action-wide,
+.btn-grid .action-submenu {
+  grid-column: 1 / -1;
+}
+.action-submenu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+}
+.action-submenu.hidden {
+  display: none;
+}
+.action-group[aria-expanded="true"] {
+  font-weight: bold;
+}
+
+/* ── Shop & Items (collapsible) ── */
+.inventory-toggle {
+  width: 100%;
+  margin-top: 6px;
+}
+.inventory-panel {
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+}
 
 /* ── Event log ── */
 .event-log {
@@ -608,6 +638,13 @@ body.font-large  { font-size: 16px; }
 }
 .item-btn {
   padding: 2px 4px;
+}
+.item-btn.on-stage {
+  outline: 2px solid #7ec699;
+  outline-offset: -2px;
+}
+.item-btn.broken {
+  opacity: 0.5;
 }
 #btn-shop {
   margin-top: 6px;

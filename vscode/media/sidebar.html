@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="{{cssUri}}" />
   <title>Codotchi</title>
 </head>
-<body class="{{fontSizeClass}}" data-reduced-motion="{{reducedMotion}}" data-idle-reset-mouse="{{idleResetOnMouseMovement}}" data-pet-size="{{petSize}}" data-background="{{background}}" data-background-style="{{backgroundStyle}}" data-background-opacity="{{backgroundOpacity}}" data-background-animations="{{backgroundAnimations}}" data-leaderboard-mode-by-default="{{leaderboardModeByDefault}}">
+<body class="{{fontSizeClass}}" data-reduced-motion="{{reducedMotion}}" data-idle-reset-mouse="{{idleResetOnMouseMovement}}" data-pet-size="{{petSize}}" data-background="{{background}}" data-background-style="{{backgroundStyle}}" data-background-opacity="{{backgroundOpacity}}" data-background-animations="{{backgroundAnimations}}" data-southern-hemisphere="{{southernHemisphere}}" data-leaderboard-mode-by-default="{{leaderboardModeByDefault}}">
   <!-- ── New-game setup screen ── -->
   <section id="setup-screen" class="screen" aria-label="New game setup">
     <button id="btn-continue" class="action-btn primary hidden">Continue</button>
@@ -149,26 +149,6 @@
         </div>
       </div>
     </div>
-    <div id="items-bar" class="items-bar hidden" aria-label="Items">
-      <p id="items-hint" class="social-line"></p>
-      <div id="items-list" class="social-actions"></div>
-    </div>
-    <button id="btn-shop" class="action-btn hidden" aria-expanded="false" aria-controls="shop-panel">Shop</button>
-    <section id="shop-panel" class="social-panel hidden" aria-label="Codotchi Shop">
-      <div id="shop-tabs" class="social-actions" aria-label="Shop categories">
-        <button class="action-btn" data-shop-kind="food" aria-pressed="true">Food &amp; snacks</button>
-        <button class="action-btn" data-shop-kind="care" aria-pressed="false">Medicine &amp; care</button>
-        <button class="action-btn" data-shop-kind="toy" aria-pressed="false">Toys</button>
-        <button class="action-btn" data-shop-kind="decor" aria-pressed="false">Decorations</button>
-        <button class="action-btn" data-shop-kind="hat" aria-pressed="false">Hats</button>
-      </div>
-      <div id="shop-list" class="social-actions"></div>
-      <p id="shop-status" class="social-line" role="status"></p>
-      <div id="shop-confirm" class="social-actions hidden">
-        <button id="btn-shop-confirm" class="action-btn primary">Buy</button>
-        <button id="btn-shop-cancel" class="action-btn">Cancel</button>
-      </div>
-    </section>
     <!-- Trainer / pet levels; click to show achievements -->
     <button id="level-line" class="level-line hidden" aria-expanded="false" aria-controls="achievements-panel" title="Show achievements"></button>
     <div class="bar-track xp-track hidden" role="progressbar" aria-label="Trainer XP">
@@ -192,14 +172,23 @@
 
       <!-- Normal action buttons -->
       <div class="btn-grid" aria-label="Actions">
-        <button class="action-btn" id="btn-feed-meal">Feed <span id="meals-left" class="meals-left"></span></button>
-        <button class="action-btn" id="btn-feed-snack">Snack <span id="snacks-left" class="meals-left"></span></button>
+        <button class="action-btn action-group" id="btn-group-feed" data-group="feed" aria-expanded="false" aria-controls="group-feed">Feed ▾</button>
         <button class="action-btn" id="btn-play">Play</button>
-        <button class="action-btn" id="btn-sleep-wake">Sleep</button>
-        <button class="action-btn" id="btn-clean">Clean</button>
-        <button class="action-btn" id="btn-medicine">Medicine <span id="medicine-left" class="meals-left"></span></button>
-        <button class="action-btn" id="btn-praise">Praise</button>
-        <button class="action-btn" id="btn-scold">Scold</button>
+        <button class="action-btn action-group" id="btn-group-care" data-group="care" aria-expanded="false" aria-controls="group-care">Care ▾</button>
+        <button class="action-btn action-group" id="btn-group-discipline" data-group="discipline" aria-expanded="false" aria-controls="group-discipline">Discipline ▾</button>
+        <button class="action-btn action-wide" id="btn-sleep-wake">Sleep</button>
+        <div id="group-feed" class="action-submenu hidden" aria-label="Feed">
+          <button class="action-btn" id="btn-feed-meal">Meal <span id="meals-left" class="meals-left"></span></button>
+          <button class="action-btn" id="btn-feed-snack">Snack <span id="snacks-left" class="meals-left"></span></button>
+        </div>
+        <div id="group-care" class="action-submenu hidden" aria-label="Care">
+          <button class="action-btn" id="btn-clean">Clean</button>
+          <button class="action-btn" id="btn-medicine">Medicine <span id="medicine-left" class="meals-left"></span></button>
+        </div>
+        <div id="group-discipline" class="action-submenu hidden" aria-label="Discipline">
+          <button class="action-btn" id="btn-praise">Praise</button>
+          <button class="action-btn" id="btn-scold">Scold</button>
+        </div>
       </div>
 
       <!-- Game panels (replaces btn-grid while a mini-game is active) -->
@@ -332,6 +321,30 @@
 
       </div><!-- /#game-panels -->
     </div><!-- /#action-area -->
+    <!-- Shop & Items: collapsed until opened -->
+    <button id="btn-inventory" class="action-btn inventory-toggle hidden" aria-expanded="false" aria-controls="inventory-panel">🎒 Shop &amp; Items ▸</button>
+    <section id="inventory-panel" class="inventory-panel hidden" aria-label="Shop and items">
+      <div id="items-bar" class="items-bar hidden" aria-label="Items">
+        <p id="items-hint" class="social-line"></p>
+        <div id="items-list" class="social-actions"></div>
+      </div>
+      <button id="btn-shop" class="action-btn hidden" aria-expanded="false" aria-controls="shop-panel">Shop</button>
+      <section id="shop-panel" class="social-panel hidden" aria-label="Codotchi Shop">
+        <div id="shop-tabs" class="social-actions" aria-label="Shop categories">
+          <button class="action-btn" data-shop-kind="food" aria-pressed="true">Food &amp; snacks</button>
+          <button class="action-btn" data-shop-kind="care" aria-pressed="false">Medicine &amp; care</button>
+          <button class="action-btn" data-shop-kind="toy" aria-pressed="false">Toys</button>
+          <button class="action-btn" data-shop-kind="decor" aria-pressed="false">Decorations</button>
+          <button class="action-btn" data-shop-kind="hat" aria-pressed="false">Hats</button>
+        </div>
+        <div id="shop-list" class="social-actions"></div>
+        <p id="shop-status" class="social-line" role="status"></p>
+        <div id="shop-confirm" class="social-actions hidden">
+          <button id="btn-shop-confirm" class="action-btn primary">Buy</button>
+          <button id="btn-shop-cancel" class="action-btn">Cancel</button>
+        </div>
+      </section>
+    </section>
 
     <!-- Event log -->
     <ul id="event-log" class="event-log" aria-label="Event log" aria-live="polite"></ul>

@@ -19,10 +19,45 @@ const val SCHEMA_VERSION: Int = 3
 private val COIN_REWARDS = mapOf(
     "call" to 5, "minigame" to 5, "minigame_loss" to 1, "code" to 1, "commit" to 5,
     "daily" to 10, "daily_bonus" to 15, "evolve" to 25, "achievement" to 25,
+    "minigame_coin_flip" to 3, "minigame_left_right" to 5, "minigame_higher_lower" to 7,
+    "level_up" to 5, "level_milestone" to 20,
 )
 private val COIN_DAILY_CAPS = mapOf(
     "call" to 50, "minigame" to 30, "minigame_loss" to 5, "code" to 20,
     "commit" to 30, "daily" to 30, "daily_bonus" to 15,
+)
+/** Sources that share another source's daily cap. */
+private val COIN_CAP_BUCKET = mapOf(
+    "minigame_coin_flip" to "minigame", "minigame_left_right" to "minigame", "minigame_higher_lower" to "minigame",
+)
+/** Scoop Coins for each trainer level reached; every LEVEL_COIN_MILESTONE-th level adds the milestone bonus. */
+const val LEVEL_UP_COINS: Int = 5
+const val LEVEL_MILESTONE_COINS: Int = 20
+const val LEVEL_COIN_MILESTONE: Int = 5
+
+/** Coin source for a mini-game win: coin flip pays least, higher/lower most. */
+fun minigameCoinSource(game: String): String = when (val key = minigameStatsKey(game)) {
+    "coin_flip", "blackjack" -> "minigame_coin_flip"
+    "left_right", "higher_lower" -> "minigame_$key"
+    else -> "minigame"
+}
+
+/** Scoop Coins a mini-game win pays before the daily cap. */
+fun minigameWinCoins(game: String): Int = COIN_REWARDS[minigameCoinSource(game)] ?: 0
+
+/** Coin sources for reaching each level after [from] up to [to]. */
+private fun levelCoinSources(from: Int, to: Int): List<String> = (from + 1..to).flatMap { level ->
+    if (level % LEVEL_COIN_MILESTONE == 0) listOf("level_up", "level_milestone") else listOf("level_up")
+}
+
+/** Which Scoop Coins an XP award pays besides dailies, achievements and levels. */
+data class CoinOptions(
+    /** The action pays no coins of its own (Pat). */
+    val noActionCoins: Boolean = false,
+    /** An answered call pays no coins (the exhaustion call, answered by Sleep). */
+    val noCallCoins: Boolean = false,
+    /** The mini-game won, for its own coin rate. */
+    val minigame: String? = null,
 )
 
 internal fun earnScoopCoins(trainer: TrainerProgress, sources: List<String>, day: String): TrainerProgress {
@@ -30,13 +65,14 @@ internal fun earnScoopCoins(trainer: TrainerProgress, sources: List<String>, day
     var scoopCoins = trainer.scoopCoins.toLong()
     for (source in sources) {
         val reward = COIN_REWARDS[source] ?: continue
-        val cap = COIN_DAILY_CAPS[source]
+        val bucket = COIN_CAP_BUCKET[source] ?: source
+        val cap = COIN_DAILY_CAPS[bucket]
         if (cap == null) {
             scoopCoins += reward
         } else {
-            val alreadyEarned = coinsToday[source] ?: 0
-            val earned = minOf(reward, cap - alreadyEarned)
-            coinsToday[source] = alreadyEarned + earned
+            val alreadyEarned = coinsToday[bucket] ?: 0
+            val earned = max(0, minOf(reward, cap - alreadyEarned))
+            coinsToday[bucket] = alreadyEarned + earned
             scoopCoins += earned
         }
     }
@@ -242,7 +278,10 @@ fun localHourKey(now: Long): String = "${localDayKey(now)}T${localDateTime(now).
  * action also answered an attention call and earns "call" XP on top.
  * See awardXp in gameEngine.ts.
  */
-fun awardXp(state: PetState, source: String, now: Long = System.currentTimeMillis(), answeredCall: Boolean = false): PetState {
+fun awardXp(
+    state: PetState, source: String, now: Long = System.currentTimeMillis(), answeredCall: Boolean = false,
+    coinOptions: CoinOptions = CoinOptions(),
+): PetState {
     val t = state.trainer
     val day = localDayKey(now)
     val hour = localHourKey(now)
@@ -268,7 +307,14 @@ fun awardXp(state: PetState, source: String, now: Long = System.currentTimeMilli
     }
     val daily = advanceDailies(state, t.counters, counters, day)
     amount += daily.xp
-    val coinSources = sources.map { if (it == "boss_battle") "minigame" else it }.toMutableList()
+    val coinSources = sources.flatMap { src ->
+        when {
+            src == "call" -> if (coinOptions.noCallCoins) emptyList() else listOf("call")
+            coinOptions.noActionCoins -> emptyList()
+            src == "minigame" && coinOptions.minigame != null -> listOf(minigameCoinSource(coinOptions.minigame))
+            else -> listOf(if (src == "boss_battle") "minigame" else src)
+        }
+    }.toMutableList()
     for (event in daily.events) {
         if (event.startsWith("daily_challenge_done_")) coinSources.add("daily")
         if (event == "daily_challenges_all_done") coinSources.add("daily_bonus")
@@ -301,6 +347,7 @@ fun awardXp(state: PetState, source: String, now: Long = System.currentTimeMilli
         level = levelProgress(xp).level
     }
     if (level > t.level) events.add(0, "trainer_level_up")
+    coinSources.addAll(levelCoinSources(t.level, level))
 
     val petXp = state.petXp + amount
     val petLevel = levelProgress(petXp).level
@@ -354,8 +401,24 @@ fun trainerFromRaw(raw: Map<*, *>?): TrainerProgress {
         lastShopToyAt = (raw["lastShopToyAt"] as? Number)?.toLong(),
         shopEnergyUse = raw["shopEnergyUse"] as? String,
         wornHat = (raw["wornHat"] as? String)?.takeIf { it in hats && it in owned },
+        placedItems = stageIdsFromRaw(raw["placedItems"]).filter { it in owned }.let { placed ->
+            placed.filter { itemById(it)!!.kind == "toy" }.take(MAX_STAGE_TOYS) +
+                placed.filter { itemById(it)!!.kind == "decor" }.take(MAX_DECOR)
+        },
+        itemWear = (raw["itemWear"] as? Map<*, *>)?.entries?.mapNotNull { (id, w) ->
+            val wear = w as? Map<*, *>
+            val breakAt = (wear?.get("breakAt") as? Number)?.toDouble()
+            val daysLeft = (wear?.get("daysLeft") as? Number)?.toDouble()
+            if (id is String && isStageItem(itemById(id)) && breakAt != null && breakAt.isFinite() &&
+                daysLeft != null && daysLeft.isFinite()) id to ItemWear(breakAt.toLong(), daysLeft.toInt()) else null
+        }?.toMap().orEmpty(),
+        brokenItems = stageIdsFromRaw(raw["brokenItems"]).filter { it !in owned },
     )
 }
+
+/** Known toy and decoration ids from a saved list, without duplicates. */
+private fun stageIdsFromRaw(v: Any?): List<String> =
+    (v as? List<*>)?.filterIsInstance<String>()?.filter { isStageItem(itemById(it)) }?.distinct().orEmpty()
 
 // ---------------------------------------------------------------------------
 // Daily challenges (mirrors the Daily challenges section of gameEngine.ts)

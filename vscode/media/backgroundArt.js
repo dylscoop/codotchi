@@ -339,18 +339,34 @@
   /** y of the top of the ground strip; the pet and poos stand on it. */
   function groundTop(H) { return H - 12; }
 
+  /** Southern hemisphere: the real-month seasons are flipped (December is summer). Set by the sidebar. */
+  var southern = false;
+  function setSouthernHemisphere(on) { southern = !!on; }
+
   /**
    * "plain" and the named seasons are returned as-is; "ordered" (and anything
-   * unknown) uses the real month: Mar–May spring … Dec–Feb winter.
+   * unknown) uses the real month: Mar–May spring … Dec–Feb winter, or six
+   * months on in the southern hemisphere (Dec–Feb summer).
    */
   function getActiveSeason(mode, date) {
     if (mode === "plain" || mode === "spring" || mode === "summer" ||
         mode === "autumn" || mode === "winter") { return mode; }
-    var month = date.getMonth();
+    var month = southern ? (date.getMonth() + 6) % 12 : date.getMonth();
     if (month >= 2 && month <= 4)  { return "spring"; }
     if (month >= 5 && month <= 7)  { return "summer"; }
     if (month >= 8 && month <= 10) { return "autumn"; }
     return "winter";
+  }
+
+  /**
+   * Christmas time, when the pine wears fairy lights: all winter in the north
+   * (and the chosen "winter" scene); in the southern hemisphere December only,
+   * a summer Christmas with a decorated tree among the summer trees.
+   */
+  function isChristmas(mode, date) {
+    if (mode === "winter") { return true; }
+    if (mode === "plain" || mode === "spring" || mode === "summer" || mode === "autumn") { return false; }
+    return southern ? date.getMonth() === 11 : getActiveSeason(mode, date) === "winter";
   }
 
   /**
@@ -465,27 +481,32 @@
     return { cols: CANOPY[0].length, rows: CANOPY.length + TRUNK_ROWS };
   }
 
-  function layout(season, W, H) {
-    var key = season + ":" + W + ":" + H;
+  function layout(season, W, H, christmas) {
+    var summerChristmas = season === "summer" && !!christmas;
+    var key = season + ":" + W + ":" + H + (summerChristmas ? ":xmas" : "");
     if (layoutCache && layoutCache.key === key) { return layoutCache; }
     var p = px(H), tp = p + 2, pp = p + 1, gTop = groundTop(H);
     var rand = rng(SEASON_SEEDS[season] * 100003 + W * 7 + H);
     var L = { key: key, p: p, tp: tp, pp: pp, gTop: gTop, trees: [], stars: [], clouds: [],
-              bits: [], props: [], blades: [], icicles: [], snowman: null };
+              bits: [], props: [], blades: [], icicles: [], snowman: null,
+              christmasTree: season === "winter" || summerChristmas };
     var margin = Math.round(W * 0.03);
     var wide = W >= 220;
 
     // Trees sit at the edges so the pet's walking area stays clear.
-    var PAIRS  = { spring: ["blossom", "blossom"], summer: ["leafy", "leafy"],
+    // A southern summer Christmas swaps the edge tree for a (snowless) Christmas pine.
+    var PAIRS  = { spring: ["blossom", "blossom"], summer: ["leafy", summerChristmas ? "pine" : "leafy"],
                    autumn: ["autumn", "bareLeaves"], winter: ["bareSnow", "pine"] };
-    var SINGLE = { spring: "blossom", summer: "leafy", autumn: "autumn", winter: "pine" };
+    var SINGLE = { spring: "blossom", summer: summerChristmas ? "pine" : "leafy", autumn: "autumn", winter: "pine" };
     var kinds = wide ? PAIRS[season] : [null, SINGLE[season]];
     for (var i = 0; i < 2; i++) {
       if (!kinds[i]) { continue; }
       var sz = treeSize(kinds[i]);
       var tw = sz.cols * tp, th = sz.rows * tp;
       var tx = i === 0 ? margin : W - margin - tw;
-      L.trees.push({ kind: kinds[i], x: tx, y: gTop - th, w: tw, h: th });
+      var tree = { kind: kinds[i], x: tx, y: gTop - th, w: tw, h: th };
+      if (summerChristmas && kinds[i] === "pine") { tree.snowless = true; }
+      L.trees.push(tree);
     }
 
     for (var s = 0; s < 9; s++) {
@@ -661,7 +682,7 @@
     var canopyY = tree.y;
     var trunkY  = tree.y + CANOPY.length * tp;
     if (tree.kind === "pine") {
-      var pc = shade({ "1": "#2c6c48", "2": "#1c4a32", s: SNOW, t: TRUNK }, d);
+      var pc = shade({ "1": "#2c6c48", "2": "#1c4a32", s: tree.snowless ? "#2c6c48" : SNOW, t: TRUNK }, d);
       if (lit) {
         var shift = Math.floor(t / 700) % FAIRY_LIGHTS.length;
         pc.L = FAIRY_LIGHTS.slice(shift).concat(FAIRY_LIGHTS.slice(0, shift));
@@ -701,13 +722,13 @@
   function catTreeBox(mode, date, W, H) {
     var season = getActiveSeason(mode, date);
     if (season === "plain") { return null; }
-    var L = layout(season, W, H);
+    var L = layout(season, W, H, isChristmas(mode, date));
     var tree = L.trees[L.trees.length - 1];
     if (!tree) { return null; }
     var p = L.p;
     var h = Math.round(L.gTop * 0.5 / p) * p;
     var w = Math.max(12 * p, Math.round(h * 0.75 / p) * p);   // wide enough for the cat to sit on
-    var x = season === "winter" ? Math.round((W - w) / 2 / p) * p : tree.x + tree.w - w;
+    var x = L.christmasTree ? Math.round((W - w) / 2 / p) * p : tree.x + tree.w - w;
     return { x: x, y: L.gTop - h, w: w, h: h, p: p };
   }
 
@@ -1049,7 +1070,7 @@
     var t = animate ? date.getTime() : 0;   // a still scene uses one fixed frame
     var h = hourOf(date);
     var d = darkness(date);
-    var L = layout(season, W, H);
+    var L = layout(season, W, H, isChristmas(mode, date));
     var wx = animate ? weather(season, date) : { raining: false, rainbow: false, snowing: false, thunderstorm: false, fog: 0 };
 
     drawSky(ctx, W, gTop, skyColours(date));
@@ -1065,11 +1086,11 @@
     if (wx.rainbow) { drawRainbow(ctx, W, L); }
     drawClouds(ctx, W, L, t, d, wx.raining);
 
-    var lit = lightsOn(date);
+    var lit = lightsOn(date) && isChristmas(mode, date);
     // A cat gets a cat tree in place of the edge tree (the only tree when narrow),
-    // except in winter: the Christmas tree stays and the cat tree stands mid-stage
+    // except at Christmas: the Christmas tree stays and the cat tree stands mid-stage
     var catTree = opts && opts.catTree ? catTreeBox(mode, date, W, H) : null;
-    var trees = catTree && season !== "winter" ? L.trees.slice(0, -1) : L.trees;
+    var trees = catTree && !L.christmasTree ? L.trees.slice(0, -1) : L.trees;
     for (var i = 0; i < trees.length; i++) { drawTree(ctx, trees[i], L.tp, d, t, lit); }
     if (catTree) { drawCatTree(ctx, catTree, d); }
     if (L.snowman) {
@@ -1385,6 +1406,8 @@
     px:              px,
     groundTop:       groundTop,
     getActiveSeason: getActiveSeason,
+    isChristmas:     isChristmas,
+    setSouthernHemisphere: setSouthernHemisphere,
     getTimeOfDay:    getTimeOfDay,
     skyColours:      skyColours,
     darkness:        darkness,
