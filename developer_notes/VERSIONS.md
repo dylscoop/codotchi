@@ -5,6 +5,7 @@
 | Files | What changed |
 |-------|--------------|
 | `packages/core/src/gameEngine.ts`, `customCharacters.ts` (+ synced copies); PyCharm `GameEngine.kt`, `CustomCharacters.kt` | `ROTATION_ANIMALS` drops snake and sheep (5 animals, 20% each); new `LOCKED_ANIMALS` keeps them in the `dylscoop` passcode pool. |
+| `packages/core/src/gameEngine.ts` (+ synced copies), PyCharm `Items.kt`, `GameEngine.kt` | Gift calls roll once when they fire: `GIFT_DECOR_CHANCE` 0.01 gives a random catalogue decoration, the next `GIFT_TOY_CHANCE` 0.05 a random toy (`rollGiftItem`), into the bag with `item_found_<id>`; nothing when the bag is full. Tests in `social.test.ts` / `SocialTest.kt`. |
 | `vscode/tests/unit/gameEngine.test.ts`, `customCharacterText.test.ts` | Random pool never returns snake or sheep; the `dylscoop` pool still has all nine. |
 | `packages/core/ASCII_ART_CREDITS.md` (+ synced copies), `asciiArt.ts`, root / OpenCode / Claude Desktop READMEs | The release blocker becomes a plain credits section; "do not publish" notices removed. |
 | `.claude/skills/release-ai-usage-codotchi/SKILL.md` (+ `.opencode` mirror) | The `ai_usage_codotchi` README template and release body credit the ASCII artists; checklist confirms the credits file ships in both zips. |

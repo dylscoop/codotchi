@@ -2,6 +2,7 @@
 
 ## [2.45.0] - Unreleased
 
+- When your pet brings you a gift, it sometimes finds a toy (1 in 20) or, rarely, a decoration (1 in 100) and puts it in your bag.
 - Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.
 - The terminal plugins (OpenCode, Claude Code, Claude Desktop) now credit the ASCII artists whose work draws the pets.
 - PyCharm: the Codotchi settings page no longer freezes while it checks your GitHub sign-in.

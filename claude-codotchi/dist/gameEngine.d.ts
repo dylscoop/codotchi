@@ -1238,6 +1238,15 @@ export declare const ITEM_DECOR_HAPPINESS: number;
 export declare const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>>;
 /** Every this-many minigame wins finds an item. */
 export declare const MINIGAME_WINS_PER_ITEM: number;
+/** Chance a gift call brings back a random toy from ITEM_CATALOG. */
+export declare const GIFT_TOY_CHANCE: number;
+/** Chance a gift call brings back a random decoration from ITEM_CATALOG. */
+export declare const GIFT_DECOR_CHANCE: number;
+/**
+ * Roll what a gift call brings back: one roll, a decoration under
+ * GIFT_DECOR_CHANCE, a toy in the next GIFT_TOY_CHANCE, otherwise nothing.
+ */
+export declare function rollGiftItem(rand?: () => number): string | null;
 type ShopEntry = Omit<ItemDef, "kind"> & {
     kind: ItemKind | "hat";
     price: number;

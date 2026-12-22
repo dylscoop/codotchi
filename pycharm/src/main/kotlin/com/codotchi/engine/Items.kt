@@ -55,6 +55,26 @@ const val ITEM_DECOR_HAPPINESS: Int = 5
 val FRIENDSHIP_PER_GIFT_KIND: Map<String, Int> = mapOf("food" to 12, "toy" to FRIENDSHIP_PER_GIVEN_GIFT, "decor" to 20, "care" to 12)
 /** Every this-many minigame wins finds an item. */
 const val MINIGAME_WINS_PER_ITEM: Int = 4
+/** Chance a gift call brings back a random toy from ITEM_CATALOG. */
+const val GIFT_TOY_CHANCE: Double = 0.05
+/** Chance a gift call brings back a random decoration from ITEM_CATALOG. */
+const val GIFT_DECOR_CHANCE: Double = 0.01
+
+/**
+ * Roll what a gift call brings back: one roll, a decoration under
+ * GIFT_DECOR_CHANCE, a toy in the next GIFT_TOY_CHANCE, otherwise nothing.
+ * Mirrors rollGiftItem in packages/core/src/gameEngine.ts.
+ */
+fun rollGiftItem(rand: () -> Double = { Random.nextDouble() }): String? {
+    val r = rand()
+    val kind = when {
+        r < GIFT_DECOR_CHANCE -> "decor"
+        r < GIFT_DECOR_CHANCE + GIFT_TOY_CHANCE -> "toy"
+        else -> return null
+    }
+    val pool = ITEM_CATALOG.filter { it.kind == kind }
+    return pool[min(pool.size - 1, floor(rand() * pool.size).toInt())].id
+}
 
 data class ShopEntry(val id: String, val kind: String, val emoji: String, val name: String, val price: Int)
 

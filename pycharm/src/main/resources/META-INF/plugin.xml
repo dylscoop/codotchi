@@ -161,6 +161,7 @@ any time.</p>
     <change-notes><![CDATA[
 <h3>2.45.0</h3>
 <ul>
+  <li>When your pet brings you a gift, it sometimes finds a toy (1 in 20) or, rarely, a decoration (1 in 100) and puts it in your bag.</li>
   <li>Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.</li>
   <li>The Codotchi settings page no longer freezes while it checks your GitHub sign-in.</li>
   <li>Codotchi now cleans up its background tasks when unloaded, so updates should install without restarting the IDE.</li>

@@ -651,6 +651,9 @@ private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, conf
         }
     }
 
+    /** A toy or decoration the pet brought back with a gift call ([rollGiftItem]). */
+    var giftFound: String? = null
+
     // ── Step 1: Advance active call timer (non-idle ticks only) ────────────────
     if (config.attentionCallsEnabled) {
     if (activeAttentionCall != null && !isIdle) {
@@ -787,6 +790,8 @@ private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, conf
             attentionCallActiveTicks = 0
             ticksSinceLastGift = 0
             events.add("attention_call_gift")
+            giftFound = if (state.items.size < MAX_ITEMS) rollGiftItem() else null
+            giftFound?.let { events.add("item_found_$it") }
         }
     }
 
@@ -897,6 +902,7 @@ private fun tickCore(state: PetState, isIdle: Boolean, isDeepIdle: Boolean, conf
         ticksSinceLastCraving    = ticksSinceLastCraving,
         ticksSinceLastBreakCall  = ticksSinceLastBreakCall,
         cravingFood              = cravingFood,
+        items                    = giftFound?.let { withItem(state.items, it) } ?: state.items,
     )
 
     // Stage progression + old-age death/sickness rolls (once per day boundary for seniors).
