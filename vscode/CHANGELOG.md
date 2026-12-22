@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.45.2] - Unreleased
+
+- The **Play** dropdown closes on its own when your pet is too tired (or sick) to play.
+
 ## [2.45.1] - Unreleased
 
 - PyCharm: updating Codotchi still needs a restart. It's listed under Known issues in the PyCharm README.

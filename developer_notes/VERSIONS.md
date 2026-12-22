@@ -1,5 +1,12 @@
 # Version History
 
+## v2.45.2 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| Shared `vscode/media/sidebar.js` | `renderState` closes the open Play dropdown when the pet is sick or energy drops below `PAT_ENERGY_COST`. |
+| All manifests and lockfiles | Version 2.45.2. |
+
 ## v2.45.1 — unreleased
 
 | Files | What changed |
