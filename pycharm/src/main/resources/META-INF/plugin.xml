@@ -85,13 +85,12 @@ select a runtime with <b>JCEF</b> in its name, and restart the IDE.</p>
 <h2>Actions</h2>
 <table>
   <tr><th>Action</th><th>What it does</th></tr>
-  <tr><td><b>Feed</b></td><td>Give your pet a meal.</td></tr>
-  <tr><td><b>Snack</b></td><td>Give your pet a treat.</td></tr>
+  <tr><td><b>Feed</b></td><td>Choose <b>Meal</b> for a full meal or <b>Snack</b> for a treat.</td></tr>
   <tr><td><b>Play</b></td><td>Play mini-games, pat your pet, or check Today's Token Cost.</td></tr>
+  <tr><td><b>Care</b></td><td><b>Clean</b> up after your pet, or give <b>Medicine</b> when it's sick.</td></tr>
+  <tr><td><b>Discipline</b></td><td><b>Praise</b> good behaviour or <b>Scold</b> bad behaviour.</td></tr>
   <tr><td><b>Sleep</b></td><td>Put your pet to bed, or wake it up.</td></tr>
-  <tr><td><b>Clean</b></td><td>Clean up after your pet.</td></tr>
-  <tr><td><b>Medicine</b></td><td>Help your pet when it's sick.</td></tr>
-  <tr><td><b>Praise / Scold</b></td><td>Actions you can do to your pet.</td></tr>
+  <tr><td><b>Shop &amp; Items</b></td><td>Opens below the actions: spend Scoop Coins in the shop and use your items.</td></tr>
 </table>
 
 <h2>Today's Token Cost</h2>

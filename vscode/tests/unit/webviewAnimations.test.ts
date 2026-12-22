@@ -1761,7 +1761,9 @@ describe("integration — partner visits and exclusive guest handoffs (sidebar.j
 describe("item catalogue in the webview (sidebar.js ITEM_INFO)", () => {
   it("renders the inventory and floor decorations when Friends is off", () => {
     const html = fs.readFileSync(path.join(media, "sidebar.html"), "utf8");
-    assert.match(html, /id="proposal-bar"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<div id="items-bar"/);
+    assert.match(html, /<section id="inventory-panel"[^>]*>\s*<div id="items-bar"/);
+    assert.ok(html.indexOf('id="inventory-panel"') > html.indexOf("<!-- /#action-area -->"), "Shop & Items sits below the actions");
+    assert.match(html, /<section id="inventory-panel" class="inventory-panel hidden"/, "Shop & Items starts collapsed");
     assert.match(sidebarSource, /renderSocial\(state\);\s*renderItems\(state\);/);
     assert.match(sidebarSource, /var decor = state && state\.alive/);
   });
@@ -1774,6 +1776,31 @@ describe("item catalogue in the webview (sidebar.js ITEM_INFO)", () => {
       assert.ok(sidebarSource.includes(`${id}: ["${emoji}", "${name}", "${kind}"]`), `sidebar.js ${id}`);
       assert.ok(kt.includes(`ItemDef("${id}",`) && kt.includes(`"${kind}",`) && kt.includes(`"${emoji}", "${name}")`), `Items.kt ${id}`);
     }
+  });
+});
+
+describe("Action bar groups (sidebar.html)", () => {
+  const html = fs.readFileSync(path.join(media, "sidebar.html"), "utf8");
+  const groups: Record<string, string[]> = {
+    feed: ["btn-feed-meal", "btn-feed-snack"],
+    care: ["btn-clean", "btn-medicine"],
+    discipline: ["btn-praise", "btn-scold"],
+  };
+  for (const [group, ids] of Object.entries(groups)) {
+    it(`puts ${ids.join(" and ")} under ${group}`, () => {
+      assert.match(html, new RegExp(`id="btn-group-${group}" data-group="${group}"`));
+      const menu = new RegExp(`<div id="group-${group}" class="action-submenu hidden"[^>]*>([\\s\\S]*?)</div>`).exec(html);
+      assert.ok(menu, `group-${group} submenu`);
+      for (const id of ids) { assert.ok(menu![1].includes(`id="${id}"`), `${id} in ${group}`); }
+    });
+  }
+  it("keeps Play and Sleep as top-level buttons", () => {
+    const grid = /<div class="btn-grid"[\s\S]*?<div id="group-feed"/.exec(html)![0];
+    assert.ok(grid.includes('id="btn-play"') && grid.includes('id="btn-sleep-wake"'));
+  });
+  it("greys a group out only when both options are disabled", () => {
+    assert.match(sidebarSource, /button\.disabled = Array\.prototype\.every\.call\(options/);
+    assert.match(sidebarSource, /updateActionGroups\(\);/);
   });
 });
 

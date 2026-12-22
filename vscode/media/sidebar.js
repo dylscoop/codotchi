@@ -449,6 +449,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // Pick which item to give from the items bar
     giftPicking = !giftPicking;
     itemsKey = "";
+    if (giftPicking) { setInventoryOpen(true); }
     if (lastState) { renderItems(lastState); }
   });
   document.getElementById("btn-friend-goodbye").addEventListener("click", function () {
@@ -570,6 +571,43 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   var shopStatus = document.getElementById("shop-status");
   var shopConfirm = document.getElementById("shop-confirm");
   var confirmButton = document.getElementById("btn-shop-confirm");
+  var inventoryButton = document.getElementById("btn-inventory");
+  var inventoryPanel = document.getElementById("inventory-panel");
+
+  /** Open or close the Shop & Items section (it starts collapsed). */
+  function setInventoryOpen(open) {
+    inventoryPanel.classList.toggle("hidden", !open);
+    inventoryButton.setAttribute("aria-expanded", String(open));
+    inventoryButton.textContent = "🎒 Shop & Items " + (open ? "▾" : "▸");
+    if (open && lastState) { itemsKey = ""; renderItems(lastState); renderShop(lastState); }
+  }
+  inventoryButton.addEventListener("click", function () {
+    setInventoryOpen(inventoryPanel.classList.contains("hidden"));
+  });
+
+  /** Feed, Care and Discipline each open a two-option submenu; one at a time. */
+  var actionGroups = Array.prototype.slice.call(document.querySelectorAll(".action-group"));
+  function setActionGroup(name) {
+    actionGroups.forEach(function (button) {
+      var group = button.getAttribute("data-group");
+      var open = group === name;
+      button.setAttribute("aria-expanded", String(open));
+      document.getElementById("group-" + group).classList.toggle("hidden", !open);
+    });
+  }
+  actionGroups.forEach(function (button) {
+    button.addEventListener("click", function () {
+      setActionGroup(button.getAttribute("aria-expanded") === "true" ? null : button.getAttribute("data-group"));
+    });
+  });
+
+  /** A group button is greyed out only when both of its options are. */
+  function updateActionGroups() {
+    actionGroups.forEach(function (button) {
+      var options = document.querySelectorAll("#group-" + button.getAttribute("data-group") + " button");
+      button.disabled = Array.prototype.every.call(options, function (option) { return option.disabled; });
+    });
+  }
 
   function setPendingPurchase(item) {
     pendingPurchase = item;
@@ -603,6 +641,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   document.getElementById("btn-shop-cancel").addEventListener("click", function () { setPendingPurchase(null); });
 
   function renderShop(state) {
+    inventoryButton.classList.toggle("hidden", !state.alive);
+    if (!state.alive && !inventoryPanel.classList.contains("hidden")) { setInventoryOpen(false); }
     var available = state.alive && shopCatalog.length > 0;
     shopButton.classList.toggle("hidden", !available);
     if (!available) {
@@ -4356,6 +4396,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (snackBtn && !isSleeping && !isPaused && !isSick && !isEggStage) {
       snackBtn.disabled = snacksLeft <= 0 || Math.max(state.snacksOnFloor || 0, snackItems.length) >= floorSnackCap(state);
     }
+    updateActionGroups();
 
     // Custom character Pat button label
     var _customChar = (customCharBySpriteType) ? customCharBySpriteType(state.spriteType) : null;
