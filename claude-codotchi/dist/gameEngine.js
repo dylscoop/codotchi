@@ -1035,6 +1035,7 @@ function tickStep(state, isIdle, isDeepIdle, config, nowMs) {
     const agedOvernight = bumped.dayTimer !== state.dayTimer;
     state = bumped;
     let next = tickCompanion(tickSocial(state, tickCore(state, isIdle, isDeepIdle, config), isIdle, isDeepIdle, config), isIdle, isDeepIdle);
+    next = tickStageItems(state, next, nowMs);
     if (agedOvernight && !next.events.includes("aged_overnight")) {
         next = { ...next, events: [...next.events, "aged_overnight"] };
     }
@@ -1974,7 +1975,7 @@ export function pat(state) {
         consecutiveSnacks: 0,
         careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
         events,
-    }), "care", Date.now(), answered !== null);
+    }), "care", Date.now(), answered !== null, { noActionCoins: true, noCallCoins: true });
 }
 /**
  * Apply the stat cost of viewing the token cost overlay: same energy/happiness
@@ -2115,7 +2116,9 @@ export function applyMinigameResult(state, game, result, bossAccess = "queue") {
             ? { ...next, trainer: earnScoopCoins(next.trainer, ["minigame_loss"], localDayKey(Date.now())) }
             : next;
     }
-    const awarded = awardXp(next, game === "boss_battle" ? "boss_battle" : "minigame");
+    const awarded = game === "boss_battle"
+        ? awardXp(next, "boss_battle")
+        : awardXp(next, "minigame", Date.now(), false, { minigame: game });
     // Every MINIGAME_WINS_PER_ITEM wins finds an item, cycling through the catalogue
     const wins = awarded.trainer.counters["minigameWins"] ?? 0;
     if (wins === 0 || wins % MINIGAME_WINS_PER_ITEM !== 0 || awarded.items.length >= MAX_ITEMS) {
@@ -2153,7 +2156,7 @@ export function sleep(state) {
         consecutiveSnacks: 0,
         careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
         events });
-    return answered ? awardXp(next, "call") : next;
+    return answered ? awardXp(next, "call", Date.now(), false, { noCallCoins: true }) : next;
 }
 /**
  * Wake the pet up.
@@ -2872,8 +2875,20 @@ export const ITEM_CATALOG = [
 ];
 /** Most items the pet can carry; a new one is lost when the bag is full. */
 export const MAX_ITEMS = 12;
-/** Most decorations on the floor at once; placing another replaces the oldest. */
-export const MAX_DECOR = 3;
+/** Most decorations on the stage at once. */
+export const MAX_DECOR = 2;
+/** Most toys on the stage at once. */
+export const MAX_STAGE_TOYS = 3;
+/** A toy breaks after this many game days on the stage (random in the range), or TOY_LIFE_MS, whichever is first. */
+export const TOY_LIFE_DAYS = [5, 15];
+export const TOY_LIFE_MS = 2 * 24 * 60 * 60 * 1000;
+/** A decoration breaks after this many game days on the stage, or 1–2 real weeks, whichever is first. */
+export const DECOR_LIFE_DAYS = [50, 80];
+export const DECOR_LIFE_MS = [7 * 24 * 60 * 60 * 1000, 14 * 24 * 60 * 60 * 1000];
+/** Chance each tick that an awake pet plays with a toy on the stage. */
+export const STAGE_TOY_PLAY_CHANCE = 1 / 200;
+/** Happiness from playing with a toy on the stage. */
+export const STAGE_TOY_PLAY_HAPPINESS = 5;
 /** Hunger from eating a food item. */
 export const ITEM_FOOD_HUNGER = 15;
 /** Happiness from playing with a toy item. */
@@ -2894,7 +2909,6 @@ const SHOP_CONSUMABLES = [
 const SHOP_DURABLE_PRICES = {
     ball: 50, yarn: 60, kite: 70, teddy: 80, plant: 100, flower: 125, lantern: 150, star: 200,
 };
-const SHOP_TOY_COOLDOWN_MS = 60000;
 const SHOP_HATS = [
     { id: "cap", kind: "hat", emoji: "🧢", name: "baseball cap", price: 250 },
     { id: "beanie", kind: "hat", emoji: "🧶", name: "beanie", price: 300 },
@@ -2933,22 +2947,27 @@ export function buyItem(state, itemId) {
     if (!durable && state.items.length >= MAX_ITEMS) {
         return withDerivedFields({ ...state, events: ["shop_bag_full"] });
     }
+    const broken = state.trainer.brokenItems ?? [];
+    const { [itemId]: _oldWear, ...itemWear } = state.trainer.itemWear ?? {};
     return withDerivedFields({
         ...state,
         items: durable ? state.items : withItem(state.items, itemId),
         trainer: {
             ...state.trainer, scoopCoins: state.trainer.scoopCoins - item.price,
             shopOwned: durable ? [...owned, itemId] : owned,
+            ...(broken.includes(itemId) ? { brokenItems: broken.filter((id) => id !== itemId), itemWear } : {}),
         },
-        events: [`shop_bought_${itemId}`],
+        events: [broken.includes(itemId) ? `shop_replaced_${itemId}` : `shop_bought_${itemId}`],
     });
 }
 export function shopLines(trainer, command = "/codotchi buy ") {
-    return [`Scoop Coins: ${trainer.scoopCoins}`, ...SHOP_CATALOG.map((item) => `${item.emoji} ${item.name} — ${trainer.shopOwned?.includes(item.id) ? "Owned" : `${item.price} coins · ${command}${item.id}`}`)];
+    return [`Scoop Coins: ${trainer.scoopCoins}`, ...SHOP_CATALOG.map((item) => `${item.emoji} ${item.name} — ${trainer.shopOwned?.includes(item.id) ? "Owned"
+            : `${item.price} coins${trainer.brokenItems?.includes(item.id) ? " to replace (broken)" : ""} · ${command}${item.id}`}`)];
 }
 export function shopPurchaseMessage(state, itemId) {
-    if (state.events.includes(`shop_bought_${itemId}`)) {
-        return `Bought ${SHOP_CATALOG.find((item) => item.id === itemId)?.name}. Scoop Coins: ${state.trainer.scoopCoins}.`;
+    if (state.events.includes(`shop_bought_${itemId}`) || state.events.includes(`shop_replaced_${itemId}`)) {
+        const verb = state.events.includes(`shop_replaced_${itemId}`) ? "Replaced" : "Bought";
+        return `${verb} ${SHOP_CATALOG.find((item) => item.id === itemId)?.name}. Scoop Coins: ${state.trainer.scoopCoins}.`;
     }
     if (state.events.includes("shop_insufficient_coins")) {
         return "You don't have enough Scoop Coins.";
@@ -2975,33 +2994,148 @@ function withoutItem(items, id) {
     const i = items.indexOf(id);
     return i < 0 ? items : [...items.slice(0, i), ...items.slice(i + 1)];
 }
+/** True for items that go on the stage instead of being used up. */
+export function isStageItem(item) {
+    return item?.kind === "toy" || item?.kind === "decor";
+}
+/** Fresh wear for a toy or decoration placed for the first time. */
+function newItemWear(kind, nowMs, rand) {
+    const [lo, hi] = kind === "toy" ? TOY_LIFE_DAYS : DECOR_LIFE_DAYS;
+    const daysLeft = lo + Math.min(hi - lo, Math.floor(rand() * (hi - lo + 1)));
+    const lifeMs = kind === "toy" ? TOY_LIFE_MS
+        : DECOR_LIFE_MS[0] + Math.floor(rand() * (DECOR_LIFE_MS[1] - DECOR_LIFE_MS[0]));
+    return { breakAt: nowMs + lifeMs, daysLeft };
+}
+/** The trainer with `itemId` broken: off the stage, no longer owned, waiting to be replaced. */
+function withBrokenItem(trainer, itemId) {
+    const { [itemId]: _wear, ...itemWear } = trainer.itemWear ?? {};
+    const broken = trainer.brokenItems ?? [];
+    return {
+        ...trainer,
+        shopOwned: (trainer.shopOwned ?? []).filter((id) => id !== itemId),
+        placedItems: (trainer.placedItems ?? []).filter((id) => id !== itemId),
+        itemWear,
+        brokenItems: broken.includes(itemId) ? broken : [...broken, itemId],
+    };
+}
 /**
- * Use an item the pet owns: food raises hunger, a toy raises happiness and a
- * decoration goes on the floor (the oldest goes back when MAX_DECOR are out)
- * for a little happiness. Emits `item_used_<id>`. Refused (event
- * `item_refused`) when the pet doesn't own it, is asleep or has died.
+ * Put an owned toy or decoration on the stage, or take it off again. At most
+ * MAX_STAGE_TOYS toys and MAX_DECOR decorations are out at once. Its wear
+ * starts the first time it goes out. Emits `item_placed_<id>`,
+ * `item_removed_<id>`, `stage_full_toy` / `stage_full_decor` or `item_refused`.
  */
-export function useItem(state, itemId) {
+export function toggleStageItem(state, itemId, nowMs = Date.now(), rand = Math.random) {
+    const item = itemById(itemId);
+    const t = state.trainer;
+    if (!state.alive || state.paused || !item || !isStageItem(item) || !(t.shopOwned ?? []).includes(itemId)) {
+        return withDerivedFields({ ...state, events: ["item_refused"] });
+    }
+    const placed = t.placedItems ?? [];
+    if (placed.includes(itemId)) {
+        return withDerivedFields({ ...state, trainer: { ...t, placedItems: placed.filter((id) => id !== itemId) },
+            events: [`item_removed_${itemId}`] });
+    }
+    const max = item.kind === "toy" ? MAX_STAGE_TOYS : MAX_DECOR;
+    if (placed.filter((id) => itemById(id)?.kind === item.kind).length >= max) {
+        return withDerivedFields({ ...state, events: [`stage_full_${item.kind}`] });
+    }
+    const wear = t.itemWear?.[itemId] ?? newItemWear(item.kind, nowMs, rand);
+    return withDerivedFields({
+        ...state,
+        trainer: { ...t, placedItems: [...placed, itemId], itemWear: { ...t.itemWear, [itemId]: wear } },
+        happiness: clampStat(state.happiness + (item.kind === "decor" ? ITEM_DECOR_HAPPINESS : 0)),
+        events: [`item_placed_${itemId}`],
+    });
+}
+/**
+ * Wear on the stage items for one tick: game days that passed (`before` to
+ * `state`) and the clock count down each placed item's life, and one that runs
+ * out breaks (`item_broke_<id>`). Now and then an awake pet plays with a toy
+ * on the stage for a little happiness (`toy_played_<id>`).
+ */
+export function tickStageItems(before, state, nowMs = Date.now(), rand = Math.random) {
+    const placed = state.trainer.placedItems ?? [];
+    if (!state.alive || state.paused || placed.length === 0) {
+        return state;
+    }
+    const daysPassed = before.spawnedAt === state.spawnedAt ? Math.max(0, state.ageDays - before.ageDays) : 0;
+    const events = [];
+    let trainer = state.trainer;
+    for (const id of placed) {
+        const wear = trainer.itemWear?.[id];
+        if (!wear) {
+            continue;
+        }
+        const daysLeft = wear.daysLeft - daysPassed;
+        if (daysLeft <= 0 || nowMs >= wear.breakAt) {
+            trainer = withBrokenItem(trainer, id);
+            events.push(`item_broke_${id}`);
+        }
+        else if (daysPassed > 0) {
+            trainer = { ...trainer, itemWear: { ...trainer.itemWear, [id]: { ...wear, daysLeft } } };
+        }
+    }
+    let happiness = state.happiness;
+    const toys = (trainer.placedItems ?? []).filter((id) => itemById(id)?.kind === "toy");
+    if (toys.length > 0 && !state.sleeping && !state.sick && state.stage !== "egg" &&
+        state.breakNapTicksRemaining === 0 && rand() < STAGE_TOY_PLAY_CHANCE) {
+        const toy = toys[Math.min(toys.length - 1, Math.floor(rand() * toys.length))];
+        happiness = clampStat(happiness + STAGE_TOY_PLAY_HAPPINESS);
+        events.push(`toy_played_${toy}`);
+    }
+    if (events.length === 0 && trainer === state.trainer) {
+        return state;
+    }
+    return { ...state, trainer, happiness, events: [...state.events, ...events] };
+}
+/**
+ * Use an item: food raises hunger and care items heal or energise. An owned
+ * toy or decoration goes on the stage or comes off it (toggleStageItem). One
+ * from the bag (a find or a gift) becomes an owned one first, which also
+ * replaces a broken one of the same kind. Emits `item_used_<id>`. Refused
+ * (event `item_refused`) when the pet doesn't own it, is asleep or has died.
+ */
+export function useItem(state, itemId, nowMs = Date.now(), rand = Math.random) {
     if (SHOP_HATS.some((hat) => hat.id === itemId)) {
         return wearHat(state, state.trainer.wornHat === itemId ? "" : itemId);
     }
     const item = itemById(itemId);
     const durable = state.trainer.shopOwned?.includes(itemId) ?? false;
-    if (!state.alive || state.paused || state.sleeping || !item || (!durable && !state.items.includes(itemId))) {
+    if (!state.alive || state.paused || !item || (!durable && !state.items.includes(itemId))) {
+        return withDerivedFields({ ...state, events: ["item_refused"] });
+    }
+    if (isStageItem(item)) {
+        if (durable) {
+            return toggleStageItem(state, itemId, nowMs, rand);
+        }
+        const { [itemId]: _wear, ...itemWear } = state.trainer.itemWear ?? {};
+        const adopted = {
+            ...state,
+            items: withoutItem(state.items, itemId),
+            trainer: {
+                ...state.trainer,
+                shopOwned: [...(state.trainer.shopOwned ?? []), itemId],
+                brokenItems: (state.trainer.brokenItems ?? []).filter((id) => id !== itemId),
+                itemWear,
+            },
+        };
+        const placed = toggleStageItem(adopted, itemId, nowMs, rand);
+        return placed.events[0] === `item_placed_${itemId}`
+            ? placed
+            : withDerivedFields({ ...adopted, events: [`item_kept_${itemId}`] });
+    }
+    if (state.sleeping) {
         return withDerivedFields({ ...state, events: ["item_refused"] });
     }
     if (item.kind === "food" && state.stage === "egg") {
         return withDerivedFields({ ...state, events: ["meal_refused_egg"] });
     }
-    const now = Date.now();
     const gameDay = `${state.spawnedAt}:${state.ageDays}`;
-    if ((durable && item.kind === "toy" && now - (state.trainer.lastShopToyAt ?? 0) < SHOP_TOY_COOLDOWN_MS) ||
-        (itemId === "energy_drink" && state.trainer.shopEnergyUse === gameDay) ||
-        (itemId === "vitamin" && state.sick) || (itemId === "quick_cure" && !state.sick) ||
-        (durable && item.kind === "decor" && state.decor.includes(itemId))) {
+    if ((itemId === "energy_drink" && state.trainer.shopEnergyUse === gameDay) ||
+        (itemId === "vitamin" && state.sick) || (itemId === "quick_cure" && !state.sick)) {
         return withDerivedFields({ ...state, events: ["item_refused"] });
     }
-    const items = durable ? state.items : withoutItem(state.items, itemId);
+    const items = withoutItem(state.items, itemId);
     const events = [`item_used_${itemId}`];
     switch (itemId) {
         case "treat_snack":
@@ -3018,19 +3152,31 @@ export function useItem(state, itemId) {
             return withDerivedFields({ ...state, items, energy: clampStat(state.energy + 20),
                 trainer: { ...state.trainer, shopEnergyUse: gameDay }, events });
     }
-    if (item.kind === "food") {
-        return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + ITEM_FOOD_HUNGER), events });
+    return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + ITEM_FOOD_HUNGER), events });
+}
+/**
+ * Move decorations from the old per-pet floor (`decor`) onto the trainer's
+ * stage: each becomes an owned decoration, placed while there is room.
+ */
+export function migrateFloorDecor(state) {
+    if (state.decor.length === 0) {
+        return state;
     }
-    if (item.kind === "toy") {
-        const trainer = durable ? { ...state.trainer, lastShopToyAt: now } : state.trainer;
-        return withDerivedFields({ ...state, items, trainer, happiness: clampStat(state.happiness + ITEM_TOY_HAPPINESS), events });
+    let trainer = state.trainer;
+    for (const id of state.decor) {
+        if (itemById(id)?.kind !== "decor") {
+            continue;
+        }
+        const owned = trainer.shopOwned ?? [];
+        const placed = trainer.placedItems ?? [];
+        trainer = {
+            ...trainer,
+            shopOwned: owned.includes(id) ? owned : [...owned, id],
+            placedItems: placed.includes(id) || placed.filter((x) => itemById(x)?.kind === "decor").length >= MAX_DECOR
+                ? placed : [...placed, id],
+        };
     }
-    return withDerivedFields({
-        ...state, items,
-        decor: [...state.decor, itemId].slice(-MAX_DECOR),
-        happiness: clampStat(state.happiness + ITEM_DECOR_HAPPINESS),
-        events,
-    });
+    return { ...state, decor: [], trainer };
 }
 /**
  * Plain-text list of the pet's items for the terminal plugins.
@@ -3055,13 +3201,24 @@ export function itemListLines(state, cmd = "/codotchi ") {
             }
         }
     }
-    if (state.decor.length > 0) {
-        lines.push(`🏠 On the floor: ${state.decor.map((id) => itemById(id)?.emoji ?? "").join(" ")}`);
+    const placed = state.trainer?.placedItems ?? [];
+    if (placed.length > 0) {
+        lines.push(`🏠 On the stage: ${placed.map((id) => itemById(id)?.emoji ?? "").join(" ")}`);
     }
     for (const id of state.trainer?.shopOwned ?? []) {
         const item = SHOP_CATALOG.find((entry) => entry.id === id);
+        if (!item) {
+            continue;
+        }
+        const status = id === state.trainer?.wornHat ? "worn"
+            : placed.includes(id) ? "on the stage" : "owned";
+        const hint = placed.includes(id) ? " to put it away" : isStageItem(itemById(id)) ? " to put it on the stage" : "";
+        lines.push(`  ${item.emoji} ${item.name} (${status}) — ${cmd}use ${id}${hint}`);
+    }
+    for (const id of state.trainer?.brokenItems ?? []) {
+        const item = SHOP_CATALOG.find((entry) => entry.id === id);
         if (item) {
-            lines.push(`  ${item.emoji} ${item.name} (${id === state.trainer?.wornHat ? "worn" : "owned"}) — ${cmd}use ${id}`);
+            lines.push(`  ${item.emoji} ${item.name} (broken — ${cmd}buy ${id} to replace it for ${item.price} coins)`);
         }
     }
     return lines;
@@ -3567,7 +3724,8 @@ export function deserialiseSocial(data) {
         proposal,
         proposalCooldownTicks: Math.max(0, num(data["proposalCooldownTicks"], 0)),
         items: itemIds("items", MAX_ITEMS),
-        decor: itemIds("decor", MAX_DECOR).filter((id) => itemById(id).kind === "decor"),
+        // Old saves kept up to 3 decorations on the pet's floor; migrateFloorDecor moves them to the trainer
+        decor: itemIds("decor", 3).filter((id) => itemById(id).kind === "decor"),
     };
 }
 // ---------------------------------------------------------------------------
@@ -3846,23 +4004,60 @@ const MAX_SCOOP_COINS = 2147483647; // Kotlin Int maximum, shared save format.
 const COIN_REWARDS = {
     call: 5, minigame: 5, minigame_loss: 1, code: 1, commit: 5,
     daily: 10, daily_bonus: 15, evolve: 25, achievement: 25,
+    minigame_coin_flip: 3, minigame_left_right: 5, minigame_higher_lower: 7,
+    level_up: 5, level_milestone: 20,
 };
 const COIN_DAILY_CAPS = {
     call: 50, minigame: 30, minigame_loss: 5, code: 20, commit: 30, daily: 30, daily_bonus: 15,
 };
+/** Sources that share another source's daily cap. */
+const COIN_CAP_BUCKET = {
+    minigame_coin_flip: "minigame", minigame_left_right: "minigame", minigame_higher_lower: "minigame",
+};
+/** Scoop Coins for each trainer level reached; every LEVEL_COIN_MILESTONE-th level adds the milestone bonus. */
+export const LEVEL_UP_COINS = 5;
+export const LEVEL_MILESTONE_COINS = 20;
+export const LEVEL_COIN_MILESTONE = 5;
+/** Coin source for a mini-game win: coin flip pays least, higher/lower most. */
+export function minigameCoinSource(game) {
+    const key = minigameStatsKey(game);
+    if (key === "coin_flip" || key === "blackjack") {
+        return "minigame_coin_flip";
+    }
+    if (key === "left_right" || key === "higher_lower") {
+        return `minigame_${key}`;
+    }
+    return "minigame";
+}
+/** Scoop Coins a mini-game win pays before the daily cap. */
+export function minigameWinCoins(game) {
+    return COIN_REWARDS[minigameCoinSource(game)] ?? 0;
+}
+/** Coin sources for reaching each level after `from` up to `to`. */
+function levelCoinSources(from, to) {
+    const sources = [];
+    for (let level = from + 1; level <= to; level++) {
+        sources.push("level_up");
+        if (level % LEVEL_COIN_MILESTONE === 0) {
+            sources.push("level_milestone");
+        }
+    }
+    return sources;
+}
 function earnScoopCoins(trainer, sources, day) {
     const coinsToday = trainer.coinDay === day ? { ...trainer.coinsToday } : {};
     let scoopCoins = trainer.scoopCoins;
     for (const source of sources) {
         const reward = COIN_REWARDS[source] ?? 0;
-        const cap = COIN_DAILY_CAPS[source];
+        const bucket = COIN_CAP_BUCKET[source] ?? source;
+        const cap = COIN_DAILY_CAPS[bucket];
         if (cap === undefined) {
             scoopCoins += reward;
         }
         else {
-            const alreadyEarned = coinsToday[source] ?? 0;
-            const earned = Math.min(reward, cap - alreadyEarned);
-            coinsToday[source] = alreadyEarned + earned;
+            const alreadyEarned = coinsToday[bucket] ?? 0;
+            const earned = Math.max(0, Math.min(reward, cap - alreadyEarned));
+            coinsToday[bucket] = alreadyEarned + earned;
             scoopCoins += earned;
         }
     }
@@ -3918,7 +4113,7 @@ function bump(counters, key) {
  * @param answeredCall - The action answered an attention call.
  * @returns The state with progression applied.
  */
-export function awardXp(state, source, now = Date.now(), answeredCall = false) {
+export function awardXp(state, source, now = Date.now(), answeredCall = false, coinOptions = {}) {
     const t = state.trainer;
     const day = localDayKey(now);
     const hour = localHourKey(now);
@@ -3956,7 +4151,18 @@ export function awardXp(state, source, now = Date.now(), answeredCall = false) {
     }
     const daily = advanceDailies(state.dailies, state, t.counters, counters, day);
     amount += daily.xp;
-    const coinSources = sources.map((src) => src === "boss_battle" ? "minigame" : src);
+    const coinSources = sources.flatMap((src) => {
+        if (src === "call") {
+            return coinOptions.noCallCoins ? [] : ["call"];
+        }
+        if (coinOptions.noActionCoins) {
+            return [];
+        }
+        if (src === "minigame" && coinOptions.minigame) {
+            return [minigameCoinSource(coinOptions.minigame)];
+        }
+        return [src === "boss_battle" ? "minigame" : src];
+    });
     for (const event of daily.events) {
         if (event.startsWith("daily_challenge_done_")) {
             coinSources.push("daily");
@@ -3995,6 +4201,7 @@ export function awardXp(state, source, now = Date.now(), answeredCall = false) {
     if (level > t.level) {
         events.unshift("trainer_level_up");
     }
+    coinSources.push(...levelCoinSources(t.level, level));
     const petXp = state.petXp + amount;
     const petLevel = levelProgress(petXp).level;
     if (petLevel > state.petLevel) {
@@ -4100,6 +4307,35 @@ export function deserialiseTrainer(raw) {
             SHOP_HATS.some((hat) => hat.id === r.wornHat) ? { wornHat: r.wornHat } : {}),
         ...(typeof r.lastShopToyAt === "number" && Number.isFinite(r.lastShopToyAt) ? { lastShopToyAt: r.lastShopToyAt } : {}),
         ...(typeof r.shopEnergyUse === "string" ? { shopEnergyUse: r.shopEnergyUse } : {}),
+        ...deserialiseStageItems(r),
+    };
+}
+/** The trainer's stage items, wear and broken list, keeping only known toys and decorations. */
+function deserialiseStageItems(r) {
+    const stageIds = (v) => Array.isArray(v)
+        ? [...new Set(v.filter((id) => typeof id === "string" && isStageItem(itemById(id))))] : [];
+    const owned = Array.isArray(r.shopOwned) ? r.shopOwned : [];
+    const placed = stageIds(r.placedItems).filter((id) => owned.includes(id));
+    const placedItems = [
+        ...placed.filter((id) => itemById(id).kind === "toy").slice(0, MAX_STAGE_TOYS),
+        ...placed.filter((id) => itemById(id).kind === "decor").slice(0, MAX_DECOR),
+    ];
+    const itemWear = {};
+    if (r.itemWear !== null && typeof r.itemWear === "object" && !Array.isArray(r.itemWear)) {
+        for (const [id, w] of Object.entries(r.itemWear)) {
+            const wear = w;
+            if (isStageItem(itemById(id)) && wear !== null && typeof wear === "object" &&
+                typeof wear.breakAt === "number" && Number.isFinite(wear.breakAt) &&
+                typeof wear.daysLeft === "number" && Number.isFinite(wear.daysLeft)) {
+                itemWear[id] = { breakAt: wear.breakAt, daysLeft: wear.daysLeft };
+            }
+        }
+    }
+    const brokenItems = stageIds(r.brokenItems).filter((id) => !owned.includes(id));
+    return {
+        ...(placedItems.length > 0 ? { placedItems } : {}),
+        ...(Object.keys(itemWear).length > 0 ? { itemWear } : {}),
+        ...(brokenItems.length > 0 ? { brokenItems } : {}),
     };
 }
 /** XP for each completed daily challenge. Uncapped, but each pays once a day. */
@@ -4470,6 +4706,6 @@ export function deserialiseState(data) {
         ...deserialiseSocial(data),
         companion: deserialiseCompanion(data["companion"], getString("spriteType", "classic")),
     };
-    return withDerivedFields(partial);
+    return withDerivedFields(migrateFloorDecor(partial));
 }
 //# sourceMappingURL=gameEngine.js.map
