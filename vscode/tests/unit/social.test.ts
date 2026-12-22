@@ -355,16 +355,18 @@ describe("items", () => {
     assert.ok(next.events.includes(`friend_gift_item_${ITEM_CATALOG[0].id}`));
   });
 
-  it("useItem: food feeds, a toy cheers up, decor goes on the floor", () => {
+  it("useItem: food feeds, toys and decorations go on the stage", () => {
     const base = makePet({ hunger: 50, happiness: 50, items: ["fish", "yarn", "plant", "flower", "lantern", "star"] });
     const ate = useItem(base, "fish");
     assert.equal(ate.hunger, 50 + ITEM_FOOD_HUNGER);
     assert.ok(!ate.items.includes("fish"));
     assert.ok(ate.events.includes("item_used_fish"));
-    assert.equal(useItem(base, "yarn").happiness, 50 + ITEM_TOY_HAPPINESS);
+    assert.deepEqual(useItem(base, "yarn").trainer.placedItems, ["yarn"]);
     let s = base;
     for (const d of ["plant", "flower", "lantern", "star"]) { s = useItem(s, d); }
-    assert.deepEqual(s.decor, ["flower", "lantern", "star"], "only MAX_DECOR stay; the oldest goes");
+    assert.deepEqual(s.trainer.placedItems, ["plant", "flower"], "only MAX_DECOR go out; the rest are kept");
+    assert.ok(s.events.includes("item_kept_star"));
+    assert.deepEqual(s.trainer.shopOwned, ["plant", "flower", "lantern", "star"]);
     assert.deepEqual(useItem(base, "apple").events, ["item_refused"]);
     assert.deepEqual(useItem({ ...base, sleeping: true }, "fish").events, ["item_refused"]);
     assert.match(itemActionMessage(ate, "fish"), /ate the fish/);
@@ -387,24 +389,28 @@ describe("items", () => {
     assert.equal(withRandom(0, () => tick(s, false, false, NO_CALLS)).items.length, MAX_ITEMS);
   });
 
-  it("items and decor survive a save; unknown ids are dropped", () => {
-    const s = makePet({ items: ["apple", "teddy"], decor: ["plant"] });
+  it("items and stage decorations survive a save; unknown ids are dropped", () => {
+    const s = useItem(makePet({ items: ["apple", "teddy", "plant"] }), "plant");
     const r = roundTrip(s);
     assert.deepEqual(r.items, ["apple", "teddy"]);
-    assert.deepEqual(r.decor, ["plant"]);
+    assert.deepEqual(r.trainer.placedItems, ["plant"]);
+    assert.deepEqual(r.trainer.itemWear, s.trainer.itemWear);
     const raw = serialiseState(s) as Record<string, unknown>;
     raw.items = ["apple", "laser-sword", 7];
-    raw.decor = ["apple", "plant"];
+    raw.decor = ["apple", "flower"];
     const loaded = deserialiseState(raw);
     assert.deepEqual(loaded.items, ["apple"]);
-    assert.deepEqual(loaded.decor, ["plant"], "only decorations go on the floor");
+    assert.deepEqual(loaded.trainer.placedItems, ["plant", "flower"], "only decorations go on the stage");
   });
 
   it("itemListLines lists the bag with counts and the floor", () => {
-    const lines = itemListLines({ name: "Mittens", items: ["apple", "apple", "ball"], decor: ["plant"] });
+    const trainer = { ...makePet().trainer, shopOwned: ["plant", "kite"], placedItems: ["plant"], brokenItems: ["ball"] };
+    const lines = itemListLines({ name: "Mittens", items: ["apple", "apple", "ball"], decor: [], trainer });
     assert.ok(lines[0].includes("(3/12)"));
     assert.ok(lines.some((l) => l.includes("🍎 apple ×2") && l.includes("/codotchi use apple")));
-    assert.ok(lines.some((l) => l.includes("On the floor: 🪴")));
+    assert.ok(lines.some((l) => l.includes("On the stage: 🪴")));
+    assert.ok(lines.some((l) => l.includes("kite (owned)") && l.includes("to put it on the stage")));
+    assert.ok(lines.some((l) => l.includes("ball (broken") && l.includes("/codotchi buy ball")));
     assert.match(itemListLines({ name: "Mittens", items: [], decor: [] })[0], /no items yet/);
   });
 });

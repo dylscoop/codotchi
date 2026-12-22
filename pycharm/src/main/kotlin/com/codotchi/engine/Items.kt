@@ -31,8 +31,20 @@ val ITEM_CATALOG: List<ItemDef> = listOf(
 
 /** Most items the pet can carry; a new one is lost when the bag is full. */
 const val MAX_ITEMS: Int = 12
-/** Most decorations on the floor at once; placing another replaces the oldest. */
-const val MAX_DECOR: Int = 3
+/** Most decorations on the stage at once. */
+const val MAX_DECOR: Int = 2
+/** Most toys on the stage at once. */
+const val MAX_STAGE_TOYS: Int = 3
+/** A toy breaks after this many game days on the stage (random in the range), or TOY_LIFE_MS, whichever is first. */
+val TOY_LIFE_DAYS: IntRange = 5..15
+const val TOY_LIFE_MS: Long = 2L * 24 * 60 * 60 * 1000
+/** A decoration breaks after this many game days on the stage, or 1–2 real weeks, whichever is first. */
+val DECOR_LIFE_DAYS: IntRange = 50..80
+val DECOR_LIFE_MS: LongRange = (7L * 24 * 60 * 60 * 1000)..(14L * 24 * 60 * 60 * 1000)
+/** Chance each tick that an awake pet plays with a toy on the stage. */
+const val STAGE_TOY_PLAY_CHANCE: Double = 1.0 / 200
+/** Happiness from playing with a toy on the stage. */
+const val STAGE_TOY_PLAY_HAPPINESS: Int = 5
 /** Hunger from eating a food item. */
 const val ITEM_FOOD_HUNGER: Int = 15
 /** Happiness from playing with a toy item. */
@@ -57,7 +69,6 @@ internal val SHOP_DURABLE_PRICES = mapOf(
     "ball" to 50, "yarn" to 60, "kite" to 70, "teddy" to 80,
     "plant" to 100, "flower" to 125, "lantern" to 150, "star" to 200,
 )
-internal const val SHOP_TOY_COOLDOWN_MS = 60_000L
 
 internal val SHOP_HATS = listOf(
     ShopEntry("cap", "hat", "🧢", "baseball cap", 250),
@@ -74,6 +85,9 @@ val SHOP_CATALOG = SHOP_CONSUMABLES + ITEM_CATALOG.mapNotNull { item ->
 /** The item with this id, or null. */
 fun itemById(id: String): ItemDef? = ITEM_CATALOG.firstOrNull { it.id == id }
     ?: SHOP_CONSUMABLES.firstOrNull { it.id == id }?.let { ItemDef(it.id, it.kind, it.emoji, it.name) }
+
+/** True for items that go on the stage instead of being used up. */
+fun isStageItem(item: ItemDef?): Boolean = item?.kind == "toy" || item?.kind == "decor"
 
 /** A random item id. */
 fun randomItemId(rand: () -> Double = { Random.nextDouble() }): String =

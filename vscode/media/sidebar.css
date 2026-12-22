@@ -639,6 +639,13 @@ body.font-large  { font-size: 16px; }
 .item-btn {
   padding: 2px 4px;
 }
+.item-btn.on-stage {
+  outline: 2px solid #7ec699;
+  outline-offset: -2px;
+}
+.item-btn.broken {
+  opacity: 0.5;
+}
 #btn-shop {
   margin-top: 6px;
 }

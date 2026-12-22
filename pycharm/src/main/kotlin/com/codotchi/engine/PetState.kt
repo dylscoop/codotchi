@@ -312,4 +312,18 @@ data class TrainerProgress(
     val lastShopToyAt: Long? = null,
     val shopEnergyUse: String? = null,
     val wornHat: String? = null,
+    /** Owned toys and decorations out on the stage, in placement order (see MAX_STAGE_TOYS, MAX_DECOR). */
+    val placedItems: List<String> = emptyList(),
+    /** Wear on each owned toy or decoration, set the first time it goes on the stage. */
+    val itemWear: Map<String, ItemWear> = emptyMap(),
+    /** Toys and decorations that broke; buy one again in the shop to replace it. */
+    val brokenItems: List<String> = emptyList(),
+)
+
+/** How long an owned toy or decoration lasts: whichever runs out first breaks it. */
+data class ItemWear(
+    /** Wall-clock ms when it breaks. */
+    val breakAt: Long,
+    /** Game days on the stage left before it breaks. */
+    val daysLeft: Int,
 )

@@ -401,8 +401,24 @@ fun trainerFromRaw(raw: Map<*, *>?): TrainerProgress {
         lastShopToyAt = (raw["lastShopToyAt"] as? Number)?.toLong(),
         shopEnergyUse = raw["shopEnergyUse"] as? String,
         wornHat = (raw["wornHat"] as? String)?.takeIf { it in hats && it in owned },
+        placedItems = stageIdsFromRaw(raw["placedItems"]).filter { it in owned }.let { placed ->
+            placed.filter { itemById(it)!!.kind == "toy" }.take(MAX_STAGE_TOYS) +
+                placed.filter { itemById(it)!!.kind == "decor" }.take(MAX_DECOR)
+        },
+        itemWear = (raw["itemWear"] as? Map<*, *>)?.entries?.mapNotNull { (id, w) ->
+            val wear = w as? Map<*, *>
+            val breakAt = (wear?.get("breakAt") as? Number)?.toDouble()
+            val daysLeft = (wear?.get("daysLeft") as? Number)?.toDouble()
+            if (id is String && isStageItem(itemById(id)) && breakAt != null && breakAt.isFinite() &&
+                daysLeft != null && daysLeft.isFinite()) id to ItemWear(breakAt.toLong(), daysLeft.toInt()) else null
+        }?.toMap().orEmpty(),
+        brokenItems = stageIdsFromRaw(raw["brokenItems"]).filter { it !in owned },
     )
 }
+
+/** Known toy and decoration ids from a saved list, without duplicates. */
+private fun stageIdsFromRaw(v: Any?): List<String> =
+    (v as? List<*>)?.filterIsInstance<String>()?.filter { isStageItem(itemById(it)) }?.distinct().orEmpty()
 
 // ---------------------------------------------------------------------------
 // Daily challenges (mirrors the Daily challenges section of gameEngine.ts)

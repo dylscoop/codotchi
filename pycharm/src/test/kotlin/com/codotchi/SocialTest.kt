@@ -367,15 +367,17 @@ class SocialTest {
     }
 
     @Test
-    fun `useItem feeds, cheers up, or decorates the floor`() {
+    fun `useItem feeds, and puts toys and decorations on the stage`() {
         val base = makePet().copy(hunger = 50, happiness = 50, items = listOf("fish", "yarn", "plant", "flower", "lantern", "star"))
         val ate = useItem(base, "fish")
         assertEquals(50 + ITEM_FOOD_HUNGER, ate.hunger)
         assertFalse("fish" in ate.items)
-        assertEquals(50 + ITEM_TOY_HAPPINESS, useItem(base, "yarn").happiness)
+        assertEquals(listOf("yarn"), useItem(base, "yarn").trainer.placedItems)
         var s = base
         for (d in listOf("plant", "flower", "lantern", "star")) s = useItem(s, d)
-        assertEquals(listOf("flower", "lantern", "star"), s.decor)
+        assertEquals(listOf("plant", "flower"), s.trainer.placedItems)
+        assertTrue("item_kept_star" in s.events)
+        assertEquals(listOf("plant", "flower", "lantern", "star"), s.trainer.shopOwned)
         assertEquals(listOf("item_refused"), useItem(base, "apple").events)
         assertEquals(listOf("item_refused"), useItem(base.copy(sleeping = true), "fish").events)
     }
@@ -393,17 +395,49 @@ class SocialTest {
     }
 
     @Test
-    fun `items and decor survive a save, unknown ids dropped`() {
-        val s = makePet().copy(items = listOf("apple", "teddy"), decor = listOf("plant"))
+    fun `items and stage decorations survive a save, unknown ids dropped`() {
+        val s = useItem(makePet().copy(items = listOf("apple", "teddy", "plant")), "plant")
         val r = roundTrip(s)
         assertEquals(listOf("apple", "teddy"), r.items)
-        assertEquals(listOf("plant"), r.decor)
+        assertEquals(listOf("plant"), r.trainer.placedItems)
+        assertEquals(s.trainer.itemWear, r.trainer.itemWear)
         val loaded = loadEdited(s) { json ->
             json.add("items", JsonParser.parseString("""["apple","laser-sword",7]"""))
-            json.add("decor", JsonParser.parseString("""["apple","plant"]"""))
+            json.add("decor", JsonParser.parseString("""["apple","flower","lantern","star"]"""))
         }
         assertEquals(listOf("apple"), loaded.items)
-        assertEquals(listOf("plant"), loaded.decor)
+        assertEquals(emptyList<String>(), loaded.decor)
+        assertEquals(listOf("plant", "flower"), loaded.trainer.placedItems)
+        assertTrue("lantern" in loaded.trainer.shopOwned)
+    }
+
+    @Test
+    fun `stage caps, wear, breaking, replacing and toy play match TypeScript`() {
+        val pet = makePet().copy(happiness = 50)
+        var s = pet.copy(trainer = pet.trainer.copy(
+            shopOwned = listOf("ball", "yarn", "kite", "teddy", "plant", "flower", "lantern"), scoopCoins = 50))
+        for (id in listOf("ball", "yarn", "kite", "plant", "flower")) s = useItem(s, id, 1000L, { 0.0 })
+        assertEquals(listOf("ball", "yarn", "kite", "plant", "flower"), s.trainer.placedItems)
+        assertEquals(listOf("stage_full_toy"), useItem(s, "teddy").events)
+        assertEquals(listOf("stage_full_decor"), useItem(s, "lantern").events)
+        assertEquals(ItemWear(1000L + TOY_LIFE_MS, TOY_LIFE_DAYS.first), s.trainer.itemWear["ball"])
+        assertEquals(ItemWear(1000L + DECOR_LIFE_MS.first, DECOR_LIFE_DAYS.first), s.trainer.itemWear["plant"])
+        val aged = tickStageItems(s, s.copy(ageDays = s.ageDays + 2), 2000L, { 1.0 })
+        assertEquals(TOY_LIFE_DAYS.first - 2, aged.trainer.itemWear["ball"]!!.daysLeft)
+        val broken = tickStageItems(s, s, 1000L + TOY_LIFE_MS, { 1.0 })
+        assertTrue("item_broke_ball" in broken.events)
+        assertFalse("ball" in broken.trainer.shopOwned)
+        assertEquals(listOf("ball", "yarn", "kite"), broken.trainer.brokenItems)
+        val replaced = buyItem(broken, "ball")
+        assertEquals(listOf("shop_replaced_ball"), replaced.events)
+        assertFalse("ball" in replaced.trainer.brokenItems)
+        assertNull(replaced.trainer.itemWear["ball"])
+        val removed = useItem(s, "ball")
+        assertEquals(listOf("item_removed_ball"), removed.events)
+        assertEquals(s.trainer.itemWear, removed.trainer.itemWear)
+        val played = tickStageItems(s, s, 1500L, { 0.0 })
+        assertTrue("toy_played_ball" in played.events)
+        assertEquals(s.happiness + STAGE_TOY_PLAY_HAPPINESS, played.happiness)
     }
 
     @Test

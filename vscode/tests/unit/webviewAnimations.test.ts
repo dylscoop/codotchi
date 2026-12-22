@@ -1765,7 +1765,7 @@ describe("item catalogue in the webview (sidebar.js ITEM_INFO)", () => {
     assert.ok(html.indexOf('id="inventory-panel"') > html.indexOf("<!-- /#action-area -->"), "Shop & Items sits below the actions");
     assert.match(html, /<section id="inventory-panel" class="inventory-panel hidden"/, "Shop & Items starts collapsed");
     assert.match(sidebarSource, /renderSocial\(state\);\s*renderItems\(state\);/);
-    assert.match(sidebarSource, /var decor = state && state\.alive/);
+    assert.match(sidebarSource, /var placed = state && state\.alive && state\.trainer \? \(state\.trainer\.placedItems/);
   });
   it("matches ITEM_CATALOG in gameEngine.ts and Items.kt", () => {
     const ts = fs.readFileSync(path.join(repoRoot, "packages/core/src/gameEngine.ts"), "utf8");

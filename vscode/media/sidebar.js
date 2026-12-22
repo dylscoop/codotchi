@@ -666,7 +666,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
         shopStatus.textContent = humaniseEvent(event, state.name, state) || "";
       }
     });
-    var key = [shopKind, balance, owned.join(","), trainer.wornHat, state.stage, state.sick, state.paused].join("|");
+    var broken = trainer.brokenItems || [];
+    var key = [shopKind, balance, owned.join(","), broken.join(","), trainer.wornHat, state.stage, state.sick, state.paused].join("|");
     if (key === shopKey) { return; }
     shopKey = key;
     shopList.textContent = "";
@@ -678,7 +679,10 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       var worn = wearable && trainer.wornHat === item.id;
       button.disabled = wearable ? state.paused || state.stage === "egg" : cannotBuy(item);
       button.textContent = item.emoji + " " + item.name + " · " +
-        (wearable ? (worn ? "Remove" : "Wear · Owned") : (isOwned ? "Owned" : item.price + " coins"));
+        (wearable ? (worn ? "Remove" : "Wear · Owned")
+          : isOwned ? "Owned"
+          : broken.indexOf(item.id) !== -1 ? "Replace · " + item.price + " coins"
+          : item.price + " coins");
       button.addEventListener("click", function () {
         if (wearable) {
           setPendingPurchase(null);
@@ -700,14 +704,18 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var items = state.alive ? (state.items || []) : [];
     if (!socialEnabled || !state.visit || !state.friend || state.visit.gifted || state.sleeping) { giftPicking = false; }
     var owned = state.alive && !giftPicking && state.trainer ? (state.trainer.shopOwned || []) : [];
+    var placed = state.trainer ? (state.trainer.placedItems || []) : [];
+    var broken = state.alive && !giftPicking && state.trainer ? (state.trainer.brokenItems || []) : [];
     items = items.concat(owned.filter(function (id) { return ITEM_INFO[id] && ITEM_INFO[id][2] !== "hat" && items.indexOf(id) === -1; }));
-    itemsBar.classList.toggle("hidden", items.length === 0);
-    if (items.length === 0) { itemsKey = ""; return; }
+    var shown = items.concat(broken.filter(function (id) { return ITEM_INFO[id] && items.indexOf(id) === -1; }));
+    itemsBar.classList.toggle("hidden", shown.length === 0);
+    if (shown.length === 0) { itemsKey = ""; return; }
     itemsHint.textContent = giftPicking
       ? "🎁 Pick a gift for " + state.friend.name + ":"
-      : "🎒 Items (" + items.length + "): click one to use it";
-    var disabled = !!(state.sleeping || state.paused);
-    var key = [items.join(","), giftPicking, disabled, state.stage].join("|");
+      : "🎒 Items (" + items.length + "): click food or care to use it, a toy or decoration to put it on the stage or away";
+    var disabled = !!state.paused;
+    var asleep = !!state.sleeping;
+    var key = [shown.join(","), placed.join(","), giftPicking, disabled, asleep, state.stage].join("|");
     if (key === itemsKey) { return; }
     itemsKey = key;
     var counts = {};
@@ -720,11 +728,16 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     itemsList.textContent = "";
     order.forEach(function (id) {
       var info = ITEM_INFO[id];
+      var stageItem = info[2] === "toy" || info[2] === "decor";
+      var onStage = placed.indexOf(id) !== -1;
       var btn = document.createElement("button");
-      btn.className = "action-btn item-btn";
+      btn.className = "action-btn item-btn" + (onStage ? " on-stage" : "");
       btn.textContent = info[0] + (counts[id] > 1 ? " ×" + counts[id] : "");
-      btn.title = (giftPicking ? "Give the " : info[2] === "food" ? "Eat the " : info[2] === "toy" ? "Play with the " : info[2] === "care" ? "Use the " : "Put on the floor: ") + info[1];
-      btn.disabled = disabled || (!giftPicking && info[2] === "food" && state.stage === "egg");
+      if (stageItem && !giftPicking) { btn.setAttribute("aria-pressed", String(onStage)); }
+      btn.title = giftPicking ? "Give the " + info[1]
+        : stageItem ? (onStage ? "Put the " + info[1] + " away" : "Put the " + info[1] + " on the stage")
+        : (info[2] === "food" ? "Eat the " : "Use the ") + info[1];
+      btn.disabled = disabled || (!stageItem && asleep) || (!giftPicking && info[2] === "food" && state.stage === "egg");
       btn.addEventListener("click", function () {
         if (giftPicking) {
           giftPicking = false;
@@ -733,6 +746,15 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
           vscode.postMessage({ command: "use_item", itemId: id });
         }
       });
+      itemsList.appendChild(btn);
+    });
+    broken.forEach(function (id) {
+      if (!ITEM_INFO[id] || items.indexOf(id) !== -1) { return; }
+      var btn = document.createElement("button");
+      btn.className = "action-btn item-btn broken";
+      btn.textContent = ITEM_INFO[id][0] + " 🔧";
+      btn.title = "The " + ITEM_INFO[id][1] + " is broken. Replace it in the shop.";
+      btn.disabled = true;
       itemsList.appendChild(btn);
     });
   }
@@ -4130,19 +4152,31 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     spriteCtx.restore();
   }
 
-  /** Decorations the pet placed, as emoji spaced along the back of the floor. */
+  /** When each stage toy last got played with (ms), for its bounce. */
+  var toyPlayedAt = {};
+  var TOY_BOUNCE_MS = 1200;
+
+  /** Decorations along the back of the stage and toys on the floor in front (the trainer's placed items). */
   function drawDecor(state) {
-    var decor = state && state.alive ? (state.decor || []) : [];
-    if (decor.length === 0 || stageGame) { return; }
+    var placed = state && state.alive && state.trainer ? (state.trainer.placedItems || []) : [];
+    if (placed.length === 0 || stageGame) { return; }
+    var decor = placed.filter(function (id) { return ITEM_INFO[id] && ITEM_INFO[id][2] === "decor"; });
+    var toys = placed.filter(function (id) { return ITEM_INFO[id] && ITEM_INFO[id][2] === "toy"; });
     var W = spriteCanvas.width;
+    var H = spriteCanvas.height;
+    var now = Date.now();
     spriteCtx.save();
-    spriteCtx.font = "14px sans-serif";
     spriteCtx.textAlign = "center";
     spriteCtx.textBaseline = "bottom";
+    spriteCtx.font = "14px sans-serif";
     for (var i = 0; i < decor.length; i++) {
-      var info = ITEM_INFO[decor[i]];
-      if (!info) { continue; }
-      spriteCtx.fillText(info[0], Math.round(W * (i + 1) / (decor.length + 1)), spriteCanvas.height - 10);
+      spriteCtx.fillText(ITEM_INFO[decor[i]][0], Math.round(W * (i + 1) / (decor.length + 1)), H - 14);
+    }
+    spriteCtx.font = "12px sans-serif";
+    for (var j = 0; j < toys.length; j++) {
+      var since = now - (toyPlayedAt[toys[j]] || 0);
+      var hop = REDUCED_MOTION || since > TOY_BOUNCE_MS ? 0 : Math.round(Math.abs(Math.sin(since / 120)) * 10 * (1 - since / TOY_BOUNCE_MS));
+      spriteCtx.fillText(ITEM_INFO[toys[j]][0], Math.round(W * (j + 0.5) / Math.max(3, toys.length)), H - 2 - hop);
     }
     spriteCtx.restore();
   }
@@ -4515,6 +4549,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
     }
     if (events.indexOf("fed_snack")     !== -1) { pushReaction("fed_snack",     nowMs); }
+    events.forEach(function (event) {
+      if (event.indexOf("toy_played_") === 0) {
+        toyPlayedAt[event.slice("toy_played_".length)] = nowMs;
+        pushReaction("played", nowMs);
+      }
+    });
     if (events.indexOf("played")        !== -1) {
       // Classic kicks a ball; everyone else keeps the jump and spin
       pushReaction("played", nowMs, window.spriteCare.playKicks(state.spriteType, state.stage) ? window.spriteCare.KICK_MS : undefined);
@@ -5191,6 +5231,21 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
         : used[2] === "care" ? n + " used the " + used[1] + ". " + used[0]
         : n + " put the " + used[1] + " on the floor. " + used[0];
     }
+    var stageEvent = /^(item_placed|item_removed|item_kept|item_broke|toy_played|shop_replaced)_(.+)$/.exec(code);
+    if (stageEvent) {
+      var stageInfo = ITEM_INFO[stageEvent[2]];
+      if (!stageInfo) { return ""; }
+      switch (stageEvent[1]) {
+        case "item_placed": return "Put the " + stageInfo[1] + " on the stage. " + stageInfo[0];
+        case "item_removed": return "Put the " + stageInfo[1] + " away.";
+        case "item_kept": return "Kept the " + stageInfo[1] + "; the stage is full. " + stageInfo[0];
+        case "item_broke": return "The " + stageInfo[1] + " broke! Replace it in the shop. " + stageInfo[0];
+        case "toy_played": return n + " played with the " + stageInfo[1] + "! " + stageInfo[0];
+        default: return "Replaced the " + stageInfo[1] + ". " + stageInfo[0];
+      }
+    }
+    if (code === "stage_full_toy") { return "The stage already has 3 toys. Put one away first."; }
+    if (code === "stage_full_decor") { return "The stage already has 2 decorations. Put one away first."; }
     if (code.indexOf("shop_bought_") === 0) {
       var bought = ITEM_INFO[code.slice("shop_bought_".length)];
       return bought ? "Bought " + withArticleJs(bought[1]) + ". " + bought[0] : "Purchase complete.";
