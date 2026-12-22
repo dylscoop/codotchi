@@ -35,12 +35,14 @@ Each animal has five life stages: `baby`, `child`, `teen`, `adult`, `senior`.
 
 ### Random rotation pool
 
-Animals assigned at random when a new pet hatches. All entries have equal probability (1/5 each = 20%). Since v2.45.0, `snake` and `sheep` are not in the pool (`LOCKED_ANIMALS`); they only come from the `dylscoop` character pool.
+Animals assigned at random when a new pet hatches. All entries have equal probability (1/7 each ≈ 14.3%).
 
 | spriteType | Notes |
 |------------|-------|
 | `cat` | |
 | `dog` | also a zodiac animal |
+| `snake` | also a zodiac animal |
+| `sheep` | also a zodiac animal |
 | `classic` | original procedural humanoid shape — drawn at a 24 px base; its bounding box is its real size (`window.spriteClassicBox`), not a 32 × 48 grid |
 | `kangaroo` | |
 | `dragon` | also a zodiac animal |
@@ -66,7 +68,7 @@ The 12 Chinese zodiac animals. Not in the random rotation pool — accessible on
 | `dog` | Year of the Dog |
 | `pig` | Year of the Pig |
 
-> Note: `dragon` and `dog` appear in both pools. `snake` and `sheep` are no longer hatched at random; they come from the `dylscoop` pool.
+> Note: `dragon`, `snake`, `sheep` and `dog` appear in both pools — they can be obtained via random hatch **or** unlocked via character code.
 >
 > Only the rotation animals currently have sprite art. The other zodiac animals (rat, ox, tiger, rabbit, horse, monkey, rooster, pig) are drawn as the procedural classic creature until their new art lands (bulk sprite upload; tracked in `FUTURE_IDEAS.md` §1.4).
 

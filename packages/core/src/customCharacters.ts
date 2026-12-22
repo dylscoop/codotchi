@@ -10,7 +10,7 @@
  *   6. Add entry to CustomCharacters.kt (pycharm mirror).
  */
 
-import { LOCKED_ANIMALS, ROTATION_ANIMALS } from "./gameEngine.js";
+import { ROTATION_ANIMALS } from "./gameEngine.js";
 
 export interface CustomCharacterToasts {
   patted:      string;
@@ -258,7 +258,7 @@ export const CUSTOM_CHARACTERS: CustomCharacter[] = [
 
 /** Passcodes that randomly select one spriteType from a pool instead of a fixed character. */
 export const CUSTOM_CHARACTER_POOLS: Record<string, string[]> = {
-  "dylscoop": [...ROTATION_ANIMALS, ...LOCKED_ANIMALS, "tim", "stu"],
+  "dylscoop": [...ROTATION_ANIMALS, "tim", "stu"],
 };
 
 /** Look up a custom character by passcode. Returns undefined if not found. */

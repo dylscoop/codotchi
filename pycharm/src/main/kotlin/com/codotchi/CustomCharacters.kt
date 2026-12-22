@@ -1,6 +1,5 @@
 package com.codotchi
 
-import com.codotchi.engine.LOCKED_ANIMALS
 import com.codotchi.engine.ROTATION_ANIMALS
 
 /**
@@ -262,7 +261,7 @@ val CUSTOM_CHARACTERS: List<CustomCharacter> = listOf(
 
 /** Passcodes that randomly select one spriteType from a pool instead of a fixed character. */
 val CUSTOM_CHARACTER_POOLS: Map<String, List<String>> = mapOf(
-    "dylscoop" to (ROTATION_ANIMALS + LOCKED_ANIMALS + listOf("tim", "stu")),
+    "dylscoop" to (ROTATION_ANIMALS + listOf("tim", "stu")),
 )
 
 /** Look up a custom character by passcode. Returns null if not found. */

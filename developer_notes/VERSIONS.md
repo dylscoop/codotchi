@@ -5,6 +5,8 @@
 | Files | What changed |
 |-------|--------------|
 | Shared `vscode/media/sidebar.js`; `webviewAnimations.test.ts` | New `playMenuAfterGame`: a game picked from the Play dropdown reopens it when you tap OK on the result (not while sick or too tired). |
+| Shared `vscode/media/sidebar.js`, `sidebar.html` | Pat and Today's Token Cost post straight from the Play dropdown and leave it open; the Shop & Items ▸/▾ arrow is gone. |
+| `packages/core/src/gameEngine.ts`, `customCharacters.ts` (+ synced copies); PyCharm `GameEngine.kt`, `CustomCharacters.kt`; tests | Reverted the v2.45.0 change: snake and sheep are back in `ROTATION_ANIMALS` (7 animals); `LOCKED_ANIMALS` removed. |
 | `pycharm/README.md`, `plugin.xml` description, `RELEASE_PLAN.md` | New Known issues section: updating PyCharm still needs a restart (the v2.45.0 cleanup didn't avoid it). |
 | All manifests and lockfiles | Version 2.45.1. |
 
@@ -12,10 +14,10 @@
 
 | Files | What changed |
 |-------|--------------|
-| `packages/core/src/gameEngine.ts`, `customCharacters.ts` (+ synced copies); PyCharm `GameEngine.kt`, `CustomCharacters.kt` | `ROTATION_ANIMALS` drops snake and sheep (5 animals, 20% each); new `LOCKED_ANIMALS` keeps them in the `dylscoop` passcode pool. |
+| `packages/core/src/gameEngine.ts`, `customCharacters.ts` (+ synced copies); PyCharm `GameEngine.kt`, `CustomCharacters.kt` | `ROTATION_ANIMALS` drops snake and sheep (5 animals, 20% each); new `LOCKED_ANIMALS` keeps them in the `dylscoop` passcode pool. Reverted in v2.45.1. |
 | `packages/core/src/gameEngine.ts` (+ synced copies), PyCharm `Items.kt`, `GameEngine.kt` | Gift calls roll once when they fire: `GIFT_DECOR_CHANCE` 0.01 gives a random catalogue decoration, the next `GIFT_TOY_CHANCE` 0.05 a random toy (`rollGiftItem`), into the bag with `item_found_<id>`; nothing when the bag is full. Tests in `social.test.ts` / `SocialTest.kt`. |
 | Shared `vscode/media/sidebar.html`, `sidebar.js`; `vscode/src/extension.ts`; `deathless.test.ts` | Hatch confirmation: with a living pet, **Hatch!** shows an inline "This replaces <name>…" confirm (`hatch-confirm`, Yes / Cancel) before posting `new_game`; reset when the setup screen opens. `codotchi.newGame` asks with a modal warning first. |
-| `vscode/tests/unit/gameEngine.test.ts`, `customCharacterText.test.ts` | Random pool never returns snake or sheep; the `dylscoop` pool still has all nine. |
+| `vscode/tests/unit/gameEngine.test.ts`, `customCharacterText.test.ts` | Random pool never returns snake or sheep; the `dylscoop` pool still has all nine (reverted in v2.45.1). |
 | `packages/core/ASCII_ART_CREDITS.md` (+ synced copies), `asciiArt.ts`, root / OpenCode / Claude Desktop READMEs | The release blocker becomes a plain credits section; "do not publish" notices removed. |
 | `.claude/skills/release-ai-usage-codotchi/SKILL.md` (+ `.opencode` mirror) | The `ai_usage_codotchi` README template and release body credit the ASCII artists; checklist confirms the credits file ships in both zips. |
 | PyCharm `CodotchiConfigurable.kt` | Sign-in status, Sign out and phone-link turn-on touch `PasswordSafe` on a pooled thread (fixes the settings-page SlowOperations freeze). |

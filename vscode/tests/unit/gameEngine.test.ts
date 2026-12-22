@@ -387,7 +387,10 @@ describe("constants", () => {
   });
 
   it("randomSpriteType returns a value from the ROTATION_ANIMALS pool", () => {
-    const ROTATION_ANIMALS = ["cat", "dog", "classic", "kangaroo", "dragon"];
+    const ROTATION_ANIMALS = [
+      "cat", "dog", "snake", "sheep", "classic",
+      "rooster", "tiger", "kangaroo", "dragon",
+    ];
     // Run enough iterations to cover all 9 slots
     const originalRandom = Math.random;
     try {
@@ -405,8 +408,11 @@ describe("constants", () => {
     }
   });
 
-  it("randomSpriteType includes kangaroo, dragon, cat, classic and dog, never snake or sheep", () => {
-    const ROTATION_ANIMALS = ["cat", "dog", "classic", "kangaroo", "dragon"];
+  it("randomSpriteType includes kangaroo, dragon, cat, classic, and rotation-zodiac animals", () => {
+    const ROTATION_ANIMALS = [
+      "cat", "dog", "snake", "sheep", "classic",
+      "rooster", "tiger", "kangaroo", "dragon",
+    ];
     const originalRandom = Math.random;
     try {
       // Force last index → dragon
@@ -424,8 +430,6 @@ describe("constants", () => {
         assert.notEqual(randomSpriteType(), "horse");
         assert.notEqual(randomSpriteType(), "monkey");
         assert.notEqual(randomSpriteType(), "pig");
-        assert.notEqual(randomSpriteType(), "snake");
-        assert.notEqual(randomSpriteType(), "sheep");
       }
     } finally {
       Math.random = originalRandom;
