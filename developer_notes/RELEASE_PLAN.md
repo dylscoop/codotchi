@@ -190,12 +190,10 @@ real-user visits) stays in [`FUTURE_IDEAS.md`](FUTURE_IDEAS.md).
 - [ ] **2.44.0:** Scoop Coins, shop and hats implemented and tested; merge and publish the IDE release.
 - [ ] **2.45.0:** Make Friends public, agree on the first follow-ups, and publish.
 - [ ] **2.46.0:** Ship sound with mute and dedicated secret-character art.
-- [ ] **ASCII art:** the user is keeping the six sourced pieces (see
-      `packages/core/ASCII_ART_CREDITS.md`). Record the GitHub repo and
-      licence they came from in all four copies of the credits file, then
-      remove the "do not publish" notices (e.g. `opencode-codotchi/README.md`).
-      Only the terminal plugins contain them; VS Code and PyCharm are not
-      affected.
+- [x] **ASCII art (v2.45.0):** the six sourced pieces are credited in
+      `ASCII_ART_CREDITS.md`, shipped only in the terminal packages (OpenCode,
+      Claude Code, Claude Desktop) and the `ai_usage_codotchi` repo and
+      release notes. The "do not publish" notices are gone.
 - [ ] **Demo videos**, 10–15 s each, recorded by the user: hatching,
       answering a whim, the token-cost bubble, seasons, Deathless /
       Afterlife, the shop and a hat. Embedded in the READMEs as GIF/MP4.
