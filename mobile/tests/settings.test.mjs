@@ -24,6 +24,9 @@ describe("touch layout", () => {
   it("is on by default: phone menu, no stat bars, vibration and sounds", () => {
     assert.equal(DEFAULT_SETTINGS.classicButtons, false);
     assert.equal(DEFAULT_SETTINGS.showStats, false);
+    assert.equal(DEFAULT_SETTINGS.showLog, false, "the log lives in the phone until its quick setting is on");
+    assert.equal(parseSettings({ showLog: true }).showLog, true);
+    assert.equal(parseSettings({ showLog: "yes" }).showLog, false);
     assert.equal(DEFAULT_SETTINGS.haptics, true);
     assert.equal(DEFAULT_SETTINGS.sounds, true);
     const s = parseSettings({ showStats: true, haptics: "no", classicButtons: 1 });

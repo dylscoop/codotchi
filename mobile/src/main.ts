@@ -37,8 +37,9 @@ declare global {
 
 /** Kept in step with the bridge touchUi.js calls. */
 interface TouchBridge {
-  settings(): { showStats: boolean; haptics: boolean; sounds: boolean; reducedMotion: boolean };
+  settings(): { showStats: boolean; showLog: boolean; haptics: boolean; sounds: boolean; reducedMotion: boolean };
   setShowStats(on: boolean): void;
+  setShowLog(on: boolean): void;
   haptic(kind: "light" | "medium" | "heavy" | "success" | "error"): void;
   /** Share a PNG data URL (the pet photo); false if sharing isn't possible. */
   sharePhoto(dataUrl: string, name: string): Promise<boolean>;
@@ -265,8 +266,9 @@ panel.addEntryAfter(document.getElementById("btn-view-afterlife"));
 const IMPACT = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: ImpactStyle.Heavy } as const;
 
 window.__codotchiTouch = {
-  settings: () => ({ showStats: settings.showStats, haptics: settings.haptics, sounds: settings.sounds, reducedMotion: settings.reducedMotion }),
+  settings: () => ({ showStats: settings.showStats, showLog: settings.showLog, haptics: settings.haptics, sounds: settings.sounds, reducedMotion: settings.reducedMotion }),
   setShowStats: (on) => { panel.setSetting("showStats", on); },
+  setShowLog: (on) => { panel.setSetting("showLog", on); },
   haptic: (kind) => {
     if (!settings.haptics || !Capacitor.isNativePlatform()) { return; }
     const p = kind === "success" ? Haptics.notification({ type: NotificationType.Success })

@@ -37,7 +37,8 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
   {
     title: "Touch",
     fields: [
-      { key: "showStats", label: "Show stat bars", hint: "Bars under your pet. Off: your pet shows what it needs in a thought bubble. Also under Stats in the phone menu." },
+      { key: "showStats", label: "Show stat bars", hint: "Bars under your pet. Off: your pet shows what it needs in a thought bubble. Also a quick setting in the phone." },
+      { key: "showLog", label: "Show the log", hint: "What your pet has been up to, under the stage. Off: read it in the phone's Log app. Also a quick setting in the phone." },
       { key: "haptics", label: "Vibration", hint: "A buzz when you pat, feed or clean." },
       { key: "sounds", label: "Sounds" },
       { key: "classicButtons", label: "Classic buttons", hint: "The IDE layout: a grid of buttons and the stat bars, instead of the phone menu and gestures." },

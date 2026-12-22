@@ -123,8 +123,8 @@ before building; **later** means it's parked.
     the mobile-beta-release skill. **Update 2026-12-03:** archived
     (`codotchi-beta-26.apk`) and deleted with beta 1.1.30. A push to `main`
     can still recreate it until this branch's workflow merges.
-15. **Touch UI v2** (to do, noted 2026-12-22, branch
-    `docs/mobile-touch-feedback`). Feedback on the touch layer (follow-up 4):
+15. **Touch UI v2** (built 2026-12-22, branch `docs/mobile-touch-feedback`;
+    needs a device check). Feedback on the touch layer (follow-up 4):
     - The phone's actions use the IDE's groups: **Feed, Play, Care,
       Discipline**, the same as the IDE.
     - Picking a group shows its tools in a **tray under the stage**, and the
@@ -135,6 +135,18 @@ before building; **later** means it's parked.
       stage.
     - The **event log** comes off the stage and into the phone, with a quick
       setting to show it again.
+
+    Built in `touchUi.js`: the phone grid is Feed, Play, Care, Discipline,
+    Bag, Shop, Stats, Camera, Log, Friends, Sync, Menu, Settings, under two
+    quick switches (Show log, Show stats; `showLog` is a new Touch setting).
+    Feed, Care, Discipline and Bag open in the tray, which stays until its ✕,
+    Back, a minigame or leaving the game screen; a greyed-out group still
+    opens so each tile says why. Bag tiles mirror the IDE's `#items-list`
+    buttons, so a drop on the stage uses the item or puts a toy or decoration
+    on the stage or away. Shop borrows the IDE shop panel. Menu has Main menu
+    and IDE pets. **Next ideas:** drop a decoration where you let go (the
+    engine places it now), and keep bag tiles in a fixed order (placed items
+    move to the end today).
 
 **Already planned elsewhere:**
 

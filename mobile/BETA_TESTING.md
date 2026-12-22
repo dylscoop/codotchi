@@ -121,7 +121,7 @@ ever takes a leaderboard pet's phone copy.
    The IDE then writes its pet to a **secret gist** on your GitHub account
    ("Codotchi pet sync"), at most every 2 minutes and when the window loses
    focus. Each IDE writes only its own file in it.
-2. On the phone: Menu → **IDE pets** → **Sign in with GitHub**. Copy the code,
+2. On the phone: the phone → Menu → **IDE pets** → **Sign in with GitHub**. Copy the code,
    tap **Open GitHub**, enter it, then come back to the app. Use the same
    GitHub account as the IDE.
 3. Your IDE pets appear with their stats as last saved and "last seen" times.

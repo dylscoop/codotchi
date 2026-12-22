@@ -38,6 +38,8 @@ export interface MobileSettings {
   classicButtons: boolean;
   /** Stat bars and the info line under the pet (the phone's Stats toggle). */
   showStats: boolean;
+  /** The event log under the stage (the phone's Quick settings toggle); off keeps it in the phone's Log app. */
+  showLog: boolean;
   haptics: boolean;
   sounds: boolean;
   // Notifications (phone only)
@@ -82,6 +84,7 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   afterlifeName: "Afterlife",
   classicButtons: false,
   showStats: false,
+  showLog: false,
   haptics: true,
   sounds: true,
   notifyLowStats: true,

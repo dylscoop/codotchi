@@ -116,6 +116,71 @@ describe("touchUi: the thought bubble", () => {
   });
 });
 
+describe("touchUi: the phone's apps and the tray", () => {
+  const ids = (f: Record<string, boolean>): string[] => [...g.phoneApps(f)].map((a: { id: string }) => a.id);
+
+  it("leads with the IDE's action groups, then Bag and Shop", () => {
+    assert.deepEqual(ids({ shop: true }).slice(0, 6), ["feed", "play", "care", "discipline", "bag", "shop"]);
+    assert.ok(!ids({}).includes("shop"), "no shop until it has stock");
+  });
+
+  it("puts IDE pets in Menu, not on the grid, and has a Log app", () => {
+    const all = ids({ levels: true, friends: true, sync: true, shop: true, app: true });
+    assert.ok(!all.includes("ide"));
+    assert.ok(!all.includes("items"), "Bag replaces Items");
+    assert.ok(all.includes("menu") && all.includes("log") && all.includes("settings"));
+    assert.match(touchSource, /function pageMenu\(\)[\s\S]*?openIdePets\(\)/);
+  });
+
+  it("opens Feed, Care, Discipline and Bag in the tray under the stage", () => {
+    assert.deepEqual([...g.TRAY_APPS].sort(), ["bag", "care", "discipline", "feed"]);
+    assert.match(touchSource, /if \(TRAY_APPS\.indexOf\(id\) !== -1\) \{ closePhone\(\); openTray\(id\); return; \}/);
+    assert.match(touchSource, /stage\.parentNode\.insertBefore\(tray, stage\.nextSibling\)/);
+  });
+
+  it("keeps the tray open after feeding, so you can feed again", () => {
+    const tools = touchSource.slice(touchSource.indexOf("function feedTools()"), touchSource.indexOf("function bagTools()"));
+    assert.ok(!tools.includes("closePhone") && !tools.includes("closeTray"), "no tray tool closes the tray");
+    const drops = touchSource.slice(touchSource.indexOf("function dropMeal()"), touchSource.indexOf("// A care tool"));
+    assert.ok(!drops.includes("closeTray"));
+  });
+
+  it("a bag item dropped on the stage clicks its hidden IDE item button", () => {
+    assert.match(touchSource, /querySelectorAll\("#items-list button"\)/);
+    assert.match(touchSource, /startDrag\(e, icon, function \(\) \{ useBagItem\(src\); \}\)/);
+    assert.match(touchSource, /function useBagItem\(src\) \{\s*src\.click\(\);/);
+  });
+
+  it("a tapped thought bubble opens the tray that helps", () => {
+    assert.equal(g.needTarget("hunger"), "feed");
+    assert.equal(g.needTarget("poop"), "care");
+    assert.equal(g.needTarget("misbehaviour"), "discipline");
+    assert.equal(g.needTarget("play"), "play");
+    assert.equal(g.needTarget("call"), null);
+  });
+});
+
+describe("touchUi: the log is a quick setting", () => {
+  const css = fs.readFileSync(path.join(media, "touchUi.css"), "utf8");
+
+  it("hides the log under the stage unless Show log is on", () => {
+    assert.match(css, /body\.touch-ui:not\(\.touch-show-log\) #game-screen > #event-log/);
+    assert.match(touchSource, /body\.classList\.toggle\("touch-show-log", !!showLog\)/);
+  });
+
+  it("has Log and Stat bars switches in the phone, and a Log app that borrows the log", () => {
+    assert.match(touchSource, /key: "showLog"[\s\S]*?b\.setShowLog\(on\)/);
+    assert.match(touchSource, /key: "showStats"[\s\S]*?b\.setShowStats\(on\)/);
+    assert.match(touchSource, /borrow\(\$\("event-log"\), sheetBody\)/);
+  });
+
+  it("the mobile bridge offers setShowLog", () => {
+    const main = fs.readFileSync(path.join(__dirname, "../../../../mobile/src/main.ts"), "utf8");
+    assert.match(main, /setShowLog: \(on\) => \{ panel\.setSetting\("showLog", on\); \}/);
+    assert.match(main, /showLog: settings\.showLog/);
+  });
+});
+
 describe("touchUi: hooks in sidebar.js", () => {
   it("sidebar.js exposes the hooks touchUi.js calls", () => {
     assert.match(sidebarSource, /window\.__codotchiUi = \{/);
