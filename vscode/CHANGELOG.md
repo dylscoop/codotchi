@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.45.0] - Unreleased
+
+- Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.
+
 ## [2.44.2] - Unreleased
 
 - Decorations on the stage now show all the time, not only while a snack is out.

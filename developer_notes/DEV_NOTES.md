@@ -835,19 +835,13 @@ raster and sparse cache keys.
 
 ### spriteType assignment
 
-`spriteType` is assigned once by `randomSpriteType()` in `gameEngine.ts` at new-game time from the `ROTATION_ANIMALS` pool. All 8 entries have equal probability (12.5% each).
+`spriteType` is assigned once by `randomSpriteType()` in `gameEngine.ts` at new-game time from the `ROTATION_ANIMALS` pool. All 5 entries have equal probability (20% each).
 
 | spriteType | Pool | Probability |
 |------------|------|-------------|
-| `cat` | `ROTATION_ANIMALS` | 12.5% |
-| `dog` | `ROTATION_ANIMALS` | 12.5% |
-| `snake` | `ROTATION_ANIMALS` | 12.5% |
-| `sheep` | `ROTATION_ANIMALS` | 12.5% |
-| `classic` | `ROTATION_ANIMALS` | 12.5% |
-| `rooster` | `ROTATION_ANIMALS` | 12.5% |
-| `tiger` | `ROTATION_ANIMALS` | 12.5% |
-| `kangaroo` | `ROTATION_ANIMALS` | 12.5% |
-| `rat`, `ox`, `rabbit`, `dragon`, `horse`, `monkey`, `pig` | `ZODIAC_ANIMALS` (code only) | 0% (random) |
+| `cat`, `dog`, `classic`, `kangaroo`, `dragon` | `ROTATION_ANIMALS` | 20% each |
+| `snake`, `sheep` | `LOCKED_ANIMALS` (`dylscoop` passcode pool only) | 0% (random) |
+| other zodiac animals | not hatchable | 0% |
 
 Old saves without `spriteType` default to `"classic"` via `deserialiseState`.
 
