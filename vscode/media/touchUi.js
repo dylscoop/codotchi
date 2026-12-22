@@ -700,7 +700,7 @@
   var drag = null;   // { ghost, onDrop, goal, scrubbed, lastX, lastY, label }
 
   function startDrag(e, icon, onDrop, goal, label) {
-    cancelDrag();
+    endDrag();   // not hideTool: a missed drop puts the tool back on the stage
     var ghost = el("div", "touch-ghost", icon);
     body.appendChild(ghost);
     drag = { ghost: ghost, onDrop: onDrop, goal: goal || "stage", scrubbed: 0, lastX: e.clientX, lastY: e.clientY, label: label };
