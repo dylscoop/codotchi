@@ -1468,37 +1468,37 @@ class CodotchiPlugin : Disposable {
 
         val thread = Thread {
             try {
-                val watcher = FileSystems.getDefault().newWatchService()
-                stateDir.register(
-                    watcher,
-                    StandardWatchEventKinds.ENTRY_CREATE,
-                    StandardWatchEventKinds.ENTRY_MODIFY,
-                )
-                while (!Thread.currentThread().isInterrupted) {
-                    // Poll with a timeout so the thread can be interrupted
-                    val key = watcher.poll(2, TimeUnit.SECONDS) ?: continue
-                    var relevant = false
-                    for (event in key.pollEvents()) {
-                        val ctx = event.context()
-                        if (ctx is Path && ctx.toString() == "state.json") {
-                            relevant = true
+                FileSystems.getDefault().newWatchService().use { watcher ->
+                    stateDir.register(
+                        watcher,
+                        StandardWatchEventKinds.ENTRY_CREATE,
+                        StandardWatchEventKinds.ENTRY_MODIFY,
+                    )
+                    while (!Thread.currentThread().isInterrupted) {
+                        // Poll with a timeout so the thread can be interrupted
+                        val key = watcher.poll(2, TimeUnit.SECONDS) ?: continue
+                        var relevant = false
+                        for (event in key.pollEvents()) {
+                            val ctx = event.context()
+                            if (ctx is Path && ctx.toString() == "state.json") {
+                                relevant = true
+                            }
                         }
+                        key.reset()
+                        if (!relevant) continue
+
+                        // Debounce: skip if we reloaded within the last 200 ms
+                        val now = System.currentTimeMillis()
+                        if (now - lastWatcherReload.get() < 200L) continue
+
+                        // Only reload if this instance is NOT the active ticker
+                        // (if we are ticking we are the writer — no need to re-read)
+                        if (tickFuture != null) continue
+
+                        lastWatcherReload.set(now)
+                        reloadFromDisk()
                     }
-                    key.reset()
-                    if (!relevant) continue
-
-                    // Debounce: skip if we reloaded within the last 200 ms
-                    val now = System.currentTimeMillis()
-                    if (now - lastWatcherReload.get() < 200L) continue
-
-                    // Only reload if this instance is NOT the active ticker
-                    // (if we are ticking we are the writer — no need to re-read)
-                    if (tickFuture != null) continue
-
-                    lastWatcherReload.set(now)
-                    reloadFromDisk()
                 }
-                watcher.close()
             } catch (_: InterruptedException) {
                 // Normal shutdown
             } catch (_: Exception) {
@@ -1513,7 +1513,7 @@ class CodotchiPlugin : Disposable {
 
     /** Stop the file-watcher thread if it is running. */
     private fun stopFileWatcher() {
-        fileWatcherThread?.interrupt()
+        stopWatcherThread(fileWatcherThread)
         fileWatcherThread = null
     }
 
@@ -1563,29 +1563,29 @@ class CodotchiPlugin : Disposable {
 
         val thread = Thread {
             try {
-                val watcher = FileSystems.getDefault().newWatchService()
-                for (gitDir in gitDirs) {
-                    gitDir.register(
-                        watcher,
-                        StandardWatchEventKinds.ENTRY_CREATE,
-                        StandardWatchEventKinds.ENTRY_MODIFY,
-                    )
-                }
-                while (!Thread.currentThread().isInterrupted) {
-                    val key = watcher.poll(2, TimeUnit.SECONDS) ?: continue
-                    var relevant = false
-                    for (event in key.pollEvents()) {
-                        val ctx = event.context()
-                        if (ctx is Path && ctx.toString() == "COMMIT_EDITMSG") {
-                            relevant = true
+                FileSystems.getDefault().newWatchService().use { watcher ->
+                    for (gitDir in gitDirs) {
+                        gitDir.register(
+                            watcher,
+                            StandardWatchEventKinds.ENTRY_CREATE,
+                            StandardWatchEventKinds.ENTRY_MODIFY,
+                        )
+                    }
+                    while (!Thread.currentThread().isInterrupted) {
+                        val key = watcher.poll(2, TimeUnit.SECONDS) ?: continue
+                        var relevant = false
+                        for (event in key.pollEvents()) {
+                            val ctx = event.context()
+                            if (ctx is Path && ctx.toString() == "COMMIT_EDITMSG") {
+                                relevant = true
+                            }
+                        }
+                        key.reset()
+                        if (relevant) {
+                            triggerCommitActivity()
                         }
                     }
-                    key.reset()
-                    if (relevant) {
-                        triggerCommitActivity()
-                    }
                 }
-                watcher.close()
             } catch (_: InterruptedException) {
                 // Normal shutdown
             } catch (_: Exception) {
@@ -1599,8 +1599,21 @@ class CodotchiPlugin : Disposable {
     }
 
     private fun stopGitCommitWatcher() {
-        gitCommitWatcherThread?.interrupt()
+        stopWatcherThread(gitCommitWatcherThread)
         gitCommitWatcherThread = null
+    }
+
+    /**
+     * Interrupts a watcher thread and waits briefly for it to close its
+     * WatchService, so nothing keeps the plugin's classes alive when PyCharm
+     * unloads it for an update without a restart.
+     */
+    private fun stopWatcherThread(thread: Thread?) {
+        thread ?: return
+        thread.interrupt()
+        if (thread !== Thread.currentThread()) {
+            try { thread.join(1_000L) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        }
     }
 
     // ── Broadcast ──────────────────────────────────────────────────────────
@@ -1916,5 +1929,6 @@ class CodotchiPlugin : Disposable {
         stopGitCommitWatcher()
         Toolkit.getDefaultToolkit().removeAWTEventListener(awtActivityListener)
         messageBusConnection?.disconnect()
+        PhoneLinkService.shutdown()
     }
 }

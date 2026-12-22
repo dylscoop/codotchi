@@ -361,3 +361,30 @@ cost alerts left out all Claude usage.
 priced from their tokens at API-equivalent rates per model family
 (`claude-agent/opus`, `sonnet`, `haiku`, `fable`). These can be overridden in
 `codotchi-config.json`.
+
+
+## BUGFIX-235 - PyCharm settings page froze on the sign-in check
+
+**Status:** Fixed (branch `feat/2.45.0-cleanup`)
+**File:** `pycharm/src/main/kotlin/com/codotchi/CodotchiConfigurable.kt`
+
+**Problem:** Opening Settings → Codotchi read the leaderboard token from
+PasswordSafe on the UI thread, so the page could hang and PyCharm logged a
+SlowOperations error blaming Codotchi. Sign out and turning on the phone link
+did the same.
+
+**Fix:** All three now touch PasswordSafe on a pooled thread and update the
+label and buttons back on the UI thread.
+
+## BUGFIX-236 - PyCharm needed a restart to update Codotchi
+
+**Status:** Fixed, needs a manual test (branch `feat/2.45.0-cleanup`)
+**Files:** `pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt`, `PhoneLinkService.kt`
+
+**Problem:** Installing a new zip asked for a restart; `idea.log` said the
+plugin's class loader could not be unloaded. The phone link's scheduled tasks
+(on a static object) were never cancelled, and the watcher threads left their
+WatchService open.
+
+**Fix:** `CodotchiPlugin.dispose` calls the new `PhoneLinkService.shutdown()`,
+and the watcher threads close their WatchService and are joined when stopped.
