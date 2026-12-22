@@ -270,7 +270,8 @@ export declare const LOCAL_PET_GAME_CONFIG: GameConfig;
 /**
  * Config for the standalone mobile app. Mobile differences belong here, not in
  * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
- * covers, so the foreground ticker always passes isIdle = false.
+ * covers, so the foreground ticker always passes isIdle = false. While open
+ * the pet ages at the IDE's pace: one game day per 15 minutes awake.
  */
 export declare const MOBILE_GAME_CONFIG: GameConfig;
 /** The developer passcode (the `developerPasscode` setting). */
@@ -1090,15 +1091,8 @@ export declare function catchUp(state: PetState, savedAtMs: number, nowMs?: numb
 export declare const PHONE_OFFLINE_RATE_FACTOR: number;
 /** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 5. */
 export declare const OFFLINE_IDLE_POINTS_PER_HOUR: number;
-/** Game days a phone-only pet ages per real day while the phone app is closed (before the pet type's ageing multiplier). */
-export declare const PHONE_OFFLINE_GAME_DAYS_PER_DAY: number;
 /** A stat at or below this means the pet wants something; the phone sends a friendly nudge. */
 export declare const WANT_STAT_THRESHOLD: number;
-/** How the phone's offline rule treats the pet. */
-export interface OfflineOptions {
-    /** Age the pet while closed (a phone-only pet). False for a pet linked to an IDE. */
-    ages?: boolean;
-}
 /** A stat at or below this is "getting low"; the phone notifies when it gets there. */
 export declare const LOW_STAT_THRESHOLD: number;
 export declare const OFFLINE_STATS: readonly ["hunger", "happiness", "energy"];
@@ -1109,13 +1103,23 @@ export declare function offlineStatAt(state: PetState, stat: OfflineStat, second
  * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
  * A dead or paused pet, or no elapsed time, is returned unchanged.
  */
-export declare function projectOffline(state: PetState, elapsedSeconds: number, options?: OfflineOptions): PetState;
+export declare function projectOffline(state: PetState, elapsedSeconds: number): PetState;
+/** Real seconds between sleep days on the phone, before the pet type's ageing multiplier. */
+export declare const PHONE_SLEEP_DAY_COOLDOWN_SECONDS: number;
+/** Milliseconds this pet must wait between sleep days: faster-ageing types wait less. */
+export declare function phoneSleepDayCooldownMs(state: PetState): number;
+/**
+ * Going to sleep with the phone app open adds a game day (the host keeps the
+ * PHONE_SLEEP_DAY_COOLDOWN_SECONDS limit). Emits "aged_by_sleep". A dead,
+ * paused or egg pet is unchanged.
+ */
+export declare function addPhoneSleepDay(state: PetState): PetState;
 /**
  * `projectOffline` for the time since `savedAtMs` (the phone's version of
  * `catchUp`). It also marks today's calendar-day bump as done, because the
  * phone's own rule has already decided the closed-app ageing.
  */
-export declare function catchUpOffline(state: PetState, savedAtMs: number, nowMs?: number, options?: OfflineOptions): PetState;
+export declare function catchUpOffline(state: PetState, savedAtMs: number, nowMs?: number): PetState;
 /**
  * Seconds from now until each stat drops to LOW_STAT_THRESHOLD with the app
  * closed. A stat already at or below it, or one that never gets there, is left

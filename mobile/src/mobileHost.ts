@@ -19,6 +19,8 @@ import {
   type TrainerProgress,
   tick,
   catchUpOffline,
+  addPhoneSleepDay,
+  phoneSleepDayCooldownMs,
   serialiseState,
   deserialiseState,
   deserialiseTrainer,
@@ -68,6 +70,8 @@ export interface SaveFile {
   highScore: HighScore | null;
   /** When the user last did something with the pet here (ms): Sync's "played with last". 0 if never. */
   playedAt: number;
+  /** When going to sleep last added a day (ms), for the cooldown. 0 if never. */
+  sleepDayAt: number;
 }
 
 /** Before "Bring to phone" replaces the pet, the save is copied to this prefix + the time (ms). */
@@ -101,12 +105,6 @@ export interface MobileHostDeps {
   onBackground?: (pet: PetState | null, savedAt: number) => void;
   /** The app is open again (cold start or resume): cancel those notifications. */
   onForeground?: () => void;
-  /**
-   * Whether the phone is linked to an IDE (signed in). A linked pet doesn't age
-   * while the app is closed, since the IDE owns its age; a phone-only pet ages
-   * slowly (core PHONE_OFFLINE_GAME_DAYS_PER_DAY). Default: not linked.
-   */
-  isLinked?: () => Promise<boolean>;
   /** The Sync button's label ("Sync with VS Code"), or "" to hide it (not linked). */
   syncLabel?: () => string;
   /** The Sync button was pressed (main.ts runs runPhoneSync). */
@@ -135,6 +133,7 @@ export function parseSaveFile(raw: string | null): SaveFile | null {
     afterlife: parseAfterlife(d.afterlife),
     highScore: d.highScore ?? null,
     playedAt: typeof d.playedAt === "number" && Number.isFinite(d.playedAt) ? d.playedAt : 0,
+    sleepDayAt: typeof d.sleepDayAt === "number" && Number.isFinite(d.sleepDayAt) ? d.sleepDayAt : 0,
   };
 }
 
@@ -146,6 +145,7 @@ export class MobileHost {
   private writerId = "";
   private lastSavedAt = 0;
   private playedAt = 0;
+  private sleepDayAt = 0;
   private started = false;
   private timer: ReturnType<typeof setInterval> | undefined;
   private queue: Promise<unknown> = Promise.resolve();
@@ -192,6 +192,7 @@ export class MobileHost {
       this.state = save?.pet ? deserialiseState(save.pet) : null;
       this.lastSavedAt = save?.savedAt ?? 0;
       this.playedAt = save?.playedAt ?? 0;
+      this.sleepDayAt = save?.sleepDayAt ?? 0;
       this.started = true;
       this.deps.onForeground?.();
       await this.catchUpAndShow();
@@ -232,7 +233,9 @@ export class MobileHost {
       if (this.state === null) { return; }
       // MOBILE_GAME_CONFIG is the base; the user's settings (attention calls,
       // developer mode) are applied on top, as in the IDE.
+      const before = this.state;
       this.state = tick(this.state, false, false, { ...MOBILE_GAME_CONFIG, ...gameConfigFor(this.settings) }, this.now());
+      this.sleepDay(before);
       if (this.now() - this.lastSavedAt >= TICK_SAVE_INTERVAL_MS) { await this.save(); }
       this.broadcast();
     });
@@ -258,12 +261,15 @@ export class MobileHost {
           await this.save();
           this.broadcast();
           return;
-        case "state":
+        case "state": {
+          const before = this.state;
           this.state = result.next;
+          this.sleepDay(before);
           this.playedAt = this.now();
           await this.save();
           this.broadcast();
           return;
+        }
         case "host":
           // Only the high score lives with this host. Leaderboard and token-cost
           // commands don't exist on mobile (their buttons are hidden), so they're ignored.
@@ -322,12 +328,28 @@ export class MobileHost {
     await this.deps.store.set(BACKUP_INDEX_KEY, JSON.stringify(keys));
   }
 
-  /** Apply the phone offline rule (core projectOffline) since the last save, save, and show the result. */
+  /**
+   * The pet just went to sleep with the app open: add a game day (core
+   * addPhoneSleepDay), at most once per phoneSleepDayCooldownMs. A break nap
+   * doesn't count.
+   */
+  private sleepDay(before: PetState | null): void {
+    const s = this.state;
+    if (before === null || s === null || before.sleeping || !s.sleeping || s.breakNapTicksRemaining > 0) { return; }
+    if (this.sleepDayAt > 0 && this.now() - this.sleepDayAt < phoneSleepDayCooldownMs(s)) { return; }
+    const aged = addPhoneSleepDay(s);
+    if (aged !== s) { this.state = aged; this.sleepDayAt = this.now(); }
+  }
+
+  /**
+   * Apply the phone offline rule (core projectOffline) since the last save,
+   * save, and show the result. A closed app is deep idle: stats fall slowly to
+   * the idle floor and the pet doesn't age.
+   */
   private async catchUpAndShow(): Promise<void> {
     if (this.state !== null) {
       // Events from catch-up (e.g. auto_woke_up) are fresh, so they're shown.
-      const linked = await (this.deps.isLinked?.() ?? Promise.resolve(false)).catch(() => false);
-      this.state = catchUpOffline(this.state, this.lastSavedAt, this.now(), { ages: !linked });
+      this.state = catchUpOffline(this.state, this.lastSavedAt, this.now());
       await this.save();
     }
     this.broadcast();
@@ -345,6 +367,7 @@ export class MobileHost {
       afterlife: this.afterlife,
       highScore: this.highScore,
       playedAt: this.playedAt,
+      sleepDayAt: this.sleepDayAt,
     };
     await this.deps.store.set(SAVE_KEY, JSON.stringify(file));
     this.lastSavedAt = savedAt;

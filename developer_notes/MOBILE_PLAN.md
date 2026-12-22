@@ -133,12 +133,21 @@ before building; **later** means it's parked.
     - **IDE pets** moves into **Menu**.
     - New **Bag** and **Shop** icons: drag an item out of the bag onto the
       stage.
-    - The **event log** comes off the stage and into the phone, with a quick
-      setting to show it again.
+    - The **event log** moves to the bottom of the screen (shown by default),
+      and the age line (age, stage, type, class) stays under the stage. Show
+      the log and Show stat bars are in Settings → Touch only, not the phone.
+    - **Play** works again: since 2.44.1 the IDE's Play button opens a
+      dropdown inside the hidden button grid, so the phone opens the game
+      list through a new `__codotchiUi.openGames()` hook.
+    - **Ageing on the phone** (2026-12-22): one game day per 15 minutes open
+      and awake (the IDE's pace), going to sleep adds a day (at most once per
+      5 minutes, divided by the pet type's ageing multiplier; the cooldown is
+      saved), and a closed app is deep idle: stats fall slowly to the floor
+      and the pet doesn't age.
 
     Built in `touchUi.js`: the phone grid is Feed, Play, Care, Discipline,
-    Bag, Shop, Stats, Camera, Log, Friends, Sync, Menu, Settings, under two
-    quick switches (Show log, Show stats; `showLog` is a new Touch setting).
+    Bag, Shop, Stats, Camera, Log (only when the log is off the screen),
+    Friends, Sync, Menu, Settings (`showLog` is a new Touch setting).
     Feed, Care, Discipline and Bag open in the tray, which stays until its ✕,
     Back, a minigame or leaving the game screen; a greyed-out group still
     opens so each tile says why. Bag tiles mirror the IDE's `#items-list`
@@ -541,17 +550,16 @@ The original sketch, for reference:
   - While closed, stats fall at **half** the IDE idle rate
     (`PHONE_OFFLINE_RATE_FACTOR`, so `OFFLINE_IDLE_POINTS_PER_HOUR` is 5),
     still never below 20.
-  - **Ageing while closed:** a phone-only pet ages
-    `PHONE_OFFLINE_GAME_DAYS_PER_DAY` (2) game days per real day, times its
-    pet type's ageing multiplier (`projectOffline(..., { ages: true })`). A
-    pet on a phone signed in to the IDE link doesn't age while closed, since
-    the IDE owns its age (`MobileHost` `isLinked`, which is
-    `PhoneLink.isSignedIn` for now; follow-up 1 will make "linked" mean
-    paired with one IDE pet). Day boundaries crossed while closed restart
-    `wasSickToday` and forgive care mistakes but roll nothing, like idle
-    ones; the pet evolves, if due, on the next tick. `catchUpOffline` marks
-    the calendar-day bump (`applyDailyAgeBump`) as done, so a day away isn't
-    counted twice. While the app is open, it ages at IDE speed, as before.
+  - **Ageing** (revised 2026-12-22, follow-up 15): a closed app is deep
+    idle, so no pet ages while closed (it was 2 game days a real day for a
+    phone-only pet). `catchUpOffline` marks the calendar-day bump
+    (`applyDailyAgeBump`) as done, so a day away adds nothing. While the app
+    is open the pet ages at the IDE's pace, one game day per 15 minutes awake
+    (12 asleep), times the pet type's multiplier. Going to sleep with the
+    app open adds a day (core `addPhoneSleepDay`, event `aged_by_sleep`)
+    at most once per `phoneSleepDayCooldownMs` (5 minutes over the ageing
+    multiplier); `MobileHost` keeps `sleepDayAt` in the save so a restart
+    doesn't reset it. A break nap doesn't count.
   - **Nudges** (`mobile/src/notifications.ts`): one friendly nudge in the
     pet's voice (core `wantNotification`) when a stat first reaches
     `WANT_STAT_THRESHOLD` (50), not in the first hour; one plain alert when a

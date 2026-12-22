@@ -2,9 +2,9 @@ import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 import {
   buildGameConfig, catchUp, applyOfflineDecay, createPet, DEFAULT_GAME_CONFIG, MOBILE_GAME_CONFIG,
-  TICK_INTERVAL_SECONDS, type GameSettings, projectOffline, catchUpOffline, offlineStatAt, offlineLowStatTimes,
+  TICK_INTERVAL_SECONDS, type GameSettings, type PetState, projectOffline, catchUpOffline, offlineStatAt, offlineLowStatTimes,
   lowStatNotification, checkInNotification, wantNotification, offlineTimesToReach, localDateKey,
-  PHONE_OFFLINE_GAME_DAYS_PER_DAY, WANT_STAT_THRESHOLD, CARE_MISTAKE_FORGIVENESS_DAYS, OFFLINE_IDLE_POINTS_PER_HOUR, OFFLINE_STATS, LOW_STAT_THRESHOLD, IDLE_STAT_FLOOR,
+  tick, addPhoneSleepDay, phoneSleepDayCooldownMs, PHONE_SLEEP_DAY_COOLDOWN_SECONDS, WANT_STAT_THRESHOLD, OFFLINE_IDLE_POINTS_PER_HOUR, OFFLINE_STATS, LOW_STAT_THRESHOLD, IDLE_STAT_FLOOR,
 } from "../../src/gameEngine";
 
 const settings: GameSettings = {
@@ -45,6 +45,44 @@ describe("MOBILE_GAME_CONFIG", () => {
   it("is a mortal, non-dev preset", () => {
     assert.equal(MOBILE_GAME_CONFIG.devMode, false);
     assert.notEqual(MOBILE_GAME_CONFIG.immortal, true);
+  });
+
+  it("ages one game day per 15 minutes open and awake, scaled by pet type", () => {
+    const awake = { ...createPet("Pip", "codeling"), stage: "child", dayTimer: 10, ageDays: 10, sleeping: false,
+      hunger: 100, happiness: 100, energy: 100, lastAgeBumpDate: localDateKey(0) };
+    const run = (p: typeof awake) => {
+      let s: PetState = p;
+      for (let i = 0; i < (15 * 60) / TICK_INTERVAL_SECONDS; i++) {
+        s = { ...tick(s, false, false, MOBILE_GAME_CONFIG, 0), hunger: 100, happiness: 100, energy: 100, sleeping: false, poops: 0, sick: false };
+      }
+      return s.dayTimer - p.dayTimer;
+    };
+    assert.ok(Math.abs(run(awake) - 1) < 1e-6, "one day in 15 minutes");
+    assert.ok(Math.abs(run({ ...awake, petType: "bytebug" }) - 1.5) < 1e-6, "bytebug ages 1.5x");
+  });
+});
+
+describe("addPhoneSleepDay", () => {
+  const pet = { ...createPet("Pip", "codeling"), stage: "child", dayTimer: 10.25, ageDays: 10, sleeping: true, careMistakes: 0, wasSickToday: true, sick: false };
+
+  it("adds a game day and says so", () => {
+    const aged = addPhoneSleepDay(pet);
+    assert.ok(Math.abs(aged.dayTimer - 11.25) < 1e-9);
+    assert.equal(aged.ageDays, 11);
+    assert.equal(aged.wasSickToday, false, "a new day restarts the sickness flag");
+    assert.ok(aged.events.includes("aged_by_sleep"));
+  });
+
+  it("leaves an egg, a dead or a paused pet alone", () => {
+    for (const p of [{ ...pet, stage: "egg" }, { ...pet, alive: false }, { ...pet, paused: true }]) {
+      assert.equal(addPhoneSleepDay(p), p);
+    }
+  });
+
+  it("waits 5 minutes between sleep days, less for faster-ageing types", () => {
+    assert.equal(PHONE_SLEEP_DAY_COOLDOWN_SECONDS, 300);
+    assert.equal(phoneSleepDayCooldownMs(pet), 300_000);
+    assert.equal(phoneSleepDayCooldownMs({ ...pet, petType: "bytebug" }), 200_000);
   });
 });
 
@@ -116,37 +154,22 @@ describe("projectOffline (the phone's offline rule)", () => {
   it("catchUpOffline uses the time since the save, and marks today's age bump done", () => {
     const now = 1_000_000_000;
     assert.deepEqual(catchUpOffline(pet, now - HOUR * 1_000, now), { ...projectOffline(pet, HOUR), lastAgeBumpDate: localDateKey(now) });
-    assert.deepEqual(catchUpOffline(pet, now - HOUR * 1_000, now, { ages: true }), { ...projectOffline(pet, HOUR, { ages: true }), lastAgeBumpDate: localDateKey(now) });
   });
 });
 
-describe("projectOffline ageing (a phone-only pet)", () => {
+describe("projectOffline ageing (a closed app is deep idle)", () => {
   const DAY = 86_400;
   const pet = { ...createPet("Pip", "codeling"), stage: "child", dayTimer: 10.25, ageDays: 10, hunger: 90, happiness: 80, energy: 70, sleeping: false, breakNapTicksRemaining: 0 };
 
-  it("ages ${PHONE_OFFLINE_GAME_DAYS_PER_DAY} game days per real day, only when asked", () => {
-    assert.equal(PHONE_OFFLINE_GAME_DAYS_PER_DAY, 2);
-    const aged = projectOffline(pet, DAY, { ages: true });
-    assert.ok(Math.abs(aged.dayTimer - 12.25) < 1e-9);
-    assert.equal(aged.ageDays, 12);
-    assert.ok(Math.abs(projectOffline(pet, DAY / 4, { ages: true }).dayTimer - 10.75) < 1e-9);
-    assert.equal(projectOffline(pet, DAY).dayTimer, 10.25, "a linked pet doesn't age");
-    assert.equal(projectOffline({ ...pet, paused: true }, DAY, { ages: true }).dayTimer, 10.25);
+  it("doesn't age the pet, however long the app is closed", () => {
+    assert.equal(projectOffline(pet, 3 * DAY).dayTimer, 10.25);
+    assert.equal(projectOffline(pet, 3 * DAY).ageDays, 10);
   });
 
-  it("uses the pet type's ageing multiplier", () => {
-    const bug = { ...createPet("Bug", "bytebug"), stage: "child", dayTimer: 0, sleeping: false, breakNapTicksRemaining: 0 };
-    assert.ok(Math.abs(projectOffline(bug, DAY, { ages: true }).dayTimer - 3) < 1e-9, "bytebug ages 1.5x");
-  });
-
-  it("restarts the sickness flag at a new day and forgives care mistakes, without rolling", () => {
-    const sickYesterday = { ...pet, wasSickToday: true, sick: false, careMistakes: 3 };
-    const aged = projectOffline(sickYesterday, 2 * DAY, { ages: true });
-    assert.equal(aged.wasSickToday, false);
-    assert.equal(aged.alive, true);
-    const crossed = Math.floor(aged.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS) - Math.floor(pet.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS);
-    assert.equal(aged.careMistakes, Math.max(0, 3 - crossed));
-    assert.equal(projectOffline(sickYesterday, DAY / 10, { ages: true }).wasSickToday, true, "same day: unchanged");
+  it("still lets the stats fall, never below the idle floor", () => {
+    const after = projectOffline(pet, 3 * DAY);
+    assert.ok(after.hunger < pet.hunger);
+    assert.ok(after.hunger >= IDLE_STAT_FLOOR);
   });
 });
 

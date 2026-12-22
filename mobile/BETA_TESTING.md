@@ -17,9 +17,9 @@ or a cable to test it. There's no public beta.
   afterlife.
 - Your pet is saved on the phone, and it keeps going while the app is closed:
   hunger, happiness and energy drop by about 5 points an hour, never below 20.
-  It ages slowly (2 game days a day), and faster while you play. If you're
-  signed in to the IDE link, it doesn't age while closed at all. It doesn't
-  poop while closed, and a sleeping pet finishes its sleep. (The IDEs keep
+  It only ages while the app is open: a day every 15 minutes, and putting it
+  to sleep adds a day (at most once every 5 minutes). It doesn't poop while
+  closed, and a sleeping pet finishes its sleep. (The IDEs keep
   their own closed-laptop rule.)
 - **Notifications** while the app is closed, never more than two a day: a
   friendly nudge from your pet when it wants something, one alert if it gets

@@ -34,9 +34,10 @@ Plugin-specific behaviour lives behind config or options, not in forks:
   host settings into a `GameConfig`, and `catchUp(state, savedAtMs)` applies the
   offline decay every host runs on load. `isDevModeActive(enabled, passcode)`
   is the one developer-mode check.
-- `projectOffline(state, seconds, { ages })` / `catchUpOffline(state, savedAtMs, now, { ages })`:
-  the phone's offline rule (half the idle rate, floor 20; with `ages`, a
-  phone-only pet ages `PHONE_OFFLINE_GAME_DAYS_PER_DAY` (2) game days a day).
+- `projectOffline(state, seconds)` / `catchUpOffline(state, savedAtMs, now)`:
+  the phone's offline rule (half the idle rate, floor 20, no ageing: a closed
+  app is deep idle). `addPhoneSleepDay(state)` adds the day the phone gives
+  for going to sleep, at most once per `phoneSleepDayCooldownMs(state)`.
   `offlineTimesToReach(state, level)` says when each stat will reach a level
   under that rule, for the phone's notifications, and `wantNotification` /
   `lowStatNotification` / `checkInNotification` give their text.
