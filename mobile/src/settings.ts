@@ -36,9 +36,9 @@ export interface MobileSettings {
   // Touch layout (phone only; touchUi.js reads them from the localStorage copy)
   /** The IDE's button grid and stat bars instead of the phone menu and gestures. */
   classicButtons: boolean;
-  /** Stat bars and the info line under the pet (the phone's Stats toggle). */
+  /** Stat bars under the pet; off: in the phone's Stats app. */
   showStats: boolean;
-  /** The event log under the stage (the phone's Quick settings toggle); off keeps it in the phone's Log app. */
+  /** The event log at the bottom of the screen; off moves it into the phone's Log app. */
   showLog: boolean;
   haptics: boolean;
   sounds: boolean;
@@ -84,7 +84,7 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   afterlifeName: "Afterlife",
   classicButtons: false,
   showStats: false,
-  showLog: false,
+  showLog: true,
   haptics: true,
   sounds: true,
   notifyLowStats: true,

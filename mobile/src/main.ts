@@ -38,8 +38,6 @@ declare global {
 /** Kept in step with the bridge touchUi.js calls. */
 interface TouchBridge {
   settings(): { showStats: boolean; showLog: boolean; haptics: boolean; sounds: boolean; reducedMotion: boolean };
-  setShowStats(on: boolean): void;
-  setShowLog(on: boolean): void;
   haptic(kind: "light" | "medium" | "heavy" | "success" | "error"): void;
   /** Share a PNG data URL (the pet photo); false if sharing isn't possible. */
   sharePhoto(dataUrl: string, name: string): Promise<boolean>;
@@ -226,8 +224,6 @@ const host = new MobileHost({
     void publisher.flush();
   },
   onForeground: cancelNotifications,
-  // Signed in to the IDE link: the IDE owns the pet's age while the app is closed.
-  isLinked: () => phoneLink.isSignedIn(),
   syncLabel: () => syncLabel,
   onSyncLink: () => { void syncNow(); },
 });
@@ -267,8 +263,6 @@ const IMPACT = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: Im
 
 window.__codotchiTouch = {
   settings: () => ({ showStats: settings.showStats, showLog: settings.showLog, haptics: settings.haptics, sounds: settings.sounds, reducedMotion: settings.reducedMotion }),
-  setShowStats: (on) => { panel.setSetting("showStats", on); },
-  setShowLog: (on) => { panel.setSetting("showLog", on); },
   haptic: (kind) => {
     if (!settings.haptics || !Capacitor.isNativePlatform()) { return; }
     const p = kind === "success" ? Haptics.notification({ type: NotificationType.Success })

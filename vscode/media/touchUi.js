@@ -7,10 +7,11 @@
  * sidebar.js renderState) and calls its click(). So every game rule (sleeping,
  * sick, egg, meal limits, the floor-snack cap) stays in one place.
  *
- *  - an in-game phone (bottom right) with quick settings (show the log, show
- *    the stat bars) and apps: Feed, Play, Care, Discipline (the IDE's action
- *    groups), Bag, Shop, Stats, Camera, Log, Friends, Sync, Menu (new pet and
- *    IDE pets), Settings
+ *  - an in-game phone (bottom right) with apps: Feed, Play, Care, Discipline
+ *    (the IDE's action groups), Bag, Shop, Stats, Camera, Log (when the log
+ *    is off the screen), Friends, Sync, Menu (new pet and IDE pets), Settings
+ *  - the age line stays under the stage, and the event log sits at the
+ *    bottom of the screen (Settings → Touch → Show the log)
  *  - an action tray under the stage: Feed, Care, Discipline or Bag stays open
  *    there, so you can feed, scrub or place items again and again
  *  - rub the pet to pat it; tap it and it hops (poke it too often and it's cross)
@@ -129,9 +130,9 @@
   /** The phone's apps, in order. Feed, Care, Discipline and Bag open in the tray. */
   var TRAY_APPS = ["feed", "care", "discipline", "bag"];
   /**
-   * @param {{levels?:boolean, friends?:boolean, sync?:boolean, shop?:boolean, app?:boolean}} f
-   *   what is on: the levels, friends, the Sync button, the shop, and the
-   *   mobile app's bridge (Settings)
+   * @param {{levels?:boolean, friends?:boolean, sync?:boolean, shop?:boolean, app?:boolean, logShown?:boolean}} f
+   *   what is on: the levels, friends, the Sync button, the shop, the mobile
+   *   app's bridge (Settings), and the log on screen (then no Log app)
    */
   function phoneApps(f) {
     var list = [
@@ -144,7 +145,7 @@
     if (f.shop) { list.push({ id: "shop", icon: "🛒", label: "Shop" }); }
     list.push({ id: "stats", icon: "📊", label: f.levels ? "Stats & levels" : "Stats" });
     list.push({ id: "camera", icon: "📷", label: "Camera" });
-    list.push({ id: "log", icon: "📜", label: "Log" });
+    if (!f.logShown) { list.push({ id: "log", icon: "📜", label: "Log" }); }
     if (f.friends) { list.push({ id: "friends", icon: "🤝", label: "Friends" }); }
     if (f.sync) { list.push({ id: "sync", icon: "🔄", label: "Sync" }); }
     list.push({ id: "menu", icon: "🥚", label: "Menu" });
@@ -179,7 +180,7 @@
   function bridge() { return window.__codotchiTouch || null; }
   function prefs() {
     var b = bridge();
-    return b ? b.settings() : { showStats: false, showLog: false, haptics: false, sounds: false, reducedMotion: false };
+    return b ? b.settings() : { showStats: false, showLog: true, haptics: false, sounds: false, reducedMotion: false };
   }
   function active() { return body.classList.contains("touch-ui"); }
   function onGameScreen() { var g = $("game-screen"); return !!g && !g.classList.contains("hidden"); }
@@ -300,6 +301,10 @@
   var stage = container.closest(".pet-stage") || container;
   stage.parentNode.insertBefore(tray, stage.nextSibling);
 
+  // The event log goes to the bottom of the game screen, under everything else.
+  var gameScreen = $("game-screen");
+  if (gameScreen && $("event-log")) { gameScreen.appendChild($("event-log")); }
+
   // ── Phone pages ──────────────────────────────────────────────────────────
 
   /** Elements borrowed into a phone page, returned to their place when it closes. */
@@ -362,6 +367,7 @@
       sync: !btnState("btn-sync-link").hidden,
       shop: !btnState("btn-shop").hidden,
       app: !!bridge(),
+      logShown: !!prefs().showLog,
     });
     list.forEach(function (a) {
       if (a.id === "feed" && btnState("btn-feed-meal").disabled && btnState("btn-feed-snack").disabled) { a.off = reasonFor("btn-feed-meal"); }
@@ -369,30 +375,6 @@
       if (a.id === "friends") { a.badge = !$("proposal-bar").classList.contains("hidden"); }
     });
     return list;
-  }
-
-  /** Quick settings: switches at the top of the phone. */
-  function quickSettings() {
-    var p = prefs();
-    var row = el("div", "touch-quick");
-    row.setAttribute("aria-label", "Quick settings");
-    [
-      { key: "showLog", label: "📜 Show log", on: p.showLog, set: function (on) { var b = bridge(); if (b && b.setShowLog) { b.setShowLog(on); } applyPrefs(on, prefs().showStats); } },
-      { key: "showStats", label: "📊 Show stats", on: p.showStats, set: function (on) { var b = bridge(); if (b) { b.setShowStats(on); } applyPrefs(prefs().showLog, on); } },
-    ].forEach(function (q) {
-      var b = el("button", "touch-quick-btn" + (q.on ? " on" : ""), q.label);
-      b.setAttribute("aria-pressed", String(!!q.on));
-      b.title = (q.on ? "Hide " : "Show ") + (q.key === "showLog" ? "the log under the stage" : "the stat bars under your pet");
-      b.addEventListener("click", function () {
-        q.on = !q.on;
-        q.set(q.on);
-        b.classList.toggle("on", q.on);
-        b.setAttribute("aria-pressed", String(q.on));
-        haptic("light");
-      });
-      row.appendChild(b);
-    });
-    return row;
   }
 
   function showPage(name) {
@@ -404,7 +386,6 @@
     if (name && pages[name]) { pages[name](); return; }
     page = null;
     sheetTitle.textContent = lastState && lastState.name ? lastState.name + "'s phone" : "Phone";
-    sheetBody.appendChild(quickSettings());
     var grid = el("div", "touch-app-grid");
     apps().forEach(function (a) {
       var b = el("button", "touch-app" + (a.off ? " off" : ""));
@@ -425,7 +406,7 @@
     switch (id) {
       case "play":
         closePhone();
-        $("btn-play").click();
+        ui.openGames();
         return;
       case "camera": closePhone(); takePhoto(); return;
       case "sync": closePhone(); $("btn-sync-link").click(); return;
@@ -633,10 +614,7 @@
     var p = prefs();
     var stats = el("div", "touch-stats-copy");
     sheetBody.appendChild(stats);
-    if (!p.showStats) {
-      borrow($("stats-game-area"), stats);
-      borrow($("info-line"), stats);
-    }
+    if (!p.showStats) { borrow($("stats-game-area"), stats); }
     var levels = el("div", "touch-levels");
     sheetBody.appendChild(levels);
     if (!$("level-line").classList.contains("hidden")) {
@@ -1048,7 +1026,7 @@
     var need = needOf(lastState);
     if (!need) { return; }
     var to = needTarget(need.key);
-    if (to === "play") { $("btn-play").click(); return; }
+    if (to === "play") { ui.openGames(); return; }
     if (to) { openTray(to); } else { openPhone(); }
   });
 
@@ -1065,6 +1043,8 @@
     // sidebar.js renders the items list in this same message, so wait a beat.
     setTimeout(renderTray, 0);
     if (phoneOpen() && page === null) { showPage(null); }
+    // The Log app goes when the log is on screen again (Settings)
+    if (phoneOpen() && page === "log" && p.showLog) { showPage(null); }
   });
 
   // The screen can change without a state update (Menu, Continue)

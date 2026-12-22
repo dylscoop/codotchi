@@ -129,6 +129,7 @@ describe("touchUi: the phone's apps and the tray", () => {
     assert.ok(!all.includes("ide"));
     assert.ok(!all.includes("items"), "Bag replaces Items");
     assert.ok(all.includes("menu") && all.includes("log") && all.includes("settings"));
+    assert.ok(!ids({ logShown: true }).includes("log"), "no Log app while the log is on screen");
     assert.match(touchSource, /function pageMenu\(\)[\s\S]*?openIdePets\(\)/);
   });
 
@@ -160,31 +161,40 @@ describe("touchUi: the phone's apps and the tray", () => {
   });
 });
 
-describe("touchUi: the log is a quick setting", () => {
+describe("touchUi: the log and the age line", () => {
   const css = fs.readFileSync(path.join(media, "touchUi.css"), "utf8");
 
-  it("hides the log under the stage unless Show log is on", () => {
+  it("shows the log at the bottom of the screen unless Settings turns it off", () => {
     assert.match(css, /body\.touch-ui:not\(\.touch-show-log\) #game-screen > #event-log/);
     assert.match(touchSource, /body\.classList\.toggle\("touch-show-log", !!showLog\)/);
-  });
-
-  it("has Log and Stat bars switches in the phone, and a Log app that borrows the log", () => {
-    assert.match(touchSource, /key: "showLog"[\s\S]*?b\.setShowLog\(on\)/);
-    assert.match(touchSource, /key: "showStats"[\s\S]*?b\.setShowStats\(on\)/);
-    assert.match(touchSource, /borrow\(\$\("event-log"\), sheetBody\)/);
-  });
-
-  it("the mobile bridge offers setShowLog", () => {
+    assert.match(touchSource, /gameScreen\.appendChild\(\$\("event-log"\)\)/);
+    assert.match(touchSource, /borrow\(\$\("event-log"\), sheetBody\)/, "the Log app borrows it");
     const main = fs.readFileSync(path.join(__dirname, "../../../../mobile/src/main.ts"), "utf8");
-    assert.match(main, /setShowLog: \(on\) => \{ panel\.setSetting\("showLog", on\); \}/);
     assert.match(main, /showLog: settings\.showLog/);
+  });
+
+  it("has no show/hide switches in the phone: those are in Settings only", () => {
+    assert.ok(!touchSource.includes("setShowLog") && !touchSource.includes("setShowStats"));
+  });
+
+  it("keeps the age, stage and type line under the stage", () => {
+    assert.ok(!/#game-screen > #info-line/.test(css), "info-line is never hidden");
+    assert.ok(!touchSource.includes('borrow($("info-line")'));
+  });
+});
+
+describe("touchUi: Play", () => {
+  it("opens the game list through the openGames hook (the Play dropdown is hidden on the phone)", () => {
+    assert.match(touchSource, /case "play":\s*closePhone\(\);\s*ui\.openGames\(\);/);
+    assert.ok(!touchSource.includes('$("btn-play").click()'));
+    assert.match(sidebarSource, /openGames: function \(\) \{[\s\S]*?showMgPanel\("mg-select"\);/);
   });
 });
 
 describe("touchUi: hooks in sidebar.js", () => {
   it("sidebar.js exposes the hooks touchUi.js calls", () => {
     assert.match(sidebarSource, /window\.__codotchiUi = \{/);
-    for (const hook of ["send", "petBounds", "react", "placeSnackAt", "floorSnacks", "poopCount"]) {
+    for (const hook of ["send", "petBounds", "react", "placeSnackAt", "floorSnacks", "poopCount", "openGames"]) {
       assert.match(sidebarSource, new RegExp(`\\n    ${hook}: function`), hook);
       assert.match(touchSource, new RegExp(`ui\\.${hook}\\(`), hook);
     }
