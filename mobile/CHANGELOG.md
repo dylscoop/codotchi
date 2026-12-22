@@ -20,6 +20,14 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.2.3: one dose of medicine
+- 2026-12-22 · `docs/mobile-touch-feedback` · `27171d9` · **Draft** (build 43)
+- **Medicine:** one dose cures a sick pet.
+- **The pill waits on the stage** while your pet is sick: drag it onto your
+  pet. You can also drag it from Medicine in the Care tray.
+- A sponge or pill dropped away from your pet goes back on the stage to try
+  again.
+
 ## 1.2.2: Play fixed, and ageing only while open
 - 2026-12-22 · `docs/mobile-touch-feedback` · `f137697` · **Draft** (build 42)
 - **Play works again:** tap Play in the phone to pick a game.
@@ -51,7 +59,7 @@ new entry is a beta.
   levels, achievements and daily challenges on by default.
 
 ## 1.2.0: a touch-first phone layout
-- 2026-12-17 · `feat/mobile-touch-ui` · `46a2e20` · **Draft** (build 40)
+- 2026-12-17 · `feat/mobile-touch-ui` · `46a2e20` · **Archived** (`codotchi-beta-1.2.0.apk`)
 - **New touch layout:** no button grid and no stat bars. Tap the phone icon
   in the corner for an app menu: Food, Play, Care, Stats, Camera, Items,
   Friends, Menu, IDE pets and Settings.
