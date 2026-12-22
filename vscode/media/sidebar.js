@@ -452,6 +452,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     sel.classList.add("friend-mode");
     var hint = document.getElementById("mg-friend-hint");
     if (hint) { hint.textContent = "🤝 Pick a game to play against " + lastState.friend.name + "!"; hint.classList.remove("hidden"); }
+    setActionGroup(null);
+    restoreMgSelect();
     showMgOverlay();
     showMgPanel("mg-select");
   });
@@ -588,15 +590,24 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   function setInventoryOpen(open) {
     inventoryPanel.classList.toggle("hidden", !open);
     inventoryButton.setAttribute("aria-expanded", String(open));
-    inventoryButton.textContent = "🎒 Shop & Items " + (open ? "▾" : "▸");
+    inventoryButton.textContent = "Shop & Items 🎒 " + (open ? "▾" : "▸");
     if (open && lastState) { itemsKey = ""; renderItems(lastState); renderShop(lastState); }
   }
   inventoryButton.addEventListener("click", function () {
     setInventoryOpen(inventoryPanel.classList.contains("hidden"));
   });
 
-  /** Feed, Care and Discipline each open a two-option submenu; one at a time. */
+  /** Feed, Care, Discipline and Play each open a dropdown; one at a time. */
   var actionGroups = Array.prototype.slice.call(document.querySelectorAll(".action-group"));
+  var mgSelect = document.getElementById("mg-select");
+  var playMenu = document.getElementById("group-play");
+
+  /** Put the game list back in the game panels (for Play together and the games themselves). */
+  function restoreMgSelect() {
+    var panels = document.getElementById("game-panels");
+    if (mgSelect.parentNode !== panels) { panels.insertBefore(mgSelect, panels.firstChild); }
+  }
+
   function setActionGroup(name) {
     actionGroups.forEach(function (button) {
       var group = button.getAttribute("data-group");
@@ -604,16 +615,38 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       button.setAttribute("aria-expanded", String(open));
       document.getElementById("group-" + group).classList.toggle("hidden", !open);
     });
+    if (name === "play") {
+      playMenu.appendChild(mgSelect);
+      mgSelect.classList.remove("hidden");
+    }
   }
   actionGroups.forEach(function (button) {
     button.addEventListener("click", function () {
-      setActionGroup(button.getAttribute("aria-expanded") === "true" ? null : button.getAttribute("data-group"));
+      var group = button.getAttribute("data-group");
+      if (group === "play" && button.getAttribute("aria-expanded") !== "true") {
+        if (lastState && lastState.sick) { return; }   // BUG-S04: no games while sick
+        if (!lastState || lastState.energy < PAT_ENERGY_COST) {
+          // Let the server handle the refusal gracefully
+          vscode.postMessage({ command: "play" });
+          return;
+        }
+      }
+      setActionGroup(button.getAttribute("aria-expanded") === "true" ? null : group);
     });
   });
+  // Picking a game from the Play dropdown opens the game panels as before
+  mgSelect.addEventListener("click", function (e) {
+    if (mgSelect.parentNode !== playMenu || !e.target.closest("button")) { return; }
+    setActionGroup(null);
+    restoreMgSelect();
+    showMgOverlay();
+    showMgPanel("mg-select");
+  }, true);
 
-  /** A group button is greyed out only when both of its options are. */
+  /** A group button is greyed out only when both of its options are (Play keeps its own rules). */
   function updateActionGroups() {
     actionGroups.forEach(function (button) {
+      if (button.getAttribute("data-group") === "play") { return; }
       var options = document.querySelectorAll("#group-" + button.getAttribute("data-group") + " button");
       button.disabled = Array.prototype.every.call(options, function (option) { return option.disabled; });
     });
@@ -800,17 +833,6 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (snackItems.length >= floorSnackCap(lastState)) { return; }
     // Report the snacks really on the floor so the host refuses one too many ("threw the snack away")
     vscode.postMessage({ command: "feed", feedType: "snack", floorSnacks: snackItems.length });
-  });
-
-  document.getElementById("btn-play").addEventListener("click", function () {
-    if (lastState && lastState.sick) { return; }   // BUG-S04: no games while sick
-    if (!lastState || lastState.energy < PAT_ENERGY_COST) {
-      // Let the server handle the refusal gracefully
-      vscode.postMessage({ command: "play" });
-      return;
-    }
-    showMgOverlay();
-    showMgPanel("mg-select");
   });
 
   document.getElementById("btn-sleep-wake").addEventListener("click", function () {
@@ -4178,6 +4200,9 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var H = spriteCanvas.height;
     var now = Date.now();
     spriteCtx.save();
+    // Emoji take the fill's alpha: without an opaque fill they borrow the faint ground line's
+    spriteCtx.fillStyle = "#000";
+    spriteCtx.globalAlpha = 1;
     spriteCtx.textAlign = "center";
     spriteCtx.textBaseline = "bottom";
     spriteCtx.font = "14px sans-serif";
@@ -4950,8 +4975,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var unlockable = ids.filter(function (id) { return !ACHIEVEMENT_INFO[id][6]; }).length;
     var streak = dailies && dailies.streak ? dailies.streak : 0;
     levelLine.textContent = "Trainer Lv " + tp.level + "  ·  Pet Lv " + petLevel +
-      "  ·  🏆 " + unlocked.length + "/" + unlockable + (streak > 0 ? "  ·  🔥 " + streak : "") +
-      "  ·  " + (trainer.scoopCoins || 0) + " Scoop Coins";
+      "  ·  🏆 " + unlocked.length + "/" + unlockable + (streak > 0 ? "  ·  🔥 " + streak : "");
     levelLine.title = tp.intoLevel + " / " + tp.needed + " XP to trainer level " + (tp.level + 1) +
       (streak > 0 ? " — daily streak " + streak : "") + " — click for achievements";
     if (barXp) { barXp.style.width = Math.round(100 * tp.intoLevel / tp.needed) + "%"; }

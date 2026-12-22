@@ -3591,7 +3591,7 @@ const SHOP_HATS = [
 type ShopEntry = Omit<ItemDef, "kind"> & { kind: ItemKind | "hat"; price: number };
 
 export const SHOP_CATALOG: readonly ShopEntry[] = [
-  ...SHOP_CONSUMABLES,
+  ...SHOP_CONSUMABLES.filter((item) => item.id !== "quick_cure"),   // medicine isn't sold; old bags keep theirs
   ...ITEM_CATALOG.flatMap((item) => {
     const price = SHOP_DURABLE_PRICES[item.id];
     return price === undefined ? [] : [{ ...item, price }];
@@ -3677,6 +3677,23 @@ function withoutItem(items: readonly string[], id: string): readonly string[] {
 /** True for items that go on the stage instead of being used up. */
 export function isStageItem(item: ItemDef | undefined): boolean {
   return item?.kind === "toy" || item?.kind === "decor";
+}
+
+/** Shop items that quietly lift the care score (not shown to the player). */
+export const SHOP_CARE_BOOST_ITEMS: readonly string[] = ["vitamin", "treat_snack", "gourmet_meal"];
+/** The care score counts each boost as this many ticks at full hunger, happiness and health. */
+export const SHOP_CARE_BOOST_TICKS: number = 30;
+
+/** The care-score sums with SHOP_CARE_BOOST_TICKS perfect ticks added. */
+function withCareBoost<T extends Pick<PetState, "careScoreHungerSum" | "careScoreHappinessSum" | "careScoreHealthSum" | "careScoreTicks">>(state: T): T {
+  const full = STAT_MAX * SHOP_CARE_BOOST_TICKS;
+  return {
+    ...state,
+    careScoreHungerSum: state.careScoreHungerSum + full,
+    careScoreHappinessSum: state.careScoreHappinessSum + full,
+    careScoreHealthSum: state.careScoreHealthSum + full,
+    careScoreTicks: state.careScoreTicks + SHOP_CARE_BOOST_TICKS,
+  };
 }
 
 /** Fresh wear for a toy or decoration placed for the first time. */
@@ -3816,13 +3833,14 @@ export function useItem(state: PetState, itemId: string, nowMs: number = Date.no
   }
   const items = withoutItem(state.items, itemId);
   const events = [`item_used_${itemId}`];
+  const boosted = SHOP_CARE_BOOST_ITEMS.includes(itemId) ? withCareBoost(state) : state;
   switch (itemId) {
     case "treat_snack":
-      return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + 5), happiness: clampStat(state.happiness + 10), events });
+      return withDerivedFields({ ...boosted, items, hunger: clampStat(state.hunger + 5), happiness: clampStat(state.happiness + 10), events });
     case "gourmet_meal":
-      return withDerivedFields({ ...state, items, hunger: clampStat(state.hunger + 25), events });
+      return withDerivedFields({ ...boosted, items, hunger: clampStat(state.hunger + 25), events });
     case "vitamin":
-      return withDerivedFields({ ...state, items, health: clampStat(state.health + 10), events });
+      return withDerivedFields({ ...boosted, items, health: clampStat(state.health + 10), events });
     case "quick_cure": {
       const cured = giveMedicine({ ...state, items, medicineDosesGiven: MEDICINE_DOSES_TO_CURE - 1 });
       return { ...cured, events: [...events, ...cured.events] };

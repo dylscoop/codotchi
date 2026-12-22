@@ -78,9 +78,25 @@ internal val SHOP_HATS = listOf(
     ShopEntry("crown", "hat", "👑", "crown", 600),
 )
 
-val SHOP_CATALOG = SHOP_CONSUMABLES + ITEM_CATALOG.mapNotNull { item ->
+// Medicine isn't sold; old bags keep theirs
+val SHOP_CATALOG = SHOP_CONSUMABLES.filter { it.id != "quick_cure" } + ITEM_CATALOG.mapNotNull { item ->
     SHOP_DURABLE_PRICES[item.id]?.let { ShopEntry(item.id, item.kind, item.emoji, item.name, it) }
 } + SHOP_HATS
+
+/** Shop items that quietly lift the care score (not shown to the player). */
+val SHOP_CARE_BOOST_ITEMS = listOf("vitamin", "treat_snack", "gourmet_meal")
+/** The care score counts each boost as this many ticks at full hunger, happiness and health. */
+const val SHOP_CARE_BOOST_TICKS = 30
+
+internal fun withCareBoost(state: PetState): PetState {
+    val full = 100L * SHOP_CARE_BOOST_TICKS
+    return state.copy(
+        careScoreHungerSum = state.careScoreHungerSum + full,
+        careScoreHappinessSum = state.careScoreHappinessSum + full,
+        careScoreHealthSum = state.careScoreHealthSum + full,
+        careScoreTicks = state.careScoreTicks + SHOP_CARE_BOOST_TICKS,
+    )
+}
 
 /** The item with this id, or null. */
 fun itemById(id: String): ItemDef? = ITEM_CATALOG.firstOrNull { it.id == id }

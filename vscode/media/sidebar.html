@@ -172,11 +172,12 @@
 
       <!-- Normal action buttons -->
       <div class="btn-grid" aria-label="Actions">
-        <button class="action-btn action-group" id="btn-group-feed" data-group="feed" aria-expanded="false" aria-controls="group-feed">Feed ▾</button>
-        <button class="action-btn" id="btn-play">Play</button>
-        <button class="action-btn action-group" id="btn-group-care" data-group="care" aria-expanded="false" aria-controls="group-care">Care ▾</button>
-        <button class="action-btn action-group" id="btn-group-discipline" data-group="discipline" aria-expanded="false" aria-controls="group-discipline">Discipline ▾</button>
-        <button class="action-btn action-wide" id="btn-sleep-wake">Sleep</button>
+        <button class="action-btn action-group" id="btn-group-feed" data-group="feed" aria-expanded="false" aria-controls="group-feed">Feed</button>
+        <button class="action-btn" id="btn-sleep-wake">Sleep</button>
+        <button class="action-btn action-group" id="btn-group-care" data-group="care" aria-expanded="false" aria-controls="group-care">Care</button>
+        <button class="action-btn action-group" id="btn-group-discipline" data-group="discipline" aria-expanded="false" aria-controls="group-discipline">Discipline</button>
+        <button class="action-btn action-group action-wide" id="btn-play" data-group="play" aria-expanded="false" aria-controls="group-play">Play</button>
+        <div id="group-play" class="action-submenu play-submenu hidden" aria-label="Play"></div>
         <div id="group-feed" class="action-submenu hidden" aria-label="Feed">
           <button class="action-btn" id="btn-feed-meal">Meal <span id="meals-left" class="meals-left"></span></button>
           <button class="action-btn" id="btn-feed-snack">Snack <span id="snacks-left" class="meals-left"></span></button>
@@ -322,7 +323,7 @@
       </div><!-- /#game-panels -->
     </div><!-- /#action-area -->
     <!-- Shop & Items: collapsed until opened -->
-    <button id="btn-inventory" class="action-btn inventory-toggle hidden" aria-expanded="false" aria-controls="inventory-panel">🎒 Shop &amp; Items ▸</button>
+    <button id="btn-inventory" class="action-btn inventory-toggle hidden" aria-expanded="false" aria-controls="inventory-panel">Shop &amp; Items 🎒 ▸</button>
     <section id="inventory-panel" class="inventory-panel hidden" aria-label="Shop and items">
       <div id="items-bar" class="items-bar hidden" aria-label="Items">
         <p id="items-hint" class="social-line"></p>
@@ -332,7 +333,7 @@
       <section id="shop-panel" class="social-panel hidden" aria-label="Codotchi Shop">
         <div id="shop-tabs" class="social-actions" aria-label="Shop categories">
           <button class="action-btn" data-shop-kind="food" aria-pressed="true">Food &amp; snacks</button>
-          <button class="action-btn" data-shop-kind="care" aria-pressed="false">Medicine &amp; care</button>
+          <button class="action-btn" data-shop-kind="care" aria-pressed="false">Vitamins</button>
           <button class="action-btn" data-shop-kind="toy" aria-pressed="false">Toys</button>
           <button class="action-btn" data-shop-kind="decor" aria-pressed="false">Decorations</button>
           <button class="action-btn" data-shop-kind="hat" aria-pressed="false">Hats</button>
