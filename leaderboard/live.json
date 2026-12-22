@@ -73,14 +73,14 @@
   },
   {
     "username": "dylscoop",
-    "petName": "Scout",
+    "petName": "Majmun",
     "petRunId": "0",
-    "spawnedAt": 1793879580943,
-    "ageDays": 368,
-    "stage": "senior",
-    "petType": "pixelpup",
-    "updatedAt": 1797906882530,
-    "clientVersion": "2.44.0",
+    "spawnedAt": 1796570450613,
+    "ageDays": 25,
+    "stage": "child",
+    "petType": "bytebug",
+    "updatedAt": 1797907586857,
+    "clientVersion": "2.40.2",
     "verified": true
   }
 ]
