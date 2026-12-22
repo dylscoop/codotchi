@@ -1,5 +1,12 @@
 # Version History
 
+## v2.45.0 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| `packages/core/src/gameEngine.ts`, `customCharacters.ts` (+ synced copies); PyCharm `GameEngine.kt`, `CustomCharacters.kt` | `ROTATION_ANIMALS` drops snake and sheep (5 animals, 20% each); new `LOCKED_ANIMALS` keeps them in the `dylscoop` passcode pool. |
+| `vscode/tests/unit/gameEngine.test.ts`, `customCharacterText.test.ts` | Random pool never returns snake or sheep; the `dylscoop` pool still has all nine. |
+
 ## v2.44.0 — current (unreleased)
 
 | Files | What changed |

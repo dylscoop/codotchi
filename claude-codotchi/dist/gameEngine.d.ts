@@ -695,10 +695,12 @@ export declare function oldAgeCareScore(state: PetState): number | null;
 /**
  * Animals in the random rotation pool at pet creation.
  * All entries have equal probability (1 / ROTATION_ANIMALS.length each).
- * Note: some rotation animals (dog, snake, sheep) are also zodiac animals —
- * they remain accessible via zodiac character codes too.
+ * Snake and sheep are not in the pool: they only come from the "dylscoop"
+ * character pool (see LOCKED_ANIMALS).
  */
-export declare const ROTATION_ANIMALS: readonly ["cat", "dog", "snake", "sheep", "classic", "kangaroo", "dragon"];
+export declare const ROTATION_ANIMALS: readonly ["cat", "dog", "classic", "kangaroo", "dragon"];
+/** Animals left out of the random pool, reachable only via the "dylscoop" passcode pool. */
+export declare const LOCKED_ANIMALS: readonly ["snake", "sheep"];
 /**
  * All valid sprite type keys: the 12 Chinese zodiac animals (reachable via
  * character code only), the rotation pool, and the custom characters.
