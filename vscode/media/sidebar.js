@@ -619,7 +619,6 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   function setInventoryOpen(open) {
     inventoryPanel.classList.toggle("hidden", !open);
     inventoryButton.setAttribute("aria-expanded", String(open));
-    inventoryButton.textContent = "Shop & Items 🎒 " + (open ? "▾" : "▸");
     if (open && lastState) { itemsKey = ""; renderItems(lastState); renderShop(lastState); }
   }
   inventoryButton.addEventListener("click", function () {
@@ -665,9 +664,16 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       setActionGroup(button.getAttribute("aria-expanded") === "true" ? null : group);
     });
   });
-  // Picking a game from the Play dropdown opens the game panels as before
+  // Picking a game from the Play dropdown opens the game panels as before;
+  // Pat and Today's Token Cost act straight away and leave the dropdown open
   mgSelect.addEventListener("click", function (e) {
-    if (mgSelect.parentNode !== playMenu || !e.target.closest("button")) { return; }
+    var button = e.target.closest("button");
+    if (mgSelect.parentNode !== playMenu || !button) { return; }
+    if (button.id === "btn-mg-pat" || button.id === "btn-mg-cost") {
+      e.stopPropagation();
+      vscode.postMessage({ command: button.id === "btn-mg-pat" ? "pat" : "token_cost" });
+      return;
+    }
     playMenuAfterGame = true;
     setActionGroup(null);
     restoreMgSelect();
