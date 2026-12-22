@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.44.1</version>
+    <version>2.44.2</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -160,6 +160,14 @@ any time.</p>
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>2.44.2</h3>
+<ul>
+  <li>Decorations on the stage now show all the time, not only while a snack is out.</li>
+  <li><b>Play</b> is now the long button and opens a dropdown of games, like Feed, Care and Discipline. Sleep moved to Play's old spot, and the dropdown arrows are gone.</li>
+  <li>The shop's care tab is now <b>Vitamins</b>, and medicine is no longer sold.</li>
+  <li>Your Scoop Coin total shows only in the shop, not next to your trainer level.</li>
+  <li><b>Shop &amp; Items</b> has a bag icon after its name.</li>
+</ul>
 <h3>2.44.1</h3>
 <ul>
   <li>Tidier actions: <b>Feed</b> opens Meal and Snack, <b>Care</b> opens Clean and Medicine, and <b>Discipline</b> opens Praise and Scold. The shop and your items now live in a collapsible <b>Shop &amp; Items</b> section below the actions.</li>
