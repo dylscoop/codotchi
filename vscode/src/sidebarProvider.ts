@@ -643,7 +643,7 @@ export class SidebarProvider
       devMode,
       unlockedCharacter,
       defaultPetName,
-      levelsEnabled: vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", false),
+      levelsEnabled: vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", true),
       bossAccess: this.bossAccess(),
       socialEnabled: this.socialPreviewActive(),
       afterlife: loadAfterlife(this.context),

@@ -7,6 +7,7 @@
 - The shop's care tab is now **Vitamins**, and medicine is no longer sold.
 - Your Scoop Coin total shows only in the shop, not next to your trainer level.
 - **Shop & Items** has a bag icon after its name.
+- Levels, achievements and daily challenges are now on by default. Turn them off in the settings if you prefer.
 
 ## [2.44.1] - 2026-12-22
 

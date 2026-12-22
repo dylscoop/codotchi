@@ -101,7 +101,7 @@ class CodotchiConfigurable : Configurable {
         val rateCombo       = JComboBox(arrayOf("Fast", "Medium", "Slow"))
         val stageHeightDropdown = JComboBox(arrayOf("Compact (150 px)", "Normal (180 px)", "Tall (210 px)", "Extra tall (240 px)"))
         val reducedMotionCheckbox = JCheckBox("Reduced motion (disable animation)")
-        val enableLevelsCheckbox = JCheckBox("Levels, achievements and daily challenges (beta)")
+        val enableLevelsCheckbox = JCheckBox("Levels, achievements and daily challenges")
         enableLevelsCheckbox.toolTipText = "Progress is tracked even while this is off."
         val petSizeDropdown = JComboBox(arrayOf("Small", "Medium", "Large"))
         val devModeEnabledCheckbox = JCheckBox("Enable developer mode")
@@ -318,7 +318,7 @@ class CodotchiConfigurable : Configurable {
         val uiRate       = rateIndexToKey(attentionCallRateCombo?.selectedIndex ?: 0)
         val uiStageHeight = stageHeightIndexToKey(stageHeightCombo?.selectedIndex ?: 1)
         val uiReducedMotion = reducedMotionCheck?.isSelected ?: false
-        val uiEnableLevels = enableLevelsCheck?.isSelected ?: false
+        val uiEnableLevels = enableLevelsCheck?.isSelected ?: true
         val uiPetSize = petSizeIndexToKey(petSizeCombo?.selectedIndex ?: 1)
         val uiDevModeEnabled = devModeEnabledCheck?.isSelected ?: false
         val uiDevPasscode = developerPasscodeField?.text ?: ""
@@ -414,7 +414,7 @@ class CodotchiConfigurable : Configurable {
         settings.attentionCallRate      = rateIndexToKey(attentionCallRateCombo?.selectedIndex ?: 0)
         settings.stageHeight            = stageHeightIndexToKey(stageHeightCombo?.selectedIndex ?: 1)
         settings.reducedMotion          = reducedMotionCheck?.isSelected ?: false
-        settings.enableLevels           = enableLevelsCheck?.isSelected ?: false
+        settings.enableLevels           = enableLevelsCheck?.isSelected ?: true
         settings.petSize                = petSizeIndexToKey(petSizeCombo?.selectedIndex ?: 1)
         settings.devModeEnabled         = devModeEnabledCheck?.isSelected ?: false
         settings.developerPasscode      = developerPasscodeField?.text ?: ""
