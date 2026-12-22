@@ -14,6 +14,8 @@ import {
   createPet,
   awardXp,
   minigameWinCoins,
+  pickDailyChallenges,
+  DAILY_CHALLENGES,
   levelProgress,
   buyItem,
   wearHat,
@@ -158,6 +160,16 @@ describe("integration — Scoop Coins", () => {
     assert.equal(slept.trainer.coinsToday.call ?? 0, 0);
     const played = play(makePet({ activeAttentionCall: "play" }));
     assert.equal(played.trainer.coinsToday.call, 5);
+  });
+
+  it("always includes a save (code activity) or commit objective in the day's challenges", () => {
+    for (let d = 1; d <= 60; d++) {
+      const day = localDayKey(new Date(2026, 0, d, 12).getTime());
+      const picks = pickDailyChallenges(day, { name: `Pet${d}`, spawnedAt: d * 1000 });
+      const coding = picks.some((id) => DAILY_CHALLENGES.find((c) => c.id === id)!.reqs
+        .some(([counter]) => counter === "codeActivity" || counter === "commits"));
+      assert.ok(coding, `${day}: ${picks.join(", ")}`);
+    }
   });
 
   it("pays 5 coins per trainer level and 20 more on every fifth level", () => {
