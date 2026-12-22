@@ -101,11 +101,11 @@ Choose which sources to show in **Settings → Extensions → Codotchi**.
 ## More
 
 <details>
-<summary><b>Levels & Achievements (beta)</b></summary>
+<summary><b>Levels & Achievements</b></summary>
 
-A beta feature, off by default. If you want to try it, turn on the
-`codotchi.enableLevels` setting. You and your pet earn levels as you code and
-care for it, and you can unlock achievements and take on daily challenges.
+You and your pet earn levels as you code and care for it, and you can unlock
+achievements and take on daily challenges. On by default; turn off the
+`codotchi.enableLevels` setting to hide them.
 
 </details>
 

@@ -104,7 +104,7 @@ export interface DesktopConfig {
   petName: string;
   petType: string;
   devMode: boolean;
-  /** Beta: show levels, achievements and daily challenges (CODOTCHI_LEVELS=true). */
+  /** Show levels, achievements and daily challenges (off with CODOTCHI_LEVELS=false). */
   levels: boolean;
 }
 
@@ -118,7 +118,7 @@ export function readConfig(): DesktopConfig {
     petName: name.length > 0 ? name : "Codotchi",
     petType,
     devMode: rawDev === "true" || rawDev === "1",
-    levels: rawLevels === "true" || rawLevels === "1",
+    levels: rawLevels !== "false" && rawLevels !== "0",
   };
 }
 

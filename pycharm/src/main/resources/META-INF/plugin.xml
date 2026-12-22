@@ -136,10 +136,9 @@ settings.</p>
 </ul>
 
 <h2>More</h2>
-<h3>Levels &amp; Achievements (beta)</h3>
-<p>A beta feature, off by default. If you want to try it, turn it on in <b>Settings → Tools → Codotchi →
-Levels, achievements and daily challenges (beta)</b>. You and your pet earn levels as you code and care for it,
-and you can unlock achievements and take on daily challenges.</p>
+<h3>Levels &amp; Achievements</h3>
+<p>You and your pet earn levels as you code and care for it, and you can unlock achievements and take on daily challenges.
+On by default; to hide them, turn off <b>Settings → Tools → Codotchi → Levels, achievements and daily challenges</b>.</p>
 <h3>Show your pet on your phone (beta)</h3>
 <p>A beta feature for the Codotchi phone app beta, off by default. Turn on <b>Settings → Tools → Codotchi →
 (Beta) Link this pet with the Codotchi phone app</b> and sign in with GitHub to have your pet written to a secret gist
@@ -167,6 +166,7 @@ any time.</p>
   <li>The shop's care tab is now <b>Vitamins</b>, and medicine is no longer sold.</li>
   <li>Your Scoop Coin total shows only in the shop, not next to your trainer level.</li>
   <li><b>Shop &amp; Items</b> has a bag icon after its name.</li>
+  <li>Levels, achievements and daily challenges are now on by default. Turn them off in the settings if you prefer.</li>
 </ul>
 <h3>2.44.1</h3>
 <ul>

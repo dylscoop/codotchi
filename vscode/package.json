@@ -177,8 +177,8 @@
           },
           "codotchi.enableLevels": {
             "type": "boolean",
-            "default": false,
-            "markdownDescription": "**Beta.** Show trainer / pet levels, XP, achievements and daily challenges, with their notifications and speech bubbles. Progress is tracked even while this is off, so turning it on later shows everything you've earned.",
+            "default": true,
+            "markdownDescription": "Show trainer / pet levels, XP, achievements and daily challenges, with their notifications and speech bubbles. Progress is tracked even while this is off, so turning it on later shows everything you've earned.",
             "order": 9
           },
           "codotchi.perWorkspacePet": {

@@ -39,7 +39,7 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
     fields: [
       { key: "enableAttentionCalls", label: "Attention calls", hint: "The pet calls you when it needs care." },
       { key: "attentionCallRate", label: "How often it calls" },
-      { key: "enableLevels", label: "Levels (beta)", hint: "Trainer and pet levels, XP and daily challenges." },
+      { key: "enableLevels", label: "Levels", hint: "Trainer and pet levels, XP and daily challenges." },
       { key: "characterPasscode", label: "Character passcode", hint: "Unlocks a secret character for your next hatch." },
       { key: "afterlifeName", label: "Afterlife name" },
     ],

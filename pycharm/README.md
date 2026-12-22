@@ -164,12 +164,11 @@ If it doesn't work:
 ## More
 
 <details>
-<summary><b>Levels & Achievements (beta)</b></summary>
+<summary><b>Levels & Achievements</b></summary>
 
-A beta feature, off by default. If you want to try it, turn it on in
-**Settings → Tools → Codotchi → Levels, achievements and daily challenges
-(beta)**. You and your pet earn levels as you code and care for it, and you can
-unlock achievements and take on daily challenges.
+You and your pet earn levels as you code and care for it, and you can unlock
+achievements and take on daily challenges. On by default; to hide them, turn off
+**Settings → Tools → Codotchi → Levels, achievements and daily challenges**.
 
 </details>
 

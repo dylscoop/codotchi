@@ -166,7 +166,8 @@ describe("claude-desktop tools", () => {
     assert.equal(tools.clean(readConfig()).state.poops, 0);
   });
 
-  it("hides levels unless CODOTCHI_LEVELS is set", () => {
+  it("hides levels when CODOTCHI_LEVELS is false", () => {
+    process.env.CODOTCHI_LEVELS = "false";
     writeState(["vscode", "state.json"], adultPet());
     const out = tools.activity(readConfig());
     assert.equal(out.state.petXp, ge.XP_AMOUNTS.code);

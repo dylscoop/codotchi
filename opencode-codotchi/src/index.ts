@@ -591,7 +591,7 @@ function loadPluginConfig(): void {
     const filePath = getPluginConfigPath();
     if (!fs.existsSync(filePath)) { return; }
     const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as { costWarnThreshold?: number; costShoutThreshold?: number; levelsEnabled?: boolean; pricing?: unknown };
-    levelsEnabled = raw.levelsEnabled === true;
+    levelsEnabled = raw.levelsEnabled !== false;
     pricingTable = buildPricingTable(raw.pricing);
     if (typeof raw.costWarnThreshold  === "number" && raw.costWarnThreshold  > 0) { costWarnThreshold  = raw.costWarnThreshold; }
     if (typeof raw.costShoutThreshold === "number" && raw.costShoutThreshold > 0) { costShoutThreshold = raw.costShoutThreshold; }
@@ -857,8 +857,8 @@ function lastHourUsage(): { costUSD: number; tokens: number } {
 // Configurable cost speech thresholds (persisted to codotchi-config.json)
 // ---------------------------------------------------------------------------
 
-/** Beta: show levels, achievements and daily challenges ("levelsEnabled": true in codotchi-config.json). */
-let levelsEnabled = false;
+/** Show levels, achievements and daily challenges (off with "levelsEnabled": false in codotchi-config.json). */
+let levelsEnabled = true;
 /** Per-model token prices; defaults merged with "pricing" overrides from codotchi-config.json. */
 let pricingTable: PricingTable = DEFAULT_PRICING;
 /** Daily cost (USD) at which the pet switches to a warning tone. */

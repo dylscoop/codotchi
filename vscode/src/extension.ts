@@ -277,7 +277,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
 
     // Toast achievement unlocks and trainer level-ups
-    if (freshEvents && vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", false)) {
+    if (freshEvents && vscode.workspace.getConfiguration("codotchi").get<boolean>("enableLevels", true)) {
       for (const event of state.events) {
         const msg = progressionMessage(event, state);
         if (msg) { void vscode.window.showInformationMessage(msg); }

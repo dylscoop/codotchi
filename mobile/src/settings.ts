@@ -70,7 +70,7 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   reducedMotion: false,
   enableAttentionCalls: true,
   attentionCallRate: "fast",
-  enableLevels: false,
+  enableLevels: true,
   characterPasscode: "",
   afterlifeName: "Afterlife",
   notifyLowStats: true,
