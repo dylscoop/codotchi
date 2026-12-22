@@ -200,6 +200,26 @@ Default thresholds: **$30 warn / $50 shout**. Configurable per plugin.
 
 ---
 
+## ASCII art credits
+
+The cat, dog, kangaroo, sheep, snake and dragon pets use ASCII art by other
+artists. This art is not covered by the MIT licence. Thank you to:
+
+| Pet | Artist / signature | Source |
+|-----|--------------------|--------|
+| Dog | Joan G. Stark (`jgs`) | <https://www.asciiart.eu/animals/dogs> |
+| Cat | Unknown | <https://www.asciiart.eu/animals/cats> |
+| Kangaroo | Laura Brown (`ldb`) | <https://ascii.co.uk/art/kangaroo> |
+| Sheep | Signed `pb` | <https://ascii.co.uk/art/sheep> |
+| Snake | Peter Bier | <https://ascii.co.uk/art/snake> |
+| Dragon | Signed `AoS` | <https://ascii.co.uk/art/little_dragon> |
+
+Each plugin folder and zip includes `ASCII_ART_CREDITS.md` with full details.
+If you are one of these artists and would like your piece credited differently
+or removed, please open an issue.
+
+---
+
 ## Current release: vX.Y.Z
 
 - `opencode-codotchi-X.Y.Z.zip` — OpenCode plugin
@@ -250,6 +270,11 @@ $body = @"
 ### Artifacts
 - ``opencode-codotchi-X.Y.Z.zip`` — OpenCode plugin
 - ``claude-codotchi-X.Y.Z.zip`` — Claude Code plugin
+
+### ASCII art credits
+The terminal pets use ASCII art by Joan G. Stark (``jgs``), Laura Brown (``ldb``),
+Peter Bier, and the artists signed ``pb`` and ``AoS``, plus one unknown artist
+(cat). See ``ASCII_ART_CREDITS.md`` in each zip for sources.
 "@
 $payload = @{ tag_name='v'+$version; target_commitish='main'; name='v'+$version; body=$body; draft=$true; prerelease=$false } | ConvertTo-Json -Depth 3
 $h = @{ Authorization="token $token"; Accept='application/vnd.github+json'; 'X-GitHub-Api-Version'='2022-11-28' }
@@ -282,7 +307,8 @@ Write-Host "Published: $($r.html_url)"
 - [ ] `claude-codotchi-X.Y.Z.zip` built
 - [ ] `opencode-codotchi-X.Y.Z.zip` confirmed present
 - [ ] Both folders + both zips copied to `ai_usage_codotchi/`
-- [ ] `README.md` rewritten from template with correct version
+- [ ] `ASCII_ART_CREDITS.md` is inside both zips and both copied folders (`Expand-Archive` or `tar -tf` to check)
+- [ ] `README.md` rewritten from template with correct version, including the ASCII art credits section
 - [ ] Committed as `chore: release vX.Y.Z`
 - [ ] Pushed (explicit user instruction required)
 - [ ] GitHub release created + both zips uploaded (explicit user instruction required)

@@ -8,11 +8,8 @@ Desktop.
 
 ## What is it?
 
-**v2.40.2 development version:** the rotation animals have sourced full-body ASCII
-art in OpenCode and Claude Code (also shared with Desktop). Classic and people
-art is unchanged. Artwork credits and the outstanding redistribution-permission
-review are in [ASCII artwork credits](packages/core/ASCII_ART_CREDITS.md).
-Do not publish the ASCII-containing packages until that review is resolved.
+The terminal pets in OpenCode, Claude Code and Claude Desktop use ASCII art by
+the artists credited in [ASCII art credits](packages/core/ASCII_ART_CREDITS.md).
 
 Deep idle protects hunger, happiness, and energy, including for healthy pets.
 Already-low stats stop decaying without being automatically restored.

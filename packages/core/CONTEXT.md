@@ -5,7 +5,7 @@ Shared TypeScript core for all Codotchi hosts: game engine, terminal ASCII art, 
 ## Files
 
 - `README.md` — explains the copy mechanism and plugin-specific config options; its file table lists only `gameEngine.ts` and `asciiArt.ts` (out of date — `TARGETS` in `scripts/sync-core.mjs` is authoritative).
-- `ASCII_ART_CREDITS.md` — attribution and permission status for the rotation-pet ASCII art; copied beside every `asciiArt.ts` consumer; flags a release blocker.
+- `ASCII_ART_CREDITS.md` — attribution for the rotation-pet ASCII art; copied beside every `asciiArt.ts` consumer.
 
 ## Subdirectories
 

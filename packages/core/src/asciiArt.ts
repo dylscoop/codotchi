@@ -331,8 +331,8 @@ const STAGE_ART: Record<string, Record<string, string[]>> = {
 
 // Approved, sourced full-body artwork for the random rotation. Keep the drawings
 // and signatures intact: moods/stages are conveyed by the surrounding UI, not
-// unapproved changes to the artists' work. See ASCII_ART_CREDITS.md for sources
-// and the outstanding redistribution-permission review (not covered by MIT).
+// unapproved changes to the artists' work. See ASCII_ART_CREDITS.md for the
+// artists and sources (the art is not covered by the MIT licence).
 const ROTATION_ART: Record<string, string[]> = {
   dog: [
     "           __",
