@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.44.2] - Unreleased
+
+- Decorations on the stage now show all the time, not only while a snack is out.
+- **Play** is now the long button and opens a dropdown of games, like Feed, Care and Discipline. Sleep moved to Play's old spot, and the dropdown arrows are gone.
+- The shop's care tab is now **Vitamins**, and medicine is no longer sold.
+- Your Scoop Coin total shows only in the shop, not next to your trainer level.
+- **Shop & Items** has a bag icon after its name.
+
 ## [2.44.1] - 2026-12-22
 
 - Tidier actions: **Feed** opens Meal and Snack, **Care** opens Clean and Medicine, and **Discipline** opens Praise and Scold. The shop and your items now live in a collapsible **Shop & Items** section below the actions.
