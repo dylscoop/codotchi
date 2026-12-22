@@ -5,6 +5,7 @@
 | Files | What changed |
 |-------|--------------|
 | Shared `vscode/media/sidebar.js`; `webviewAnimations.test.ts` | New `playMenuAfterGame`: a game picked from the Play dropdown reopens it when you tap OK on the result (not while sick or too tired). |
+| `pycharm/README.md`, `plugin.xml` description, `RELEASE_PLAN.md` | New Known issues section: updating PyCharm still needs a restart (the v2.45.0 cleanup didn't avoid it). |
 | All manifests and lockfiles | Version 2.45.1. |
 
 ## v2.45.0 — unreleased

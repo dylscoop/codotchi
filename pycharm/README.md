@@ -195,6 +195,12 @@ never takes it. Turn it off to stop, and delete the gist on GitHub at any time.
 
 ---
 
+## Known issues
+
+- **Updating needs a restart.** Installing a new version of Codotchi asks you to restart PyCharm. Your pet and settings are kept.
+
+---
+
 ## Support
 
 **GitHub:** [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi)

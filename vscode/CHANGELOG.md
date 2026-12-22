@@ -2,6 +2,7 @@
 
 ## [2.45.1] - Unreleased
 
+- PyCharm: updating Codotchi still needs a restart. It's listed under Known issues in the PyCharm README.
 - The **Play** dropdown stays open after a game, so you can pick another one straight away.
 
 ## [2.45.0] - Unreleased
@@ -11,7 +12,7 @@
 - Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.
 - The terminal plugins (OpenCode, Claude Code, Claude Desktop) now credit the ASCII artists whose work draws the pets.
 - PyCharm: the Codotchi settings page no longer freezes while it checks your GitHub sign-in.
-- PyCharm: Codotchi now cleans up its background tasks when unloaded, so updates should install without restarting the IDE.
+- PyCharm: Codotchi now cleans up its background tasks when unloaded. Updating still needs a restart (see Known issues in the PyCharm README).
 
 ## [2.44.2] - Unreleased
 

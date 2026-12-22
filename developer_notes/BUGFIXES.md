@@ -378,7 +378,7 @@ label and buttons back on the UI thread.
 
 ## BUGFIX-236 - PyCharm needed a restart to update Codotchi
 
-**Status:** Fixed, needs a manual test (branch `feat/2.45.0-cleanup`)
+**Status:** Not fixed: still asks for a restart in v2.45.1; listed as a known issue (branch `feat/2.45.0-cleanup`)
 **Files:** `pycharm/src/main/kotlin/com/codotchi/CodotchiPlugin.kt`, `PhoneLinkService.kt`
 
 **Problem:** Installing a new zip asked for a restart; `idea.log` said the

@@ -148,6 +148,11 @@ any time.</p>
 <hr/>
 <p><em>"Grow your best pet by writing your best code."</em></p>
 
+<h2>Known issues</h2>
+<ul>
+  <li><b>Updating needs a restart.</b> Installing a new version of Codotchi asks you to restart PyCharm. Your pet and settings are kept.</li>
+</ul>
+
 <h2>Support</h2>
 
 <p><b>GitHub:</b> <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotchi</a></p>
@@ -169,7 +174,7 @@ any time.</p>
   <li>When your pet brings you a gift, it sometimes finds a toy (1 in 20) or, rarely, a decoration (1 in 100) and puts it in your bag.</li>
   <li>Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.</li>
   <li>The Codotchi settings page no longer freezes while it checks your GitHub sign-in.</li>
-  <li>Codotchi now cleans up its background tasks when unloaded, so updates should install without restarting the IDE.</li>
+  <li>Codotchi now cleans up its background tasks when unloaded. Updating still needs a restart (see Known issues).</li>
 </ul>
 <h3>2.44.2</h3>
 <ul>
