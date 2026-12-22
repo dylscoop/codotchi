@@ -173,6 +173,7 @@ class CodotchiBrowserPanel(
         val backgroundStyle      = settings?.backgroundStyle ?: "scenic"
         val backgroundOpacity    = settings?.backgroundOpacity ?: "medium"
         val backgroundAnimations = settings?.backgroundAnimations ?: true
+        val southernHemisphere   = settings?.southernHemisphere ?: false
 
         val cssText                  = loadResource("/webview/sidebar.css")
         val spriteConstantsText      = loadResource("/webview/spriteConstants.js")
@@ -197,6 +198,7 @@ class CodotchiBrowserPanel(
         html = html.replace("{{backgroundStyle}}", backgroundStyle)
         html = html.replace("{{backgroundOpacity}}", backgroundOpacity)
         html = html.replace("{{backgroundAnimations}}", backgroundAnimations.toString())
+        html = html.replace("{{southernHemisphere}}", southernHemisphere.toString())
         html = html.replace("{{idleResetOnMouseMovement}}", "true")
         html = html.replace("{{leaderboardModeByDefault}}", (settings?.leaderboardModeByDefault == true).toString())
 

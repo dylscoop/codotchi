@@ -58,6 +58,55 @@ function luminance(hex: string): number {
 const art = loadArt();
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
+describe("southern hemisphere seasons (backgroundArt.js)", () => {
+  it("flips the real-month seasons, so December is summer", () => {
+    art.setSouthernHemisphere(true);
+    try {
+      const expected = ["summer", "summer", "autumn", "autumn", "autumn", "winter",
+                        "winter", "winter", "spring", "spring", "spring", "summer"];
+      for (let m = 0; m < 12; m++) {
+        assert.equal(art.getActiveSeason("ordered", at(12, 0, m)), expected[m], `month ${m}`);
+      }
+      assert.equal(art.getActiveSeason("winter", at(12, 0, 11)), "winter", "a chosen season stays fixed");
+    } finally { art.setSouthernHemisphere(false); }
+  });
+
+  it("has a summer Christmas in December and no Christmas lights in the June winter", () => {
+    art.setSouthernHemisphere(true);
+    try {
+      assert.equal(art.isChristmas("ordered", at(12, 0, 11)), true);
+      assert.equal(art.isChristmas("ordered", at(12, 0, 6)), false);
+      const L = art.layout("summer", 320, 180, true);
+      assert.equal(L.christmasTree, true);
+      assert.equal(L.trees[L.trees.length - 1].kind, "pine");
+      assert.equal(L.trees[L.trees.length - 1].snowless, true);
+      assert.notEqual(art.layout("summer", 320, 180, false).trees[1].kind, "pine");
+    } finally { art.setSouthernHemisphere(false); }
+    assert.equal(art.isChristmas("ordered", at(12, 0, 11)), true, "northern December is a winter Christmas");
+    assert.equal(art.isChristmas("ordered", at(12, 0, 6)), false);
+  });
+
+  it("is a setting in both IDEs and on the phone, and always on for a kangaroo", () => {
+    assert.match(sidebarSource, /return SOUTHERN_HEMISPHERE \|\| !!\(state && state\.spriteType === "kangaroo"\);/);
+    assert.match(sidebarSource, /window\.backgroundArt\.setSouthernHemisphere\(usesSouthernSeasons\(state\)\);/);
+    const html = fs.readFileSync(path.join(media, "sidebar.html"), "utf8");
+    assert.match(html, /data-southern-hemisphere="{{southernHemisphere}}"/);
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "vscode/package.json"), "utf8"));
+    const main = pkg.contributes.configuration[0].properties;
+    assert.equal(main["codotchi.southernHemisphere"].type, "boolean");
+    assert.equal(main["codotchi.southernHemisphere"].default, false);
+    const provider = fs.readFileSync(path.join(root, "vscode/src/sidebarProvider.ts"), "utf8");
+    assert.match(provider, /{{southernHemisphere}}/);
+    assert.match(provider, /affectsConfiguration\("codotchi\.southernHemisphere"\)/);
+    const panel = fs.readFileSync(path.join(root, "pycharm/src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt"), "utf8");
+    assert.match(panel, /{{southernHemisphere}}/);
+    const settings = fs.readFileSync(path.join(root, "pycharm/src/main/kotlin/com/codotchi/CodotchiSettings.kt"), "utf8");
+    assert.match(settings, /var southernHemisphere: Boolean = false/);
+    const mobile = fs.readFileSync(path.join(root, "mobile/src/settings.ts"), "utf8");
+    assert.match(mobile, /southernHemisphere: String\(s\.southernHemisphere\)/);
+  });
+});
+
 describe("background seasons and time of day (backgroundArt.js)", () => {
   it("ordered mode follows the real month; named modes are fixed", () => {
     const expected = ["winter", "winter", "spring", "spring", "spring", "summer",
@@ -580,8 +629,8 @@ describe("the cat's cat tree (backgroundArt.js)", () => {
     assert.ok((cat.calls.fillRect ?? 0) > (plain.calls.fillRect ?? 0), "pine kept, cat tree added");
   });
 
-  it("sidebar.js stands Stugotchi's companion cat tree mid-stage in winter", () => {
-    assert.match(sidebarSource, /if \(season === "winter"\) \{ x = Math\.round\(\(spriteCanvas\.width - w\) \/ 2\); \}/);
+  it("sidebar.js stands Stugotchi's companion cat tree mid-stage at Christmas", () => {
+    assert.match(sidebarSource, /if \(scene\.christmasTree\) \{ x = Math\.round\(\(spriteCanvas\.width - w\) \/ 2\); \}/);
   });
 
   it("is only there when the scene has trees", () => {

@@ -40,6 +40,7 @@ import com.intellij.openapi.components.*
  *  - [backgroundStyle]            : "scenic" | "legacy" — pixel-art scenery or the pre-2.25 look (default "scenic")
  *  - [backgroundOpacity]          : "subtle" | "medium" | "vivid" — how strongly the scene shows (default "medium")
  *  - [backgroundAnimations]       : animate clouds, stars, lights, weather and critters (default true)
+ *  - [southernHemisphere]         : southern-hemisphere seasons for the background (default false; a kangaroo always uses them)
  *  - [perWorkspacePet]            : each project gets its own independent pet state file (default false)
  *  - [tokenCostIncludeClaudeCode] : include Claude Code dollar-cost usage in Today's Token Cost (default true)
  *  - [tokenCostIncludeOpenCode]   : include OpenCode dollar-cost usage in Today's Token Cost (default true)
@@ -89,6 +90,7 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
         var backgroundStyle: String = "scenic"  // "scenic" | "legacy"
         var backgroundOpacity: String = "medium"  // "subtle" | "medium" | "vivid"
         var backgroundAnimations: Boolean = true
+        var southernHemisphere: Boolean = false
         var perWorkspacePet: Boolean = false
         var tokenCostIncludeClaudeCode: Boolean = true
         var tokenCostIncludeOpenCode: Boolean = true
@@ -250,6 +252,10 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
     var backgroundAnimations: Boolean
         get() = _state.backgroundAnimations
         set(v) { _state.backgroundAnimations = v }
+
+    var southernHemisphere: Boolean
+        get() = _state.southernHemisphere
+        set(v) { _state.southernHemisphere = v }
 
     var perWorkspacePet: Boolean
         get() = _state.perWorkspacePet

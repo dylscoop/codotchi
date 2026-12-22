@@ -318,6 +318,16 @@
   const BG_MODE = (document.body && document.body.dataset && document.body.dataset.background) || "ordered";
   // codotchi.backgroundOpacity — how strongly the scene shows behind the pet (subtle / medium / vivid)
   const BG_OPACITY = (document.body && document.body.dataset && document.body.dataset.backgroundOpacity) || "medium";
+  // codotchi.southernHemisphere — flip the real-month seasons (a kangaroo always uses southern seasons)
+  const SOUTHERN_HEMISPHERE = !!(document.body && document.body.dataset && document.body.dataset.southernHemisphere === "true");
+
+  /** Southern seasons for this pet: the setting, or always for a kangaroo. */
+  function usesSouthernSeasons(state) {
+    return SOUTHERN_HEMISPHERE || !!(state && state.spriteType === "kangaroo");
+  }
+  if (window.backgroundArt && window.backgroundArt.setSouthernHemisphere) {
+    window.backgroundArt.setSouthernHemisphere(SOUTHERN_HEMISPHERE);
+  }
   // codotchi.backgroundStyle — "scenic" (pixel-art scenery) or "legacy" (the pre-2.25 tint and props)
   const BG_STYLE = (document.body && document.body.dataset && document.body.dataset.backgroundStyle) || "scenic";
   // codotchi.backgroundAnimations — false (or reduced motion) draws a still background
@@ -3754,9 +3764,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (bg && bg.layout && bg.getActiveSeason && BG_STYLE !== "legacy") {
       var season = bg.getActiveSeason(BG_MODE, new Date());
       if (season !== "plain") {
-        var trees = bg.layout(season, spriteCanvas.width, spriteCanvas.height).trees || [];
+        var scene = bg.layout(season, spriteCanvas.width, spriteCanvas.height,
+                              bg.isChristmas && bg.isChristmas(BG_MODE, new Date()));
+        var trees = scene.trees || [];
         var edge = trees[trees.length - 1];
-        if (season === "winter") { x = Math.round((spriteCanvas.width - w) / 2); }
+        if (scene.christmasTree) { x = Math.round((spriteCanvas.width - w) / 2); }
         else if (edge) { x = Math.max(4, Math.round(edge.x - w - 2 * p)); }
       }
     }
@@ -4347,6 +4359,9 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       (spriteLabel ? spriteLabel + "  |  " : "") +
       (isEgg ? "???" : typeLabelCap);
 
+    if (window.backgroundArt && window.backgroundArt.setSouthernHemisphere) {
+      window.backgroundArt.setSouthernHemisphere(usesSouthernSeasons(state));
+    }
     renderSocial(state);
     renderItems(state);
     renderShop(state);

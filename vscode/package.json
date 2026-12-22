@@ -267,68 +267,74 @@
             "description": "Animate the background: drifting clouds, twinkling stars, fairy lights, falling petals and leaves, showers, snowfall and passing critters. Turn off for a still scene. Reduced motion also turns these off.",
             "order": 18
           },
+          "codotchi.southernHemisphere": {
+            "type": "boolean",
+            "default": false,
+            "description": "Use southern-hemisphere seasons for the background: December to February is summer, with a summer Christmas tree in December. A kangaroo always uses southern seasons.",
+            "order": 19
+          },
           "codotchi.fontSize": {
             "type": "string",
             "enum": ["small", "normal", "large"],
             "default": "normal",
             "description": "Font size used in the Codotchi sidebar panel.",
-            "order": 19
+            "order": 20
           },
           "codotchi.idleThresholdSeconds": {
             "type": "integer",
             "default": 120,
             "minimum": 10,
             "description": "Seconds of no IDE activity before the pet is considered idle (stats decay at 5% of the normal rate and the pet cannot lose health). Default: 120 seconds (2 minutes).",
-            "order": 20
+            "order": 21
           },
           "codotchi.idleDeepThresholdSeconds": {
             "type": "integer",
             "default": 600,
             "minimum": 30,
             "description": "Seconds of sustained idle before entering deep idle (aging stops; as in regular idle, the pet cannot lose health). Default: 600 seconds (10 minutes).",
-            "order": 21
+            "order": 22
           },
           "codotchi.idleResetOnDocumentChange": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when any document is changed (keystrokes, AI agent edits, etc.). Suppressed automatically when codotchi.aiMode is enabled.",
-            "order": 22
+            "order": 23
           },
           "codotchi.idleResetOnCursorMovement": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the text editor cursor moves or the selection changes. Suppressed automatically when codotchi.aiMode is enabled.",
-            "order": 23
+            "order": 24
           },
           "codotchi.idleResetOnTabSwitch": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the active editor tab changes. Suppressed automatically when codotchi.aiMode is enabled.",
-            "order": 24
+            "order": 25
           },
           "codotchi.idleResetOnWindowFocus": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the VS Code window gains focus (e.g. you switch back to VS Code from another app). Never suppressed by aiMode.",
-            "order": 25
+            "order": 26
           },
           "codotchi.idleResetOnMouseMovement": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the mouse moves inside the Codotchi sidebar panel (throttled to once per 30 seconds). Never suppressed by aiMode.",
-            "order": 26
+            "order": 27
           },
           "codotchi.leaderboard.autoRefresh": {
             "type": "boolean",
             "default": true,
             "description": "Show a one-time notification about the leaderboard when your pet first dies. The leaderboard page also auto-refreshes every hour when left open in a browser — this can be disabled directly on the leaderboard page.",
-            "order": 27
+            "order": 28
           },
           "codotchi.leaderboard.livePush": {
             "type": "boolean",
             "default": false,
             "description": "When enabled via the sidebar toggle button, pushes your pet's current age to the leaderboard while it is alive, as often as Live Push Interval Minutes says. Requires a GitHub sign-in (prompted on first push).",
-            "order": 28
+            "order": 29
           },
           "codotchi.leaderboard.livePushIntervalMinutes": {
             "type": "number",
@@ -336,19 +342,19 @@
             "enumDescriptions": ["Every 10 minutes", "Every 30 minutes", "Every 60 minutes"],
             "default": 30,
             "description": "How often a subscribed pet's live progress is sent to the leaderboard.",
-            "order": 29
+            "order": 30
           },
           "codotchi.phoneLink.enabled": {
             "type": "boolean",
             "default": false,
             "markdownDescription": "(Beta) Show this pet in the Codotchi phone app. After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account, which the phone app reads. Asks for a GitHub sign-in with the `gist` scope only. While it's on, **Sync with phone** under your pet keeps it in step with the phone: whichever copy you played with last wins. VS Code also syncs by itself when it starts, when its window comes to the front and every 2 minutes (see **Auto-sync**). It takes the phone's copy only when that was played with later; it asks the first time and keeps a backup. A leaderboard pet never takes it.",
-            "order": 30
+            "order": 31
           },
           "codotchi.phoneLink.autoSync": {
             "type": "boolean",
             "default": true,
             "markdownDescription": "(Beta) While `#codotchi.phoneLink.enabled#` is on, sync with the phone by itself: when VS Code starts, when its window comes to the front, and every 2 minutes while it's in front. It only acts when the phone's copy of your pet was played with later, and stays quiet otherwise. Turn it off to sync only with the **Sync with phone** button.",
-            "order": 31
+            "order": 32
           }
         }
       },

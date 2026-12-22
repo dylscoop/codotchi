@@ -311,6 +311,7 @@ export class SidebarProvider
         e.affectsConfiguration("codotchi.backgroundStyle") ||
         e.affectsConfiguration("codotchi.backgroundOpacity") ||
         e.affectsConfiguration("codotchi.backgroundAnimations") ||
+        e.affectsConfiguration("codotchi.southernHemisphere") ||
         e.affectsConfiguration("codotchi.petSize") ||
         e.affectsConfiguration("codotchi.stageHeight") ||
         e.affectsConfiguration("codotchi.reducedMotion") ||
@@ -417,6 +418,9 @@ export class SidebarProvider
 
     const backgroundAnimations = cfg.get<boolean>("backgroundAnimations", true);
     html = html.replace("{{backgroundAnimations}}", backgroundAnimations ? "true" : "false");
+
+    const southernHemisphere = cfg.get<boolean>("southernHemisphere", false);
+    html = html.replace("{{southernHemisphere}}", southernHemisphere ? "true" : "false");
 
     const idleResetOnMouseMovement = cfg.get<boolean>("idleResetOnMouseMovement", true);
     html = html.replace("{{idleResetOnMouseMovement}}", idleResetOnMouseMovement ? "true" : "false");
