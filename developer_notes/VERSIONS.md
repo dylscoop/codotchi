@@ -8,6 +8,8 @@
 | `vscode/tests/unit/gameEngine.test.ts`, `customCharacterText.test.ts` | Random pool never returns snake or sheep; the `dylscoop` pool still has all nine. |
 | `packages/core/ASCII_ART_CREDITS.md` (+ synced copies), `asciiArt.ts`, root / OpenCode / Claude Desktop READMEs | The release blocker becomes a plain credits section; "do not publish" notices removed. |
 | `.claude/skills/release-ai-usage-codotchi/SKILL.md` (+ `.opencode` mirror) | The `ai_usage_codotchi` README template and release body credit the ASCII artists; checklist confirms the credits file ships in both zips. |
+| PyCharm `CodotchiConfigurable.kt` | Sign-in status, Sign out and phone-link turn-on touch `PasswordSafe` on a pooled thread (fixes the settings-page SlowOperations freeze). |
+| PyCharm `CodotchiPlugin.kt`, `PhoneLinkService.kt` | Unload-safe cleanup for updates without a restart: new `PhoneLinkService.shutdown()` cancels the auto-sync and trailing-write tasks from `dispose`; watcher threads close their `WatchService` (`use`) and are joined (1 s) on stop. |
 
 ## v2.44.0 — current (unreleased)
 

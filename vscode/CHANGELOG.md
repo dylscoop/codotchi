@@ -4,6 +4,8 @@
 
 - Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.
 - The terminal plugins (OpenCode, Claude Code, Claude Desktop) now credit the ASCII artists whose work draws the pets.
+- PyCharm: the Codotchi settings page no longer freezes while it checks your GitHub sign-in.
+- PyCharm: Codotchi now cleans up its background tasks when unloaded, so updates should install without restarting the IDE.
 
 ## [2.44.2] - Unreleased
 

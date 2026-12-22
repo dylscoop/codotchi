@@ -88,6 +88,14 @@ object PhoneLinkService {
         synchronized(lock) { trailing?.cancel(false); trailing = null; pending = null }
     }
 
+    /** Plugin unloading (update without restart): cancel every scheduled task. */
+    fun shutdown() {
+        synchronized(lock) {
+            trailing?.cancel(false); trailing = null; pending = null
+            autoSyncTimer?.cancel(false); autoSyncTimer = null
+        }
+    }
+
     /** Linking turned on (settings Apply): sign in if needed, then send [petJson]. */
     fun turnedOn(petJson: String?, savedAt: Long) {
         if (PasswordSafe.instance.getPassword(tokenKey).isNullOrBlank()) {

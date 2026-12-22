@@ -3,6 +3,7 @@
 import com.intellij.credentialStore.CredentialAttributes
 import com.intellij.ide.passwordSafe.PasswordSafe
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
 import com.intellij.ui.ColorPanel
@@ -148,8 +149,11 @@ class CodotchiConfigurable : Configurable {
             signInStatusLabel.text = "Opening browser for sign-in…"
         }
         signOutBtn.addActionListener {
-            PasswordSafe.instance.setPassword(CredentialAttributes("Codotchi", "github-pat"), null)
-            refreshSignInStatus(signInStatusLabel, signInBtn, signOutBtn)
+            signOutBtn.isEnabled = false
+            ApplicationManager.getApplication().executeOnPooledThread {
+                PasswordSafe.instance.setPassword(CredentialAttributes("Codotchi", "github-pat"), null)
+                refreshSignInStatus(signInStatusLabel, signInBtn, signOutBtn)
+            }
         }
 
         fontSizeCombo            = combo
@@ -392,7 +396,12 @@ class CodotchiConfigurable : Configurable {
             settings.phoneLinkEnabled = uiPhoneLink
             if (uiPhoneLink) {
                 val persistence = service<CodotchiPersistence>()
-                PhoneLinkService.turnedOn(persistence.petStateJson, persistence.lastSaveTimestamp)
+                val petJson = persistence.petStateJson
+                val savedAt = persistence.lastSaveTimestamp
+                // turnedOn reads the token from PasswordSafe: keep it off the UI thread.
+                ApplicationManager.getApplication().executeOnPooledThread {
+                    PhoneLinkService.turnedOn(petJson, savedAt)
+                }
             } else {
                 PhoneLinkService.stop()
             }
@@ -512,17 +521,27 @@ class CodotchiConfigurable : Configurable {
     private fun bgOpacityIndexToKey(index: Int) = when (index) { 0 -> "subtle"; 2 -> "vivid"; else -> "medium" }
     private fun bgOpacityKeyToIndex(key: String) = when (key) { "subtle" -> 0; "vivid" -> 2; else -> 1 }
 
+    /**
+     * Reads the sign-in token on a background thread (PasswordSafe is slow and
+     * PyCharm flags it on the UI thread), then updates the label and buttons.
+     */
     private fun refreshSignInStatus(label: JBLabel, signInBtn: JButton, signOutBtn: JButton) {
-        val pat = PasswordSafe.instance.getPassword(CredentialAttributes("Codotchi", "github-pat"))
-        if (!pat.isNullOrBlank()) {
-            val cached = ApplicationManager.getApplication().service<CodotchiPlugin>().getLeaderboardUsername()
-            label.text = if (cached != null) "Signed in as @$cached" else "Signed in"
-            signInBtn.isEnabled = false
-            signOutBtn.isEnabled = true
-        } else {
-            label.text = "Not signed in — leaderboard pushes are disabled"
-            signInBtn.isEnabled = true
-            signOutBtn.isEnabled = false
+        val app = ApplicationManager.getApplication()
+        app.executeOnPooledThread {
+            val pat = PasswordSafe.instance.getPassword(CredentialAttributes("Codotchi", "github-pat"))
+            val signedIn = !pat.isNullOrBlank()
+            val cached = if (signedIn) app.service<CodotchiPlugin>().getLeaderboardUsername() else null
+            app.invokeLater({
+                if (signedIn) {
+                    label.text = if (cached != null) "Signed in as @$cached" else "Signed in"
+                    signInBtn.isEnabled = false
+                    signOutBtn.isEnabled = true
+                } else {
+                    label.text = "Not signed in — leaderboard pushes are disabled"
+                    signInBtn.isEnabled = true
+                    signOutBtn.isEnabled = false
+                }
+            }, ModalityState.any())
         }
     }
 

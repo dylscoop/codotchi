@@ -145,17 +145,18 @@ verified. Merge the PR and publish the IDE release before starting 2.45.0.
 
 ## Next steps (PyCharm)
 
-- **Update without restarting.** Installing a new zip over the old one asks
-  for a restart, and the log gives no reason. Add
-  `#com.intellij.ide.plugins.DynamicPlugins` under Help → Diagnostic Tools →
-  Debug Log Settings, install the zip again, stop at the restart prompt and
-  read `idea.log` for why the plugin can't unload (likely the tick timer or
-  the JCEF web view not being disposed). `plugin.xml` itself only uses
-  extension points that support unloading.
-- **Settings page freeze.** `CodotchiConfigurable.createComponent` calls
-  `refreshSignInStatus` (line ~508), which checks the GitHub sign-in on the
-  UI thread; PyCharm logs a SlowOperations error blaming Codotchi. Move the
-  check to a background thread and update the label when it returns.
+- `[~]` **Update without restarting (v2.45.0).** `idea.log` said "not
+  unload-safe because class loader cannot be unloaded". Fixed the likely
+  holders: the phone-link auto-sync and trailing-write tasks (a static
+  object, never cancelled) now stop in `CodotchiPlugin.dispose`, and the
+  file and git-commit watcher threads close their `WatchService` and are
+  joined on stop. **Needs the user to test:** install the 2.45.0 zip over
+  2.44.x. If it still asks, add `#com.intellij.ide.plugins.DynamicPlugins`
+  under Help → Diagnostic Tools → Debug Log Settings, retry and read
+  `idea.log` (also try with the tool window closed, in case JCEF holds on).
+- `[x]` **Settings page freeze (v2.45.0).** The sign-in status check, Sign
+  out and turning on the phone link read or write `PasswordSafe` on a
+  background thread now, and update the label when done.
 
 ---
 
