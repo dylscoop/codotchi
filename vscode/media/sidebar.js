@@ -4562,6 +4562,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
                                  : playsLaser(state) ? "Laser Pointer" : "Left / Right"; }
     updateBossButton(state);
 
+    // Too tired (or sick) to play: the Play dropdown closes on its own
+    if (mgSelect.parentNode === playMenu && !playMenu.classList.contains("hidden") &&
+        (state.sick || state.energy < PAT_ENERGY_COST)) {
+      setActionGroup(null);
+    }
+
     // Reset position when a brand-new or just-loaded pet first appears
     if (!lastState || !lastState.alive) {
       var scale2   = STAGE_SCALES[state.stage] || 0.5;
