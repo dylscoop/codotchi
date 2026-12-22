@@ -1,5 +1,12 @@
 # Version History
 
+## v2.45.1 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| Shared `vscode/media/sidebar.js`; `webviewAnimations.test.ts` | New `playMenuAfterGame`: a game picked from the Play dropdown reopens it when you tap OK on the result (not while sick or too tired). |
+| All manifests and lockfiles | Version 2.45.1. |
+
 ## v2.45.0 — unreleased
 
 | Files | What changed |
