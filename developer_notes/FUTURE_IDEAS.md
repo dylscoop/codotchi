@@ -64,7 +64,7 @@ old `gotchi.*` prefix; the real prefix is `codotchi.*`):
 |---|---|
 | Language packs (`en.json`, `en-SCO`, `en-AU`, `moo`, community packs) | §2.3 below, with the drafted en-AU and moo text |
 | Several pets per user, visiting other players' pets | §2.4 Phases A and B below |
-| Friends: ideas not picked for 2.45.0, offspring redesign | §2.4 Phase C below |
+| Friends: ideas not picked for 2.46.0, offspring redesign | §2.4 Phase C below |
 | Dinosaurs, mythical creatures, the crow thief | §2.5 below |
 | Real art for the archived zodiac species | Rat, ox, tiger, rabbit, horse, monkey, rooster, pig. Design notes in `developer_notes/sprites/*.md` |
 | Terminal heads and emoji for new species | A `SPRITE_HEAD` in the `asciiArt.ts` copies and an emoji in `emoji.mjs` for each species added by the bulk importer |
