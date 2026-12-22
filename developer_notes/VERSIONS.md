@@ -4,7 +4,7 @@
 
 | Files | What changed |
 |-------|--------------|
-| Shared `vscode/media/sidebar.js` | `renderState` closes the open Play dropdown when the pet is sick or energy drops below `PAT_ENERGY_COST`. |
+| Shared `vscode/media/sidebar.js` | `renderState` closes the open Play dropdown when the pet is sick or energy drops below `PAT_ENERGY_COST`. Pat and Today's Token Cost in the dropdown disable themselves for 2 s after a tap. |
 | All manifests and lockfiles | Version 2.45.2. |
 
 ## v2.45.1 — unreleased

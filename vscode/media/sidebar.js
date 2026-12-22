@@ -672,6 +672,9 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (button.id === "btn-mg-pat" || button.id === "btn-mg-cost") {
       e.stopPropagation();
       vscode.postMessage({ command: button.id === "btn-mg-pat" ? "pat" : "token_cost" });
+      // A 2 s cooldown so they can't be spammed
+      button.disabled = true;
+      setTimeout(function () { button.disabled = false; }, 2000);
       return;
     }
     playMenuAfterGame = true;

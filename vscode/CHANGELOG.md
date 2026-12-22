@@ -3,6 +3,7 @@
 ## [2.45.2] - Unreleased
 
 - The **Play** dropdown closes on its own when your pet is too tired (or sick) to play.
+- **Pat** and **Today's Token Cost** wait 2 seconds before they can be used again, so they can't be spammed.
 
 ## [2.45.1] - Unreleased
 
