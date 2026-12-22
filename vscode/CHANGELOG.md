@@ -6,6 +6,7 @@
 - Use inventory items and place decorations without enabling the Friends preview.
 - Buy and wear five hats: baseball cap, beanie, bow, party hat and crown.
 - Tidier action bar: **Feed** opens Meal and Snack, **Care** opens Clean and Medicine, and **Discipline** opens Praise and Scold. The shop and your items sit in a collapsible **Shop & Items** section below the actions.
+- Scoop Coins now depend on the game: Coin Flip (and Fetch) pays 3, Left/Right 5 and Higher or Lower 7. Pat and the exhaustion (Sleep) call no longer pay coins. Each trainer level pays 5 coins, plus 20 on every fifth level.
 
 ## [2.43.1] - 2026-12-17
 

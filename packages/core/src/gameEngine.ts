@@ -2569,7 +2569,7 @@ export function pat(state: PetState): PetState {
     consecutiveSnacks: 0,
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events,
-  }), "care", Date.now(), answered !== null);
+  }), "care", Date.now(), answered !== null, { noActionCoins: true, noCallCoins: true });
 }
 
 /**
@@ -2707,7 +2707,9 @@ export function applyMinigameResult(
       ? { ...next, trainer: earnScoopCoins(next.trainer, ["minigame_loss"], localDayKey(Date.now())) }
       : next;
   }
-  const awarded = awardXp(next, game === "boss_battle" ? "boss_battle" : "minigame");
+  const awarded = game === "boss_battle"
+    ? awardXp(next, "boss_battle")
+    : awardXp(next, "minigame", Date.now(), false, { minigame: game });
   // Every MINIGAME_WINS_PER_ITEM wins finds an item, cycling through the catalogue
   const wins = awarded.trainer.counters["minigameWins"] ?? 0;
   if (wins === 0 || wins % MINIGAME_WINS_PER_ITEM !== 0 || awarded.items.length >= MAX_ITEMS) { return awarded; }
@@ -2742,7 +2744,7 @@ export function sleep(state: PetState): PetState {
     consecutiveSnacks: 0,
     careMistakes: Math.max(0, state.careMistakes - (answered ? CARE_MISTAKE_ANSWER_CREDIT : 0)),
     events });
-  return answered ? awardXp(next, "call") : next;
+  return answered ? awardXp(next, "call", Date.now(), false, { noCallCoins: true }) : next;
 }
 
 /**
@@ -4532,23 +4534,67 @@ const MAX_SCOOP_COINS = 2147483647; // Kotlin Int maximum, shared save format.
 const COIN_REWARDS: Readonly<Partial<Record<string, number>>> = {
   call: 5, minigame: 5, minigame_loss: 1, code: 1, commit: 5,
   daily: 10, daily_bonus: 15, evolve: 25, achievement: 25,
+  minigame_coin_flip: 3, minigame_left_right: 5, minigame_higher_lower: 7,
+  level_up: 5, level_milestone: 20,
 };
 const COIN_DAILY_CAPS: Readonly<Partial<Record<string, number>>> = {
   call: 50, minigame: 30, minigame_loss: 5, code: 20, commit: 30, daily: 30, daily_bonus: 15,
 };
+/** Sources that share another source's daily cap. */
+const COIN_CAP_BUCKET: Readonly<Partial<Record<string, string>>> = {
+  minigame_coin_flip: "minigame", minigame_left_right: "minigame", minigame_higher_lower: "minigame",
+};
+/** Scoop Coins for each trainer level reached; every LEVEL_COIN_MILESTONE-th level adds the milestone bonus. */
+export const LEVEL_UP_COINS: number = 5;
+export const LEVEL_MILESTONE_COINS: number = 20;
+export const LEVEL_COIN_MILESTONE: number = 5;
+
+/** Coin source for a mini-game win: coin flip pays least, higher/lower most. */
+export function minigameCoinSource(game: string): string {
+  const key = minigameStatsKey(game);
+  if (key === "coin_flip" || key === "blackjack") { return "minigame_coin_flip"; }
+  if (key === "left_right" || key === "higher_lower") { return `minigame_${key}`; }
+  return "minigame";
+}
+
+/** Scoop Coins a mini-game win pays before the daily cap. */
+export function minigameWinCoins(game: string): number {
+  return COIN_REWARDS[minigameCoinSource(game)] ?? 0;
+}
+
+/** Coin sources for reaching each level after `from` up to `to`. */
+function levelCoinSources(from: number, to: number): string[] {
+  const sources: string[] = [];
+  for (let level = from + 1; level <= to; level++) {
+    sources.push("level_up");
+    if (level % LEVEL_COIN_MILESTONE === 0) { sources.push("level_milestone"); }
+  }
+  return sources;
+}
+
+/** Which Scoop Coins an XP award pays besides dailies, achievements and levels. */
+export interface CoinOptions {
+  /** The action pays no coins of its own (Pat). */
+  readonly noActionCoins?: boolean;
+  /** An answered call pays no coins (the exhaustion call, answered by Sleep). */
+  readonly noCallCoins?: boolean;
+  /** The mini-game won, for its own coin rate. */
+  readonly minigame?: string;
+}
 
 function earnScoopCoins(trainer: TrainerProgress, sources: readonly string[], day: string): TrainerProgress {
   const coinsToday: Record<string, number> = trainer.coinDay === day ? { ...trainer.coinsToday } : {};
   let scoopCoins = trainer.scoopCoins;
   for (const source of sources) {
     const reward = COIN_REWARDS[source] ?? 0;
-    const cap = COIN_DAILY_CAPS[source];
+    const bucket = COIN_CAP_BUCKET[source] ?? source;
+    const cap = COIN_DAILY_CAPS[bucket];
     if (cap === undefined) {
       scoopCoins += reward;
     } else {
-      const alreadyEarned = coinsToday[source] ?? 0;
-      const earned = Math.min(reward, cap - alreadyEarned);
-      coinsToday[source] = alreadyEarned + earned;
+      const alreadyEarned = coinsToday[bucket] ?? 0;
+      const earned = Math.max(0, Math.min(reward, cap - alreadyEarned));
+      coinsToday[bucket] = alreadyEarned + earned;
       scoopCoins += earned;
     }
   }
@@ -4611,7 +4657,8 @@ function bump(counters: Record<string, number>, key: string): void {
  * @param answeredCall - The action answered an attention call.
  * @returns The state with progression applied.
  */
-export function awardXp(state: PetState, source: XpSource, now: number = Date.now(), answeredCall: boolean = false): PetState {
+export function awardXp(state: PetState, source: XpSource, now: number = Date.now(), answeredCall: boolean = false,
+                        coinOptions: CoinOptions = {}): PetState {
   const t = state.trainer;
   const day = localDayKey(now);
   const hour = localHourKey(now);
@@ -4636,7 +4683,12 @@ export function awardXp(state: PetState, source: XpSource, now: number = Date.no
   }
   const daily = advanceDailies(state.dailies, state, t.counters, counters, day);
   amount += daily.xp;
-  const coinSources: string[] = sources.map((src) => src === "boss_battle" ? "minigame" : src);
+  const coinSources: string[] = sources.flatMap((src): string[] => {
+    if (src === "call") { return coinOptions.noCallCoins ? [] : ["call"]; }
+    if (coinOptions.noActionCoins) { return []; }
+    if (src === "minigame" && coinOptions.minigame) { return [minigameCoinSource(coinOptions.minigame)]; }
+    return [src === "boss_battle" ? "minigame" : src];
+  });
   for (const event of daily.events) {
     if (event.startsWith("daily_challenge_done_")) { coinSources.push("daily"); }
     if (event === "daily_challenges_all_done") { coinSources.push("daily_bonus"); }
@@ -4669,6 +4721,7 @@ export function awardXp(state: PetState, source: XpSource, now: number = Date.no
     level = levelProgress(xp).level;
   }
   if (level > t.level) { events.unshift("trainer_level_up"); }
+  coinSources.push(...levelCoinSources(t.level, level));
 
   const petXp = state.petXp + amount;
   const petLevel = levelProgress(petXp).level;

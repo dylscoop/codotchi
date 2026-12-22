@@ -13,6 +13,8 @@ import assert from "node:assert/strict";
 import {
   createPet,
   awardXp,
+  minigameWinCoins,
+  levelProgress,
   buyItem,
   wearHat,
   localDayKey,
@@ -123,6 +125,53 @@ describe("integration — Scoop Coins", () => {
     assert.equal(loss.trainer.coinsToday.minigame_loss, 1);
     assert.equal(loss.petXp, played.petXp);
     assert.equal(applyMinigameResult(played, "boss_battle", "lose").trainer.scoopCoins, played.trainer.scoopCoins);
+  });
+
+  it("pays 3, 5 and 7 coins for coin flip, left/right and higher/lower wins, sharing one daily cap", () => {
+    const pet = makePet();
+    const coins = (game: string) => applyMinigameResult(pet, game, "win").trainer.coinsToday.minigame;
+    assert.equal(minigameWinCoins("coin_flip"), 3);
+    assert.equal(minigameWinCoins("fetch"), 3);
+    assert.equal(minigameWinCoins("left_right"), 5);
+    assert.equal(minigameWinCoins("tug_of_war"), 5);
+    assert.equal(minigameWinCoins("higher_lower"), 7);
+    assert.equal(coins("coin_flip"), 3);
+    assert.equal(coins("left_right"), 5);
+    assert.equal(coins("higher_lower"), 7);
+    assert.equal(applyMinigameResult(pet, "coin_flip", "lose").trainer.coinsToday.minigame_loss, 1);
+    let capped = pet;
+    for (let i = 0; i < 10; i++) { capped = applyMinigameResult(capped, "higher_lower", "win"); }
+    assert.equal(capped.trainer.coinsToday.minigame, 30);
+  });
+
+  it("pays nothing for Pat, even when it answers a call", () => {
+    const pet = makePet({ activeAttentionCall: "pat", energy: 100 });
+    const patted = pat(pet);
+    assert.ok(patted.events.includes("attention_call_answered_pat"));
+    assert.equal(patted.trainer.scoopCoins, pet.trainer.scoopCoins);
+  });
+
+  it("pays nothing for answering the exhaustion call, but still for other calls", () => {
+    const tired = makePet({ activeAttentionCall: "low_energy", energy: 10 });
+    const slept = sleep(tired);
+    assert.ok(slept.events.includes("attention_call_answered_low_energy"));
+    assert.equal(slept.trainer.coinsToday.call ?? 0, 0);
+    const played = play(makePet({ activeAttentionCall: "play" }));
+    assert.equal(played.trainer.coinsToday.call, 5);
+  });
+
+  it("pays 5 coins per trainer level and 20 more on every fifth level", () => {
+    let threshold = 0;
+    while (levelProgress(threshold).level < 5) { threshold++; }
+    const pet = makePet();
+    const start = { ...pet, trainer: { ...pet.trainer, xp: threshold - 1, level: 4 } };
+    const next = awardXp(start, "commit");
+    assert.ok(next.events.includes("trainer_level_up"));
+    const achievements = next.events.filter((e) => e.startsWith("achievement_unlocked_")).length;
+    const dailies = next.events.filter((e) => e.startsWith("daily_challenge_done_")).length;
+    const allDailies = next.events.includes("daily_challenges_all_done") ? 15 : 0;
+    assert.equal(next.trainer.scoopCoins - pet.trainer.scoopCoins,
+      5 + 5 + 20 + 25 * achievements + 10 * dailies + allDailies);
   });
 
   it("starts migrated wallets at zero without taking earned XP", () => {

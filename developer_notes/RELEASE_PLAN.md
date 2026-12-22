@@ -88,9 +88,14 @@ never affect leaderboard eligibility.
 
 | Source | Scoop Coins | Daily cap | XP (for comparison) |
 |---|---|---|---|
-| Answer an attention call | 5 | 50 | 10 (100/day) |
-| Win a mini-game | 5 | 30 | 10 (50/day) |
+| Answer an attention call (not the exhaustion call, and not by Pat) | 5 | 50 | 10 (100/day) |
+| Win Coin Flip / Fetch / Blackjack | 3 | 30 (shared by all games) | 10 (50/day) |
+| Win Left/Right (and its variants) | 5 | 30 (shared) | 10 (50/day) |
+| Win Higher or Lower | 7 | 30 (shared) | 10 (50/day) |
+| Win a Boss Battle | 5 | 30 (shared) | boss XP |
 | Lose a mini-game | 1 | 5 | 0 |
+| Pat | 0 | — | care XP |
+| Trainer level up | 5 per level, +20 on every 5th level | none | — |
 | Coding activity | 1 per reward | 20 | 2 (40/day) |
 | Commit | 5 | 30 | 15 (90/day) |
 | Each daily challenge | 10 | 30 | 25 |

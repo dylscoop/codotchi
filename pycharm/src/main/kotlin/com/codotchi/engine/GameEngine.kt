@@ -1156,7 +1156,7 @@ fun pat(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    ).let { awardXp(it, "care", answeredCall = answered != null) }
+    ).let { awardXp(it, "care", answeredCall = answered != null, coinOptions = CoinOptions(noActionCoins = true, noCallCoins = true)) }
 }
 
 /**
@@ -1246,7 +1246,8 @@ fun applyMinigameResult(state: PetState, game: String, result: String, bossAcces
         )
     ).let {
         when {
-            won -> awardXp(it, if (game == "boss_battle") "boss_battle" else "minigame")
+            won -> if (game == "boss_battle") awardXp(it, "boss_battle")
+                   else awardXp(it, "minigame", coinOptions = CoinOptions(minigame = game))
             result == "lose" -> it.copy(trainer = earnScoopCoins(it.trainer, listOf("minigame_loss"), localDayKey(System.currentTimeMillis())))
             else -> it
         }
@@ -1279,7 +1280,7 @@ fun sleep(state: PetState): PetState {
             attentionCallActiveTicks = answered?.attentionCallActiveTicks ?: state.attentionCallActiveTicks,
             attentionCallCooldowns   = answered?.attentionCallCooldowns   ?: state.attentionCallCooldowns,
         )
-    ).let { if (answered != null) awardXp(it, "call") else it }
+    ).let { if (answered != null) awardXp(it, "call", coinOptions = CoinOptions(noCallCoins = true)) else it }
 }
 
 /**
