@@ -17,7 +17,7 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 | Release | Status | Contents |
 |---|---|---|
 | **2.43.x** | `[x]` | IDE builds published as [2.43.1](https://github.com/dylscoop/codotchi/releases/tag/v2.43.1): care animations, faster hatching and live leaderboard controls |
-| **2.44.0** | `[~]` | Scoop Coin currency and the Codotchi shop, items for everyone, hats |
+| **2.44.0** | `[~]` | Scoop Coins, shop, public inventory and five hats are implemented and tested; PR, merge and public IDE release still pending |
 | **2.45.0** | `[ ]` | Friends made public, plus the first friend follow-ups |
 | **2.46.0** | `[ ]` | Sound effects with mute, and art for the secret characters |
 | **3.0.0** | `[ ]` | Demo videos, launch screenshot, ASCII art credits, final README and listing pass |
@@ -132,6 +132,9 @@ A day buys a couple of consumables, a toy takes about a day, and a hat about
 | Terminal | `[x]` | `/codotchi shop`, `/codotchi buy <item>`, coins in `status`; Claude Desktop tools to match |
 | Tests | `[x]` | Earning caps, insufficient coins, item and wallet persistence, migration, Kotlin equivalents, and hat ownership and rendering. |
 
+Release status: local VS Code and PyCharm installers have been built and
+verified. Merge the PR and publish the IDE release before starting 2.45.0.
+
 ---
 
 ## 2.45.0: friends made public
@@ -161,7 +164,10 @@ real-user visits) stays in [`FUTURE_IDEAS.md`](FUTURE_IDEAS.md).
 
 ## 3.0.0 gate
 
-- [ ] 2.43.0–2.46.0 released
+- [x] **2.43.x:** [2.43.1 IDE release published](https://github.com/dylscoop/codotchi/releases/tag/v2.43.1).
+- [ ] **2.44.0:** Scoop Coins, shop and hats implemented and tested; merge and publish the IDE release.
+- [ ] **2.45.0:** Make Friends public, agree on the first follow-ups, and publish.
+- [ ] **2.46.0:** Ship sound with mute and dedicated secret-character art.
 - [ ] **ASCII art:** the user is keeping the six sourced pieces (see
       `packages/core/ASCII_ART_CREDITS.md`). Record the GitHub repo and
       licence they came from in all four copies of the credits file, then
@@ -173,8 +179,10 @@ real-user visits) stays in [`FUTURE_IDEAS.md`](FUTURE_IDEAS.md).
       Afterlife, the shop and a hat. Embedded in the READMEs as GIF/MP4.
 - [ ] **Launch screenshot**, captured by the user: the pet in the IDE
       sidebar, ideally showing the new animations, the shop and a hat.
-- [ ] Version 3.0.0 across all five platforms, CHANGELOG and `plugin.xml`
-      notes, GitHub release.
+- [ ] **Launch docs and listings:** update the READMEs and marketplace listings
+      with the demos, screenshot and current feature set.
+- [ ] **Publish 3.0.0:** align versions across all five plugins, update the
+      changelog and `plugin.xml`, verify the installers, and publish on GitHub.
 
 ---
 
