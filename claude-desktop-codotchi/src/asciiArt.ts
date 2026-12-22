@@ -800,7 +800,7 @@ export function buildStatusBlock(state: {
   poops: number;
   spriteType?: string;
   petLevel?: number;
-  trainer?: { xp: number; achievements: readonly string[]; counters?: Readonly<Record<string, number>> };
+  trainer?: { xp: number; achievements: readonly string[]; counters?: Readonly<Record<string, number>>; scoopCoins?: number };
   /** With dailies and spawnedAt, today's challenges and the streak are listed too. */
   spawnedAt?: number;
   dailies?: DailyChallenges;
@@ -840,6 +840,9 @@ export function buildStatusBlock(state: {
     `${FG_GRAY}Poops   : ${RESET}${state.poops > 0 ? colour(String(state.poops), FG_YELLOW) : "0"}`,
     ...(trainerLevel
       ? [`${FG_GRAY}Level   : ${RESET}Pet ${state.petLevel ?? 1} · Trainer ${trainerLevel.level}`]
+      : []),
+    ...(state.trainer?.scoopCoins !== undefined
+      ? [`${FG_GRAY}Scoop Coins: ${RESET}${state.trainer.scoopCoins}`]
       : []),
   ];
 

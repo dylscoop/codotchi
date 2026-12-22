@@ -15,6 +15,7 @@ import {
   oldAgeCareScore,
   dailiesView,
   isDeathlessPet,
+  SHOP_CATALOG,
 } from "./gameEngine.js";
 import { cravingItemFor } from "./cravingItem.js";
 import { giftFor } from "./giftItem.js";
@@ -79,6 +80,7 @@ export function buildStateUpdate(state: PetState, o: StateUpdateOptions): Record
     levelsEnabled: o.levelsEnabled,
     bossAccess: o.bossAccess,
     socialEnabled: o.socialEnabled,
+    shopCatalog: SHOP_CATALOG,
     mealsGivenThisCycle: state.mealsGivenThisCycle,
     highScore: o.highScore,
     devMode: o.devMode,

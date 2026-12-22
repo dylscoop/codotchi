@@ -62,6 +62,15 @@ describe("routeCommand", () => {
     assert.equal(nextOf(routeCommand(pet, { command: "pause" }, deps())).paused, true);
   });
 
+  it("routes purchase and item use through the shared shop", () => {
+    const pet = hatched();
+    const funded = { ...pet, hunger: 50, trainer: { ...pet.trainer, scoopCoins: 30 } };
+    const purchased = nextOf(routeCommand(funded, { command: "buy_item", itemId: "gourmet_meal" }, deps()));
+    assert.equal(purchased.trainer.scoopCoins, 0);
+    const fed = nextOf(routeCommand(purchased, { command: "use_item", itemId: "gourmet_meal" }, deps()));
+    assert.equal(fed.hunger, 75);
+  });
+
   it("names the hatched pet with rename, even while asleep, and ignores a rename with no name", () => {
     const unnamed = { ...hatched(), nameChosen: false, sleeping: true };
     const named = nextOf(routeCommand(unnamed, { command: "rename", name: "Biscuit" }, deps()));

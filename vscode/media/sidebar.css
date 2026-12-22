@@ -609,6 +609,13 @@ body.font-large  { font-size: 16px; }
 .item-btn {
   padding: 2px 4px;
 }
+#btn-shop {
+  margin-top: 6px;
+}
+#shop-tabs [aria-pressed="true"] {
+  font-weight: bold;
+  text-decoration: underline;
+}
 /* Play together: only the head-to-head games against the friend */
 #mg-select.friend-mode #btn-mg-boss,
 #mg-select.friend-mode #btn-mg-pat,

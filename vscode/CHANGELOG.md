@@ -1,6 +1,12 @@
 # Changelog
 
-## [2.43.1] - Unreleased
+## [2.44.0] - Unreleased
+
+- Earn Scoop Coins and spend them in the Codotchi Shop on food, care items, toys and decorations.
+- Use inventory items and place decorations without enabling the Friends preview.
+- Buy and wear five hats: baseball cap, beanie, bow, party hat and crown.
+
+## [2.43.1] - 2026-12-17
 
 - New **Live leaderboard updates** setting: choose how often a subscribed pet's
   progress is sent to the leaderboard: every 10, 30 (default) or 60 minutes.

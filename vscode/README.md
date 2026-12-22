@@ -48,6 +48,8 @@ Visit [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi) to do
 
 ## Features
 
+On v2.44.0, use **Shop** in the pet sidebar to spend Scoop Coins earned through play, care and coding. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open **Hats** in the shop to wear or remove one.
+
 - **Sidebar or editor tab** — Keep your animated pet beside your code.
 - **Evolution** — Watch your pet grow from egg to senior.
 - **Idle protection** — Your pet is looked after while you are away.

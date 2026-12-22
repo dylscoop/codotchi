@@ -305,4 +305,11 @@ data class TrainerProgress(
     val xpHour: String = "",
     /** XP earned this hour per hourly-capped source (see XP_HOURLY_CAPS). */
     val xpThisHour: Map<String, Int> = emptyMap(),
+    val scoopCoins: Int = 0,
+    val coinDay: String = "",
+    val coinsToday: Map<String, Int> = emptyMap(),
+    val shopOwned: List<String> = emptyList(),
+    val lastShopToyAt: Long? = null,
+    val shopEnergyUse: String? = null,
+    val wornHat: String? = null,
 )

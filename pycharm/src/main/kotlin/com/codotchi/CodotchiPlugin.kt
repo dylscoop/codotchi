@@ -625,6 +625,18 @@ class CodotchiPlugin : Disposable {
                     nextState = useItem(state, itemId)
                 }
 
+                "buy_item" -> {
+                    state ?: return@withLock
+                    val itemId = message["itemId"] as? String ?: return@withLock
+                    nextState = buyItem(state, itemId)
+                }
+
+                "wear_hat" -> {
+                    state ?: return@withLock
+                    val itemId = message["itemId"] as? String ?: return@withLock
+                    nextState = wearHat(state, itemId)
+                }
+
                 "friend_goodbye" -> {
                     state ?: return@withLock
                     nextState = sayGoodbyeToFriend(state)

@@ -3,6 +3,7 @@ package com.codotchi
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.codotchi.engine.PetState
+import com.codotchi.engine.SHOP_CATALOG
 import com.codotchi.engine.bossAccessFor
 import com.codotchi.engine.dailiesView
 import com.codotchi.engine.isDeathlessPet
@@ -129,7 +130,7 @@ class CodotchiBrowserPanel(
         val withdrawalPending = isDeathlessPet(state) && com.intellij.ide.util.PropertiesComponent.getInstance()
             .getBoolean(leaderboardWithdrawalKey(state), false)
         val payload = """{"type":"stateUpdate","state":$stateJson,"dailies":$dailiesJson,"levelsEnabled":${service<CodotchiSettings>().enableLevels},"bossAccess":"${bossAccessFor(devMode, service<CodotchiSettings>().devModeBossBattle, service<CodotchiSettings>().devModeBossBattleAlways)}","socialEnabled":${devMode && service<CodotchiSettings>().devModeSocial},"mealsGivenThisCycle":$mealsGivenThisCycle,"highScore":$highScoreJson,"devMode":$devMode,"unlockedCharacter":$unlockedCharJson,"defaultPetName":"$defaultPetName","cravingItem":${jsonStringOrNull(cravingItemFor(state))},"gift":${giftJson(giftFor(state))},"leaderboardAvailable":true,"leaderboardBlockedReason":${jsonStringOrNull(leaderboardBlockedReason)},"liveRank":$liveRankJson,"liveTotalScores":$liveTotalJson,"liveSubscribed":$liveSubscribed,"liveLastPushedAt":$liveLastPushedJson,"leaderboardGithubUsername":$lbUsernameJson,"leaderboardAuthExpired":$leaderboardAuthExpired,"deathless":${isDeathlessPet(state)},"leaderboardWithdrawalPending":$withdrawalPending,"syncLabel":"${syncLabelFor(service<CodotchiSettings>().phoneLinkEnabled)}","afterlife":${gson.toJson(Afterlife.view(Afterlife.load(), state, service<CodotchiSettings>().afterlifeName))}}"""
-        val js = "window.dispatchEvent(new MessageEvent('message', {data: $payload}));"
+        val js = "window.dispatchEvent(new MessageEvent('message', {data: {...$payload, shopCatalog: ${gson.toJson(SHOP_CATALOG)}}}));"
         browser.cefBrowser.executeJavaScript(js, browser.cefBrowser.url, 0)
     }
 

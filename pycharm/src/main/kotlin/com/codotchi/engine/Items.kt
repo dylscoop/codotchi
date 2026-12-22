@@ -40,12 +40,40 @@ const val ITEM_TOY_HAPPINESS: Int = 10
 /** Happiness from placing a decoration. */
 const val ITEM_DECOR_HAPPINESS: Int = 5
 /** Friendship from giving the visiting friend an item, by kind. */
-val FRIENDSHIP_PER_GIFT_KIND: Map<String, Int> = mapOf("food" to 12, "toy" to FRIENDSHIP_PER_GIVEN_GIFT, "decor" to 20)
+val FRIENDSHIP_PER_GIFT_KIND: Map<String, Int> = mapOf("food" to 12, "toy" to FRIENDSHIP_PER_GIVEN_GIFT, "decor" to 20, "care" to 12)
 /** Every this-many minigame wins finds an item. */
 const val MINIGAME_WINS_PER_ITEM: Int = 4
 
+data class ShopEntry(val id: String, val kind: String, val emoji: String, val name: String, val price: Int)
+
+private val SHOP_CONSUMABLES = listOf(
+    ShopEntry("treat_snack", "food", "🍬", "treat snack", 15),
+    ShopEntry("gourmet_meal", "food", "🍱", "gourmet meal", 30),
+    ShopEntry("vitamin", "care", "💊", "vitamin", 25),
+    ShopEntry("quick_cure", "care", "🩹", "quick cure", 60),
+    ShopEntry("energy_drink", "care", "🧃", "energy drink", 35),
+)
+internal val SHOP_DURABLE_PRICES = mapOf(
+    "ball" to 50, "yarn" to 60, "kite" to 70, "teddy" to 80,
+    "plant" to 100, "flower" to 125, "lantern" to 150, "star" to 200,
+)
+internal const val SHOP_TOY_COOLDOWN_MS = 60_000L
+
+internal val SHOP_HATS = listOf(
+    ShopEntry("cap", "hat", "🧢", "baseball cap", 250),
+    ShopEntry("beanie", "hat", "🧶", "beanie", 300),
+    ShopEntry("bow", "hat", "🎀", "bow", 350),
+    ShopEntry("party_hat", "hat", "🎉", "party hat", 450),
+    ShopEntry("crown", "hat", "👑", "crown", 600),
+)
+
+val SHOP_CATALOG = SHOP_CONSUMABLES + ITEM_CATALOG.mapNotNull { item ->
+    SHOP_DURABLE_PRICES[item.id]?.let { ShopEntry(item.id, item.kind, item.emoji, item.name, it) }
+} + SHOP_HATS
+
 /** The item with this id, or null. */
 fun itemById(id: String): ItemDef? = ITEM_CATALOG.firstOrNull { it.id == id }
+    ?: SHOP_CONSUMABLES.firstOrNull { it.id == id }?.let { ItemDef(it.id, it.kind, it.emoji, it.name) }
 
 /** A random item id. */
 fun randomItemId(rand: () -> Double = { Random.nextDouble() }): String =

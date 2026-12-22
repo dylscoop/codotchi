@@ -29,6 +29,9 @@ import {
   petCompanion,
   companionActionMessage,
   useItem,
+  buyItem,
+  shopLines,
+  shopPurchaseMessage,
   itemListLines,
   itemActionMessage,
   acceptProposal,
@@ -231,7 +234,21 @@ export function petCompanionAction(cfg: DesktopConfig): ToolPayload {
 /** List the pet's items and the decorations on its floor. */
 export function items(cfg: DesktopConfig): ToolPayload {
   const shown = show(cfg);
-  return { ...shown, asciiArt: [shown.asciiArt, "", ...itemListLines(shown.state, "codotchi_use ")].join("\n") };
+  return { ...shown, asciiArt: [shown.asciiArt, "", ...itemListLines(shown.state, "codotchi_")].join("\n") };
+}
+
+export function shop(cfg: DesktopConfig): ToolPayload {
+  const shown = show(cfg);
+  return { ...shown, asciiArt: [shown.asciiArt, "", ...shopLines(shown.state.trainer, "codotchi_buy ")].join("\n") };
+}
+
+export function buy(cfg: DesktopConfig, itemId: string): ToolPayload {
+  const { state, mealsGivenThisCycle } = loadPet(cfg);
+  const id = itemId.trim().toLowerCase();
+  const next = buyItem(state, id);
+  if (next.events.includes(`shop_bought_${id}`)) { savePet(next, mealsGivenThisCycle); }
+  const shown = payload(next, loadSession());
+  return { ...shown, asciiArt: [shown.asciiArt, "", shopPurchaseMessage(next, id)].join("\n") };
 }
 
 /** Use one of the pet's items: eat food, play with a toy or put a decoration on the floor. A refusal is not saved. */

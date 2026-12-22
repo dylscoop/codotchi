@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.43.1</version>
+    <version>2.44.0</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -51,6 +51,7 @@ Your pet lives beside your code, reacts to your work, and evolves with care.</p>
 Visit <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotchi</a> to download the plugins — your pet's state is shared across VS Code, PyCharm, and the terminal.</p>
 
 <h2>Features</h2>
+<p>On v2.44.0, use <b>Shop</b> in the pet sidebar to spend Scoop Coins earned through play, care and coding. Purchased toys, decorations and hats stay with your trainer when you hatch another pet. Open <b>Hats</b> in the shop to wear or remove one.</p>
 <ul>
   <li><b>Tool window</b> — Keep your animated pet beside your code.</li>
   <li><b>Evolution</b> — Watch your pet grow from egg to senior.</li>
@@ -160,6 +161,12 @@ any time.</p>
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>2.44.0</h3>
+<ul>
+  <li>Earn Scoop Coins and spend them in the Codotchi Shop.</li>
+  <li>Use items and place decorations without enabling the Friends preview.</li>
+  <li>Buy and wear five hats: baseball cap, beanie, bow, party hat and crown.</li>
+</ul>
 <h3>2.43.1</h3>
 <ul>
   <li>New <b>Live leaderboard updates</b> setting: choose how often a subscribed pet's progress is sent to the leaderboard: every 10, 30 (default) or 60 minutes.</li>

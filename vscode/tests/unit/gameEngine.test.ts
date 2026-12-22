@@ -12,6 +12,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   createPet,
+  awardXp,
+  buyItem,
+  wearHat,
+  localDayKey,
   randomSpriteType,
   tick,
   feedMeal,
@@ -91,6 +95,88 @@ import {
 
 /** Config with attention calls off, so random calls don't perturb deterministic tick tests. */
 const NO_CALLS: GameConfig = { ...DEFAULT_GAME_CONFIG, attentionCallsEnabled: false };
+
+describe("integration — Scoop Coins", () => {
+  it("caps coding coins independently of XP and keeps the cap across save and next pet", () => {
+    const now = new Date(2026, 11, 17, 12).getTime();
+    let pet = makePet();
+    for (let reward = 0; reward < 25; reward++) {
+      pet = awardXp(pet, "code", now);
+    }
+    assert.equal(pet.trainer.coinsToday.code, 20);
+    assert.ok(pet.trainer.xpThisHour.code < pet.trainer.coinsToday.code);
+    const restored = deserialiseState(serialiseState(pet));
+    assert.deepEqual(restored.trainer, pet.trainer);
+    const next = createPet("Nova", "codeling", undefined, restored.trainer);
+    assert.equal(awardXp(next, "code", now).trainer.coinsToday.code, 20);
+    const tomorrow = new Date(2026, 11, 18, 12).getTime();
+    assert.equal(awardXp(next, "code", tomorrow).trainer.coinsToday.code, 1);
+  });
+
+  it("rewards completed games and answered calls, but not a refused boss result", () => {
+    const pet = makePet({ activeAttentionCall: "play" });
+    const played = play(pet);
+    const win = applyMinigameResult(played, "left_right", "win");
+    const loss = applyMinigameResult(played, "left_right", "lose");
+    assert.equal(win.trainer.coinsToday.call, 5);
+    assert.equal(win.trainer.coinsToday.minigame, 5);
+    assert.equal(loss.trainer.coinsToday.minigame_loss, 1);
+    assert.equal(loss.petXp, played.petXp);
+    assert.equal(applyMinigameResult(played, "boss_battle", "lose").trainer.scoopCoins, played.trainer.scoopCoins);
+  });
+
+  it("starts migrated wallets at zero without taking earned XP", () => {
+    const now = Date.now();
+    const raw = { ...serialiseState(makePet()), schemaVersion: 2, trainer: { xp: 30, xpDay: localDayKey(now) } };
+    const restored = deserialiseState(raw);
+    assert.equal(restored.schemaVersion, 3);
+    assert.equal(restored.trainer.xp, 30);
+    assert.equal(restored.trainer.scoopCoins, 0);
+  });
+});
+
+describe("integration — Codotchi Shop", () => {
+  it("buys, equips, saves and removes a hat without consuming it", () => {
+    const pet = makePet();
+    assert.equal(wearHat(pet, "cap").events[0], "hat_unavailable");
+    const funded = { ...pet, trainer: { ...pet.trainer, scoopCoins: 250 } };
+    const bought = buyItem(funded, "cap");
+    assert.equal(bought.trainer.scoopCoins, 0);
+    assert.deepEqual(bought.items, []);
+    const dressed = wearHat(bought, "cap");
+    const restored = deserialiseState(serialiseState(dressed));
+    assert.equal(restored.trainer.wornHat, "cap");
+    assert.equal(wearHat({ ...restored, stage: "egg" }, "cap").events[0], "hat_unavailable");
+    const removed = useItem(restored, "cap");
+    assert.equal(removed.trainer.wornHat, undefined);
+    assert.deepEqual(removed.trainer.shopOwned, ["cap"]);
+  });
+
+  it("buys a meal, keeps it in a save and consumes it only once", () => {
+    const pet = makePet({ hunger: 90 });
+    const funded = { ...pet, trainer: { ...pet.trainer, scoopCoins: 30 } };
+    const bought = buyItem(funded, "gourmet_meal");
+    assert.equal(bought.trainer.scoopCoins, 0);
+    const restored = deserialiseState(serialiseState(bought));
+    const fed = useItem(restored, "gourmet_meal");
+    assert.equal(fed.hunger, 100);
+    assert.deepEqual(fed.items, []);
+    assert.deepEqual(useItem(fed, "gourmet_meal").events, ["item_refused"]);
+    assert.deepEqual(buyItem(fed, "gourmet_meal").events, ["shop_insufficient_coins"]);
+  });
+
+  it("keeps paid toys across pets, refuses duplicate purchases and enforces a cooldown", () => {
+    const pet = makePet();
+    const bought = buyItem({ ...pet, trainer: { ...pet.trainer, scoopCoins: 100 } }, "ball");
+    assert.equal(bought.trainer.scoopCoins, 50);
+    assert.equal(buyItem(bought, "ball").trainer.scoopCoins, 50);
+    const replacement = makePet({ trainer: deserialiseState(serialiseState(bought)).trainer });
+    const played = useItem(replacement, "ball");
+    assert.equal(played.happiness, 60);
+    assert.equal(useItem(played, "ball").happiness, 60);
+    assert.deepEqual(played.trainer.shopOwned, ["ball"]);
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Helpers

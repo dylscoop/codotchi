@@ -3,7 +3,7 @@ description: Interact with your codotchi virtual pet
 ---
 Run the codotchi action specified by $ARGUMENTS and display the result.
 
-Valid actions: `status` `feed` `snack` `pat` `play` `sleep` `wake` `clean` `medicine` `friend` `playfriend` `gift [item]` `goodbye` `petcat` `items` `use <item>` `accept` `decline` `on` `off` `emoji <emoji|auto|off>` `rename <name>` `warnthreshold <amount>` `shoutthreshold <amount>` `orangethreshold <amount>` `redthreshold <amount>` `levels` `speechinterval <seconds|off>` `help`
+Valid actions: `status` `feed` `snack` `pat` `play` `sleep` `wake` `clean` `medicine` `friend` `playfriend` `gift [item]` `goodbye` `petcat` `items` `use <item>` `shop` `buy <item>` `accept` `decline` `on` `off` `emoji <emoji|auto|off>` `rename <name>` `warnthreshold <amount>` `shoutthreshold <amount>` `orangethreshold <amount>` `redthreshold <amount>` `levels` `speechinterval <seconds|off>` `help`
 
 If $ARGUMENTS is blank, run `!node "${CLAUDE_PLUGIN_ROOT}/scripts/action.mjs"` to get the pet's current art and stats, wrap that output verbatim in a fenced code block (\`\`\`), then output the following action list below it:
 
@@ -18,6 +18,10 @@ Actions:
 - /codotchi wake         — Wake the pet up
 - /codotchi clean        — Remove droppings
 - /codotchi medicine     — Give medicine (3 doses to cure sickness)
+- /codotchi shop         — See items, prices and your Scoop Coin balance
+- /codotchi buy <item>   — Buy a shop item by ID
+- /codotchi items        — See items in your inventory
+- /codotchi use <item>   — Use an item by ID
 - /codotchi on           — Enable ASCII art in the statusline
 - /codotchi off          — Show plain text stats in the statusline
 - /codotchi emoji <emoji> — Switch statusline to a moving emoji, pinned to <emoji>

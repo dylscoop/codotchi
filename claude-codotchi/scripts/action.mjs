@@ -361,6 +361,19 @@ async function main() {
       break;
     }
 
+    case "shop": {
+      message = ge.shopLines(state.trainer).join("\n");
+      break;
+    }
+
+    case "buy": {
+      const itemId = (valueArg ?? "").trim().toLowerCase();
+      const next = ge.buyItem(state, itemId);
+      if (next.events.includes(`shop_bought_${itemId}`)) { state = next; }
+      message = ge.shopPurchaseMessage(next, itemId);
+      break;
+    }
+
     case "use": {
       const itemId = (valueArg ?? "").trim().toLowerCase();
       const next = ge.useItem(state, itemId);

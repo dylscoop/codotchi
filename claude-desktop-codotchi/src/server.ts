@@ -28,7 +28,7 @@ const INSTRUCTIONS = [
 ].join(" ");
 
 const server = new McpServer(
-  { name: "codotchi-desktop", version: "2.43.1" },
+  { name: "codotchi-desktop", version: "2.44.0" },
   { instructions: INSTRUCTIONS },
 );
 
@@ -66,16 +66,22 @@ server.registerTool("codotchi_gift_item", {
   description: "Give the visiting friend pet one of your codotchi's items (once per visit). codotchi_items lists them.",
   inputSchema: { item: z.string().describe("Item id, e.g. apple, ball, plant") },
 }, async ({ item }) => toResult(tools.socialAction(cfg, "gift", item)));
-registerPetTool("codotchi_items", "Show items", "List your codotchi's items (from friends, minigame wins and achievements) and its floor decorations.", () => tools.items(cfg));
-server.registerTool("codotchi_use", {
-  title: "Use an item",
-  description: "Use one of your codotchi's items: eat food, play with a toy, or put a decoration on the floor.",
-  inputSchema: { item: z.string().describe("Item id, e.g. apple, ball, plant") },
-}, async ({ item }) => toResult(tools.useItemAction(cfg, item)));
 registerPetTool("codotchi_goodbye", "Say goodbye to the friend", "Wave goodbye to the visiting friend pet, ending the visit early.", () => tools.socialAction(cfg, "goodbye"));
 registerPetTool("codotchi_accept", "Accept proposal", "Accept a marriage proposal; the married pet leaves an heir egg.", () => tools.socialAction(cfg, "accept"));
 registerPetTool("codotchi_decline", "Decline proposal", "Turn down a marriage proposal for now.", () => tools.socialAction(cfg, "decline"));
 }
+registerPetTool("codotchi_items", "Show items", "List your codotchi's items and its floor decorations.", () => tools.items(cfg));
+server.registerTool("codotchi_use", {
+  title: "Use an item",
+  description: "Use one of your codotchi's items: food, medicine, toys or decorations.",
+  inputSchema: { item: z.string().describe("Item ID, e.g. apple, ball, plant") },
+}, async ({ item }) => toResult(tools.useItemAction(cfg, item)));
+registerPetTool("codotchi_shop", "Show Codotchi Shop", "List items, their Scoop Coin prices and the current balance.", () => tools.shop(cfg));
+server.registerTool("codotchi_buy", {
+  title: "Buy an item",
+  description: "Spend Scoop Coins on one item from the Codotchi Shop.",
+  inputSchema: { item: z.string().describe("Shop item ID from codotchi_shop") },
+}, async ({ item }) => toResult(tools.buy(cfg, item)));
 // The companion (Stugotchi's cat) is always on, not part of the social preview
 registerPetTool("codotchi_petcat", "Pet the cat", "Pet the companion cat that lives with Stugotchi: both of them get happier.", () => tools.petCompanionAction(cfg));
 registerPetTool("codotchi_activity", "Register activity", "Register chat/coding activity so the pet stays happy. Call this ~once per turn while working.", () => tools.activity(cfg));

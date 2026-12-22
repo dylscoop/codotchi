@@ -58,7 +58,7 @@ class SocialTest {
             json.addProperty("schemaVersion", 1)
         }
         assertEquals(SCHEMA_VERSION, loaded.schemaVersion)
-        assertEquals(2, SCHEMA_VERSION)
+        assertEquals(3, SCHEMA_VERSION)
         assertEquals(1, loaded.generation)
         assertNull(loaded.friend)
         assertNull(loaded.visit)

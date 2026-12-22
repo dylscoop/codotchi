@@ -181,7 +181,7 @@
 
   /** Events that belong to the social preview. */
   function isSocialEvent(code) {
-    return code.indexOf("friend_") === 0 || code.indexOf("proposal_") === 0 || code.indexOf("item_") === 0 ||
+    return code.indexOf("friend_") === 0 || code.indexOf("proposal_") === 0 ||
       code === "matchmaker_arrived" || code === "married" || code === "best_friends" ||
       SOCIAL_ACHIEVEMENT_IDS.indexOf(code.slice("achievement_unlocked_".length)) !== -1 &&
         code.indexOf("achievement_unlocked_") === 0;
@@ -449,7 +449,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // Pick which item to give from the items bar
     giftPicking = !giftPicking;
     itemsKey = "";
-    if (lastState) { renderSocial(lastState); }
+    if (lastState) { renderItems(lastState); }
   });
   document.getElementById("btn-friend-goodbye").addEventListener("click", function () {
     vscode.postMessage({ command: "friend_goodbye" });
@@ -543,11 +543,9 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
         ? "💌 The matchmaker brought " + state.proposal.name + " to meet " + state.name + ". Marry?"
         : "💍 " + state.proposal.name + " wants to marry " + state.name + "!";
     }
-    var hasItems = renderItems(state, visiting);
     if (visiting) {
       document.getElementById("btn-friend-gift").disabled = !!state.visit.gifted || (state.items || []).length === 0;
     }
-    socialPanel.classList.toggle("hidden", parts.length === 0 && !proposing && !hasItems);
   }
 
   /** Item catalogue for the webview; must match ITEM_CATALOG in packages/core/src/gameEngine.ts. */
@@ -562,23 +560,115 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   var itemsHint = document.getElementById("items-hint");
   var itemsList = document.getElementById("items-list");
   var itemsKey = "";
+  var shopCatalog = [];
+  var shopKind = "food";
+  var pendingPurchase = null;
+  var shopKey = "";
+  var shopButton = document.getElementById("btn-shop");
+  var shopPanel = document.getElementById("shop-panel");
+  var shopList = document.getElementById("shop-list");
+  var shopStatus = document.getElementById("shop-status");
+  var shopConfirm = document.getElementById("shop-confirm");
+  var confirmButton = document.getElementById("btn-shop-confirm");
+
+  function setPendingPurchase(item) {
+    pendingPurchase = item;
+    shopConfirm.classList.toggle("hidden", !item);
+    confirmButton.textContent = item ? "Buy " + item.name + " for " + item.price + " coins" : "Buy";
+  }
+
+  shopButton.addEventListener("click", function () {
+    var open = !shopPanel.classList.toggle("hidden");
+    shopButton.setAttribute("aria-expanded", String(open));
+    setPendingPurchase(null);
+    shopStatus.textContent = "";
+    if (open && lastState) { renderShop(lastState); }
+  });
+  document.querySelectorAll("[data-shop-kind]").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      shopKind = tab.getAttribute("data-shop-kind");
+      document.querySelectorAll("[data-shop-kind]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button === tab));
+      });
+      setPendingPurchase(null);
+      shopStatus.textContent = "";
+      if (lastState) { renderShop(lastState); }
+    });
+  });
+  confirmButton.addEventListener("click", function () {
+    if (!pendingPurchase) { return; }
+    vscode.postMessage({ command: "buy_item", itemId: pendingPurchase.id });
+    setPendingPurchase(null);
+  });
+  document.getElementById("btn-shop-cancel").addEventListener("click", function () { setPendingPurchase(null); });
+
+  function renderShop(state) {
+    var available = state.alive && shopCatalog.length > 0;
+    shopButton.classList.toggle("hidden", !available);
+    if (!available) {
+      shopPanel.classList.add("hidden");
+      shopButton.setAttribute("aria-expanded", "false");
+      setPendingPurchase(null);
+      shopKey = "";
+      return;
+    }
+    var trainer = state.trainer || {};
+    var balance = trainer.scoopCoins || 0;
+    shopButton.textContent = "Shop · " + balance + " Scoop Coins";
+    if (shopPanel.classList.contains("hidden")) { return; }
+    var owned = trainer.shopOwned || [];
+    function cannotBuy(item) {
+      return balance < item.price || owned.indexOf(item.id) !== -1 || state.paused || (item.id === "vitamin" && state.sick);
+    }
+    if (pendingPurchase && cannotBuy(pendingPurchase)) { setPendingPurchase(null); }
+    (state.events || []).forEach(function (event) {
+      if (event.indexOf("shop_") === 0 || event.indexOf("hat_") === 0) {
+        shopStatus.textContent = humaniseEvent(event, state.name, state) || "";
+      }
+    });
+    var key = [shopKind, balance, owned.join(","), trainer.wornHat, state.stage, state.sick, state.paused].join("|");
+    if (key === shopKey) { return; }
+    shopKey = key;
+    shopList.textContent = "";
+    shopCatalog.filter(function (item) { return item.kind === shopKind; }).forEach(function (item) {
+      var button = document.createElement("button");
+      button.className = "action-btn";
+      var isOwned = owned.indexOf(item.id) !== -1;
+      var wearable = isOwned && item.kind === "hat";
+      var worn = wearable && trainer.wornHat === item.id;
+      button.disabled = wearable ? state.paused || state.stage === "egg" : cannotBuy(item);
+      button.textContent = item.emoji + " " + item.name + " · " +
+        (wearable ? (worn ? "Remove" : "Wear · Owned") : (isOwned ? "Owned" : item.price + " coins"));
+      button.addEventListener("click", function () {
+        if (wearable) {
+          setPendingPurchase(null);
+          vscode.postMessage({ command: "wear_hat", itemId: worn ? "" : item.id });
+        } else {
+          setPendingPurchase(item);
+        }
+      });
+      shopList.appendChild(button);
+    });
+  }
 
   /**
    * The pet's items as buttons, one per kind with a count: click to use it,
    * or, after Give gift, to hand it to the visiting friend.
-   * @returns {boolean} true when the bar is showing
    */
-  function renderItems(state, visiting) {
-    if (!itemsBar) { return false; }
+  function renderItems(state) {
+    if (!itemsBar) { return; }
     var items = state.alive ? (state.items || []) : [];
-    if (!visiting) { giftPicking = false; }
+    if (!socialEnabled || !state.visit || !state.friend || state.visit.gifted || state.sleeping) { giftPicking = false; }
+    var owned = state.alive && !giftPicking && state.trainer ? (state.trainer.shopOwned || []) : [];
+    items = items.concat(owned.filter(function (id) { return ITEM_INFO[id] && ITEM_INFO[id][2] !== "hat" && items.indexOf(id) === -1; }));
     itemsBar.classList.toggle("hidden", items.length === 0);
-    if (items.length === 0) { itemsKey = ""; return false; }
+    if (items.length === 0) { itemsKey = ""; return; }
     itemsHint.textContent = giftPicking
       ? "🎁 Pick a gift for " + state.friend.name + ":"
       : "🎒 Items (" + items.length + "): click one to use it";
-    var key = items.join(",") + "|" + giftPicking + "|" + !!state.sleeping;
-    if (key === itemsKey) { return true; }
+    var disabled = !!(state.sleeping || state.paused);
+    var key = [items.join(","), giftPicking, disabled, state.stage].join("|");
+    if (key === itemsKey) { return; }
     itemsKey = key;
     var counts = {};
     var order = [];
@@ -593,8 +683,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       var btn = document.createElement("button");
       btn.className = "action-btn item-btn";
       btn.textContent = info[0] + (counts[id] > 1 ? " ×" + counts[id] : "");
-      btn.title = (giftPicking ? "Give the " : info[2] === "food" ? "Eat the " : info[2] === "toy" ? "Play with the " : "Put on the floor: ") + info[1];
-      btn.disabled = !!state.sleeping;
+      btn.title = (giftPicking ? "Give the " : info[2] === "food" ? "Eat the " : info[2] === "toy" ? "Play with the " : info[2] === "care" ? "Use the " : "Put on the floor: ") + info[1];
+      btn.disabled = disabled || (!giftPicking && info[2] === "food" && state.stage === "egg");
       btn.addEventListener("click", function () {
         if (giftPicking) {
           giftPicking = false;
@@ -605,7 +695,6 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       });
       itemsList.appendChild(btn);
     });
-    return true;
   }
 
   /** Friendship level names; must match FRIENDSHIP_LEVELS in packages/core/src/gameEngine.ts. */
@@ -4003,7 +4092,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
 
   /** Decorations the pet placed, as emoji spaced along the back of the floor. */
   function drawDecor(state) {
-    var decor = socialEnabled && state && state.alive ? (state.decor || []) : [];
+    var decor = state && state.alive ? (state.decor || []) : [];
     if (decor.length === 0 || stageGame) { return; }
     var W = spriteCanvas.width;
     spriteCtx.save();
@@ -4185,6 +4274,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       (isEgg ? "???" : typeLabelCap);
 
     renderSocial(state);
+    renderItems(state);
+    renderShop(state);
     renderCompanion(state);
     renderProgression(state);
     updateNamingPrompt(state);
@@ -4763,7 +4854,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var unlockable = ids.filter(function (id) { return !ACHIEVEMENT_INFO[id][6]; }).length;
     var streak = dailies && dailies.streak ? dailies.streak : 0;
     levelLine.textContent = "Trainer Lv " + tp.level + "  ·  Pet Lv " + petLevel +
-      "  ·  🏆 " + unlocked.length + "/" + unlockable + (streak > 0 ? "  ·  🔥 " + streak : "");
+      "  ·  🏆 " + unlocked.length + "/" + unlockable + (streak > 0 ? "  ·  🔥 " + streak : "") +
+      "  ·  " + (trainer.scoopCoins || 0) + " Scoop Coins";
     levelLine.title = tp.intoLevel + " / " + tp.needed + " XP to trainer level " + (tp.level + 1) +
       (streak > 0 ? " — daily streak " + streak : "") + " — click for achievements";
     if (barXp) { barXp.style.width = Math.round(100 * tp.intoLevel / tp.needed) + "%"; }
@@ -4860,6 +4952,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       "friend_game_draw":        n + " and " + _fr + " drew the game.",
       "friend_gift_given":       n + " gave " + _fr + " " + (_gift ? withArticleJs(_gift[1]) + ". " + _gift[0] : "a present."),
       "item_refused":            n + " can't use that right now.",
+      "shop_unavailable":        "That item is not available right now.",
+      "shop_bag_full":           "The item bag is full.",
+      "shop_insufficient_coins": "You don't have enough Scoop Coins.",
+      "hat_unavailable":        n + " can't wear that hat right now.",
+      "hat_removed":            n + " took off their hat.",
       "best_friends":            n + " and " + _fr + " are best friends now! 💛",
       "proposal_received":       _fr + " wants to marry " + n + "! 💍",
       "matchmaker_arrived":      "The matchmaker brought " + _pr + " to meet " + n + ". 💌",
@@ -5050,7 +5147,16 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       if (!used) { return ""; }
       return used[2] === "food" ? n + " ate the " + used[1] + ". " + used[0]
         : used[2] === "toy" ? n + " played with the " + used[1] + "! " + used[0]
+        : used[2] === "care" ? n + " used the " + used[1] + ". " + used[0]
         : n + " put the " + used[1] + " on the floor. " + used[0];
+    }
+    if (code.indexOf("shop_bought_") === 0) {
+      var bought = ITEM_INFO[code.slice("shop_bought_".length)];
+      return bought ? "Bought " + withArticleJs(bought[1]) + ". " + bought[0] : "Purchase complete.";
+    }
+    if (code.indexOf("hat_worn_") === 0) {
+      var hat = ITEM_INFO[code.slice("hat_worn_".length)];
+      return hat ? n + " put on the " + hat[1] + ". " + hat[0] : "";
     }
     if (code.indexOf("friend_gift_item_") === 0) { return ""; }   // the gift line says it
     return code;
@@ -6358,6 +6464,10 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       return;
     }
     if (message.type !== "stateUpdate") { return; }
+    if (Array.isArray(message.shopCatalog)) {
+      shopCatalog = message.shopCatalog;
+      shopCatalog.forEach(function (item) { ITEM_INFO[item.id] = [item.emoji, item.name, item.kind]; });
+    }
 
     const state = message.state;
     lastDailies = message.dailies || null;

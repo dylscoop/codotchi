@@ -1,6 +1,18 @@
 # Version History
 
-## v2.43.1 — current (unreleased)
+## v2.44.0 — current (unreleased)
+
+| Files | What changed |
+|-------|--------------|
+| `packages/core/src/gameEngine.ts` and generated host copies | Adds the trainer's Scoop Coin wallet, independent per-source daily caps and save schema 3. Existing trainers keep XP and start with zero coins. |
+| PyCharm `GameEngine.kt`, `Progression.kt`, `PetState.kt`, `CodotchiPersistence.kt` | Kotlin mirrors the wallet, earning rules, persistence and migration. |
+| VS Code `gameEngine.test.ts`, `social.test.ts`; PyCharm `ProgressionTest.kt`, `SocialTest.kt` | Covers wallet defaults, daily caps, carryover and save migration. |
+| Shared `commandRouter.ts`, `stateView.ts`; PyCharm `CodotchiPlugin.kt`, `CodotchiBrowserPanel.kt`, `Items.kt` | Adds the purchase command and catalog. Consumables go into the bag; purchased toys and decorations belong to the trainer. |
+| Shared `vscode/media/sidebar.html`, `sidebar.js`, `sidebar.css`; `webviewAnimations.test.ts` | Adds the shop panel, coin balance and buy confirmation; inventory works independently of Friends. |
+| Shared `asciiArt.ts`; OpenCode, Claude Code and Claude Desktop adapters | Shows Scoop Coins in status and adds shop and buy actions. |
+| Shared `sprites.js`, sidebar and game state; PyCharm command and persistence mirror | Five permanent hats with purchase, equip and removal. Accessories follow the sprite's facing, walk, mood and care reactions. |
+
+## v2.43.1 — public IDE release
 
 | Files | What changed |
 |-------|--------------|
