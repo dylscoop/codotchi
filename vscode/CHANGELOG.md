@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.45.1] - Unreleased
+
+- The **Play** dropdown stays open after a game, so you can pick another one straight away.
+
 ## [2.45.0] - Unreleased
 
 - **Hatch!** now asks before replacing a pet that's still alive, and so does the **Codotchi: New Game** command.
