@@ -143,6 +143,22 @@ verified. Merge the PR and publish the IDE release before starting 2.45.0.
 
 ---
 
+## Next steps (PyCharm)
+
+- **Update without restarting.** Installing a new zip over the old one asks
+  for a restart, and the log gives no reason. Add
+  `#com.intellij.ide.plugins.DynamicPlugins` under Help → Diagnostic Tools →
+  Debug Log Settings, install the zip again, stop at the restart prompt and
+  read `idea.log` for why the plugin can't unload (likely the tick timer or
+  the JCEF web view not being disposed). `plugin.xml` itself only uses
+  extension points that support unloading.
+- **Settings page freeze.** `CodotchiConfigurable.createComponent` calls
+  `refreshSignInStatus` (line ~508), which checks the GitHub sign-in on the
+  UI thread; PyCharm logs a SlowOperations error blaming Codotchi. Move the
+  check to a background thread and update the label when it returns.
+
+---
+
 ## 2.45.0: friends made public
 
 The friends preview (v2.36.0–v2.37.1: CPU friends, gifts, Play together,
