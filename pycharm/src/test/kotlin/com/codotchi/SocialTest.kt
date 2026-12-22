@@ -15,6 +15,18 @@ import kotlin.math.floor
  */
 class SocialTest {
 
+    @Test
+    fun `a gift call brings a decoration 1 percent and a toy 5 percent of the time`() {
+        assertEquals(0.01, GIFT_DECOR_CHANCE)
+        assertEquals(0.05, GIFT_TOY_CHANCE)
+        fun seq(vararg v: Double): () -> Double { var i = 0; return { v[i++] } }
+        fun kindOf(id: String?) = ITEM_CATALOG.firstOrNull { it.id == id }?.kind
+        assertEquals("decor", kindOf(rollGiftItem(seq(0.005, 0.0))))
+        assertEquals("toy", kindOf(rollGiftItem(seq(0.05, 0.99))))
+        assertNull(rollGiftItem(seq(0.07)))
+        assertNull(rollGiftItem(seq(0.5)))
+    }
+
     private val noCalls = DEFAULT_GAME_CONFIG.copy(attentionCallsEnabled = false, socialEnabled = true)
 
     private fun makePet(): PetState =

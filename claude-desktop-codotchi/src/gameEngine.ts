@@ -1905,6 +1905,9 @@ function tickCore(state: PetState, isIdle: boolean, isDeepIdle: boolean, config:
     }
   }
 
+  /** A toy or decoration the pet brought back with a gift call (rollGiftItem). */
+  let giftFound: string | null = null;
+
   // ── Step 1: Advance active call timer (non-idle ticks only) ────────────────
   if (config.attentionCallsEnabled) {
   if (activeAttentionCall !== null && !isIdle) {
@@ -2043,6 +2046,8 @@ function tickCore(state: PetState, isIdle: boolean, isDeepIdle: boolean, config:
       attentionCallActiveTicks = 0;
       ticksSinceLastGift = 0;
       events.push("attention_call_gift");
+      giftFound = state.items.length < MAX_ITEMS ? rollGiftItem() : null;
+      if (giftFound) { events.push(`item_found_${giftFound}`); }
     }
   }
   } // end if (config.attentionCallsEnabled)
@@ -2138,6 +2143,7 @@ function tickCore(state: PetState, isIdle: boolean, isDeepIdle: boolean, config:
     ticksSinceLastCraving,
     ticksSinceLastBreakCall,
     cravingFood,
+    ...(giftFound ? { items: withItem(state.items, giftFound) } : {}),
   };
 
   // Stage progression + old-age death/sickness rolls (once per day boundary for seniors).
@@ -3572,6 +3578,23 @@ export const ITEM_DECOR_HAPPINESS: number = 5;
 export const FRIENDSHIP_PER_GIFT_KIND: Readonly<Record<ItemKind, number>> = { food: 12, toy: FRIENDSHIP_PER_GIVEN_GIFT, decor: 20, care: 12 };
 /** Every this-many minigame wins finds an item. */
 export const MINIGAME_WINS_PER_ITEM: number = 4;
+/** Chance a gift call brings back a random toy from ITEM_CATALOG. */
+export const GIFT_TOY_CHANCE: number = 0.05;
+/** Chance a gift call brings back a random decoration from ITEM_CATALOG. */
+export const GIFT_DECOR_CHANCE: number = 0.01;
+
+/**
+ * Roll what a gift call brings back: one roll, a decoration under
+ * GIFT_DECOR_CHANCE, a toy in the next GIFT_TOY_CHANCE, otherwise nothing.
+ */
+export function rollGiftItem(rand: () => number = Math.random): string | null {
+  const r = rand();
+  const kind: ItemKind | null = r < GIFT_DECOR_CHANCE ? "decor"
+    : r < GIFT_DECOR_CHANCE + GIFT_TOY_CHANCE ? "toy" : null;
+  if (!kind) { return null; }
+  const pool = ITEM_CATALOG.filter((i) => i.kind === kind);
+  return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))].id;
+}
 
 const SHOP_CONSUMABLES: readonly (ItemDef & { price: number })[] = [
   { id: "treat_snack", kind: "food", emoji: "🍬", name: "treat snack", price: 15 },
