@@ -151,6 +151,25 @@ describe("MobileHost", () => {
     await host.pause(); // stops the tick timer so the test run can exit
   });
 
+  it("one dose of medicine cures on the phone", async () => {
+    assert.equal(MOBILE_HOST_FEATURES.medicineDosesToCure, 1, "the doses-left badge says 1");
+    const store = memoryStore();
+    const clock = { now: 1_000_000 };
+    const first = new MobileHost({ store, post: () => {}, now: () => clock.now, newId: () => "d" });
+    await first.start();
+    await first.handleMessage({ command: "new_game", name: "Pip", petType: "codeling" });
+    first.stopTicker();
+    const file = JSON.parse(store.map.get(SAVE_KEY));
+    file.pet = { ...file.pet, stage: "child", dayTimer: 10, ageDays: 10, sick: true, sleeping: false };
+    store.map.set(SAVE_KEY, JSON.stringify(file));
+    const host = new MobileHost({ store, post: () => {}, now: () => clock.now, newId: () => "d" });
+    await host.start();
+    host.stopTicker();
+    assert.ok(host.pet.sick);
+    await host.handleMessage({ command: "medicine" });
+    assert.equal(host.pet.sick, false);
+  });
+
   describe("going to sleep adds a day", () => {
     async function awakeChild(store, clock, petType = "codeling") {
       const host = new MobileHost({ store, post: () => {}, now: () => clock.now, newId: () => "d" });

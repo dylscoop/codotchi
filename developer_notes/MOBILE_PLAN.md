@@ -144,6 +144,11 @@ before building; **later** means it's parked.
       5 minutes, divided by the pet type's ageing multiplier; the cooldown is
       saved), and a closed app is deep idle: stats fall slowly to the floor
       and the pet doesn't age.
+    - **Medicine** (2026-12-22): one dose cures on the phone (core
+      `PHONE_MEDICINE_DOSES_TO_CURE`, passed to the router and the badge
+      through `HostFeatures.medicineDosesToCure`; the IDEs still need 3).
+      Drag the pill from the Care tray onto the pet, or from the stage: while
+      the pet is sick the pill waits there until it's cured.
 
     Built in `touchUi.js`: the phone grid is Feed, Play, Care, Discipline,
     Bag, Shop, Stats, Camera, Log (only when the log is off the screen),

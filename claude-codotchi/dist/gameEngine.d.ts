@@ -41,6 +41,8 @@ export declare const WEIGHT_SLIGHTLY_FAT_THRESHOLD: number;
 export declare const WEIGHT_OVERWEIGHT_THRESHOLD: number;
 /** Medicine doses needed to cure sickness. Feed, Snack and Play are refused until then. */
 export declare const MEDICINE_DOSES_TO_CURE: number;
+/** On the phone one dose cures (mobileHost.ts passes it to the router). */
+export declare const PHONE_MEDICINE_DOSES_TO_CURE: number;
 /** Minimum seconds between code-activity happiness boosts. */
 export declare const CODE_ACTIVITY_THROTTLE_SECONDS: number;
 /** Minimum seconds between commit happiness boosts (prevents rapid --amend abuse). */
@@ -934,13 +936,14 @@ export declare function clean(state: PetState): PetState;
 /**
  * Administer one dose of medicine.
  *
- * After MEDICINE_DOSES_TO_CURE consecutive doses the pet is cured.
+ * After `dosesToCure` consecutive doses the pet is cured.
  * Giving medicine to a healthy pet has no effect.
  *
  * @param state - The current pet state.
+ * @param dosesToCure - Doses needed: MEDICINE_DOSES_TO_CURE in the IDEs, 1 on the phone.
  * @returns A new PetState after the action.
  */
-export declare function giveMedicine(state: PetState): PetState;
+export declare function giveMedicine(state: PetState, dosesToCure?: number): PetState;
 /**
  * Scold the pet to raise discipline.
  *

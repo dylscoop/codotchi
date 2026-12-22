@@ -507,7 +507,7 @@
       items = [
         { id: "pat", icon: "✋", label: patLabel(), hint: "Or rub your pet", off: patOff() },
         { id: "clean", icon: "🧽", label: "Clean", hint: poops > 0 ? "Scrub the floor" : "Nothing to clean", off: btnState("btn-clean").disabled ? reasonFor("btn-clean") : "" },
-        { id: "medicine", icon: "💊", label: "Medicine", hint: sick ? ($("medicine-left").textContent || "?") + " doses left" : "Only when sick", off: btnState("btn-medicine").disabled ? reasonFor("btn-medicine") : "" },
+        { id: "medicine", icon: "💊", label: "Medicine", hint: sick ? "Drag onto your pet" : "Only when sick", off: btnState("btn-medicine").disabled ? reasonFor("btn-medicine") : "" },
         { id: "lights", icon: sleeping ? "☀️" : "🌙", label: $("btn-sleep-wake").textContent || (sleeping ? "Wake" : "Sleep"), hint: "Or pull the lamp cord", off: sleepBtn.disabled ? ($("btn-sleep-wake").title || "Not now") : "" },
       ];
       if (!btnState("btn-pet-companion").hidden) {
@@ -520,7 +520,17 @@
       b.setAttribute("aria-label", it.label + (it.off ? " (" + it.off + ")" : it.hint ? ". " + it.hint : ""));
       b.append(el("span", "touch-stash-icon", it.icon), el("span", "touch-stash-label", it.label),
         el("span", "touch-stash-count", it.off || it.hint || ""));
-      b.addEventListener("click", function () { care(it.id, it.off); });
+      if (it.id === "medicine") {
+        // The pill: drag it from the tray onto the pet (a tap from a keyboard gives it)
+        b.addEventListener("pointerdown", function (e) {
+          if (it.off) { feedback("error"); toast(it.off); return; }
+          e.preventDefault();
+          startDrag(e, "💊", giveMedicine, "pet");
+        });
+        b.addEventListener("click", function (e) { if (e.detail === 0) { care(it.id, it.off); } });
+      } else {
+        b.addEventListener("click", function () { care(it.id, it.off); });
+      }
       row.appendChild(b);
     });
     return {
@@ -598,9 +608,7 @@
         if (ui.poopCount() === 0) { $("btn-clean").click(); return; }
         startTool("🧽", "Scrub the mess away", "scrub", function () { $("btn-clean").click(); feedback("clean"); });
         return;
-      case "medicine":
-        startTool("💊", "Give the pill to your pet", "pet", function () { $("btn-medicine").click(); feedback("eat"); });
-        return;
+      case "medicine": giveMedicine(); return;
       case "lights": $("btn-sleep-wake").click(); haptic("medium"); return;
       case "praise": $("btn-praise").click(); feedback("pat"); return;
       case "scold": $("btn-scold").click(); haptic("medium"); return;
@@ -769,11 +777,28 @@
     feedback("eat");
   }
 
-  // A care tool (sponge, pill): it waits on the stage until picked up.
+  function giveMedicine() {
+    hideTool();
+    $("btn-medicine").click();
+    feedback("eat");
+  }
+
+  // While the pet is sick, the pill waits on the stage: drag it onto the pet.
+  function renderPill() {
+    var s = lastState;
+    var want = !!(s && s.sick && !s.sleeping && !s.paused && active() && onGameScreen() && !gameVisible() &&
+      !btnState("btn-medicine").disabled);
+    if (want && !tool && !drag) { startTool("💊", "Your pet is sick: drag the pill onto it", "pet", giveMedicine, "pill"); }
+    else if (!want && tool && tool.dataset.kind === "pill") { hideTool(); }
+  }
+
+  // A care tool (sponge, pill): it waits on the stage until picked up. The
+  // sponge goes after 20 s; the sickness pill (kind "pill") stays until cured.
   var tool = null;
-  function startTool(icon, text, goal, onDone) {
+  function startTool(icon, text, goal, onDone, kind) {
     hideTool();
     tool = el("button", "touch-tool", icon);
+    if (kind) { tool.dataset.kind = kind; }
     tool.setAttribute("aria-label", text + ". Drag it, or tap to use it straight away.");
     container.appendChild(tool);
     showHint(text);
@@ -793,7 +818,7 @@
       onDone();
     });
     clearTimeout(toolTimer);
-    toolTimer = setTimeout(hideTool, 20000);
+    if (!kind) { toolTimer = setTimeout(hideTool, 20000); }
   }
   var toolTimer = null;
   function hideTool() { if (tool) { tool.remove(); tool = null; } }
@@ -1041,7 +1066,7 @@
     renderNeed();
     // Keep the tray and the app grid current (counts, disabled states).
     // sidebar.js renders the items list in this same message, so wait a beat.
-    setTimeout(renderTray, 0);
+    setTimeout(function () { renderTray(); renderPill(); }, 0);
     if (phoneOpen() && page === null) { showPage(null); }
     // The Log app goes when the log is on screen again (Settings)
     if (phoneOpen() && page === "log" && p.showLog) { showPage(null); }

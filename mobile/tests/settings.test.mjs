@@ -46,7 +46,7 @@ describe("touch layout", () => {
     assert.equal(posted.at(-1).hostFeatures.touchUi, true);
     settings = { ...DEFAULT_SETTINGS, classicButtons: true };
     await host.refresh();
-    assert.deepEqual(posted.at(-1).hostFeatures, { tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: false });
+    assert.deepEqual(posted.at(-1).hostFeatures, { tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: false, medicineDosesToCure: 1 });
   });
 });
 

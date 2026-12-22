@@ -152,6 +152,15 @@ describe("touchUi: the phone's apps and the tray", () => {
     assert.match(touchSource, /function useBagItem\(src\) \{\s*src\.click\(\);/);
   });
 
+  it("the pill drags from the tray onto the pet, and waits on the stage while the pet is sick", () => {
+    assert.match(touchSource, /startDrag\(e, "💊", giveMedicine, "pet"\)/);
+    const pill = touchSource.slice(touchSource.indexOf("function renderPill()"), touchSource.indexOf("// A care tool"));
+    assert.match(pill, /s\.sick/);
+    assert.match(pill, /startTool\("💊", [^)]*"pet", giveMedicine, "pill"\)/);
+    assert.match(pill, /tool\.dataset\.kind === "pill"\) \{ hideTool\(\); \}/, "cured: the pill goes");
+    assert.match(touchSource, /if \(!kind\) \{ toolTimer = setTimeout\(hideTool, 20000\); \}/, "the pill doesn't time out");
+  });
+
   it("a tapped thought bubble opens the tray that helps", () => {
     assert.equal(g.needTarget("hunger"), "feed");
     assert.equal(g.needTarget("poop"), "care");

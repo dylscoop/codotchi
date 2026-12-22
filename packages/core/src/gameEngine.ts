@@ -149,6 +149,9 @@ const SLEEP_DECAY_TICK_INTERVAL: number = 5;
 /** Medicine doses needed to cure sickness. Feed, Snack and Play are refused until then. */
 export const MEDICINE_DOSES_TO_CURE: number = 3;
 
+/** On the phone one dose cures (mobileHost.ts passes it to the router). */
+export const PHONE_MEDICINE_DOSES_TO_CURE: number = 1;
+
 /** Ticks between passive health regen pulses while awake (1 hp per interval). */
 const HEALTH_REGEN_AWAKE_TICK_INTERVAL: number = 5;
 
@@ -2816,13 +2819,14 @@ export function clean(state: PetState): PetState {
 /**
  * Administer one dose of medicine.
  *
- * After MEDICINE_DOSES_TO_CURE consecutive doses the pet is cured.
+ * After `dosesToCure` consecutive doses the pet is cured.
  * Giving medicine to a healthy pet has no effect.
  *
  * @param state - The current pet state.
+ * @param dosesToCure - Doses needed: MEDICINE_DOSES_TO_CURE in the IDEs, 1 on the phone.
  * @returns A new PetState after the action.
  */
-export function giveMedicine(state: PetState): PetState {
+export function giveMedicine(state: PetState, dosesToCure: number = MEDICINE_DOSES_TO_CURE): PetState {
   if (!state.sick) {
     return withDerivedFields({ ...state, events: ["medicine_not_needed"] });
   }
@@ -2833,7 +2837,7 @@ export function giveMedicine(state: PetState): PetState {
   const answered = answerAttentionCall(state, "sick");
   if (answered) { events.push("attention_call_answered_sick"); }
 
-  if (medicineDosesGiven >= MEDICINE_DOSES_TO_CURE) {
+  if (medicineDosesGiven >= Math.max(1, dosesToCure)) {
     sick = false;
     events.push("cured");
     return awardXp(withDerivedFields({

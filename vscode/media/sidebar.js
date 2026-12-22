@@ -297,6 +297,8 @@
   const btnResetHsCancel = document.getElementById("btn-reset-hs-cancel");
   const snacksLeftEl   = document.getElementById("snacks-left");
   const medicineLeftEl = document.getElementById("medicine-left");
+  /** Doses that cure (the host's HostFeatures.medicineDosesToCure; 3 in the IDEs). */
+  var medicineDosesToCure = 3;
 
   const barHunger    = document.getElementById("bar-hunger");
   const barHappiness = document.getElementById("bar-happiness");
@@ -4493,11 +4495,10 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // Pause and uninterruptible break naps still disable Sleep/Wake.
     if (sleepWakeBtn) { sleepWakeBtn.disabled = isPaused || napTicks > 0; }
 
-    // Medicine doses-left badge, shown only while sick
-    var MEDICINE_DOSES = 3;
+    // Medicine doses-left badge, shown only while sick (one dose on the phone)
     if (medicineLeftEl) {
       medicineLeftEl.textContent = isSick
-        ? Math.max(0, MEDICINE_DOSES - (state.medicineDosesGiven || 0)) + ""
+        ? Math.max(0, medicineDosesToCure - (state.medicineDosesGiven || 0)) + ""
         : "";
     }
 
@@ -6675,6 +6676,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // Optional host features (stateView.ts HostFeatures). Hosts that don't send
     // them (older builds, PyCharm) show everything.
     var hostFeatures = message.hostFeatures || {};
+    medicineDosesToCure = hostFeatures.medicineDosesToCure || 3;
     document.body.classList.toggle("no-leaderboard", hostFeatures.leaderboard === false);
     document.body.classList.toggle("no-token-cost", hostFeatures.tokenCost === false);
     document.body.classList.toggle("no-coding-achievements", hostFeatures.codingAchievements === false);

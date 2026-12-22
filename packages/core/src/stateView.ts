@@ -30,6 +30,8 @@ export interface HostFeatures {
   codingAchievements: boolean;
   /** The phone's touch layout (touchUi.js): no button grid, an in-game phone menu, gestures. */
   touchUi?: boolean;
+  /** Medicine doses that cure sickness, for the doses-left badge. Absent: 3. */
+  medicineDosesToCure?: number;
 }
 
 /** Every feature on: the IDE hosts. */

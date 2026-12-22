@@ -20,6 +20,7 @@ import {
   tick,
   catchUpOffline,
   addPhoneSleepDay,
+  PHONE_MEDICINE_DOSES_TO_CURE,
   phoneSleepDayCooldownMs,
   serialiseState,
   deserialiseState,
@@ -40,7 +41,10 @@ import {
 } from "./settings.js";
 
 /** No leaderboard (no key ships in the app), no token cost, no coding achievements. */
-export const MOBILE_HOST_FEATURES: HostFeatures = { tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: true };
+export const MOBILE_HOST_FEATURES: HostFeatures = {
+  tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: true,
+  medicineDosesToCure: PHONE_MEDICINE_DOSES_TO_CURE,
+};
 
 /** The phone's features for these settings: "Classic buttons" turns the touch layout off. */
 export function mobileHostFeatures(s: MobileSettings): HostFeatures {
@@ -247,6 +251,7 @@ export class MobileHost {
       const result = routeCommand(this.state, message, {
         bossAccess: () => bossAccessForSettings(this.settings),
         characterPasscode: () => this.settings.characterPasscode,
+        medicineDosesToCure: () => PHONE_MEDICINE_DOSES_TO_CURE,
         loadTrainer: () => this.trainer,
         afterlife: {
           load: () => this.afterlife,
