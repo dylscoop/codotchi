@@ -123,6 +123,18 @@ before building; **later** means it's parked.
     the mobile-beta-release skill. **Update 2026-12-03:** archived
     (`codotchi-beta-26.apk`) and deleted with beta 1.1.30. A push to `main`
     can still recreate it until this branch's workflow merges.
+15. **Touch UI v2** (to do, noted 2026-12-22, branch
+    `docs/mobile-touch-feedback`). Feedback on the touch layer (follow-up 4):
+    - The phone's actions use the IDE's groups: **Feed, Play, Care,
+      Discipline**, the same as the IDE.
+    - Picking a group shows its tools in a **tray under the stage**, and the
+      tray stays open, so you can drag food or scrub over and over without
+      reopening the phone.
+    - **IDE pets** moves into **Menu**.
+    - New **Bag** and **Shop** icons: drag an item out of the bag onto the
+      stage.
+    - The **event log** comes off the stage and into the phone, with a quick
+      setting to show it again.
 
 **Already planned elsewhere:**
 
