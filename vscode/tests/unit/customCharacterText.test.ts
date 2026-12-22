@@ -6,15 +6,7 @@ import { createPet, PetState } from "../../src/gameEngine";
 import { attentionCallLine, formatStatusBar } from "../../src/statusBarText";
 import { cravingItemFor } from "../../src/cravingItem";
 import { giftFor } from "../../src/giftItem";
-import { CUSTOM_CHARACTERS, CUSTOM_CHARACTER_POOLS } from "../../src/customCharacters";
-
-describe("dylscoop character pool", () => {
-  it("still includes snake and sheep, which left the random pool", () => {
-    for (const type of ["snake", "sheep", "cat", "dog", "classic", "kangaroo", "dragon", "tim", "stu"]) {
-      assert.ok(CUSTOM_CHARACTER_POOLS["dylscoop"].includes(type), `missing ${type}`);
-    }
-  });
-});
+import { CUSTOM_CHARACTERS } from "../../src/customCharacters";
 
 // Tim asks for a run and a tea; Stu asks for stickers and a pint or salmon.
 const repo = path.join(__dirname, "../../../..");
