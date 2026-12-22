@@ -2,6 +2,7 @@
 
 ## [2.45.0] - Unreleased
 
+- **Hatch!** now asks before replacing a pet that's still alive, and so does the **Codotchi: New Game** command.
 - When your pet brings you a gift, it sometimes finds a toy (1 in 20) or, rarely, a decoration (1 in 100) and puts it in your bag.
 - Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.
 - The terminal plugins (OpenCode, Claude Code, Claude Desktop) now credit the ASCII artists whose work draws the pets.

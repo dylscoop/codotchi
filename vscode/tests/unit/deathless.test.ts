@@ -246,7 +246,7 @@ describe("hatch mode and the pet menu", () => {
       const element = (id: string) => ({
         checked: false,
         addEventListener: (event: string, fn: () => void) => callbacks.set(`${id}:${event}`, fn),
-        classList: { toggle() {}, add() {} },
+        classList: { toggle() {}, add() {}, remove() {} },
       });
       const checkbox = element("setup-leaderboard-mode");
       const context = createContext({
@@ -260,7 +260,7 @@ describe("hatch mode and the pet menu", () => {
       });
       runInContext(slice("const setupLeaderboardMode", "const afterlifeChoice"), context);
       runInContext(slice("function showScreen(name)", "var mgPanels"), context);
-      runInContext(slice('startBtn.addEventListener("click"', "// ── Social buttons"), context);
+      runInContext(slice("// Hatching replaces a pet", "// ── Social buttons"), context);
       runInContext('showScreen("setup")', context);
       assert.equal(checkbox.checked, preference);
       checkbox.checked = !preference;
@@ -272,6 +272,39 @@ describe("hatch mode and the pet menu", () => {
       runInContext('showScreen("dead"); showScreen("setup")', context);
       assert.equal(checkbox.checked, preference);
     }
+  });
+
+  it("asks before Hatch replaces a pet that is still alive", () => {
+    const js = read("media/sidebar.js");
+    const slice = (from: string, to: string) => js.slice(js.indexOf(from), js.indexOf(to, js.indexOf(from)));
+    const callbacks = new Map<string, () => void>();
+    const hidden = new Map<string, boolean>();
+    const messages: { command: string }[] = [];
+    const element = (id: string) => ({
+      checked: false, textContent: "",
+      addEventListener: (event: string, fn: () => void) => callbacks.set(`${id}:${event}`, fn),
+      classList: { add: () => hidden.set(id, true), remove: () => hidden.set(id, false), toggle() {} },
+    });
+    const context = createContext({
+      document: { getElementById: (id: string) => element(id) },
+      lastState: { alive: true, name: "Pip" }, heirAvailable: () => false, pendingNewGame: false,
+      petNameInput: { value: "" }, setupDefaultName: "Codotchi", selectedPetType: "codeling",
+      setupLeaderboardMode: { checked: false }, setupHeir: null,
+      startBtn: element("start-btn"), vscode: { postMessage: (msg: { command: string }) => messages.push(msg) },
+    });
+    runInContext(slice("// Hatching replaces a pet", "// ── Social buttons"), context);
+    callbacks.get("start-btn:click")!();
+    assert.equal(messages.length, 0, "no new game before confirming");
+    assert.equal(hidden.get("hatch-confirm"), false);
+    callbacks.get("btn-hatch-cancel:click")!();
+    assert.equal(messages.length, 0);
+    callbacks.get("start-btn:click")!();
+    callbacks.get("btn-hatch-yes:click")!();
+    assert.equal(messages[0].command, "new_game");
+    // A dead pet (or none) hatches straight away
+    context.lastState = { alive: false, name: "Pip" };
+    callbacks.get("start-btn:click")!();
+    assert.equal(messages.length, 2);
   });
 
   it("converts the current pet through a separate confirmation, not Continue", () => {
