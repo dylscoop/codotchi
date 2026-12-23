@@ -163,6 +163,11 @@ tasks {
             .joinToString(File.pathSeparator)
 
         classpath(launcherJar)
+        // Run on the same JDK the tests were compiled for (jvmToolchain 21). With an
+        // older JAVA_HOME the launcher silently skips the newer class files: 0 tests found.
+        javaLauncher.set(project.extensions.getByType<JavaToolchainService>().launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(21))
+        })
         mainClass.set("org.junit.platform.console.ConsoleLauncher")
         args(
             "--scan-class-path", testClassesDir,

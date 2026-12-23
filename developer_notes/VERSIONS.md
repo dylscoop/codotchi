@@ -4,9 +4,9 @@
 
 | Files | What changed |
 |-------|--------------|
-| `vscode/package.json`; `criticalStatNotifier.test.ts` | Settings split into three categories: **General** (common), **Advanced** (AI mode, levels, status bar, per-workspace pet, character passcode, attention call rate, idle thresholds and resets, live push and its interval) and **Developer** (phone link first, then dev mode). AI mode stays on by default. |
+| `vscode/package.json`; `criticalStatNotifier.test.ts` | Settings split into three categories: **General** (common), **Advanced** (AI mode, levels, status bar, per-workspace pet, character passcode, attention call rate, idle thresholds and resets, live push and its interval) and **Developer**. AI mode stays on by default. |
 | `vscode/package.json`, `sidebarProvider.ts`, shared `sidebar.html`, `sidebar.js`; PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiBrowserPanel.kt`; mobile `settings.ts`, `settingsPanel.ts`, `widgetArt.ts`, `scripts/build.mjs`; `backgroundArt.test.ts` | Removed `backgroundStyle` (always scenic) and `backgroundAnimations` (`BG_ANIMATE = !REDUCED_MOTION`). `drawLegacyBackground` stays for Sprite Preview. |
-| PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiBrowserPanel.kt` | Removed `textColor` and its CSS override. Settings page: common settings on top, a collapsed **Advanced** section, and the phone link inside the collapsed **Developer settings** (not gated by dev mode). |
+| PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiBrowserPanel.kt` | Removed `textColor` and its CSS override. Settings page: common settings on top, and a collapsed **Advanced** section. |
 | `vscode/package.json`, `vscode/src/extension.ts` | Removed `codotchi.leaderboard.autoRefresh`; the first-death leaderboard notice still shows once (no Disable button). |
 | Mobile `settingsPanel.ts`, shared `sidebar.css` | Sections can be `collapsed` (`<details>`); new collapsed **Advanced** (levels, call rate, character passcode) and collapsed **Developer**. Opened sections stay open across re-renders. |
 | `vscode/README.md`, `pycharm/README.md`, `plugin.xml` description | New "Customise your pet" section; VS Code gets a Leaderboard section; phone link described as a private beta; PyCharm Known issues removed; "raise a GitHub issue" line in Support. |
@@ -567,7 +567,7 @@ PARTNER_AWAY_MIN_MS = 20000, PARTNER_AWAY_MAX_MS = 60000
 | `opencode-codotchi/src/index.ts`, `claude-codotchi/scripts/state.mjs` | IDE write-back is atomic and skips stale writes |
 | `vscode/tests/unit/safeStateFile.test.ts`, `pycharm/.../SaveProtectionTest.kt`, `claude-codotchi/tests/unit/saveProtection.test.mjs` (new) | save-protection tests |
 
-```
+```text
 COMPANION_DECAY_TICK_INTERVAL = 10, COMPANION_LOW_STAT = 25, COMPANION_LINK_TICK_INTERVAL = 20
 COMPANION_MEAL_HUNGER = 20, COMPANION_SNACK_HUNGER = 10, COMPANION_SNACK_HAPPINESS = 5, COMPANION_PLAY_HAPPINESS = 15
 COMPANION_PET_HAPPINESS = 15, COMPANION_PET_OWNER_HAPPINESS = 5, COMPANION_PET_COOLDOWN_TICKS = 20, COMPANION_VISIT_HAPPINESS = 10
