@@ -37,6 +37,32 @@ Think VS Code Pets meets Tamagotchi 🐣💻
 
 #coding #developer #vscode #pycharm #tamagotchi #pixelart #ai #programming #devlife #indiedev
 
+### Media to capture (desktop app)
+
+**Recording (screen capture, ~15–30s, for a Reel or the carousel's first slide)**
+- [ ] Coding in the IDE with the pet in the panel: save a file, the pet reacts
+- [ ] An AI agent makes a commit, the pet reacts and Scoop Coins go up
+- [ ] Open the shop, buy an item, it appears on stage and the pet plays with it
+
+**Recorded so far** (in `%USERPROFILE%\Videos\Screen Recordings\`)
+- [x] General gameplay and mini-games: `codotchi-3.0.0-gameplay-minigames.mp4`
+- [x] Going to the shop: `codotchi-3.0.0-shop.mp4` (check it includes buying an item and the pet playing with it)
+- [x] Pet in VS Code: `codotchi-3.0.0-vscode.mp4`
+
+**Photos (screenshots, crop to 4:5 or 1:1)**
+- [ ] Hero: adult pet in the panel with the winter background ❄️
+- [ ] Growth stages: egg → baby → child → teen → adult side by side
+- [ ] Custom dog sprite next to a photo of your real dogs 🐶
+- [ ] Shop open, showing toys, decorations and hats with Scoop Coin prices 🪙
+- [ ] Pet wearing a hat 🎩 with toys/decorations on stage
+- [ ] Pet playing with a toy
+- [ ] Leaderboard 🏆
+- [ ] AI spend tracker 💸
+- [ ] Settings panel (shows how customisable it is ⚙️)
+- [ ] Pet in the IDE alongside real code (VS Code and PyCharm, one each)
+- [ ] Marketplace search result for "Codotchi" (VS Code and JetBrains)
+- [ ] Final slide: platform logos (VS Code, Cursor, Windsurf, VSCodium, PyCharm, IntelliJ, Claude Code, Claude Desktop, OpenCode)
+
 ---
 
 ## LinkedIn post
