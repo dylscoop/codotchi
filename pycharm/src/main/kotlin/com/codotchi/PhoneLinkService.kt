@@ -298,7 +298,7 @@ object PhoneLinkService {
             return null
         }
         val elapsedSeconds = ((System.currentTimeMillis() - remote.savedAt) / 1000L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-        val taken = applyOfflineDecay(parsed, elapsedSeconds).copy(events = emptyList())
+        val taken = applyOfflineDecay(parsed, elapsedSeconds).copy(events = listOf("synced_from_phone"))
         if (persistence.isStaleAgainstDisk(taken)) {
             say("PyCharm's save of ${taken.name} is further along than the phone's copy, so nothing was changed.")
             return null

@@ -19,7 +19,7 @@
  * pins all of them.
  */
 
-import { createHmac, timingSafeEqual } from "crypto";
+import { hmacSha256Hex, constantTimeEquals } from "./hmac.js";
 import { deserialiseState, type PetState } from "./gameEngine.js";
 import { LEADERBOARD_KEY } from "./leaderboardKey.js";
 import { leaderboardBlockedReasonFor } from "./integrityFlags.js";
@@ -36,8 +36,9 @@ export function leaderboardKeyAvailable(key: string = LEADERBOARD_KEY): boolean 
   return key.length > 0;
 }
 
+// Plain-TypeScript HMAC (hmac.ts), so the phone app can seal and sign too.
 function hmacHex(key: string, message: string): string {
-  return createHmac("sha256", key).update(message, "utf8").digest("hex");
+  return hmacSha256Hex(key, message);
 }
 
 /** Integer form of a stat, so JS and Kotlin print identical strings. */
@@ -80,7 +81,7 @@ export function sealState(state: PetState, key: string = LEADERBOARD_KEY): strin
 /** Constant-time compare of two hex strings. */
 function hexEquals(a: string, b: string): boolean {
   if (a.length !== b.length) { return false; }
-  return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+  return constantTimeEquals(a, b);
 }
 
 /**

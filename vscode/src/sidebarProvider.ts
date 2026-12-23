@@ -26,7 +26,11 @@ import {
 
 import { getCustomCharacterByPasscode } from "./customCharacters";
 import { loadTrainer, loadAfterlife, saveAfterlife } from "./persistence";
-import { leaderboardBlockedReason, leaderboardKeyAvailable, signSubmission } from "./integrity";
+import { leaderboardBlockedReason, leaderboardKeyAvailable } from "./integrity";
+import {
+  LEADERBOARD_PAGES_URL, LEADERBOARD_ISSUES_URL, LEADERBOARD_SCORES_JSON_URL, LEADERBOARD_LIVE_JSON_URL,
+  LEADERBOARD_GITHUB_SCOPES, RANK_CACHE_TTL_MS, buildScoreIssue, buildLiveIssue, buildDeleteIssue, computeLiveRank,
+} from "./leaderboardClient.js";
 import { routeCommand, type CommandMessage } from "./commandRouter";
 import { buildStateUpdate, buildNoGameUpdate } from "./stateView";
 import { StatusBarManager } from "./statusBar";
@@ -42,10 +46,6 @@ import {
 } from "./githubAuth";
 import { scanClaudeCodeDailyUsage, localDateKey, type DailyUsage } from "./claudeUsage";
 
-const LEADERBOARD_REPO_OWNER = "dylscoop";
-const LEADERBOARD_REPO_NAME  = "codotchi";
-const LEADERBOARD_PAGES_URL  = `https://${LEADERBOARD_REPO_OWNER}.github.io/${LEADERBOARD_REPO_NAME}/leaderboard/`;
-const LEADERBOARD_GITHUB_SCOPES = ["read:user", "public_repo"];
 
 /** Read ~/.config/opencode/codotchi-daily.json and return today's OpenCode usage totals. */
 function scanOpenCodeDailyUsage(): DailyUsage {
@@ -95,8 +95,7 @@ export class SidebarProvider
    */
   private copilotNoSessionHintShown = false;
 
-  // Live rank cache — refreshed at most every 5 minutes.
-  private static readonly RANK_CACHE_TTL_MS = 5 * 60 * 1000;
+  // Live rank cache — refreshed at most every RANK_CACHE_TTL_MS (leaderboardClient.ts).
   private rankCache: { rank: number; total: number; at: number } | null = null;
   // Cached GitHub username for the leaderboard — resolved on sign-in or subscribe.
   // Persisted to globalState so restart doesn't break the self-exclusion rank filter.
@@ -145,13 +144,6 @@ export class SidebarProvider
       void this.context.globalState.update("leaderboardAuthExpired", false);
     }
   }
-  // Approx ms per game day (awake rate: 5 real min = 1 game day) for live rank extrapolation.
-  // URLs for fetching rank data from the leaderboard branch.
-  private static readonly SCORES_JSON_URL =
-    `https://raw.githubusercontent.com/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/leaderboard/leaderboard/scores.json`;
-  private static readonly LIVE_JSON_URL =
-    `https://raw.githubusercontent.com/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/leaderboard/leaderboard/live.json`;
-
   /** The Sync button's label ("" hides it); set by extension.ts while the phone link is on. */
   syncLabel: () => string = () => "";
   /** The Sync button was pressed (extension.ts runs the phone sync). */
@@ -690,35 +682,6 @@ export class SidebarProvider
     return String(this.context.extension.packageJSON.version ?? "0.0.0");
   }
 
-  /**
-   * Build the signed [Leaderboard] issue for a dead pet. The workflow rejects
-   * any issue whose signature doesn't match, so hand-written issues never land.
-   */
-  private buildScoreIssue(state: PetState, username: string): { title: string; body: string } {
-    const diedAt = state.diedAt || Date.now();
-    const clientVersion = this.clientVersion();
-    const scoreData = {
-      schemaVersion: 2,
-      githubUsername: username,
-      petName:        state.name,
-      ageDays:        state.ageDays,
-      stage:          state.stage,
-      petType:        state.petType,
-      spawnedAt:      state.spawnedAt,
-      diedAt,
-      clientVersion,
-      sig: signSubmission({
-        kind: "score", githubUsername: username, petName: state.name, ageDays: state.ageDays,
-        stage: state.stage, petType: state.petType, spawnedAt: state.spawnedAt, at: diedAt,
-        petRunId: "", clientVersion,
-      }),
-    };
-    return {
-      title: `[Leaderboard] ${state.name} (${state.petType}) lived ${state.ageDays}d — @${username}`,
-      body:  `Leaderboard submission.\n\n\`\`\`json\n${JSON.stringify(scoreData, null, 2)}\n\`\`\``,
-    };
-  }
-
   /** Submit the current dead pet's score to the public GitHub leaderboard. */
   private async handleLeaderboardSubmit(): Promise<void> {
     const postResult = (status: string, message?: string): void => {
@@ -760,11 +723,11 @@ export class SidebarProvider
         return;
       }
 
-      const { title: issueTitle, body: issueBody } = this.buildScoreIssue(state, username);
+      const { title: issueTitle, body: issueBody } = buildScoreIssue(state, username, this.clientVersion());
 
       try {
         const issueRes = await fetch(
-          `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
+          LEADERBOARD_ISSUES_URL,
           {
             method: "POST",
             headers: {
@@ -830,10 +793,10 @@ export class SidebarProvider
       this.setLeaderboardUsername(username);
       this.clearLeaderboardAuthExpired();
 
-      const { title: issueTitle, body: issueBody } = this.buildScoreIssue(state, username);
+      const { title: issueTitle, body: issueBody } = buildScoreIssue(state, username, this.clientVersion());
 
       const issueRes = await fetch(
-        `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
+        LEADERBOARD_ISSUES_URL,
         {
           method: "POST",
           headers: {
@@ -852,43 +815,23 @@ export class SidebarProvider
     }
   }
 
-  private static readonly STAGE_ORDER: Record<string, number> = { egg: 0, baby: 1, child: 2, teen: 3, adult: 4, senior: 5 };
-
   /** Fetch leaderboard entries and compute current rank; result is cached for 5 minutes. */
   async fetchLiveRank(ageDays: number, stage: string, spawnedAt: number): Promise<void> {
     const now = Date.now();
-    if (this.rankCache && (now - this.rankCache.at) < SidebarProvider.RANK_CACHE_TTL_MS) {
+    if (this.rankCache && (now - this.rankCache.at) < RANK_CACHE_TTL_MS) {
       return; // still fresh
     }
     try {
       const headers = { "Accept": "application/json", "User-Agent": "Codotchi-VSCode" };
       const t = Date.now();
       const [scoresRes, liveRes] = await Promise.all([
-        fetch(`${SidebarProvider.SCORES_JSON_URL}?t=${t}`, { headers }),
-        fetch(`${SidebarProvider.LIVE_JSON_URL}?t=${t}`, { headers }).catch(() => null),
+        fetch(`${LEADERBOARD_SCORES_JSON_URL}?t=${t}`, { headers }),
+        fetch(`${LEADERBOARD_LIVE_JSON_URL}?t=${t}`, { headers }).catch(() => null),
       ]);
       if (!scoresRes.ok) { return; }
-      const scoresJson = await scoresRes.json() as { scores?: Array<{ ageDays: number; stage?: string }> } | Array<{ ageDays: number; stage?: string }>;
-      const scores: Array<{ ageDays: number; stage?: string }> = Array.isArray(scoresJson) ? scoresJson : (scoresJson.scores ?? []);
-      const liveJson: Array<{ ageDays?: number; stage?: string; updatedAt?: number; spawnedAt?: number }> = liveRes?.ok
-        ? await liveRes.json().catch(() => []) as typeof liveJson : [];
-      const staleMs = 7 * 24 * 60 * 60 * 1000; // matches leaderboard/index.html (7 days)
-      // The +1 below counts this hatch. Installation IDs can be shared by different pets.
-      const freshLive = liveJson
-        .filter(e => e.updatedAt && (now - e.updatedAt) < staleMs)
-        .filter(e => e.spawnedAt !== spawnedAt)
-        .map(e => ({
-          ageDays: e.ageDays ?? 0,
-          stage: e.stage,
-        }));
-      const combined = (scores as Array<{ ageDays: number; stage?: string }>).concat(freshLive);
-      const myStageRank = SidebarProvider.STAGE_ORDER[stage] ?? 0;
-      const rank = combined.filter(s => {
-        const sStageRank = SidebarProvider.STAGE_ORDER[s.stage ?? ""] ?? 0;
-        if (sStageRank !== myStageRank) return sStageRank > myStageRank;
-        return (s.ageDays ?? 0) > ageDays;
-      }).length + 1;
-      this.rankCache = { rank, total: combined.length + 1, at: now };
+      const scoresJson: unknown = await scoresRes.json();
+      const liveJson: unknown = liveRes?.ok ? await liveRes.json().catch(() => []) : [];
+      this.rankCache = { ...computeLiveRank(scoresJson, liveJson, ageDays, stage, spawnedAt, now), at: now };
     } catch {
       // Network failure — keep stale cache if available
     }
@@ -943,35 +886,14 @@ export class SidebarProvider
         "User-Agent": "Codotchi-VSCode",
       };
 
-      const updatedAt = Date.now();
-      const clientVersion = this.clientVersion();
-      const entry = {
-        schemaVersion: 2,
-        username,
-        petName:   state.name,
-        petRunId:  vscode.env.machineId,
-        spawnedAt: state.spawnedAt,
-        ageDays:   state.ageDays,
-        stage:     state.stage,
-        petType:   state.petType,
-        updatedAt,
-        clientVersion,
-        sig: signSubmission({
-          kind: "live", githubUsername: username, petName: state.name, ageDays: state.ageDays,
-          stage: state.stage, petType: state.petType, spawnedAt: state.spawnedAt, at: updatedAt,
-          petRunId: vscode.env.machineId, clientVersion,
-        }),
-      };
+      const live = buildLiveIssue(state, username, vscode.env.machineId, this.clientVersion());
 
       const issueRes = await fetch(
-        `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
+        LEADERBOARD_ISSUES_URL,
         {
           method: "POST",
           headers: authHeaders,
-          body: JSON.stringify({
-            title: `[Live] ${username} — ${state.name} (${state.ageDays}d ${state.stage})`,
-            body:  JSON.stringify(entry),
-          }),
+          body: JSON.stringify({ title: live.title, body: live.body }),
         }
       );
 
@@ -1054,18 +976,10 @@ export class SidebarProvider
     this.setLeaderboardUsername(username);
     this.clearLeaderboardAuthExpired();
 
-    const deleteData = {
-      schemaVersion: 1,
-      githubUsername: username,
-      petRunId: state.spawnedAt,
-      ...(withdraw ? { withdraw: true } : { petName: state.name }),
-    };
-    const issueBody =
-      `Leaderboard deletion request.\n\n\`\`\`json\n${JSON.stringify(deleteData, null, 2)}\n\`\`\``;
-    const issueTitle = `[Leaderboard Delete] ${withdraw ? "Withdraw pet run" : state.name} — @${username}`;
+    const { title: issueTitle, body: issueBody } = buildDeleteIssue(state, username, withdraw);
 
     const issueRes = await fetch(
-      `https://api.github.com/repos/${LEADERBOARD_REPO_OWNER}/${LEADERBOARD_REPO_NAME}/issues`,
+      LEADERBOARD_ISSUES_URL,
       {
         method: "POST",
         headers: {

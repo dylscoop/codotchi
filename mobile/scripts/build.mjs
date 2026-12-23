@@ -61,7 +61,7 @@ const SETTINGS = {
   background: "ordered",
   backgroundOpacity: "medium",
   southernHemisphere: "false",
-  // No leaderboard on mobile.
+  // A new game is a normal pet; Leaderboard mode is picked on the new-game screen.
   leaderboardModeByDefault: "false",
 };
 
@@ -112,7 +112,10 @@ async function main() {
   const template = fs.readFileSync(path.join(mediaDir, "sidebar.html"), "utf8");
   fs.writeFileSync(path.join(wwwDir, "index.html"), buildIndexHtml(template), "utf8");
 
-  const page = { bundle: true, platform: "browser", format: "iife", target: "es2020", plugins: [noNodeBuiltins], logLevel: "warning" };
+  // The app's X.Y.Z (the APK workflow's VERSION), signed into leaderboard submissions.
+  const version = /^\d+\.\d+\.\d+$/.test(process.env.VERSION ?? "") ? process.env.VERSION : "0.0.0";
+  const define = { __CODOTCHI_VERSION__: JSON.stringify(version) };
+  const page = { bundle: true, platform: "browser", format: "iife", target: "es2020", plugins: [noNodeBuiltins], logLevel: "warning", define };
   await esbuild.build({ ...page, entryPoints: [path.join(mobileDir, "src", "boot.ts")], outfile: path.join(wwwDir, "boot.js") });
   await esbuild.build({ ...page, entryPoints: [path.join(mobileDir, "src", "main.ts")], outfile: path.join(wwwDir, "host.js") });
   await esbuild.build({

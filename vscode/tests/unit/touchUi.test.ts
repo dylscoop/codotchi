@@ -116,10 +116,116 @@ describe("touchUi: the thought bubble", () => {
   });
 });
 
+describe("touchUi: the phone's apps and the tray", () => {
+  const ids = (f: Record<string, boolean>): string[] => [...g.phoneApps(f)].map((a: { id: string }) => a.id);
+
+  it("leads with the IDE's action groups, then Bag and Shop", () => {
+    assert.deepEqual(ids({ shop: true }).slice(0, 6), ["feed", "play", "care", "discipline", "bag", "shop"]);
+    assert.ok(!ids({}).includes("shop"), "no shop until it has stock");
+  });
+
+  it("has a Leaderboard app when the host has a leaderboard", () => {
+    assert.ok(ids({ leaderboard: true }).includes("leaderboard"));
+    assert.ok(!ids({}).includes("leaderboard"));
+    assert.match(touchSource, /leaderboard: !body\.classList\.contains\("no-leaderboard"\)/);
+    assert.match(touchSource, /LEADERBOARD_IDS = \["rank-display", "lb-sign-in-status", "btn-sign-in-leaderboard", "btn-live-subscribe", "live-push-status"\]/);
+  });
+
+  it("puts IDE pets in Menu, not on the grid, and has a Log app", () => {
+    const all = ids({ levels: true, friends: true, sync: true, shop: true, app: true });
+    assert.ok(!all.includes("ide"));
+    assert.ok(!all.includes("items"), "Bag replaces Items");
+    assert.ok(all.includes("menu") && all.includes("log") && all.includes("settings"));
+    assert.ok(!ids({ logShown: true }).includes("log"), "no Log app while the log is on screen");
+    assert.match(touchSource, /function pageMenu\(\)[\s\S]*?openIdePets\(\)/);
+  });
+
+  it("opens Feed, Care, Discipline and Bag in the tray under the stage", () => {
+    assert.deepEqual([...g.TRAY_APPS].sort(), ["bag", "care", "discipline", "feed"]);
+    assert.match(touchSource, /if \(TRAY_APPS\.indexOf\(id\) !== -1\) \{ closePhone\(\); openTray\(id\); return; \}/);
+    assert.match(touchSource, /stage\.parentNode\.insertBefore\(tray, stage\.nextSibling\)/);
+  });
+
+  it("keeps the tray open after feeding, so you can feed again", () => {
+    const tools = touchSource.slice(touchSource.indexOf("function feedTools()"), touchSource.indexOf("function bagTools()"));
+    assert.ok(!tools.includes("closePhone") && !tools.includes("closeTray"), "no tray tool closes the tray");
+    const drops = touchSource.slice(touchSource.indexOf("function dropMeal()"), touchSource.indexOf("// A care tool"));
+    assert.ok(!drops.includes("closeTray"));
+  });
+
+  it("a bag item dropped on the stage clicks its hidden IDE item button", () => {
+    assert.match(touchSource, /querySelectorAll\("#items-list button"\)/);
+    assert.match(touchSource, /startDrag\(e, icon, function \(\) \{ useBagItem\(src\); \}\)/);
+    assert.match(touchSource, /function useBagItem\(src\) \{\s*src\.click\(\);/);
+  });
+
+  it("the pill drags from the tray onto the pet, and waits on the stage while the pet is sick", () => {
+    assert.match(touchSource, /startDrag\(e, "💊", giveMedicine, "pet"\)/);
+    const pill = touchSource.slice(touchSource.indexOf("function renderPill()"), touchSource.indexOf("// A care tool"));
+    assert.match(pill, /s\.sick/);
+    assert.match(pill, /startTool\("💊", [^)]*"pet", giveMedicine, "pill"\)/);
+    assert.match(pill, /tool\.dataset\.kind === "pill"\) \{ hideTool\(\); \}/, "cured: the pill goes");
+    assert.match(touchSource, /if \(!kind\) \{ toolTimer = setTimeout\(hideTool, 20000\); \}/, "the pill doesn't time out");
+  });
+
+  it("a tapped thought bubble opens the tray that helps", () => {
+    assert.equal(g.needTarget("hunger"), "feed");
+    assert.equal(g.needTarget("poop"), "care");
+    assert.equal(g.needTarget("misbehaviour"), "discipline");
+    assert.equal(g.needTarget("play"), "play");
+    assert.equal(g.needTarget("call"), null);
+  });
+});
+
+describe("touchUi: the log and the age line", () => {
+  const css = fs.readFileSync(path.join(media, "touchUi.css"), "utf8");
+
+  it("shows the log at the bottom of the screen unless Settings turns it off", () => {
+    assert.match(css, /body\.touch-ui:not\(\.touch-show-log\) #game-screen > #event-log/);
+    assert.match(touchSource, /body\.classList\.toggle\("touch-show-log", !!showLog\)/);
+    assert.match(touchSource, /gameScreen\.appendChild\(\$\("event-log"\)\)/);
+    assert.match(touchSource, /borrow\(\$\("event-log"\), sheetBody\)/, "the Log app borrows it");
+    const main = fs.readFileSync(path.join(__dirname, "../../../../mobile/src/main.ts"), "utf8");
+    assert.match(main, /showLog: settings\.showLog/);
+  });
+
+  it("has no show/hide switches in the phone: those are in Settings only", () => {
+    assert.ok(!touchSource.includes("setShowLog") && !touchSource.includes("setShowStats"));
+  });
+
+  it("keeps the age, stage and type line under the stage", () => {
+    assert.ok(!/#game-screen > #info-line/.test(css), "info-line is never hidden");
+    assert.ok(!touchSource.includes('borrow($("info-line")'));
+  });
+});
+
+describe("touchUi: Play", () => {
+  it("opens the game list through the openGames hook (the Play dropdown is hidden on the phone)", () => {
+    assert.match(touchSource, /case "play":\s*closePhone\(\);\s*ui\.openGames\(\);/);
+    assert.ok(!touchSource.includes('$("btn-play").click()'));
+    assert.match(sidebarSource, /openGames: function \(\) \{[\s\S]*?showMgPanel\("mg-select"\);/);
+  });
+});
+
+describe("sync log lines (sidebar.js)", () => {
+  const sidebar = fs.readFileSync(path.join(media, "sidebar.js"), "utf8");
+  it("says which side a synced pet came from", () => {
+    assert.match(sidebar, /code\.indexOf\("synced_from_"\) === 0/);
+    assert.match(sidebar, /\{ vscode: "VS Code", pycharm: "PyCharm", phone: "the phone" \}/);
+    assert.match(sidebar, /n \+ " was updated from " \+ syncFrom \+ "\."/);
+  });
+  it("both IDEs log taking the phone's copy", () => {
+    const ext = fs.readFileSync(path.join(__dirname, "../../../src/extension.ts"), "utf8");
+    assert.match(ext, /events: \["synced_from_phone"\]/);
+    const kt = fs.readFileSync(path.join(__dirname, "../../../../pycharm/src/main/kotlin/com/codotchi/PhoneLinkService.kt"), "utf8");
+    assert.match(kt, /events = listOf\("synced_from_phone"\)/);
+  });
+});
+
 describe("touchUi: hooks in sidebar.js", () => {
   it("sidebar.js exposes the hooks touchUi.js calls", () => {
     assert.match(sidebarSource, /window\.__codotchiUi = \{/);
-    for (const hook of ["send", "petBounds", "react", "placeSnackAt", "floorSnacks", "poopCount"]) {
+    for (const hook of ["send", "petBounds", "react", "placeSnackAt", "floorSnacks", "poopCount", "openGames"]) {
       assert.match(sidebarSource, new RegExp(`\\n    ${hook}: function`), hook);
       assert.match(touchSource, new RegExp(`ui\\.${hook}\\(`), hook);
     }

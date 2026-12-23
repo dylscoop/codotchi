@@ -172,8 +172,10 @@ describe("leaderboard issue POSTs", () => {
   // Labels are not needed: the workflows match on the issue title.
   it("send no labels", () => {
     const src = fs.readFileSync(path.join(__dirname, "../../../../vscode/src/sidebarProvider.ts"), "utf8");
-    assert.equal((src.match(/\/issues`/g) ?? []).length, 4, "expected the four issue POSTs");
+    assert.equal((src.match(/^\s*LEADERBOARD_ISSUES_URL,$/gm) ?? []).length, 4, "expected the four issue POSTs");
     assert.doesNotMatch(src, /labels\s*:/);
+    const client = fs.readFileSync(path.join(__dirname, "../../../../packages/core/src/leaderboardClient.ts"), "utf8");
+    assert.doesNotMatch(client, /labels\s*:/, "the phone's POSTs (leaderboardClient.ts) send none either");
   });
 });
 

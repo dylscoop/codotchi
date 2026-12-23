@@ -110,32 +110,18 @@ describe("MobileHost offline rule and hooks", () => {
     assert.equal(cold.pet.alive, true);
   });
 
-  it("ages a phone-only pet 2 game days a day while closed, and a linked one not at all", async () => {
-    for (const [linked, expected] of [[false, 12], [true, 10]]) {
-      const store = memoryStore();
-      const clock = { now: 1_000_000 };
-      await grownPet(store, clock);
-      const host = new MobileHost({ store, post: () => {}, now: () => clock.now, newId: () => "d", isLinked: async () => linked });
-      await host.start();
-      await host.pause();
-      clock.now += DAY;
-      await host.resume();
-      host.stopTicker();
-      assert.ok(Math.abs(host.pet.dayTimer - expected) < 1e-6, `linked=${linked}: dayTimer ${host.pet.dayTimer}`);
-      assert.ok(host.pet.lastAgeBumpDate, "the calendar bump is marked done, so the day isn't counted twice");
-    }
-  });
-
-  it("treats a failing link check as not linked", async () => {
+  it("doesn't age the pet while closed (deep idle), and marks the calendar bump done", async () => {
     const store = memoryStore();
     const clock = { now: 1_000_000 };
     await grownPet(store, clock);
-    const host = new MobileHost({ store, post: () => {}, now: () => clock.now, newId: () => "d", isLinked: async () => { throw new Error("no store"); } });
+    const host = new MobileHost({ store, post: () => {}, now: () => clock.now, newId: () => "d" });
     await host.start();
     await host.pause();
-    clock.now += DAY;
+    clock.now += 3 * DAY;
     await host.resume();
     host.stopTicker();
-    assert.ok(Math.abs(host.pet.dayTimer - 12) < 1e-6);
+    assert.equal(host.pet.dayTimer, 10);
+    assert.ok(host.pet.hunger < 90, "the stats still fall");
+    assert.ok(host.pet.lastAgeBumpDate, "the calendar bump is marked done, so a day away adds nothing");
   });
 });

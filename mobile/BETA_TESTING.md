@@ -17,9 +17,9 @@ or a cable to test it. There's no public beta.
   afterlife.
 - Your pet is saved on the phone, and it keeps going while the app is closed:
   hunger, happiness and energy drop by about 5 points an hour, never below 20.
-  It ages slowly (2 game days a day), and faster while you play. If you're
-  signed in to the IDE link, it doesn't age while closed at all. It doesn't
-  poop while closed, and a sleeping pet finishes its sleep. (The IDEs keep
+  It only ages while the app is open: a day every 15 minutes, and putting it
+  to sleep adds a day (at most once every 5 minutes). It doesn't poop while
+  closed, and a sleeping pet finishes its sleep. (The IDEs keep
   their own closed-laptop rule.)
 - **Notifications** while the app is closed, never more than two a day: a
   friendly nudge from your pet when it wants something, one alert if it gets
@@ -48,7 +48,9 @@ or a cable to test it. There's no public beta.
 
 Not in the beta yet: playing with the *same* pet on the IDE and the phone (a
 copy brought to the phone goes its own way).
-There's no leaderboard, token cost or coding achievements on mobile by design.
+There's no token cost or coding achievements on mobile by design. The
+leaderboard is there: hatch with Leaderboard mode on, then use the phone's
+Leaderboard app.
 
 ## One-time setup
 
@@ -123,7 +125,7 @@ ever takes a leaderboard pet's phone copy.
    The IDE then writes its pet to a **secret gist** on your GitHub account
    ("Codotchi pet sync"), at most every 2 minutes and when the window loses
    focus. Each IDE writes only its own file in it.
-2. On the phone: Menu → **IDE pets** → **Sign in with GitHub**. Copy the code,
+2. On the phone: the phone → Menu → **IDE pets** → **Sign in with GitHub**. Copy the code,
    tap **Open GitHub**, enter it, then come back to the app. Use the same
    GitHub account as the IDE.
 3. Your IDE pets appear with their stats as last saved and "last seen" times.

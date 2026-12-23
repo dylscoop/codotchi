@@ -18,7 +18,7 @@
  * the workflows in .github/workflows — packages/core/fixtures/integrity-vector.json
  * pins all of them.
  */
-import { createHmac, timingSafeEqual } from "crypto";
+import { hmacSha256Hex, constantTimeEquals } from "./hmac.js";
 import { deserialiseState } from "./gameEngine.js";
 import { LEADERBOARD_KEY } from "./leaderboardKey.js";
 import { leaderboardBlockedReasonFor } from "./integrityFlags.js";
@@ -31,8 +31,9 @@ export const SIGNATURE_VERSION = "codotchi-lb-v2";
 export function leaderboardKeyAvailable(key = LEADERBOARD_KEY) {
     return key.length > 0;
 }
+// Plain-TypeScript HMAC (hmac.ts), so the phone app can seal and sign too.
 function hmacHex(key, message) {
-    return createHmac("sha256", key).update(message, "utf8").digest("hex");
+    return hmacSha256Hex(key, message);
 }
 /** Integer form of a stat, so JS and Kotlin print identical strings. */
 function fixed(value, scale) {
@@ -73,7 +74,7 @@ function hexEquals(a, b) {
     if (a.length !== b.length) {
         return false;
     }
-    return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+    return constantTimeEquals(a, b);
 }
 /**
  * Seal a serialised state exactly as a reader will see it after

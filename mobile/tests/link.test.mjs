@@ -67,6 +67,18 @@ describe("PhoneLink", () => {
     assert.equal(await link.isSignedIn(), false);
   });
 
+  it("asks for the leaderboard's scopes too, and signing in again keeps the linked IDE pet", async () => {
+    const store = memoryStore({ [LINK_KEY]: JSON.stringify({ token: "old", gistId: "g1", linkedHost: "pycharm" }) });
+    const gh = fakeGitHub();
+    let signedIn = 0;
+    const link = new PhoneLink({ fetch: gh.fetch, store, now: () => NOW, sleep: async () => {}, onSignedIn: () => { signedIn++; } });
+    assert.deepEqual(await link.signIn(() => {}), { ok: true });
+    const ask = gh.calls.find((c) => c.url === "https://github.com/login/device/code");
+    assert.match(ask.body, /scope=gist%20read%3Auser%20public_repo/);
+    assert.deepEqual(parseLinkStore(store.map.get(LINK_KEY)), { token: "tok", gistId: null, linkedHost: "pycharm" });
+    assert.equal(signedIn, 1);
+  });
+
   it("reports a cancelled sign-in", async () => {
     const link = new PhoneLink({ fetch: fakeGitHub({ polls: ["access_denied"] }).fetch, store: memoryStore(), now: () => NOW, sleep: async () => {} });
     const r = await link.signIn(() => {});
@@ -204,6 +216,13 @@ describe("Bring to phone (MobileHost.adoptPet)", () => {
     return JSON.parse(store.map.get(SAVE_KEY)).pet;
   }
 
+  it("logs where a synced copy came from", async () => {
+    const ide = await idePetJson("Byte");
+    const { host } = await hostWithPet("Pocket", { t: NOW });
+    assert.equal(await host.adoptPet(ide, NOW - 60_000, NOW - 60_000, "pycharm"), true);
+    assert.ok(host.pet.events.includes("synced_from_pycharm"), host.pet.events.join(","));
+  });
+
   it("backs up the phone save, then makes a copy that keeps its leaderboard status, caught up from the IDE save", async () => {
     const ide = { ...(await idePetJson("Byte")), stage: "baby", hunger: 90, leaderboardIneligible: "" };
     const ideCopy = JSON.stringify(ide);
@@ -216,6 +235,7 @@ describe("Bring to phone (MobileHost.adoptPet)", () => {
     assert.equal(host.pet.leaderboardIneligible, "", "a leaderboard pet stays on the leaderboard track");
     assert.ok(host.pet.hunger < 90 && host.pet.hunger >= 20, "the phone offline rule from the IDE's save time");
     assert.equal(JSON.stringify(ide), ideCopy, "the IDE pet object is untouched");
+    assert.ok(!host.pet.events.some((e) => e.startsWith("synced_from_")), "no sync line without a host");
 
     const keys = JSON.parse(store.map.get(BACKUP_INDEX_KEY));
     assert.equal(keys.length, 1);
@@ -252,7 +272,7 @@ describe("Sync with the linked IDE pet (step 3)", () => {
       link,
       local: () => local,
       phonePetName: () => "Byte",
-      adopt: async (p, savedAt, playedAt) => { did.adopted = { p, savedAt, playedAt }; return true; },
+      adopt: async (p, savedAt, playedAt, from) => { did.adopted = { p, savedAt, playedAt, from }; return true; },
       sendNow: async () => { did.sent++; },
       confirmReplace: async () => { did.asked++; return confirm; },
     }, auto);
@@ -264,6 +284,7 @@ describe("Sync with the linked IDE pet (step 3)", () => {
     assert.equal(result.kind, "done");
     assert.equal(result.changed, true);
     assert.equal(did.adopted.playedAt, NOW - 10_000, "the copy keeps the IDE's played-at");
+    assert.equal(did.adopted.from, "vscode", "the log says where it came from");
     assert.equal(did.sent, 0);
     assert.ok(gh.calls.every((c) => c.method === "GET"), "the IDE's file is never written");
   });

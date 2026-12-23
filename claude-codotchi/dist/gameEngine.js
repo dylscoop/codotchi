@@ -123,6 +123,8 @@ const SLEEP_SICK_RECOVERY_CHANCE = 0.03;
 const SLEEP_DECAY_TICK_INTERVAL = 5;
 /** Medicine doses needed to cure sickness. Feed, Snack and Play are refused until then. */
 export const MEDICINE_DOSES_TO_CURE = 3;
+/** On the phone one dose cures (mobileHost.ts passes it to the router). */
+export const PHONE_MEDICINE_DOSES_TO_CURE = 1;
 /** Ticks between passive health regen pulses while awake (1 hp per interval). */
 const HEALTH_REGEN_AWAKE_TICK_INTERVAL = 5;
 const DISCIPLINE_BOOST_PER_ACTION = 10;
@@ -373,7 +375,8 @@ export const LOCAL_PET_GAME_CONFIG = {
 /**
  * Config for the standalone mobile app. Mobile differences belong here, not in
  * a forked engine. "Idle" on mobile means the app is closed, which `catchUp`
- * covers, so the foreground ticker always passes isIdle = false.
+ * covers, so the foreground ticker always passes isIdle = false. While open
+ * the pet ages at the IDE's pace: one game day per 15 minutes awake.
  */
 export const MOBILE_GAME_CONFIG = {
     ...DEFAULT_GAME_CONFIG,
@@ -2218,13 +2221,14 @@ export function clean(state) {
 /**
  * Administer one dose of medicine.
  *
- * After MEDICINE_DOSES_TO_CURE consecutive doses the pet is cured.
+ * After `dosesToCure` consecutive doses the pet is cured.
  * Giving medicine to a healthy pet has no effect.
  *
  * @param state - The current pet state.
+ * @param dosesToCure - Doses needed: MEDICINE_DOSES_TO_CURE in the IDEs, 1 on the phone.
  * @returns A new PetState after the action.
  */
-export function giveMedicine(state) {
+export function giveMedicine(state, dosesToCure = MEDICINE_DOSES_TO_CURE) {
     if (!state.sick) {
         return withDerivedFields({ ...state, events: ["medicine_not_needed"] });
     }
@@ -2235,7 +2239,7 @@ export function giveMedicine(state) {
     if (answered) {
         events.push("attention_call_answered_sick");
     }
-    if (medicineDosesGiven >= MEDICINE_DOSES_TO_CURE) {
+    if (medicineDosesGiven >= Math.max(1, dosesToCure)) {
         sick = false;
         events.push("cured");
         return awardXp(withDerivedFields({
@@ -2635,11 +2639,10 @@ export function catchUp(state, savedAtMs, nowMs = Date.now()) {
 // There is no poop. A sleeping pet finishes its sleep, and a break nap keeps
 // the stats frozen for its remaining time.
 //
-// Ageing while closed: a phone-only pet ages slowly
-// (PHONE_OFFLINE_GAME_DAYS_PER_DAY); a pet linked to an IDE doesn't age, since
-// the IDE owns its age. Either way this replaces the calendar-day bump
-// (applyDailyAgeBump), so a day away isn't counted twice. Day boundaries
-// crossed while closed don't roll sickness or death, like idle ones in the IDE.
+// A closed app is deep idle: the pet doesn't age at all (it ages only while the
+// app is open, one game day per 15 minutes awake as in the IDE, plus a day for
+// going to sleep: see addPhoneSleepDay). This replaces the calendar-day bump (applyDailyAgeBump),
+// so the phone never adds a day for a day away.
 //
 // Catch-up and the notification schedule both come from `offlineStatAt`, so a
 // notification fires exactly when the pet the user then opens has that stat.
@@ -2647,8 +2650,6 @@ export function catchUp(state, savedAtMs, nowMs = Date.now()) {
 export const PHONE_OFFLINE_RATE_FACTOR = 0.5;
 /** Points per hour that hunger, happiness and energy lose while the phone app is closed (before pet-type multipliers): 5. */
 export const OFFLINE_IDLE_POINTS_PER_HOUR = (3600 / TICK_INTERVAL_SECONDS) / (DECAY_TICK_INTERVAL * IDLE_DECAY_TICK_DIVISOR) * PHONE_OFFLINE_RATE_FACTOR;
-/** Game days a phone-only pet ages per real day while the phone app is closed (before the pet type's ageing multiplier). */
-export const PHONE_OFFLINE_GAME_DAYS_PER_DAY = 2;
 /** A stat at or below this means the pet wants something; the phone sends a friendly nudge. */
 export const WANT_STAT_THRESHOLD = 50;
 /** A stat at or below this is "getting low"; the phone notifies when it gets there. */
@@ -2692,15 +2693,14 @@ export function offlineStatAt(state, stat, seconds) {
  * The phone's catch-up: the pet after `elapsedSeconds` with the app closed.
  * A dead or paused pet, or no elapsed time, is returned unchanged.
  */
-export function projectOffline(state, elapsedSeconds, options = {}) {
-    return keepEggFull(projectOfflineStep(state, elapsedSeconds, options));
+export function projectOffline(state, elapsedSeconds) {
+    return keepEggFull(projectOfflineStep(state, elapsedSeconds));
 }
-function projectOfflineStep(state, elapsedSeconds, options) {
+function projectOfflineStep(state, elapsedSeconds) {
     if (!(elapsedSeconds > 0) || !Number.isFinite(elapsedSeconds) || !state.alive || state.paused) {
         return state;
     }
     const c = offlineCurve(state);
-    const aged = options.ages ? offlineAgeing(state, elapsedSeconds) : {};
     const napTicksUsed = Math.min(state.breakNapTicksRemaining, Math.floor(elapsedSeconds / TICK_INTERVAL_SECONDS));
     const breakNapTicksRemaining = state.breakNapTicksRemaining - napTicksUsed;
     const napEnded = state.breakNapTicksRemaining > 0 && breakNapTicksRemaining === 0;
@@ -2717,18 +2717,33 @@ function projectOfflineStep(state, elapsedSeconds, options) {
         mealsGivenThisCycle: sleepEnded ? 0 : state.mealsGivenThisCycle,
         snacksGivenThisCycle: sleepEnded ? 0 : state.snacksGivenThisCycle,
         events: sleepEnded ? ["auto_woke_up"] : [],
-        ...aged,
     });
 }
-/**
- * The age a phone-only pet gains in `elapsedSeconds` with the app closed. A
- * day boundary crossed on the way restarts the day's sickness flag and
- * forgives care mistakes, as an idle boundary does, but rolls nothing. The pet
- * evolves, if it's due, on the next tick.
- */
-function offlineAgeing(state, elapsedSeconds) {
+/** Real seconds between sleep days on the phone, before the pet type's ageing multiplier. */
+export const PHONE_SLEEP_DAY_COOLDOWN_SECONDS = 300;
+/** Milliseconds this pet must wait between sleep days: faster-ageing types wait less. */
+export function phoneSleepDayCooldownMs(state) {
     const m = PET_TYPE_MODIFIERS[state.petType] ?? PET_TYPE_MODIFIERS.codeling;
-    const dayTimer = state.dayTimer + (elapsedSeconds / 86400) * PHONE_OFFLINE_GAME_DAYS_PER_DAY * m.agingMultiplier;
+    return (PHONE_SLEEP_DAY_COOLDOWN_SECONDS * 1000) / m.agingMultiplier;
+}
+/**
+ * Going to sleep with the phone app open adds a game day (the host keeps the
+ * PHONE_SLEEP_DAY_COOLDOWN_SECONDS limit). Emits "aged_by_sleep". A dead,
+ * paused or egg pet is unchanged.
+ */
+export function addPhoneSleepDay(state) {
+    if (!state.alive || state.paused || state.stage === "egg") {
+        return state;
+    }
+    return { ...state, ...ageByDays(state, 1), events: [...state.events, "aged_by_sleep"] };
+}
+/**
+ * The pet `days` game days older. A day boundary crossed on the way restarts
+ * the day's sickness flag and forgives care mistakes, as an idle boundary
+ * does, but rolls nothing. The pet evolves, if it's due, on the next tick.
+ */
+function ageByDays(state, days) {
+    const dayTimer = state.dayTimer + days;
     const forgiven = Math.floor(dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS) - Math.floor(state.dayTimer / CARE_MISTAKE_FORGIVENESS_DAYS);
     const newDay = Math.floor(dayTimer) > Math.floor(state.dayTimer);
     return {
@@ -2743,8 +2758,8 @@ function offlineAgeing(state, elapsedSeconds) {
  * `catchUp`). It also marks today's calendar-day bump as done, because the
  * phone's own rule has already decided the closed-app ageing.
  */
-export function catchUpOffline(state, savedAtMs, nowMs = Date.now(), options = {}) {
-    const caught = projectOffline(state, (nowMs - savedAtMs) / 1000, options);
+export function catchUpOffline(state, savedAtMs, nowMs = Date.now()) {
+    const caught = projectOffline(state, (nowMs - savedAtMs) / 1000);
     return caught.alive && !caught.paused ? { ...caught, lastAgeBumpDate: localDateKey(nowMs) } : caught;
 }
 /**

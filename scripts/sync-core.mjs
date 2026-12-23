@@ -23,12 +23,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const coreDir = path.join(root, "packages", "core", "src");
 
 /** core file -> plugin src/ folders that get a copy */
-// mobile/ runs in a browser page: never give it integrity.ts (Node crypto and
-// the leaderboard key) or safeStateFile.ts (fs).
+// mobile/ runs in a browser page: never give it safeStateFile.ts (fs).
+// integrity.ts has no Node built-ins (hmac.ts), so the phone seals and signs too.
 const TARGETS = {
   "gameEngine.ts": ["vscode", "opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi", "mobile"],
   "asciiArt.ts":   ["opencode-codotchi", "claude-codotchi", "claude-desktop-codotchi"],
-  "integrity.ts":  ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi"],
+  "integrity.ts":  ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi", "mobile"],
+  "hmac.ts":       ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi", "mobile"],
+  "leaderboardClient.ts": ["vscode", "mobile"],
   "safeStateFile.ts": ["vscode", "opencode-codotchi"],
   "integrityFlags.ts": ["vscode", "opencode-codotchi", "claude-desktop-codotchi", "claude-codotchi", "mobile"],
   "afterlife.ts":        ["vscode", "mobile"],

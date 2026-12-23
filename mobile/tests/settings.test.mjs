@@ -24,6 +24,9 @@ describe("touch layout", () => {
   it("is on by default: phone menu, no stat bars, vibration and sounds", () => {
     assert.equal(DEFAULT_SETTINGS.classicButtons, false);
     assert.equal(DEFAULT_SETTINGS.showStats, false);
+    assert.equal(DEFAULT_SETTINGS.showLog, true, "the log shows at the bottom of the screen");
+    assert.equal(parseSettings({ showLog: false }).showLog, false);
+    assert.equal(parseSettings({ showLog: "no" }).showLog, true);
     assert.equal(DEFAULT_SETTINGS.haptics, true);
     assert.equal(DEFAULT_SETTINGS.sounds, true);
     const s = parseSettings({ showStats: true, haptics: "no", classicButtons: 1 });
@@ -43,7 +46,7 @@ describe("touch layout", () => {
     assert.equal(posted.at(-1).hostFeatures.touchUi, true);
     settings = { ...DEFAULT_SETTINGS, classicButtons: true };
     await host.refresh();
-    assert.deepEqual(posted.at(-1).hostFeatures, { tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: false });
+    assert.deepEqual(posted.at(-1).hostFeatures, { tokenCost: false, leaderboard: true, codingAchievements: false, touchUi: false, medicineDosesToCure: 1 });
   });
 });
 

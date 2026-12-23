@@ -48,8 +48,13 @@ describe("www/host.js", () => {
     assert.doesNotMatch(bundle, /require\(["'](node:)?(crypto|fs|path)["']\)/);
   });
 
-  it("ships no leaderboard key or sealing code", () => {
-    assert.doesNotMatch(bundle, /LEADERBOARD_KEY|sealSerialisedState|createHmac/);
-    assert.ok(!fs.existsSync(path.join(mobileDir, "src", "integrity.ts")));
+  it("seals and signs for the leaderboard with the plain-TypeScript HMAC, not Node crypto", () => {
+    assert.match(bundle, /hmacSha256Hex/);
+    assert.doesNotMatch(bundle, /createHmac|timingSafeEqual/);
+    assert.ok(fs.existsSync(path.join(mobileDir, "src", "integrity.ts")));
+  });
+
+  it("puts the app version into the bundle as X.Y.Z (leaderboard clientVersion)", () => {
+    assert.doesNotMatch(bundle, /__CODOTCHI_VERSION__/);
   });
 });

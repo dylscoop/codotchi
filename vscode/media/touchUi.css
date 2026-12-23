@@ -5,7 +5,6 @@
 /* ── Hide the IDE controls; touchUi.js drives them from the phone ── */
 body.touch-ui .btn-grid,
 body.touch-ui #game-screen > #stats-game-area,
-body.touch-ui #game-screen > #info-line,
 body.touch-ui #game-screen > #level-line,
 body.touch-ui #game-screen > .xp-track,
 body.touch-ui #game-screen > #achievements-panel,
@@ -14,15 +13,20 @@ body.touch-ui #game-screen > #companion-panel,
 body.touch-ui #game-screen > #btn-sync-link,
 body.touch-ui #game-screen > #btn-new-game,
 body.touch-ui #game-screen > .mobile-settings-link,
+body.touch-ui #game-screen > #btn-inventory,
+body.touch-ui #game-screen > #inventory-panel,
+body.touch-ui:not(.touch-show-log) #game-screen > #event-log,
+body.touch-ui #game-screen #rank-display,
+body.touch-ui #game-screen #lb-sign-in-status,
+body.touch-ui #game-screen #btn-sign-in-leaderboard,
+body.touch-ui #game-screen #btn-live-subscribe,
+body.touch-ui #game-screen #live-push-status,
+body.touch-ui #game-screen #btn-view-leaderboard-live,
 body.touch-ui #mg-select #btn-mg-pat {
   display: none !important;
 }
 
 /* The Stats toggle brings the bars and info line back under the pet */
-body.touch-ui.touch-show-stats #game-screen > #stats-game-area,
-body.touch-ui.touch-show-stats #game-screen > #info-line {
-  display: revert !important;
-}
 body.touch-ui.touch-show-stats #game-screen > #stats-game-area { display: block !important; }
 
 body.touch-ui #game-screen {
@@ -358,7 +362,7 @@ body[data-reduced-motion="true"] .touch-tool { animation: none; }
 }
 .touch-app .touch-badge { top: 2px; right: 14px; }
 
-/* Food stash */
+/* Tiles: the tray (Feed, Care, Discipline, Bag) */
 .touch-stash {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -378,12 +382,44 @@ body[data-reduced-motion="true"] .touch-tool { animation: none; }
   touch-action: none;
 }
 .touch-stash-item.off { opacity: 0.5; }
+.touch-stash-item.on-stage { border-color: #7c8cff; }
 .touch-stash-icon { font-size: 44px; }
 .touch-stash-label { font-weight: bold; }
 .touch-stash-count { font-size: 0.85em; opacity: 0.75; }
 .touch-page-hint { font-size: 0.85em; opacity: 0.7; text-align: center; }
+.touch-inline-link { display: inline; min-height: 0; padding: 0; }
 
-/* Care list */
+/* The action tray under the stage: a group's tools stay open here */
+.touch-tray { display: none; }
+body.touch-ui .touch-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 4px;
+  padding: 8px 10px 10px;
+  border: 2px solid #3a3f58;
+  border-radius: 18px;
+  background: #1a1c28;
+}
+body.touch-ui .touch-tray.hidden { display: none; }
+.touch-tray-head { display: flex; align-items: center; justify-content: space-between; }
+.touch-tray-title { font-weight: bold; }
+.touch-tray-close {
+  min-width: 44px;
+  min-height: 36px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1em;
+}
+.touch-tray .touch-stash { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.touch-tray .touch-stash-item { padding: 8px 4px; border-radius: 14px; }
+.touch-tray .touch-stash-icon { font-size: 34px; }
+.touch-tray .touch-page-hint { margin: 0; }
+.touch-sheet .event-log { max-height: none; }
+
+/* Lists (Menu) */
 .touch-list { display: flex; flex-direction: column; gap: 6px; }
 .touch-list-item {
   display: flex;
@@ -405,13 +441,6 @@ body[data-reduced-motion="true"] .touch-tool { animation: none; }
 .touch-list-hint { font-size: 0.8em; opacity: 0.7; }
 
 /* Stats page */
-.touch-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-.touch-toggle input { width: 22px; height: 22px; }
 .touch-stats-copy,
 .touch-levels { display: flex; flex-direction: column; gap: 8px; }
 .touch-sheet .social-panel { display: flex; flex-direction: column; gap: 8px; }

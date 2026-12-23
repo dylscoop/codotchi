@@ -7,10 +7,15 @@
  * sidebar.js renderState) and calls its click(). So every game rule (sleeping,
  * sick, egg, meal limits, the floor-snack cap) stays in one place.
  *
- *  - an in-game phone (bottom right) with apps: Food, Play, Care, Items,
- *    Friends, Stats, Camera, Sync, Menu, IDE pets, Settings
+ *  - an in-game phone (bottom right) with apps: Feed, Play, Care, Discipline
+ *    (the IDE's action groups), Bag, Shop, Stats, Camera, Log (when the log
+ *    is off the screen), Friends, Sync, Menu (new pet and IDE pets), Settings
+ *  - the age line stays under the stage, and the event log sits at the
+ *    bottom of the screen (Settings → Touch → Show the log)
+ *  - an action tray under the stage: Feed, Care, Discipline or Bag stays open
+ *    there, so you can feed, scrub or place items again and again
  *  - rub the pet to pat it; tap it and it hops (poke it too often and it's cross)
- *  - a food stash: drag the meal or a snack onto the stage
+ *  - drag the meal, a snack or a bag item onto the stage
  *  - care tools: scrub poop away with a sponge, drag the pill onto the pet,
  *    pull the lamp cord to sleep or wake
  *  - swipes play the two-choice minigames
@@ -122,9 +127,44 @@
     return null;
   }
 
+  /** The phone's apps, in order. Feed, Care, Discipline and Bag open in the tray. */
+  var TRAY_APPS = ["feed", "care", "discipline", "bag"];
+  /**
+   * @param {{levels?:boolean, friends?:boolean, sync?:boolean, shop?:boolean, app?:boolean, logShown?:boolean}} f
+   *   what is on: the levels, friends, the Sync button, the shop, the mobile
+   *   app's bridge (Settings), and the log on screen (then no Log app)
+   */
+  function phoneApps(f) {
+    var list = [
+      { id: "feed", icon: "🍱", label: "Feed" },
+      { id: "play", icon: "🎲", label: "Play" },
+      { id: "care", icon: "🧼", label: "Care" },
+      { id: "discipline", icon: "☝️", label: "Discipline" },
+      { id: "bag", icon: "🎒", label: "Bag" },
+    ];
+    if (f.shop) { list.push({ id: "shop", icon: "🛒", label: "Shop" }); }
+    list.push({ id: "stats", icon: "📊", label: f.levels ? "Stats & levels" : "Stats" });
+    list.push({ id: "camera", icon: "📷", label: "Camera" });
+    if (f.leaderboard) { list.push({ id: "leaderboard", icon: "🏆", label: "Leaderboard" }); }
+    if (!f.logShown) { list.push({ id: "log", icon: "📜", label: "Log" }); }
+    if (f.friends) { list.push({ id: "friends", icon: "🤝", label: "Friends" }); }
+    if (f.sync) { list.push({ id: "sync", icon: "🔄", label: "Sync" }); }
+    list.push({ id: "menu", icon: "🥚", label: "Menu" });
+    if (f.app) { list.push({ id: "settings", icon: "⚙️", label: "Settings" }); }
+    return list;
+  }
+
+  /** Where a tapped thought bubble sends you: a tray, "play", or null for the phone. */
+  function needTarget(key) {
+    return {
+      hunger: "feed", craving: "feed", sick: "care", poop: "care", energy: "care", pat: "care", gift: "care",
+      misbehaviour: "discipline", happiness: "play", play: "play",
+    }[key] || null;
+  }
+
   var gestures = {
     RUB: RUB, isRub: isRub, swipeDirection: swipeDirection, inRect: inRect, isTap: isTap,
-    tooManyPokes: tooManyPokes, needOf: needOf,
+    tooManyPokes: tooManyPokes, needOf: needOf, phoneApps: phoneApps, TRAY_APPS: TRAY_APPS, needTarget: needTarget,
   };
   if (typeof window !== "undefined") { window.touchGestures = gestures; }
   if (typeof document === "undefined" || typeof window === "undefined" || !window.__codotchiUi) { return; }
@@ -141,7 +181,7 @@
   function bridge() { return window.__codotchiTouch || null; }
   function prefs() {
     var b = bridge();
-    return b ? b.settings() : { showStats: false, haptics: false, sounds: false, reducedMotion: false };
+    return b ? b.settings() : { showStats: false, showLog: true, haptics: false, sounds: false, reducedMotion: false };
   }
   function active() { return body.classList.contains("touch-ui"); }
   function onGameScreen() { var g = $("game-screen"); return !!g && !g.classList.contains("hidden"); }
@@ -249,6 +289,23 @@
   var sheetBody = el("div", "touch-sheet-body");
   sheet.append(el("div", "touch-sheet-notch"), sheetHead, sheetBody);
 
+  // The action tray: right under the stage, so a group's tools stay to hand.
+  var tray = el("div", "touch-tray hidden");
+  tray.setAttribute("role", "region");
+  var trayHead = el("div", "touch-tray-head");
+  var trayTitle = el("span", "touch-tray-title");
+  var trayClose = el("button", "touch-tray-close", "✕");
+  trayClose.setAttribute("aria-label", "Close the tray");
+  trayHead.append(trayTitle, trayClose);
+  var trayBody = el("div", "touch-tray-body");
+  tray.append(trayHead, trayBody);
+  var stage = container.closest(".pet-stage") || container;
+  stage.parentNode.insertBefore(tray, stage.nextSibling);
+
+  // The event log goes to the bottom of the game screen, under everything else.
+  var gameScreen = $("game-screen");
+  if (gameScreen && $("event-log")) { gameScreen.appendChild($("event-log")); }
+
   // ── Phone pages ──────────────────────────────────────────────────────────
 
   /** Elements borrowed into a phone page, returned to their place when it closes. */
@@ -305,25 +362,20 @@
 
   /** The app grid. */
   function apps() {
-    var syncShown = !btnState("btn-sync-link").hidden;
-    var friendsShown = !$("social-panel").classList.contains("hidden") || !$("companion-panel").classList.contains("hidden");
-    var itemsShown = !$("items-bar").classList.contains("hidden");
-    var levelShown = !$("level-line").classList.contains("hidden");
-    var list = [
-      { id: "food", icon: "🍱", label: "Food", off: btnState("btn-feed-meal").disabled && btnState("btn-feed-snack").disabled ? reasonFor("btn-feed-meal") : "" },
-      { id: "play", icon: "🎲", label: "Play", off: btnState("btn-play").disabled ? reasonFor("btn-play") : "" },
-      { id: "care", icon: "🧼", label: "Care" },
-      { id: "stats", icon: "📊", label: levelShown ? "Stats & levels" : "Stats" },
-      { id: "camera", icon: "📷", label: "Camera" },
-    ];
-    if (itemsShown) { list.push({ id: "items", icon: "🎒", label: "Items" }); }
-    if (friendsShown) { list.push({ id: "friends", icon: "🤝", label: "Friends", badge: !$("proposal-bar").classList.contains("hidden") }); }
-    if (syncShown) { list.push({ id: "sync", icon: "🔄", label: "Sync" }); }
-    list.push({ id: "menu", icon: "🥚", label: "Menu" });
-    if (bridge()) {
-      list.push({ id: "ide", icon: "💻", label: "IDE pets" });
-      list.push({ id: "settings", icon: "⚙️", label: "Settings" });
-    }
+    var list = phoneApps({
+      levels: !$("level-line").classList.contains("hidden"),
+      friends: !$("social-panel").classList.contains("hidden") || !$("companion-panel").classList.contains("hidden"),
+      sync: !btnState("btn-sync-link").hidden,
+      shop: !btnState("btn-shop").hidden,
+      app: !!bridge(),
+      logShown: !!prefs().showLog,
+      leaderboard: !body.classList.contains("no-leaderboard"),
+    });
+    list.forEach(function (a) {
+      if (a.id === "feed" && btnState("btn-feed-meal").disabled && btnState("btn-feed-snack").disabled) { a.off = reasonFor("btn-feed-meal"); }
+      if (a.id === "play" && btnState("btn-play").disabled) { a.off = reasonFor("btn-play"); }
+      if (a.id === "friends") { a.badge = !$("proposal-bar").classList.contains("hidden"); }
+    });
     return list;
   }
 
@@ -332,7 +384,7 @@
     page = name;
     sheetBody.replaceChildren();
     sheetBack.classList.toggle("hidden", !name);
-    var pages = { food: pageFood, care: pageCare, stats: pageStats, items: pageItems, friends: pageFriends };
+    var pages = { stats: pageStats, friends: pageFriends, shop: pageShop, menu: pageMenu, log: pageLog, leaderboard: pageLeaderboard };
     if (name && pages[name]) { pages[name](); return; }
     page = null;
     sheetTitle.textContent = lastState && lastState.name ? lastState.name + "'s phone" : "Phone";
@@ -350,35 +402,72 @@
   }
 
   function launch(id, off) {
+    // A tray opens even when its tools are greyed out: each tile says why.
+    if (TRAY_APPS.indexOf(id) !== -1) { closePhone(); openTray(id); return; }
     if (off) { feedback("error"); toast(off); return; }
     switch (id) {
       case "play":
         closePhone();
-        $("btn-play").click();
+        ui.openGames();
         return;
       case "camera": closePhone(); takePhoto(); return;
       case "sync": closePhone(); $("btn-sync-link").click(); return;
-      case "menu": closePhone(); $("btn-new-game").click(); return;
-      case "ide": closePhone(); bridge().openIdePets(); return;
       case "settings": closePhone(); bridge().openSettings(); return;
       default: showPage(id);
     }
   }
 
-  // Food: the stash. Drag the meal or a snack out onto the stage.
-  function pageFood() {
-    sheetTitle.textContent = "Food stash";
+  // ── The action tray ──────────────────────────────────────────────────────
+
+  var trayGroup = null;   // "feed" | "care" | "discipline" | "bag" | null
+  var trayKey = "";
+  var TRAY_TITLES = { feed: "🍱 Feed", care: "🧼 Care", discipline: "☝️ Discipline", bag: "🎒 Bag" };
+
+  function openTray(group) {
+    trayGroup = group;
+    trayKey = "";
+    renderTray();
+    blip("open");
+  }
+  function closeTray() {
+    trayGroup = null;
+    trayKey = "";
+    tray.classList.add("hidden");
+  }
+  function trayOpen() { return trayGroup !== null && !tray.classList.contains("hidden"); }
+
+  /** Draw the open group's tools; skipped when nothing changed, and mid-drag. */
+  function renderTray() {
+    var show = trayGroup !== null && active() && onGameScreen() && !gameVisible();
+    tray.classList.toggle("hidden", !show);
+    if (!show || drag) { return; }
+    var tools = { feed: feedTools, care: careTools, discipline: careTools, bag: bagTools }[trayGroup]();
+    var key = trayGroup + "|" + tools.key;
+    if (key === trayKey) { return; }
+    trayKey = key;
+    trayTitle.textContent = TRAY_TITLES[trayGroup];
+    tray.setAttribute("aria-label", TRAY_TITLES[trayGroup].replace(/^\S+\s/, ""));
+    trayBody.replaceChildren.apply(trayBody, tools.nodes);
+  }
+  trayClose.addEventListener("click", closeTray);
+
+  // Feed: drag the meal or a snack out onto the stage.
+  function feedTools() {
     var meal = btnState("btn-feed-meal");
     var snack = btnState("btn-feed-snack");
     var mealsLeft = ($("meals-left").textContent || "").trim() || "0";
     var snacksLeft = ($("snacks-left").textContent || "").trim() || "0";
     var floor = ui.floorSnacks();
+    var mealOff = meal.disabled ? reasonFor("btn-feed-meal") : "";
+    var snackOff = snack.disabled ? (floor.count >= floor.cap ? "The floor is full" : reasonFor("btn-feed-snack")) : "";
     var row = el("div", "touch-stash");
     row.append(
-      stashItem("meal", "🍱", "Meal", mealsLeft + " left", meal.disabled ? reasonFor("btn-feed-meal") : ""),
-      stashItem("snack", snackIcon(), "Snack", snacksLeft + " left",
-        snack.disabled ? (floor.count >= floor.cap ? "The floor is full" : reasonFor("btn-feed-snack")) : ""));
-    sheetBody.append(row, el("p", "touch-page-hint", "Drag food out onto the stage. Meals go to your pet; snacks land where you drop them."));
+      stashItem("meal", "🍱", "Meal", mealsLeft + " left", mealOff),
+      stashItem("snack", snackIcon(), "Snack", snacksLeft + " left", snackOff));
+    return {
+      key: [mealsLeft, snacksLeft, mealOff, snackOff, snackIcon()].join("|"),
+      nodes: [row, el("p", "touch-page-hint", "Drag food onto the stage. Meals go to your pet; snacks land where you drop them.")],
+    };
   }
 
   function snackIcon() {
@@ -394,46 +483,113 @@
     b.addEventListener("pointerdown", function (e) {
       if (off) { feedback("error"); toast(off); return; }
       e.preventDefault();
-      closePhone();
       startDrag(e, icon, kind === "meal" ? dropMeal : dropSnack);
     });
     // A keyboard or switch user: feed without dragging
     b.addEventListener("click", function (e) {
       if (e.detail !== 0 || off) { return; }
-      closePhone();
       $(kind === "meal" ? "btn-feed-meal" : "btn-feed-snack").click();
     });
     return b;
   }
 
-  // Care: the actions as a list. Each one proxies its hidden IDE button.
-  function pageCare() {
-    sheetTitle.textContent = "Care";
-    var sleepBtn = btnState("btn-sleep-wake");
-    var sleeping = $("btn-sleep-wake").dataset.sleeping === "true";
-    var sick = !!(lastState && lastState.sick);
-    var poops = ui.poopCount();
-    var items = [
-      { id: "pat", icon: "✋", label: patLabel(), hint: "Or rub your pet", off: patOff() },
-      { id: "clean", icon: "🧽", label: "Clean", hint: poops > 0 ? "Scrub the floor" : "Nothing to clean", off: btnState("btn-clean").disabled ? reasonFor("btn-clean") : "" },
-      { id: "medicine", icon: "💊", label: "Medicine", hint: sick ? ($("medicine-left").textContent || "?") + " doses left" : "Only when sick", off: btnState("btn-medicine").disabled ? reasonFor("btn-medicine") : "" },
-      { id: "lights", icon: sleeping ? "☀️" : "🌙", label: $("btn-sleep-wake").textContent || (sleeping ? "Wake" : "Sleep"), hint: "Or pull the lamp cord", off: sleepBtn.disabled ? ($("btn-sleep-wake").title || "Not now") : "" },
-      { id: "praise", icon: "👏", label: "Praise", off: btnState("btn-praise").disabled ? reasonFor("btn-praise") : "" },
-      { id: "scold", icon: "☝️", label: "Scold", off: btnState("btn-scold").disabled ? reasonFor("btn-scold") : "" },
-    ];
-    if (!btnState("btn-pet-companion").hidden) {
-      items.push({ id: "companion", icon: "🐾", label: $("btn-pet-companion").textContent.replace(/^🐾\s*/, ""), off: btnState("btn-pet-companion").disabled ? "Not now" : "" });
+  // Care and Discipline: the IDE groups' actions as tiles. Each proxies its hidden IDE button.
+  function careTools() {
+    var items;
+    if (trayGroup === "discipline") {
+      items = [
+        { id: "praise", icon: "👏", label: "Praise", off: btnState("btn-praise").disabled ? reasonFor("btn-praise") : "" },
+        { id: "scold", icon: "☝️", label: "Scold", off: btnState("btn-scold").disabled ? reasonFor("btn-scold") : "" },
+      ];
+    } else {
+      var sleepBtn = btnState("btn-sleep-wake");
+      var sleeping = $("btn-sleep-wake").dataset.sleeping === "true";
+      var sick = !!(lastState && lastState.sick);
+      var poops = ui.poopCount();
+      items = [
+        { id: "pat", icon: "✋", label: patLabel(), hint: "Or rub your pet", off: patOff() },
+        { id: "clean", icon: "🧽", label: "Clean", hint: poops > 0 ? "Scrub the floor" : "Nothing to clean", off: btnState("btn-clean").disabled ? reasonFor("btn-clean") : "" },
+        { id: "medicine", icon: "💊", label: "Medicine", hint: sick ? "Drag onto your pet" : "Only when sick", off: btnState("btn-medicine").disabled ? reasonFor("btn-medicine") : "" },
+        { id: "lights", icon: sleeping ? "☀️" : "🌙", label: $("btn-sleep-wake").textContent || (sleeping ? "Wake" : "Sleep"), hint: "Or pull the lamp cord", off: sleepBtn.disabled ? ($("btn-sleep-wake").title || "Not now") : "" },
+      ];
+      if (!btnState("btn-pet-companion").hidden) {
+        items.push({ id: "companion", icon: "🐾", label: $("btn-pet-companion").textContent.replace(/^🐾\s*/, ""), off: btnState("btn-pet-companion").disabled ? "Not now" : "" });
+      }
     }
-    var list = el("div", "touch-list");
+    var row = el("div", "touch-stash");
     items.forEach(function (it) {
-      var b = el("button", "touch-list-item" + (it.off ? " off" : ""));
-      var text = el("span", "touch-list-text");
-      text.append(el("span", "touch-list-label", it.label), el("span", "touch-list-hint", it.off || it.hint || ""));
-      b.append(el("span", "touch-list-icon", it.icon), text);
-      b.addEventListener("click", function () { care(it.id, it.off); });
-      list.appendChild(b);
+      var b = el("button", "touch-stash-item" + (it.off ? " off" : ""));
+      b.setAttribute("aria-label", it.label + (it.off ? " (" + it.off + ")" : it.hint ? ". " + it.hint : ""));
+      b.append(el("span", "touch-stash-icon", it.icon), el("span", "touch-stash-label", it.label),
+        el("span", "touch-stash-count", it.off || it.hint || ""));
+      if (it.id === "medicine") {
+        // The pill: drag it from the tray onto the pet (a tap from a keyboard gives it)
+        b.addEventListener("pointerdown", function (e) {
+          if (it.off) { feedback("error"); toast(it.off); return; }
+          e.preventDefault();
+          startDrag(e, "💊", giveMedicine, "pet");
+        });
+        b.addEventListener("click", function (e) { if (e.detail === 0) { care(it.id, it.off); } });
+      } else {
+        b.addEventListener("click", function () { care(it.id, it.off); });
+      }
+      row.appendChild(b);
     });
-    sheetBody.appendChild(list);
+    return {
+      key: items.map(function (it) { return [it.id, it.icon, it.label, it.hint, it.off].join(","); }).join("|"),
+      nodes: [row],
+    };
+  }
+
+  // Bag: what's in #items-list (sidebar.js renderItems). Drag an item onto the
+  // stage to use it; a toy or decoration goes onto the stage, or comes off it.
+  function bagTools() {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll("#items-list button"));
+    if (buttons.length === 0) {
+      var empty = el("p", "touch-page-hint", "Your bag is empty. ");
+      if (!btnState("btn-shop").hidden) {
+        var go = el("button", "link-btn touch-inline-link", "Visit the shop");
+        go.addEventListener("click", function () { openPhone("shop"); });
+        empty.appendChild(go);
+      }
+      return { key: "empty|" + btnState("btn-shop").hidden, nodes: [empty] };
+    }
+    var row = el("div", "touch-stash touch-bag");
+    var key = [];
+    buttons.forEach(function (src) {
+      var text = (src.textContent || "").trim();
+      var icon = text.split(/\s+/)[0] || "❔";
+      var rest = text.slice(icon.length).trim();
+      var onStage = src.getAttribute("aria-pressed") === "true";
+      // "Eat the apple", "Put the ball away" (sidebar.js renderItems): the item's name
+      var name = (src.title || "").replace(/^.*?\bthe /, "").replace(/ (on the stage|away|is broken\..*)$/, "");
+      var off = src.disabled ? (src.classList.contains("broken") ? "Broken" : reasonFor("") || "Not now") : "";
+      key.push([text, onStage, off, src.title].join(","));
+      var b = el("button", "touch-stash-item" + (off ? " off" : "") + (onStage ? " on-stage" : ""));
+      b.setAttribute("aria-label", (src.title || icon) + (off ? " (" + off + ")" : "") + ". Drag onto the stage.");
+      if (src.hasAttribute("aria-pressed")) { b.setAttribute("aria-pressed", String(onStage)); }
+      b.append(el("span", "touch-stash-icon", icon), el("span", "touch-stash-label", name),
+        el("span", "touch-stash-count", off || (onStage ? "On the stage" : rest)));
+      b.addEventListener("pointerdown", function (e) {
+        if (off) { feedback("error"); toast(src.title || off); return; }
+        e.preventDefault();
+        startDrag(e, icon, function () { useBagItem(src); });
+      });
+      b.addEventListener("click", function (e) {
+        if (e.detail !== 0 || off) { return; }
+        useBagItem(src);
+      });
+      row.appendChild(b);
+    });
+    return {
+      key: key.join("|"),
+      nodes: [row, el("p", "touch-page-hint", "Drag an item onto the stage. Food and care items are used; toys and decorations go on the stage, or come off it.")],
+    };
+  }
+
+  function useBagItem(src) {
+    src.click();
+    feedback("pat");
   }
 
   function patLabel() { return ($("btn-mg-pat").textContent || "Pat").trim(); }
@@ -454,9 +610,7 @@
         if (ui.poopCount() === 0) { $("btn-clean").click(); return; }
         startTool("🧽", "Scrub the mess away", "scrub", function () { $("btn-clean").click(); feedback("clean"); });
         return;
-      case "medicine":
-        startTool("💊", "Give the pill to your pet", "pet", function () { $("btn-medicine").click(); feedback("eat"); });
-        return;
+      case "medicine": giveMedicine(); return;
       case "lights": $("btn-sleep-wake").click(); haptic("medium"); return;
       case "praise": $("btn-praise").click(); feedback("pat"); return;
       case "scold": $("btn-scold").click(); haptic("medium"); return;
@@ -468,23 +622,9 @@
   function pageStats() {
     sheetTitle.textContent = "Stats";
     var p = prefs();
-    var toggle = el("label", "touch-toggle");
-    var box = el("input");
-    box.type = "checkbox";
-    box.checked = p.showStats;
-    box.addEventListener("change", function () {
-      var b = bridge();
-      if (b) { b.setShowStats(box.checked); }
-      applyPrefs(box.checked);
-    });
-    toggle.append(box, document.createTextNode(" Show stat bars under my pet"));
-    sheetBody.appendChild(toggle);
     var stats = el("div", "touch-stats-copy");
     sheetBody.appendChild(stats);
-    if (!p.showStats) {
-      borrow($("stats-game-area"), stats);
-      borrow($("info-line"), stats);
-    }
+    if (!p.showStats) { borrow($("stats-game-area"), stats); }
     var levels = el("div", "touch-levels");
     sheetBody.appendChild(levels);
     if (!$("level-line").classList.contains("hidden")) {
@@ -494,9 +634,57 @@
     }
   }
 
-  function pageItems() {
-    sheetTitle.textContent = "Items";
-    borrow($("items-bar"), sheetBody);
+  // Shop: the IDE's shop panel, opened.
+  function pageShop() {
+    sheetTitle.textContent = ($("btn-shop").textContent || "Shop").trim();
+    if ($("shop-panel").classList.contains("hidden")) { $("btn-shop").click(); }
+    borrow($("shop-panel"), sheetBody);
+    sheetBody.appendChild(el("p", "touch-page-hint", "What you buy goes in your bag."));
+  }
+
+  // Menu: the main menu (a new pet, the afterlife) and the IDE's pets.
+  function pageMenu() {
+    sheetTitle.textContent = "Menu";
+    var items = [{ id: "new", icon: "🥚", label: "Main menu", hint: "A new pet, the afterlife" }];
+    if (bridge()) { items.push({ id: "ide", icon: "💻", label: "IDE pets", hint: "Link, adopt or sync a pet from your IDE" }); }
+    var list = el("div", "touch-list");
+    items.forEach(function (it) {
+      var b = el("button", "touch-list-item");
+      var text = el("span", "touch-list-text");
+      text.append(el("span", "touch-list-label", it.label), el("span", "touch-list-hint", it.hint));
+      b.append(el("span", "touch-list-icon", it.icon), text);
+      b.addEventListener("click", function () {
+        closePhone();
+        if (it.id === "ide") { bridge().openIdePets(); } else { $("btn-new-game").click(); }
+      });
+      list.appendChild(b);
+    });
+    sheetBody.appendChild(list);
+  }
+
+  // Leaderboard: the IDE's sign-in, live-board toggle and rank, shown here
+  // instead of under the pet. sidebar.js keeps them up to date.
+  var LEADERBOARD_IDS = ["rank-display", "lb-sign-in-status", "btn-sign-in-leaderboard", "btn-live-subscribe", "live-push-status"];
+  function pageLeaderboard() {
+    sheetTitle.textContent = "Leaderboard";
+    var s = lastState;
+    var deathless = !!(s && s.leaderboardIneligible === "deathless");
+    sheetBody.appendChild(el("p", "touch-page-hint", deathless
+      ? "This pet is deathless, so it can't go on the leaderboard. Hatch a pet with Leaderboard mode on (Menu → Main menu) to compete."
+      : "Put your pet on the live board to see its rank as it grows. When it dies, submit its run."));
+    var box = el("div", "touch-leaderboard");
+    sheetBody.appendChild(box);
+    LEADERBOARD_IDS.forEach(function (id) { borrow($(id), box); });
+    var view = el("button", "link-btn touch-inline-link", "Open the leaderboard");
+    view.addEventListener("click", function () { $("btn-view-leaderboard-live").click(); });
+    sheetBody.appendChild(view);
+  }
+
+  // Log: what your pet has been up to.
+  function pageLog() {
+    sheetTitle.textContent = "Log";
+    borrow($("event-log"), sheetBody);
+    if (!$("event-log").children.length) { sheetBody.appendChild(el("p", "touch-page-hint", "Nothing yet.")); }
   }
 
   function pageFriends() {
@@ -513,7 +701,7 @@
   // Items and friend actions close the phone once used.
   sheet.addEventListener("click", function (e) {
     var t = e.target;
-    if (t && t.closest && t.closest("#items-list button, #visit-actions button, #proposal-bar button")) {
+    if (t && t.closest && t.closest("#visit-actions button, #proposal-bar button")) {
       setTimeout(closePhone, 0);
     }
   });
@@ -523,6 +711,7 @@
   window.__codotchiHandleBack = function () {
     if (drag || tool) { cancelDrag(); return true; }
     if (phoneOpen()) { if (page) { showPage(null); } else { closePhone(); } return true; }
+    if (trayOpen()) { closeTray(); return true; }
     return sidebarBack ? sidebarBack() : false;
   };
 
@@ -531,7 +720,7 @@
   var drag = null;   // { ghost, onDrop, goal, scrubbed, lastX, lastY, label }
 
   function startDrag(e, icon, onDrop, goal, label) {
-    cancelDrag();
+    endDrag();   // not hideTool: a missed drop puts the tool back on the stage
     var ghost = el("div", "touch-ghost", icon);
     body.appendChild(ghost);
     drag = { ghost: ghost, onDrop: onDrop, goal: goal || "stage", scrubbed: 0, lastX: e.clientX, lastY: e.clientY, label: label };
@@ -608,11 +797,28 @@
     feedback("eat");
   }
 
-  // A care tool (sponge, pill): it waits on the stage until picked up.
+  function giveMedicine() {
+    hideTool();
+    $("btn-medicine").click();
+    feedback("eat");
+  }
+
+  // While the pet is sick, the pill waits on the stage: drag it onto the pet.
+  function renderPill() {
+    var s = lastState;
+    var want = !!(s && s.sick && !s.sleeping && !s.paused && active() && onGameScreen() && !gameVisible() &&
+      !btnState("btn-medicine").disabled);
+    if (want && !tool && !drag) { startTool("💊", "Your pet is sick: drag the pill onto it", "pet", giveMedicine, "pill"); }
+    else if (!want && tool && tool.dataset.kind === "pill") { hideTool(); }
+  }
+
+  // A care tool (sponge, pill): it waits on the stage until picked up. The
+  // sponge goes after 20 s; the sickness pill (kind "pill") stays until cured.
   var tool = null;
-  function startTool(icon, text, goal, onDone) {
+  function startTool(icon, text, goal, onDone, kind) {
     hideTool();
     tool = el("button", "touch-tool", icon);
+    if (kind) { tool.dataset.kind = kind; }
     tool.setAttribute("aria-label", text + ". Drag it, or tap to use it straight away.");
     container.appendChild(tool);
     showHint(text);
@@ -632,7 +838,7 @@
       onDone();
     });
     clearTimeout(toolTimer);
-    toolTimer = setTimeout(hideTool, 20000);
+    if (!kind) { toolTimer = setTimeout(hideTool, 20000); }
   }
   var toolTimer = null;
   function hideTool() { if (tool) { tool.remove(); tool = null; } }
@@ -825,7 +1031,8 @@
 
   // ── State: the thought bubble, the badge, the stat bars ──────────────────
 
-  function applyPrefs(showStats) {
+  function applyPrefs(showLog, showStats) {
+    body.classList.toggle("touch-show-log", !!showLog);
     body.classList.toggle("touch-show-stats", !!showStats);
   }
 
@@ -859,35 +1066,41 @@
   }
   setInterval(function () { if (active()) { placeThought(); } }, 120);
 
-  // A tapped thought bubble opens the app that helps.
+  // A tapped thought bubble opens the tray (or game) that helps.
   thought.addEventListener("click", function () {
     var need = needOf(lastState);
     if (!need) { return; }
-    var to = { hunger: "food", craving: "food", sick: "care", poop: "care", energy: "care", pat: "care", happiness: null, play: null, gift: "care", misbehaviour: "care", call: null }[need.key];
-    if (need.key === "happiness" || need.key === "play") { $("btn-play").click(); return; }
-    openPhone(to);
+    var to = needTarget(need.key);
+    if (to === "play") { ui.openGames(); return; }
+    if (to) { openTray(to); } else { openPhone(); }
   });
 
   window.addEventListener("message", function (event) {
     var m = event.data;
     if (!m || m.type !== "stateUpdate") { return; }
     lastState = m.state || null;
-    applyPrefs(prefs().showStats);
+    var p = prefs();
+    applyPrefs(p.showLog, p.showStats);
     phoneBtn.classList.toggle("hidden", !active() || !onGameScreen());
     if (!active()) { closePhone(); hideTool(); }
     renderNeed();
-    // Keep an open page current (counts, disabled states)
-    if (phoneOpen() && (page === null || page === "food" || page === "care")) { showPage(page); }
+    // Keep the tray and the app grid current (counts, disabled states).
+    // sidebar.js renders the items list in this same message, so wait a beat.
+    setTimeout(function () { renderTray(); renderPill(); }, 0);
+    if (phoneOpen() && page === null) { showPage(null); }
+    // The Log app goes when the log is on screen again (Settings)
+    if (phoneOpen() && page === "log" && p.showLog) { showPage(null); }
   });
 
   // The screen can change without a state update (Menu, Continue)
   new MutationObserver(function () {
     var show = active() && onGameScreen();
     phoneBtn.classList.toggle("hidden", !show);
-    if (!show) { closePhone(); hideTool(); }
+    if (!show) { closePhone(); hideTool(); closeTray(); }
     renderNeed();
   }).observe($("game-screen"), { attributes: true, attributeFilter: ["class"] });
-  new MutationObserver(renderNeed).observe($("game-panels"), { attributes: true, attributeFilter: ["class"] });
+  // A minigame hides the tray; it comes back when the game ends.
+  new MutationObserver(function () { renderNeed(); renderTray(); }).observe($("game-panels"), { attributes: true, attributeFilter: ["class"] });
 
-  window.touchUi = { open: openPhone, close: closePhone, isOpen: phoneOpen };
+  window.touchUi = { open: openPhone, close: closePhone, isOpen: phoneOpen, openTray: openTray, closeTray: closeTray };
 })();

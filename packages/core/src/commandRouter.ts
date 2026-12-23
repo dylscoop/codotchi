@@ -83,6 +83,8 @@ export interface RouterDeps {
   characterPasscode(): string;
   loadTrainer(): TrainerProgress | null;
   afterlife: AfterlifeStore;
+  /** Doses that cure sickness. Absent: MEDICINE_DOSES_TO_CURE (the phone passes 1). */
+  medicineDosesToCure?(): number;
 }
 
 export type RouteResult =
@@ -187,7 +189,7 @@ export function routeCommand(state: PetState | null, message: CommandMessage, de
     case "sleep":    return next(sleep(pet));
     case "wake":     return next(wake(pet));
     case "clean":    return next(clean(pet));
-    case "medicine": return next(giveMedicine(pet));
+    case "medicine": return next(giveMedicine(pet, deps.medicineDosesToCure?.()));
     case "scold":    return next(scold(pet));
     case "praise":   return next(praise(pet, { breakWeightGain: cc?.breakNap?.weightGain }));
     case "pat":      return next(pat(pet));

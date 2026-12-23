@@ -20,8 +20,46 @@ new entry is a beta.
 - Failed builds made no APK. They're listed so the numbers have no gaps.
 - The `mobile-beta-release` skill adds an entry here for each new beta.
 
+## 1.2.3: one dose of medicine
+- 2026-12-22 · `docs/mobile-touch-feedback` · `27171d9` · **Draft** (build 43)
+- **Medicine:** one dose cures a sick pet.
+- **The pill waits on the stage** while your pet is sick: drag it onto your
+  pet. You can also drag it from Medicine in the Care tray.
+- A sponge or pill dropped away from your pet goes back on the stage to try
+  again.
+
+## 1.2.2: Play fixed, and ageing only while open
+- 2026-12-22 · `docs/mobile-touch-feedback` · `f137697` · **Draft** (build 42)
+- **Play works again:** tap Play in the phone to pick a game.
+- **The age line** (age, stage, type and class) stays under the stage.
+- **The log** shows by default, at the bottom of the screen. Show the log
+  and Show stat bars are in Settings → Touch only; the Log app appears only
+  when the log is hidden.
+- **Ageing:** your pet only ages while the app is open, a day every 15
+  minutes awake. Putting it to sleep adds a day, at most once every 5
+  minutes (sooner for faster-ageing types). While the app is closed it
+  doesn't age, and its stats fall slowly but never below 20.
+
+## 1.2.1: a tray under the stage, Bag and Shop
+- 2026-12-22 · `docs/mobile-touch-feedback` · `d2c5052` · **Draft** (build 41)
+- **Phone actions match the IDE:** Feed, Play, Care and Discipline (Praise
+  and Scold now live in Discipline).
+- **Tray under the stage:** Feed, Care, Discipline and Bag open below your
+  pet and stay open, so you can feed or scrub again without reopening the
+  phone. Close it with ✕ or Back.
+- **Bag and Shop:** drag an item from the Bag onto the stage to use it, or to
+  put a toy or decoration out (drag again to put it away). The Shop opens
+  inside the phone.
+- **Menu** now holds Main menu and IDE pets.
+- **Log:** the event log is off the stage by default; read it in the Log
+  app, or turn on "Show log" at the top of the phone ("Show stats" sits next
+  to it).
+- **From the IDE versions:** Scoop Coins, the Codotchi Shop and hats; toys
+  and decorations on the stage that wear out; southern-hemisphere seasons;
+  levels, achievements and daily challenges on by default.
+
 ## 1.2.0: a touch-first phone layout
-- 2026-12-17 · `feat/mobile-touch-ui` · `46a2e20` · **Draft** (build 40)
+- 2026-12-17 · `feat/mobile-touch-ui` · `46a2e20` · **Archived** (`codotchi-beta-1.2.0.apk`)
 - **New touch layout:** no button grid and no stat bars. Tap the phone icon
   in the corner for an app menu: Food, Play, Care, Stats, Camera, Items,
   Friends, Menu, IDE pets and Settings.
@@ -46,7 +84,7 @@ new entry is a beta.
   pet.
 
 ## 1.1.39: leaderboard pets keep their status
-- 2026-12-16 · `fix/mobile-device-check` · `6d01303` · **Draft**
+- 2026-12-16 · `fix/mobile-device-check` · `6d01303` · **Archived** (`codotchi-beta-1.1.39.apk`)
 - **Sync:** a leaderboard pet keeps its leaderboard status when it syncs
   between the phone and the IDE. Nothing makes it deathless, and the IDE no
   longer asks to swap it.
@@ -56,7 +94,7 @@ new entry is a beta.
 - 2026-12-09 · push build on `leaderboard`; it made no APK.
 
 ## 1.1.37: leaderboard pets sync both ways
-- 2026-12-09 · `feat/mobile-pacing` · `adc4589` · **Draft**
+- 2026-12-09 · `feat/mobile-pacing` · `adc4589` · **Archived** (`codotchi-beta-1.1.37.apk`)
 - **Sync:** a leaderboard pet now syncs both ways. Play it on the phone and
   your IDE can take that copy, and the pet stays on the leaderboard.
 - **Widget:** in winter, the icicles stay at the top of tall widgets instead

@@ -2578,6 +2578,13 @@ describe("giveMedicine", () => {
     assert.ok(pet.events.includes("cured"));
   });
 
+  it("cures in one dose when the host asks for one (the phone)", () => {
+    const pet = giveMedicine(makePet({ sick: true, medicineDosesGiven: 0, health: 50 }), 1);
+    assert.equal(pet.sick, false);
+    assert.ok(pet.events.includes("cured"));
+    assert.equal(pet.medicineDosesGiven, 0);
+  });
+
   it("resets medicineDosesGiven to 0 after cure", () => {
     let pet = makePet({ sick: true, medicineDosesGiven: 2, health: 50 });
     pet = giveMedicine(pet);

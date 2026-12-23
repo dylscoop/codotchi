@@ -6,7 +6,9 @@ The only place to edit the TypeScript shared by every Codotchi host. `node scrip
 
 - `gameEngine.ts` — pure, immutable pet engine (~4.6k lines): `PetState`, constants, `createPet`, `tick`, actions, social, dailies → copied to vscode, opencode, claude, claude-desktop.
 - `asciiArt.ts` — terminal renderer: `getArt`, `buildSpeechBubble`, `buildStatusBlock`, contextual speech, ANSI helpers → copied to the three terminal plugins only.
-- `integrity.ts` — state-file seal and HMAC-signed leaderboard submissions (`sealState`, `verifySeal`, `signSubmission`); needs Node `crypto` → vscode, opencode, claude-desktop.
+- `integrity.ts` — state-file seal and HMAC-signed leaderboard submissions (`sealState`, `verifySeal`, `signSubmission`); HMAC from `hmac.ts`, so no Node built-ins → vscode, opencode, claude, claude-desktop, mobile.
+- `hmac.ts` — HMAC-SHA256 in plain TypeScript (`hmacSha256Hex`, `constantTimeEquals`), pinned against Node `crypto` by the integrity vectors.
+- `leaderboardClient.ts` — the leaderboard's URLs and scopes, the signed score/live/delete issues, `computeLiveRank` and `postLeaderboardIssue` → vscode (`sidebarProvider.ts`), mobile (`leaderboard.ts`).
 - `integrityFlags.ts` — crypto-free `leaderboardBlockedReasonFor`, split out so browser hosts (mobile) avoid Node built-ins → vscode, opencode, claude-desktop.
 - `safeStateFile.ts` — `safeWriteStateFile`, atomic write, rotating backups, stale-overwrite guard for `state.json` → vscode, opencode.
 - `commandRouter.ts` — `routeCommand`: webview button message → engine call, with sleep/pause blocks and afterlife store deps → vscode.

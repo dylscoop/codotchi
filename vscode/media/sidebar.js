@@ -297,6 +297,8 @@
   const btnResetHsCancel = document.getElementById("btn-reset-hs-cancel");
   const snacksLeftEl   = document.getElementById("snacks-left");
   const medicineLeftEl = document.getElementById("medicine-left");
+  /** Doses that cure (the host's HostFeatures.medicineDosesToCure; 3 in the IDEs). */
+  var medicineDosesToCure = 3;
 
   const barHunger    = document.getElementById("bar-hunger");
   const barHappiness = document.getElementById("bar-happiness");
@@ -1374,6 +1376,19 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     floorSnacks: function () { return { count: snackItems.length, cap: floorSnackCap(lastState) }; },
     /** Poops on the stage, for the sponge. */
     poopCount: function () { return lastState ? (lastState.poops || 0) : 0; },
+    /**
+     * Open the game list straight away (the phone hides the Play dropdown),
+     * with the Play button's rules: none while sick, and the host refuses a
+     * pet too tired to play.
+     */
+    openGames: function () {
+      if (!lastState || lastState.sick) { return; }
+      if (lastState.energy < PAT_ENERGY_COST) { vscode.postMessage({ command: "play" }); return; }
+      setActionGroup(null);
+      restoreMgSelect();
+      showMgOverlay();
+      showMgPanel("mg-select");
+    },
   };
 
   // ── Left / Right game ─────────────────────────────────────────────────────
@@ -4523,11 +4538,10 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // Pause and uninterruptible break naps still disable Sleep/Wake.
     if (sleepWakeBtn) { sleepWakeBtn.disabled = isPaused || napTicks > 0; }
 
-    // Medicine doses-left badge, shown only while sick
-    var MEDICINE_DOSES = 3;
+    // Medicine doses-left badge, shown only while sick (one dose on the phone)
     if (medicineLeftEl) {
       medicineLeftEl.textContent = isSick
-        ? Math.max(0, MEDICINE_DOSES - (state.medicineDosesGiven || 0)) + ""
+        ? Math.max(0, medicineDosesToCure - (state.medicineDosesGiven || 0)) + ""
         : "";
     }
 
@@ -5148,6 +5162,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       "companion_petted":        _cat + " purrs, and " + n + " looks happy too. 💕",
       "companion_pet_refused":   _cat + " wants a little space right now.",
       "aged_overnight":          n + " aged a day whilst you were gone",
+      "aged_by_sleep":           n + " slept the night through and is a day older.",
       "friend_made":             "",   // silent: the visit bubble says it
       "friend_visit_started":    _fr + " dropped by to visit " + n + "!",
       "friend_visit_ended":      _fr + " waved goodbye.",
@@ -5325,6 +5340,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
         if (code === "attention_call_expired_sick")    { return n + "'s gluten call went unanswered!"; }
       }
       return Array.isArray(val) ? val[Math.floor(Math.random() * val.length)] : val;
+    }
+    // Sync took the other side's newer copy (extension.ts, PhoneLinkService.kt, mobileHost.ts adoptPet)
+    if (code.indexOf("synced_from_") === 0) {
+      var syncFrom = { vscode: "VS Code", pycharm: "PyCharm", phone: "the phone" }[code.slice("synced_from_".length)] || "another device";
+      return n + " was updated from " + syncFrom + ".";
     }
     if (code.indexOf("evolved_to_") === 0) {
       var stage = code.slice("evolved_to_".length);
@@ -6708,6 +6728,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     // Optional host features (stateView.ts HostFeatures). Hosts that don't send
     // them (older builds, PyCharm) show everything.
     var hostFeatures = message.hostFeatures || {};
+    medicineDosesToCure = hostFeatures.medicineDosesToCure || 3;
     document.body.classList.toggle("no-leaderboard", hostFeatures.leaderboard === false);
     document.body.classList.toggle("no-token-cost", hostFeatures.tokenCost === false);
     document.body.classList.toggle("no-coding-achievements", hostFeatures.codingAchievements === false);

@@ -60,6 +60,13 @@ export class LinkPanel {
     void this.refresh();
   }
 
+  /** Open straight on a new GitHub sign-in (the leaderboard needs one with its scopes). */
+  openSignIn(): void {
+    this.root.classList.remove("hidden");
+    this.root.scrollTop = 0;
+    void this.signIn();
+  }
+
   close(): void {
     this.opts.link.cancelSignIn();
     this.root.classList.add("hidden");
@@ -114,10 +121,10 @@ export class LinkPanel {
     if (message) { body.push(el("p", "mobile-settings-hint", message)); }
     body.push(
       el("p", "mobile-settings-note",
-        "See your VS Code and PyCharm pets here, bring a copy of one to the phone, and sync them. Each IDE writes its pet to a " +
+        "Sign in for the leaderboard, and to see your VS Code and PyCharm pets here, bring a copy of one to the phone, and sync them. Each IDE writes its pet to a " +
         "secret gist on your GitHub account, and the phone writes its own pet to its own file there. " +
         "An IDE only takes the phone's copy when you press Sync in the IDE."),
-      el("p", "mobile-settings-hint", "The sign-in asks for the gist scope only."),
+      el("p", "mobile-settings-hint", "The sign-in asks for gists (the IDE link), your GitHub name, and opening issues on the public Codotchi repo (how leaderboard scores are sent)."),
       this.button("Sign in with GitHub", () => { void this.signIn(); }, true),
     );
     this.show(body);

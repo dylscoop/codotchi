@@ -28,7 +28,7 @@ the webview UI are already portable. The new work is in four places:
 | Widgets | **Snapshot only.** The app writes stats plus a PNG of the sprite (`canvas.toDataURL`) to the App Group or SharedPreferences. Widget buttons **deep-link into the app**, which does the action. | Keeps a single engine. No Swift mini-engine and no Kotlin widget engine. |
 | v1 scope | App, widget, local notifications, IDE sync | |
 | Deferred | Photo → custom sprite | It needs native subject cut-out, and the quality risk needs its own prototype |
-| Leaderboard | **Off on mobile; builds ship no leaderboard key** | `LEADERBOARD_KEY` in `integrity.ts` would be trivially extractable from an app bundle |
+| Leaderboard | **On (2026-12-23, was off).** The APK build injects the key from the `LEADERBOARD_HMAC_KEY` secret; follow-up 16 | The owner chose it: the key can be copied out of an APK, but the IDE plugins hold the same key in readable JavaScript, so the exposure is about the same |
 | Boss battles | Off | |
 
 Rejected:
@@ -95,7 +95,7 @@ before building; **later** means it's parked.
    back an in-game store.
 8. **Better start menus and first-run friendliness** (reminder: plan this in
    due course).
-9. **Leaderboard sign-in** (later). Keep the shared leaderboard on GitHub, but
+9. **Leaderboard sign-in** (later; the phone has its own since follow-up 16). Keep the shared leaderboard on GitHub, but
    make signing in easier, and later add Google sign-in and account creation.
 10. **Manage leaderboard pets from both the phone and the IDE** (done
     2026-12-08). The view-only guard is removed. Rule, chosen by the user
@@ -123,6 +123,67 @@ before building; **later** means it's parked.
     the mobile-beta-release skill. **Update 2026-12-03:** archived
     (`codotchi-beta-26.apk`) and deleted with beta 1.1.30. A push to `main`
     can still recreate it until this branch's workflow merges.
+15. **Touch UI v2** (built 2026-12-22, branch `docs/mobile-touch-feedback`;
+    needs a device check). Feedback on the touch layer (follow-up 4):
+    - The phone's actions use the IDE's groups: **Feed, Play, Care,
+      Discipline**, the same as the IDE.
+    - Picking a group shows its tools in a **tray under the stage**, and the
+      tray stays open, so you can drag food or scrub over and over without
+      reopening the phone.
+    - **IDE pets** moves into **Menu**.
+    - New **Bag** and **Shop** icons: drag an item out of the bag onto the
+      stage.
+    - The **event log** moves to the bottom of the screen (shown by default),
+      and the age line (age, stage, type, class) stays under the stage. Show
+      the log and Show stat bars are in Settings → Touch only, not the phone.
+    - **Play** works again: since 2.44.1 the IDE's Play button opens a
+      dropdown inside the hidden button grid, so the phone opens the game
+      list through a new `__codotchiUi.openGames()` hook.
+    - **Ageing on the phone** (2026-12-22): one game day per 15 minutes open
+      and awake (the IDE's pace), going to sleep adds a day (at most once per
+      5 minutes, divided by the pet type's ageing multiplier; the cooldown is
+      saved), and a closed app is deep idle: stats fall slowly to the floor
+      and the pet doesn't age.
+    - **Medicine** (2026-12-22): one dose cures on the phone (core
+      `PHONE_MEDICINE_DOSES_TO_CURE`, passed to the router and the badge
+      through `HostFeatures.medicineDosesToCure`; the IDEs still need 3).
+      Drag the pill from the Care tray onto the pet, or from the stage: while
+      the pet is sick the pill waits there until it's cured.
+
+    Built in `touchUi.js`: the phone grid is Feed, Play, Care, Discipline,
+    Bag, Shop, Stats, Camera, Log (only when the log is off the screen),
+    Friends, Sync, Menu, Settings (`showLog` is a new Touch setting).
+    Feed, Care, Discipline and Bag open in the tray, which stays until its ✕,
+    Back, a minigame or leaving the game screen; a greyed-out group still
+    opens so each tile says why. Bag tiles mirror the IDE's `#items-list`
+    buttons, so a drop on the stage uses the item or puts a toy or decoration
+    on the stage or away. Shop borrows the IDE shop panel. Menu has Main menu
+    and IDE pets. **Next ideas:** drop a decoration where you let go (the
+    engine places it now), and keep bag tiles in a fixed order (placed items
+    move to the end today).
+
+16. **The leaderboard on the phone** (built 2026-12-23, branch
+    `docs/mobile-touch-feedback`; needs a device check). The owner asked for the
+    full leaderboard, as in the IDE, with the key in the app.
+    - Core: `hmac.ts` is HMAC-SHA256 in plain TypeScript (checked against Node
+      `crypto`), so `integrity.ts` runs in the app. `leaderboardClient.ts` builds
+      the signed score, live and delete issues and the live rank; VS Code uses it
+      too.
+    - Phone: `mobile/src/leaderboard.ts` (`PhoneLeaderboard`) signs in with the
+      phone's GitHub sign-in, now asking for `gist read:user public_repo`
+      (`PHONE_SIGN_IN_SCOPE`). An older gist-only token gets a 404 when it opens
+      an issue, which asks to sign in again (the linked IDE pet is kept). The live
+      board is pushed every 30 minutes while the app is open (`petRunId` is the
+      save's `writerId`), a dying live-board pet is offered for submission, and
+      going deathless withdraws the run. Saves are sealed (`seal` in the save);
+      saves from before are "unverified", which can still be submitted.
+    - UI: Leaderboard mode on the new-game screen, a Leaderboard app in the phone
+      (sign-in, live board, rank), and Submit and Delete on the death screen.
+    - Build: `mobile-android.yml` passes `secrets.LEADERBOARD_HMAC_KEY` to the
+      build, and `build.mjs` puts the APK version into `clientVersion`.
+    - **Watch:** phone ageing differs from the IDE (a day for going to sleep, at
+      most every 5 minutes; no ageing while closed), so phone pets may climb the
+      board at a different pace.
 
 **Already planned elsewhere:**
 
@@ -517,17 +578,16 @@ The original sketch, for reference:
   - While closed, stats fall at **half** the IDE idle rate
     (`PHONE_OFFLINE_RATE_FACTOR`, so `OFFLINE_IDLE_POINTS_PER_HOUR` is 5),
     still never below 20.
-  - **Ageing while closed:** a phone-only pet ages
-    `PHONE_OFFLINE_GAME_DAYS_PER_DAY` (2) game days per real day, times its
-    pet type's ageing multiplier (`projectOffline(..., { ages: true })`). A
-    pet on a phone signed in to the IDE link doesn't age while closed, since
-    the IDE owns its age (`MobileHost` `isLinked`, which is
-    `PhoneLink.isSignedIn` for now; follow-up 1 will make "linked" mean
-    paired with one IDE pet). Day boundaries crossed while closed restart
-    `wasSickToday` and forgive care mistakes but roll nothing, like idle
-    ones; the pet evolves, if due, on the next tick. `catchUpOffline` marks
-    the calendar-day bump (`applyDailyAgeBump`) as done, so a day away isn't
-    counted twice. While the app is open, it ages at IDE speed, as before.
+  - **Ageing** (revised 2026-12-22, follow-up 15): a closed app is deep
+    idle, so no pet ages while closed (it was 2 game days a real day for a
+    phone-only pet). `catchUpOffline` marks the calendar-day bump
+    (`applyDailyAgeBump`) as done, so a day away adds nothing. While the app
+    is open the pet ages at the IDE's pace, one game day per 15 minutes awake
+    (12 asleep), times the pet type's multiplier. Going to sleep with the
+    app open adds a day (core `addPhoneSleepDay`, event `aged_by_sleep`)
+    at most once per `phoneSleepDayCooldownMs` (5 minutes over the ageing
+    multiplier); `MobileHost` keeps `sleepDayAt` in the save so a restart
+    doesn't reset it. A break nap doesn't count.
   - **Nudges** (`mobile/src/notifications.ts`): one friendly nudge in the
     pet's voice (core `wantNotification`) when a stat first reaches
     `WANT_STAT_THRESHOLD` (50), not in the first hour; one plain alert when a

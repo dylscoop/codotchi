@@ -35,8 +35,15 @@
 /** The OAuth app the PyCharm plugin's GitHub sign-in already uses (device flow enabled). */
 export const CODOTCHI_GITHUB_CLIENT_ID = "Ov23lilG4ngpe3lHdC88";
 
-/** Only gists: the token can't touch repositories or the profile. */
+/** Only gists: the token can't touch repositories or the profile (the IDEs' phone-link session). */
 export const PHONE_LINK_SCOPE = "gist";
+
+/**
+ * The phone's one GitHub sign-in: gists for the IDE link, plus the leaderboard's
+ * scopes (leaderboardClient.ts LEADERBOARD_GITHUB_SCOPES: the login, and opening
+ * issues on the public leaderboard repo).
+ */
+export const PHONE_SIGN_IN_SCOPE = "gist read:user public_repo";
 
 /** How the gist is found again: by this description. */
 export const SYNC_GIST_DESCRIPTION = "Codotchi pet sync (written by the Codotchi IDE plugins; safe to delete)";
