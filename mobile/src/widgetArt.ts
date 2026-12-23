@@ -20,7 +20,6 @@ interface SpriteGlobals {
   spriteQuadBellySag?: (w: number) => number;
   backgroundArt?: {
     drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, mode: string, date: Date, opts: object): void;
-    drawLegacyBackground(ctx: CanvasRenderingContext2D, w: number, h: number, mode: string, date: Date, backdrop: string): void;
     setSouthernHemisphere?(on: boolean): void;
   };
 }
@@ -45,7 +44,7 @@ export function stageSize(): { w: number; h: number } {
 }
 
 /** The scenery settings the widget follows: the app's Background options. */
-type SceneSettings = Pick<MobileSettings, "background" | "backgroundStyle" | "backgroundOpacity" | "widgetBackground"> &
+type SceneSettings = Pick<MobileSettings, "background" | "backgroundOpacity" | "widgetBackground"> &
   Partial<Pick<MobileSettings, "southernHemisphere">>;
 
 /** Southern seasons: the setting, or always for a kangaroo (as sidebar.js). */
@@ -71,7 +70,7 @@ export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date, 
   if (!art) { return []; }
   try {
     const backdrop = backdropFor(g, pet);
-    const catTree = !!pet && pet.spriteType === "cat" && pet.stage !== "egg" && s.backgroundStyle !== "legacy";
+    const catTree = !!pet && pet.spriteType === "cat" && pet.stage !== "egg";
     // The stage's shape; a wide stage is drawn smaller (the art scales with its height).
     const SCENE_W = Math.min(stage.w, SCENE_MAX_W);
     const SCENE_H = Math.max(1, Math.round(stage.h * (SCENE_W / stage.w)));
@@ -88,12 +87,8 @@ export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date, 
       ctx.clearRect(0, 0, SCENE_W, SCENE_H);
       ctx.fillStyle = backdrop;
       ctx.fillRect(0, 0, SCENE_W, SCENE_H);
-      if (s.backgroundStyle === "legacy") {
-        art.drawLegacyBackground(ctx, SCENE_W, SCENE_H, s.background, date, backdrop);
-      } else {
-        art.drawBackground(ctx, SCENE_W, SCENE_H, s.background, date,
-          { opacity: s.backgroundOpacity, backdrop, animate: false, catTree });
-      }
+      art.drawBackground(ctx, SCENE_W, SCENE_H, s.background, date,
+        { opacity: s.backgroundOpacity, backdrop, animate: false, catTree });
       return c.toDataURL("image/png");
     });
   } catch { return []; }
@@ -103,7 +98,7 @@ export function drawScenes(pet: PetState | null, s: SceneSettings, today: Date, 
 export function sceneKey(pet: PetState | null, s: SceneSettings, today: Date, stage = stageSize()): string {
   if (s.widgetBackground !== "scene") { return "none"; }
   const look = pet ? [pet.spriteType, pet.stage === "egg" ? "egg" : pet.stage] : ["", ""];
-  return [s.background, s.backgroundStyle, s.backgroundOpacity, southernFor(pet, s), ...look, today.toDateString(), stage.w, stage.h].join("|");
+  return [s.background, s.backgroundOpacity, southernFor(pet, s), ...look, today.toDateString(), stage.w, stage.h].join("|");
 }
 
 /** The longest side of a pose, in pixels. Keeps the six poses well under Android's widget update limit. */

@@ -109,32 +109,34 @@ describe("osNotificationCommand", () => {
 
 describe("settings layout (package.json)", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../package.json"), "utf8"));
-  const [main, dev] = pkg.contributes.configuration as { title: string; properties: Record<string, any> }[];
+  const [main, adv, dev] = pkg.contributes.configuration as { title: string; properties: Record<string, any> }[];
 
   it("declares codotchi.osNotifications, on by default", () => {
     assert.equal(main.properties["codotchi.osNotifications"].default, true);
   });
 
-  it("declares codotchi.statusBarEnabled in General, on by default", () => {
-    assert.equal(main.properties["codotchi.statusBarEnabled"].type, "boolean");
-    assert.equal(main.properties["codotchi.statusBarEnabled"].default, true);
+  it("declares codotchi.statusBarEnabled in Advanced, on by default", () => {
+    assert.equal(adv.title, "Advanced");
+    assert.equal(adv.properties["codotchi.statusBarEnabled"].type, "boolean");
+    assert.equal(adv.properties["codotchi.statusBarEnabled"].default, true);
   });
 
   it("keeps the developer settings in their own Developer section", () => {
     assert.equal(dev.title, "Developer");
     assert.deepEqual(Object.keys(dev.properties), [
+      "codotchi.phoneLink.enabled", "codotchi.phoneLink.autoSync",
       "codotchi.devModeEnabled", "codotchi.developerPasscode",
       "codotchi.devModeAgingMultiplier", "codotchi.devModeHealthFloor",
       "codotchi.devModeBossBattle", "codotchi.devModeBossBattleAlways", "codotchi.devModeSocial",
     ]);
-    assert.ok(Object.keys(main.properties).every((k) => !k.startsWith("codotchi.devMode")));
+    assert.ok([main, adv].every((s) => Object.keys(s.properties).every((k) => !k.startsWith("codotchi.devMode"))));
   });
 
   it("idle defaults: 120 s idle, 600 s deep idle, in VS Code, PyCharm and the engine (BUGFIX-216)", async () => {
     const fs = await import("fs");
     const path = await import("path");
-    assert.equal(main.properties["codotchi.idleThresholdSeconds"].default, 120);
-    assert.equal(main.properties["codotchi.idleDeepThresholdSeconds"].default, 600);
+    assert.equal(adv.properties["codotchi.idleThresholdSeconds"].default, 120);
+    assert.equal(adv.properties["codotchi.idleDeepThresholdSeconds"].default, 600);
     const { IDLE_THRESHOLD_SECONDS, IDLE_DEEP_THRESHOLD_SECONDS } = await import("../../src/gameEngine");
     assert.equal(IDLE_THRESHOLD_SECONDS, 120);
     assert.equal(IDLE_DEEP_THRESHOLD_SECONDS, 600);
@@ -146,12 +148,14 @@ describe("settings layout (package.json)", () => {
     assert.ok(!/\d+\s*min/.test(line), "deep-idle text must not name a duration: " + line);
   });
 
-  it("orders AI mode, then display, then idle settings", () => {
-    const order = (k: string) => main.properties[`codotchi.${k}`].order as number;
-    const seq = ["aiMode", "stageHeight", "tokenCostSources", "background", "fontSize",
-                 "idleThresholdSeconds", "idleDeepThresholdSeconds"].map(order);
+  it("keeps common settings in General, AI mode first in Advanced, then the idle settings", () => {
+    assert.deepEqual(Object.keys(main.properties).slice(0, 2), ["codotchi.leaderboardModeByDefault", "codotchi.afterlifeName"]);
+    const order = (k: string) => adv.properties[`codotchi.${k}`].order as number;
+    assert.equal(order("aiMode"), 1);
+    assert.equal(adv.properties["codotchi.aiMode"].default, true);
+    const seq = ["aiMode", "idleThresholdSeconds", "idleDeepThresholdSeconds", "idleResetOnMouseMovement"].map(order);
     assert.deepEqual(seq, [...seq].sort((a, b) => a - b));
-    for (const section of [main, dev]) {
+    for (const section of [main, adv, dev]) {
       const orders = Object.values(section.properties).map((p) => p.order);
       assert.deepEqual(orders, orders.map((_, i) => i + 1), `${section.title}: order must be 1..n`);
     }

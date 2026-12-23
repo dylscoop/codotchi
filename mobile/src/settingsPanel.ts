@@ -18,8 +18,11 @@ interface Field {
   devOnly?: boolean;
 }
 
-/** `link`: the IDE link section (a status line and a button), not settings fields. */
-const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
+/**
+ * `link`: the IDE link section (a status line and a button), not settings fields.
+ * `collapsed`: a dropdown, closed until tapped (less common settings).
+ */
+const SECTIONS: { title: string; fields: Field[]; link?: boolean; collapsed?: boolean }[] = [
   {
     title: "Display",
     fields: [
@@ -27,9 +30,7 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
       { key: "petSize", label: "Pet size" },
       { key: "stageHeight", label: "Stage height", names: { extraTall: "Extra tall" } },
       { key: "background", label: "Background" },
-      { key: "backgroundStyle", label: "Background style" },
       { key: "backgroundOpacity", label: "Background strength" },
-      { key: "backgroundAnimations", label: "Animate the background" },
       { key: "southernHemisphere", label: "Southern hemisphere seasons", hint: "Summer in December, with a summer Christmas. A kangaroo always uses these." },
       { key: "reducedMotion", label: "Reduce motion", hint: "Draw the pet still, with no walking or effects." },
     ],
@@ -47,9 +48,6 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
     title: "Gameplay",
     fields: [
       { key: "enableAttentionCalls", label: "Attention calls", hint: "The pet calls you when it needs care." },
-      { key: "attentionCallRate", label: "How often it calls" },
-      { key: "enableLevels", label: "Levels", hint: "Trainer and pet levels, XP and daily challenges." },
-      { key: "characterPasscode", label: "Character passcode", hint: "Unlocks a secret character for your next hatch." },
       { key: "afterlifeName", label: "Afterlife name" },
     ],
   },
@@ -77,7 +75,17 @@ const SECTIONS: { title: string; fields: Field[]; link?: boolean }[] = [
     link: true,
   },
   {
+    title: "Advanced",
+    collapsed: true,
+    fields: [
+      { key: "enableLevels", label: "Levels", hint: "Trainer and pet levels, XP and daily challenges." },
+      { key: "attentionCallRate", label: "How often it calls" },
+      { key: "characterPasscode", label: "Character passcode", hint: "Unlocks a secret character for your next hatch." },
+    ],
+  },
+  {
     title: "Developer",
+    collapsed: true,
     fields: [
       { key: "devModeEnabled", label: "Developer mode", hint: "Needs the developer passcode too." },
       { key: "developerPasscode", label: "Developer passcode", devOnly: true },
@@ -105,6 +113,8 @@ export interface SettingsPanelOptions {
 export class SettingsPanel {
   private readonly root: HTMLElement;
   private pendingReload = false;
+  /** Collapsed sections the user has opened, kept open across re-renders. */
+  private readonly openSections = new Set<string>();
 
   constructor(private readonly opts: SettingsPanelOptions) {
     this.root = document.createElement("section");
@@ -159,14 +169,30 @@ export class SettingsPanel {
     this.root.appendChild(title);
 
     for (const section of SECTIONS) {
-      const h = document.createElement("h2");
-      h.className = "mobile-settings-section";
-      h.textContent = section.title;
-      this.root.appendChild(h);
-      if (section.link) { this.root.appendChild(this.renderIdeLink()); }
+      let parent: HTMLElement = this.root;
+      if (section.collapsed) {
+        const details = document.createElement("details");
+        details.className = "mobile-settings-group";
+        details.open = this.openSections.has(section.title);
+        details.addEventListener("toggle", () => {
+          if (details.open) { this.openSections.add(section.title); } else { this.openSections.delete(section.title); }
+        });
+        const summary = document.createElement("summary");
+        summary.className = "mobile-settings-section";
+        summary.textContent = section.title;
+        details.appendChild(summary);
+        this.root.appendChild(details);
+        parent = details;
+      } else {
+        const h = document.createElement("h2");
+        h.className = "mobile-settings-section";
+        h.textContent = section.title;
+        this.root.appendChild(h);
+      }
+      if (section.link) { parent.appendChild(this.renderIdeLink()); }
       for (const field of section.fields) {
         if (field.devOnly && !s.devModeEnabled) { continue; }
-        this.root.appendChild(this.renderField(field, s));
+        parent.appendChild(this.renderField(field, s));
       }
     }
 

@@ -1046,7 +1046,7 @@
    * @param {{opacity?: string, backdrop?: string}} [opts]
    *   opacity  - codotchi.backgroundOpacity (subtle / medium / vivid; default medium)
    *   backdrop - colour the scene fades toward (the pet palette background)
-   *   animate  - false (codotchi.backgroundAnimations off, or reduced motion)
+   *   animate  - false (reduced motion)
    *              draws a still scene: no drifting clouds, twinkling stars,
    *              cycling lights, falling petals / leaves, weather or critters
    */
@@ -1129,7 +1129,7 @@
   }
 
   // =========================================================================
-  // Legacy background (codotchi.backgroundStyle = "legacy")
+  // Legacy background (the pre-2.25 look; Sprite Preview only)
   // The pre-2.25 look, kept exactly: a flat time-of-day tint over a base
   // fill, a two-layer ground strip and a few seasonal props. Opacity and
   // animation settings do not apply; it is a single static frame.

@@ -308,9 +308,7 @@ export class SidebarProvider
       if (
         e.affectsConfiguration("codotchi.fontSize") ||
         e.affectsConfiguration("codotchi.background") ||
-        e.affectsConfiguration("codotchi.backgroundStyle") ||
         e.affectsConfiguration("codotchi.backgroundOpacity") ||
-        e.affectsConfiguration("codotchi.backgroundAnimations") ||
         e.affectsConfiguration("codotchi.southernHemisphere") ||
         e.affectsConfiguration("codotchi.petSize") ||
         e.affectsConfiguration("codotchi.stageHeight") ||
@@ -410,14 +408,8 @@ export class SidebarProvider
     const background = cfg.get<string>("background", "ordered");
     html = html.replace("{{background}}", background);
 
-    const backgroundStyle = cfg.get<string>("backgroundStyle", "scenic");
-    html = html.replace("{{backgroundStyle}}", backgroundStyle);
-
     const backgroundOpacity = cfg.get<string>("backgroundOpacity", "medium");
     html = html.replace("{{backgroundOpacity}}", backgroundOpacity);
-
-    const backgroundAnimations = cfg.get<boolean>("backgroundAnimations", true);
-    html = html.replace("{{backgroundAnimations}}", backgroundAnimations ? "true" : "false");
 
     const southernHemisphere = cfg.get<boolean>("southernHemisphere", false);
     html = html.replace("{{southernHemisphere}}", southernHemisphere ? "true" : "false");

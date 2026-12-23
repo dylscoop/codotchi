@@ -820,6 +820,10 @@ body.mobile-host .mobile-settings.hidden {
   letter-spacing: 1px;
   text-transform: uppercase;
 }
+summary.mobile-settings-section {
+  cursor: pointer;
+  font-weight: bold;
+}
 .mobile-settings-field {
   display: flex;
   flex-direction: column;

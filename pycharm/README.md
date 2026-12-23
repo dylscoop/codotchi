@@ -31,7 +31,7 @@ changes and balance details.
 | Pixelpup    | High happiness, but happiness decays faster |
 | Shellscript | Slow evolver, high base health              |
 
-Each pet animal has its own sprite set
+Each pet animal has its own sprite set.
 
 ## Mini-games
 
@@ -56,7 +56,12 @@ Open **Shop & Items** below the actions to spend Scoop Coins earned from mini-ga
 - **Seasonal scenes** — Follow the season and time of day, or pick a fixed background.
 - **Leaderboard** — Opt in with GitHub to share your scores.
 - **Saved progress** — Resume where you left off.
-- **Settings** — Adjust appearance, alerts, and idle behaviour in Settings → Tools → Codotchi.
+
+## Customise your pet
+
+Open **Settings → Tools → Codotchi** to change your pet's size, the stage, the
+background, alerts and which token costs to show. Less common options, such as
+AI mode, idle detection, levels and the status bar, are under **Advanced**.
 
 ## Deathless mode
 
@@ -168,24 +173,16 @@ If it doesn't work:
 
 You and your pet earn levels as you code and care for it, and you can unlock
 achievements and take on daily challenges. On by default; to hide them, turn off
-**Settings → Tools → Codotchi → Levels, achievements and daily challenges**.
+**Levels, achievements and daily challenges** under **Settings → Tools → Codotchi → Advanced**.
 
 </details>
 
 <details>
-<summary><b>Show your pet on your phone (beta)</b></summary>
+<summary><b>Show your pet on your phone (private beta)</b></summary>
 
-A beta feature for the Codotchi phone app beta, off by default. Turn on
-**Settings → Tools → Codotchi → (Beta) Link this pet with the Codotchi
-phone app** and sign in with GitHub to have your pet written to a
-secret gist on your GitHub account (at most every 2 minutes), where the phone
-app can show it. Press **Sync with phone** under your pet to keep it in step
-with the phone: whichever copy you played with last wins. **Auto-sync**
-(**(Beta) Auto-sync with the phone**, on by default) does the same by itself when the IDE
-starts, when its window comes to the front and every 2 minutes, and only acts
-when the phone's copy was played with later. The IDE asks the first time it
-takes the phone's copy and keeps a backup of your save, and a leaderboard pet
-never takes it. Turn it off to stop, and delete the gist on GitHub at any time.
+The Codotchi phone app is in private testing and isn't available yet. The phone
+link settings are under **Settings → Tools → Codotchi → Developer settings**,
+and they work without developer mode.
 
 </details>
 
@@ -195,15 +192,11 @@ never takes it. Turn it off to stop, and delete the gist on GitHub at any time.
 
 ---
 
-## Known issues
-
-- **Updating needs a restart.** Installing a new version of Codotchi asks you to restart PyCharm. Your pet and settings are kept.
-
----
-
 ## Support
 
 **GitHub:** [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi)
+
+Something not working? [Raise a GitHub issue](https://github.com/dylscoop/codotchi/issues).
 
 ### Codotchi Sprites
 
