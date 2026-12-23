@@ -60,18 +60,6 @@
     "verified": true
   },
   {
-    "username": "dsiowlee",
-    "petName": "Peach Car",
-    "petRunId": "b68ca4c6f25d5c541f9eb73d12e36859b0333c31516adffe676bd4e6e703fd1f",
-    "spawnedAt": 1798000861170,
-    "ageDays": 1,
-    "stage": "baby",
-    "petType": "codeling",
-    "updatedAt": 1798003777980,
-    "clientVersion": "2.45.2",
-    "verified": true
-  },
-  {
     "username": "dylscoop",
     "petName": "Scout",
     "petRunId": "0",
@@ -80,6 +68,18 @@
     "stage": "senior",
     "petType": "pixelpup",
     "updatedAt": 1798003827065,
+    "clientVersion": "2.45.2",
+    "verified": true
+  },
+  {
+    "username": "dsiowlee",
+    "petName": "Peach Car",
+    "petRunId": "b68ca4c6f25d5c541f9eb73d12e36859b0333c31516adffe676bd4e6e703fd1f",
+    "spawnedAt": 1798000861170,
+    "ageDays": 1,
+    "stage": "baby",
+    "petType": "codeling",
+    "updatedAt": 1798005578159,
     "clientVersion": "2.45.2",
     "verified": true
   }
