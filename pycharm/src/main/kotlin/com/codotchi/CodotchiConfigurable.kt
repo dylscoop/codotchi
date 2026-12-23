@@ -6,11 +6,9 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
-import com.intellij.ui.ColorPanel
 import com.intellij.ui.HideableDecorator
 import com.intellij.ui.components.JBLabel
 import java.awt.BorderLayout
-import java.awt.Color
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
 import java.awt.Insets
@@ -35,7 +33,6 @@ class CodotchiConfigurable : Configurable {
     private var livePushIntervalCombo: JComboBox<String>? = null
     private var afterlifeNameField:        JTextField?         = null
     private var fontSizeCombo:             JComboBox<String>? = null
-    private var colorPanel:                ColorPanel?         = null
     private var enableAttentionCallsCheck: JCheckBox?          = null
     private var osNotificationsCheck:      JCheckBox?          = null
     private var statusBarEnabledCheck:     JCheckBox?          = null
@@ -63,9 +60,7 @@ class CodotchiConfigurable : Configurable {
     private var idleResetOnWindowFocusCheck:    JCheckBox?          = null
     private var idleResetOnMouseMovementCheck:  JCheckBox?          = null
     private var backgroundCombo:               JComboBox<String>?  = null
-    private var backgroundStyleCombo:          JComboBox<String>?  = null
     private var backgroundOpacityCombo:        JComboBox<String>?  = null
-    private var backgroundAnimationsCheck:     JCheckBox?          = null
     private var southernHemisphereCheck:       JCheckBox?          = null
     private var perWorkspacePetCheck:          JCheckBox?          = null
     private var tokenCostIncludeClaudeCodeCheck: JCheckBox?        = null
@@ -87,13 +82,12 @@ class CodotchiConfigurable : Configurable {
         val afterlifeNameTextField = JTextField(16)
         afterlifeNameField = afterlifeNameTextField
         val combo   = JComboBox(arrayOf("Small", "Normal", "Large"))
-        val cp      = ColorPanel()
         val attentionCheck  = JCheckBox("Enable attention calls")
         val osNotificationsCheckbox = JCheckBox("Desktop notification when your pet falls sick, hunger, happiness or energy hits 0, or health drops below 25 or gets critical")
         val statusBarEnabledCheckbox = JCheckBox("Show the pet in the status bar (⚠ while it has an attention call)")
-        val phoneLinkCheckbox = JCheckBox("(Beta) Link this pet with the Codotchi phone app (via a secret GitHub gist)")
+        val phoneLinkCheckbox = JCheckBox("(Beta, in private testing) Link this pet with the Codotchi phone app (via a secret GitHub gist)")
         phoneLinkCheckbox.toolTipText = "After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account. " +
-            "Asks for a GitHub sign-in with the gist scope only. Sync with phone, and auto-sync, keep it in step with the phone: the copy you played with last wins. PyCharm asks the first time and keeps a backup, and a leaderboard pet never takes the phone's copy."
+            "Doesn't need developer mode. Asks for a GitHub sign-in with the gist scope only. Sync with phone, and auto-sync, keep it in step with the phone: the copy you played with last wins. PyCharm asks the first time and keeps a backup, and a leaderboard pet never takes the phone's copy."
         val phoneLinkAutoSyncCheckbox = JCheckBox("(Beta) Auto-sync with the phone")
         phoneLinkAutoSyncCheckbox.toolTipText = "While the phone link is on, sync by itself when PyCharm starts, when its window comes to the front, " +
             "and every 2 minutes while it's in front. It only takes the phone's copy when that was played with later (it asks the first time and keeps a backup)."
@@ -121,9 +115,7 @@ class CodotchiConfigurable : Configurable {
         val idleResetFocusCheckbox = JCheckBox("Reset idle timer on window focus")
         val idleResetMouseCheckbox = JCheckBox("Reset idle timer on mouse movement (sidebar)")
         val bgCombo = JComboBox(arrayOf("Plain", "Ordered (auto)", "Spring", "Summer", "Autumn", "Winter"))
-        val bgStyleCombo = JComboBox(arrayOf("Scenic", "Legacy"))
         val bgOpacityCombo = JComboBox(arrayOf("Subtle", "Medium", "Vivid"))
-        val bgAnimationsCheckbox = JCheckBox("Animate the background (clouds, stars, lights, weather, critters)")
         val southernCheckbox = JCheckBox("Southern hemisphere seasons (summer in December; a kangaroo always uses these)")
         val perWorkspacePetCheckbox = JCheckBox("Per-project pet (each project gets its own independent pet)")
         val tokenCostClaudeCodeCheckbox = JCheckBox("Today's Token Cost: include Claude Code")
@@ -157,7 +149,6 @@ class CodotchiConfigurable : Configurable {
         }
 
         fontSizeCombo            = combo
-        colorPanel               = cp
         enableAttentionCallsCheck = attentionCheck
         osNotificationsCheck     = osNotificationsCheckbox
         statusBarEnabledCheck    = statusBarEnabledCheckbox
@@ -185,9 +176,7 @@ class CodotchiConfigurable : Configurable {
         idleResetOnWindowFocusCheck    = idleResetFocusCheckbox
         idleResetOnMouseMovementCheck  = idleResetMouseCheckbox
         backgroundCombo                = bgCombo
-        backgroundStyleCombo           = bgStyleCombo
         backgroundOpacityCombo         = bgOpacityCombo
-        backgroundAnimationsCheck      = bgAnimationsCheckbox
         southernHemisphereCheck        = southernCheckbox
         perWorkspacePetCheck           = perWorkspacePetCheckbox
         tokenCostIncludeClaudeCodeCheck = tokenCostClaudeCodeCheckbox
@@ -220,47 +209,36 @@ class CodotchiConfigurable : Configurable {
             row++
         }
 
+        /** A collapsed section (closed by default) holding the less common settings. */
+        fun addCollapsed(title: String, content: JPanel) {
+            val section = JPanel(BorderLayout())
+            HideableDecorator(section, title, false).apply {
+                setContentComponent(content)
+                setOn(false)
+            }
+            gbc.gridx = 0; gbc.gridy = row++; gbc.gridwidth = 2
+            gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0
+            panel.add(section, gbc)
+            gbc.gridwidth = 1
+        }
+
+        // General: the common settings
         addFull(panel, leaderboardDefaultCheckbox)
         addLabeled(panel, "Afterlife name:", afterlifeNameTextField)
-        addLabeled(panel, "Live leaderboard updates:", livePushCombo)
-
-        // General
         addFull(panel, attentionCheck)
-        addLabeled(panel, "Attention call rate:", rateCombo)
         addFull(panel, osNotificationsCheckbox)
-        addFull(panel, statusBarEnabledCheckbox)
-        addFull(panel, phoneLinkCheckbox)
-        addFull(panel, phoneLinkAutoSyncCheckbox)
-        addLabeled(panel, "Pet size:", petSizeDropdown)
-        addFull(panel, reducedMotionCheckbox)
-        addFull(panel, enableLevelsCheckbox)
-        addFull(panel, perWorkspacePetCheckbox)
-        addLabeled(panel, "Character passcode:", charPasscodeField)
-
-        // AI mode
-        addFull(panel, aiModeCheckbox)
 
         // Display
+        addLabeled(panel, "Pet size:", petSizeDropdown)
         addLabeled(panel, "Pet stage height:", stageHeightDropdown)
+        addLabeled(panel, "Font size:", combo)
+        addFull(panel, reducedMotionCheckbox)
+        addLabeled(panel, "Background:", bgCombo)
+        addLabeled(panel, "Background opacity:", bgOpacityCombo)
+        addFull(panel, southernCheckbox)
         addFull(panel, tokenCostClaudeCodeCheckbox)
         addFull(panel, tokenCostOpenCodeCheckbox)
         addFull(panel, tokenCostCopilotCheckbox)
-        addLabeled(panel, "Background:", bgCombo)
-        addLabeled(panel, "Background style:", bgStyleCombo)
-        addLabeled(panel, "Background opacity:", bgOpacityCombo)
-        addFull(panel, bgAnimationsCheckbox)
-        addFull(panel, southernCheckbox)
-        addLabeled(panel, "Font size:", combo)
-        addLabeled(panel, "Text colour:", cp)
-
-        // Idle
-        addLabeled(panel, "Idle threshold (seconds):", idleSpinner)
-        addLabeled(panel, "Deep-idle threshold (seconds):", deepIdleSpinner)
-        addFull(panel, idleResetDocChangeCheckbox)
-        addFull(panel, idleResetCursorCheckbox)
-        addFull(panel, idleResetTabCheckbox)
-        addFull(panel, idleResetFocusCheckbox)
-        addFull(panel, idleResetMouseCheckbox)
 
         // Leaderboard
         addFull(panel, JBLabel("Leaderboard GitHub account:"))
@@ -275,8 +253,29 @@ class CodotchiConfigurable : Configurable {
             com.intellij.ide.BrowserUtil.browse(GITHUB_SIGN_IN_HELP_URL)
         })
 
-        // Developer settings — collapsed by default to keep the page uncluttered
+        // Advanced: less common settings, collapsed by default
+        val advContent = JPanel(GridBagLayout())
+        addFull(advContent, aiModeCheckbox)
+        addFull(advContent, enableLevelsCheckbox)
+        addFull(advContent, statusBarEnabledCheckbox)
+        addFull(advContent, perWorkspacePetCheckbox)
+        addLabeled(advContent, "Character passcode:", charPasscodeField)
+        addLabeled(advContent, "Attention call rate:", rateCombo)
+        addLabeled(advContent, "Idle threshold (seconds):", idleSpinner)
+        addLabeled(advContent, "Deep-idle threshold (seconds):", deepIdleSpinner)
+        addFull(advContent, idleResetDocChangeCheckbox)
+        addFull(advContent, idleResetCursorCheckbox)
+        addFull(advContent, idleResetTabCheckbox)
+        addFull(advContent, idleResetFocusCheckbox)
+        addFull(advContent, idleResetMouseCheckbox)
+        addLabeled(advContent, "Live leaderboard updates:", livePushCombo)
+        addCollapsed("Advanced", advContent)
+
+        // Developer settings, collapsed by default. The phone link is here while
+        // it's in private testing, but it doesn't need developer mode.
         val devContent = JPanel(GridBagLayout())
+        addFull(devContent, phoneLinkCheckbox)
+        addFull(devContent, phoneLinkAutoSyncCheckbox)
         addFull(devContent, devModeEnabledCheckbox)
         addLabeled(devContent, "Developer passcode:", devPasscodeField)
         addLabeled(devContent, "Dev mode aging multiplier:", devAgingSpinner)
@@ -284,14 +283,7 @@ class CodotchiConfigurable : Configurable {
         addFull(devContent, devBossCheckbox)
         addFull(devContent, devBossAlwaysCheckbox)
         addFull(devContent, devSocialCheckbox)
-        val devSection = JPanel(BorderLayout())
-        HideableDecorator(devSection, "Developer settings", false).apply {
-            setContentComponent(devContent)
-            setOn(false)
-        }
-        gbc.gridx = 0; gbc.gridy = row++; gbc.gridwidth = 2
-        gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0
-        panel.add(devSection, gbc)
+        addCollapsed("Developer settings", devContent)
 
         // Push content to the top
         gbc.gridx = 0; gbc.gridy = row; gbc.gridwidth = 2
@@ -313,7 +305,6 @@ class CodotchiConfigurable : Configurable {
 
     private fun otherSettingsModified(settings: CodotchiSettings): Boolean {
         val uiFont       = fontSizeCombo?.selectedItem?.toString()?.lowercase() ?: "normal"
-        val uiColor      = colorPanel?.selectedColor?.let { colorToHex(it) } ?: "#cccccc"
         val uiAttention  = enableAttentionCallsCheck?.isSelected ?: true
         val uiOsNotifications = osNotificationsCheck?.isSelected ?: true
         val uiStatusBarEnabled = statusBarEnabledCheck?.isSelected ?: true
@@ -329,16 +320,14 @@ class CodotchiConfigurable : Configurable {
         val uiCharPasscode = characterPasscodeField?.text ?: ""
         val uiDevAging = (devModeAgingSpinner?.value as? Int) ?: 10
         val uiDevHealthFloor = (devModeHealthFloorSpinner?.value as? Int) ?: 1
-        val uiAiMode = aiModeCheck?.isSelected ?: false
+        val uiAiMode = aiModeCheck?.isSelected ?: true
         val uiIdleResetDocChange = idleResetOnDocumentChangeCheck?.isSelected ?: true
         val uiIdleResetCursor = idleResetOnCursorMovementCheck?.isSelected ?: true
         val uiIdleResetTab = idleResetOnTabSwitchCheck?.isSelected ?: true
         val uiIdleResetFocus = idleResetOnWindowFocusCheck?.isSelected ?: true
         val uiIdleResetMouse = idleResetOnMouseMovementCheck?.isSelected ?: true
         val uiBg = bgIndexToKey(backgroundCombo?.selectedIndex ?: 1)
-        val uiBgStyle = bgStyleIndexToKey(backgroundStyleCombo?.selectedIndex ?: 0)
         val uiBgOpacity = bgOpacityIndexToKey(backgroundOpacityCombo?.selectedIndex ?: 1)
-        val uiBgAnimations = backgroundAnimationsCheck?.isSelected ?: true
         val uiSouthern = southernHemisphereCheck?.isSelected ?: false
         val uiPerWorkspacePet = perWorkspacePetCheck?.isSelected ?: false
         val uiTokenCostClaudeCode = tokenCostIncludeClaudeCodeCheck?.isSelected ?: true
@@ -346,7 +335,6 @@ class CodotchiConfigurable : Configurable {
         val uiTokenCostCopilot = tokenCostIncludeCopilotCheck?.isSelected ?: false
         return (afterlifeNameField?.text ?: "Afterlife") != settings.afterlifeName
             || uiFont != settings.fontSize
-            || uiColor != settings.textColor
             || uiAttention != settings.enableAttentionCalls
             || uiOsNotifications != settings.osNotifications
             || uiStatusBarEnabled != settings.statusBarEnabled
@@ -372,9 +360,7 @@ class CodotchiConfigurable : Configurable {
             || uiIdleResetFocus != settings.idleResetOnWindowFocus
             || uiIdleResetMouse != settings.idleResetOnMouseMovement
             || uiBg != settings.background
-            || uiBgStyle != settings.backgroundStyle
             || uiBgOpacity != settings.backgroundOpacity
-            || uiBgAnimations != settings.backgroundAnimations
             || uiSouthern != settings.southernHemisphere
             || uiPerWorkspacePet != settings.perWorkspacePet
             || uiTokenCostClaudeCode != settings.tokenCostIncludeClaudeCode
@@ -414,7 +400,6 @@ class CodotchiConfigurable : Configurable {
         }
         settings.afterlifeName          = afterlifeNameField?.text ?: "Afterlife"
         settings.fontSize               = fontSizeCombo?.selectedItem?.toString()?.lowercase() ?: "normal"
-        settings.textColor              = colorPanel?.selectedColor?.let { colorToHex(it) } ?: "#cccccc"
         settings.enableAttentionCalls   = enableAttentionCallsCheck?.isSelected ?: true
         settings.osNotifications        = osNotificationsCheck?.isSelected ?: true
         settings.statusBarEnabled       = statusBarEnabledCheck?.isSelected ?: true
@@ -433,16 +418,14 @@ class CodotchiConfigurable : Configurable {
         settings.devModeBossBattle       = devBossCheck?.isSelected ?: false
         settings.devModeBossBattleAlways = devBossAlwaysCheck?.isSelected ?: false
         settings.devModeSocial           = devSocialCheck?.isSelected ?: false
-        settings.aiMode                    = aiModeCheck?.isSelected ?: false
+        settings.aiMode                    = aiModeCheck?.isSelected ?: true
         settings.idleResetOnDocumentChange = idleResetOnDocumentChangeCheck?.isSelected ?: true
         settings.idleResetOnCursorMovement = idleResetOnCursorMovementCheck?.isSelected ?: true
         settings.idleResetOnTabSwitch      = idleResetOnTabSwitchCheck?.isSelected ?: true
         settings.idleResetOnWindowFocus    = idleResetOnWindowFocusCheck?.isSelected ?: true
         settings.idleResetOnMouseMovement  = idleResetOnMouseMovementCheck?.isSelected ?: true
         settings.background                = bgIndexToKey(backgroundCombo?.selectedIndex ?: 1)
-        settings.backgroundStyle           = bgStyleIndexToKey(backgroundStyleCombo?.selectedIndex ?: 0)
         settings.backgroundOpacity         = bgOpacityIndexToKey(backgroundOpacityCombo?.selectedIndex ?: 1)
-        settings.backgroundAnimations      = backgroundAnimationsCheck?.isSelected ?: true
         settings.southernHemisphere        = southernHemisphereCheck?.isSelected ?: false
         settings.tokenCostIncludeClaudeCode = tokenCostIncludeClaudeCodeCheck?.isSelected ?: true
         settings.tokenCostIncludeOpenCode   = tokenCostIncludeOpenCodeCheck?.isSelected ?: true
@@ -468,7 +451,6 @@ class CodotchiConfigurable : Configurable {
         livePushIntervalCombo?.selectedIndex = CodotchiSettings.LIVE_PUSH_MINUTES.indexOf(settings.livePushIntervalMinutes)
         afterlifeNameField?.text           = settings.afterlifeName
         fontSizeCombo?.selectedItem        = settings.fontSize.replaceFirstChar { it.uppercaseChar() }
-        colorPanel?.selectedColor          = hexToColor(settings.textColor)
         enableAttentionCallsCheck?.isSelected = settings.enableAttentionCalls
         osNotificationsCheck?.isSelected      = settings.osNotifications
         statusBarEnabledCheck?.isSelected     = settings.statusBarEnabled
@@ -496,9 +478,7 @@ class CodotchiConfigurable : Configurable {
         idleResetOnWindowFocusCheck?.isSelected    = settings.idleResetOnWindowFocus
         idleResetOnMouseMovementCheck?.isSelected  = settings.idleResetOnMouseMovement
         backgroundCombo?.selectedIndex             = bgKeyToIndex(settings.background)
-        backgroundStyleCombo?.selectedIndex        = bgStyleKeyToIndex(settings.backgroundStyle)
         backgroundOpacityCombo?.selectedIndex      = bgOpacityKeyToIndex(settings.backgroundOpacity)
-        backgroundAnimationsCheck?.isSelected      = settings.backgroundAnimations
         southernHemisphereCheck?.isSelected        = settings.southernHemisphere
         perWorkspacePetCheck?.isSelected           = settings.perWorkspacePet
         tokenCostIncludeClaudeCodeCheck?.isSelected = settings.tokenCostIncludeClaudeCode
@@ -516,8 +496,6 @@ class CodotchiConfigurable : Configurable {
     private fun stageHeightKeyToIndex(key: String) = when (key) { "compact" -> 0; "tall" -> 2; "extraTall" -> 3; else -> 1 }
     private fun bgIndexToKey(index: Int) = when (index) { 0 -> "plain"; 2 -> "spring"; 3 -> "summer"; 4 -> "autumn"; 5 -> "winter"; else -> "ordered" }
     private fun bgKeyToIndex(key: String) = when (key) { "plain" -> 0; "spring" -> 2; "summer" -> 3; "autumn" -> 4; "winter" -> 5; else -> 1 }
-    private fun bgStyleIndexToKey(index: Int) = if (index == 1) "legacy" else "scenic"
-    private fun bgStyleKeyToIndex(key: String) = if (key == "legacy") 1 else 0
     private fun bgOpacityIndexToKey(index: Int) = when (index) { 0 -> "subtle"; 2 -> "vivid"; else -> "medium" }
     private fun bgOpacityKeyToIndex(key: String) = when (key) { "subtle" -> 0; "vivid" -> 2; else -> 1 }
 
@@ -543,15 +521,5 @@ class CodotchiConfigurable : Configurable {
                 }
             }, ModalityState.any())
         }
-    }
-
-    // ── Colour helpers ─────────────────────────────────────────────────────
-
-    private fun colorToHex(c: Color): String = "#%02x%02x%02x".format(c.red, c.green, c.blue)
-
-    private fun hexToColor(hex: String): Color = try {
-        Color.decode(hex)
-    } catch (_: NumberFormatException) {
-        Color(0xCC, 0xCC, 0xCC)
     }
 }

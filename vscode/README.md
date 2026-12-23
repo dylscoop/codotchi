@@ -31,7 +31,7 @@ changes and balance details.
 | Pixelpup    | High happiness, but happiness decays faster|
 | Shellscript | Slow evolver, high base health             |
 
-Each pet animal has its own sprite set
+Each pet animal has its own sprite set.
 
 ## Mini-games
 
@@ -56,7 +56,12 @@ Open **Shop & Items** below the actions to spend Scoop Coins earned from mini-ga
 - **Seasonal scenes** — Follow the season and time of day, or pick a fixed background.
 - **Leaderboard** — Opt in with GitHub to share your scores.
 - **Saved progress** — Resume where you left off.
-- **Settings** — Adjust appearance, alerts, and idle behaviour in Settings → Extensions → Codotchi.
+
+## Customise your pet
+
+Open **Settings → Extensions → Codotchi** to change your pet's size, the stage,
+the background, alerts and which token costs to show. Less common options, such
+as AI mode, idle detection, levels and the status bar, are under **Advanced**.
 
 ## Deathless mode
 
@@ -71,6 +76,14 @@ Signing in and sharing scores are separate. **Make current pet Deathless** in
 the pet menu permanently switches that pet and requests removal of its live
 and all-time leaderboard entries. If needed, use **Retry leaderboard removal**
 with the GitHub account that posted the pet.
+
+## Leaderboard
+
+Sign in with GitHub to put your pet on the public
+[leaderboard](https://dylscoop.github.io/codotchi/leaderboard/). Only pets
+hatched in **Leaderboard mode** count. Turn on **live push** under your pet to
+show its progress while it's alive, and submit it from the game over screen
+when it dies. VS Code asks you to sign in to GitHub the first time.
 
 ## Using Cursor?
 
@@ -104,24 +117,17 @@ Choose which sources to show in **Settings → Extensions → Codotchi**.
 <summary><b>Levels & Achievements</b></summary>
 
 You and your pet earn levels as you code and care for it, and you can unlock
-achievements and take on daily challenges. On by default; turn off the
-`codotchi.enableLevels` setting to hide them.
+achievements and take on daily challenges. On by default; to hide them, turn off
+**Levels** under **Settings → Extensions → Codotchi → Advanced**.
 
 </details>
 
 <details>
-<summary><b>Show your pet on your phone (beta)</b></summary>
+<summary><b>Show your pet on your phone (private beta)</b></summary>
 
-A beta feature for the Codotchi phone app beta, off by default. Turn on
-the `codotchi.phoneLink.enabled` setting and sign in with GitHub to have your pet written to a
-secret gist on your GitHub account (at most every 2 minutes), where the phone
-app can show it. Press **Sync with phone** under your pet to keep it in step
-with the phone: whichever copy you played with last wins. **Auto-sync**
-(`codotchi.phoneLink.autoSync`, on by default) does the same by itself when the IDE
-starts, when its window comes to the front and every 2 minutes, and only acts
-when the phone's copy was played with later. The IDE asks the first time it
-takes the phone's copy and keeps a backup of your save, and a leaderboard pet
-never takes it. Turn it off to stop, and delete the gist on GitHub at any time.
+The Codotchi phone app is in private testing and isn't available yet. The phone
+link settings are under **Settings → Extensions → Codotchi → Developer**, and
+they work without developer mode.
 
 </details>
 
@@ -134,6 +140,8 @@ never takes it. Turn it off to stop, and delete the gist on GitHub at any time.
 ## Support
 
 **GitHub:** [github.com/dylscoop/codotchi](https://github.com/dylscoop/codotchi)
+
+Something not working? [Raise a GitHub issue](https://github.com/dylscoop/codotchi/issues).
 
 ### Codotchi Sprites
 

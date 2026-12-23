@@ -367,20 +367,15 @@ export function activate(context: vscode.ExtensionContext): void {
         const wasSubscribed = context.globalState.get<boolean>("leaderboardLiveSubscribed", false);
         if (wasSubscribed) { void sidebar?.offerLeaderboardSubmit(); }
 
-        const cfg3 = vscode.workspace.getConfiguration("codotchi");
-        const notifEnabled = cfg3.get<boolean>("leaderboard.autoRefresh", true);
         const notifShown = context.globalState.get<boolean>("leaderboardDeathNotifShown", false);
-        if (notifEnabled && !notifShown) {
+        if (!notifShown) {
           void context.globalState.update("leaderboardDeathNotifShown", true);
           void vscode.window.showInformationMessage(
             "Your Codotchi died! The leaderboard link is on the death screen — the page auto-refreshes every hour.",
-            "View Leaderboard",
-            "Disable"
+            "View Leaderboard"
           ).then(choice => {
             if (choice === "View Leaderboard") {
               void vscode.env.openExternal(vscode.Uri.parse("https://dylscoop.github.io/codotchi/leaderboard/"));
-            } else if (choice === "Disable") {
-              void cfg3.update("leaderboard.autoRefresh", false, vscode.ConfigurationTarget.Global);
             }
           });
         }

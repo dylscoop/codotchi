@@ -59,9 +59,7 @@ const SETTINGS = {
   idleResetOnMouseMovement: "true",
   petSize: "medium",
   background: "ordered",
-  backgroundStyle: "scenic",
   backgroundOpacity: "medium",
-  backgroundAnimations: "true",
   southernHemisphere: "false",
   // No leaderboard on mobile.
   leaderboardModeByDefault: "false",

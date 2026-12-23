@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.45.3] - Unreleased
+
+- Tidier settings: the common ones stay at the top, and less common ones (AI mode, idle detection, levels, status bar and more) are under **Advanced**. The phone link sits under **Developer** while it's in private testing.
+- Removed the **Background style** (legacy look) and **Background animations** settings. **Reduced motion** still makes the background still.
+- PyCharm: removed the **Text colour** setting.
+- VS Code: removed the leaderboard notice setting; the notice still only shows once.
+
 ## [2.45.2] - Unreleased
 
 - The **Play** dropdown closes on its own when your pet is too tired (or sick) to play.

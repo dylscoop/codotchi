@@ -1,5 +1,17 @@
 # Version History
 
+## v2.45.3 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| `vscode/package.json`; `criticalStatNotifier.test.ts` | Settings split into three categories: **General** (common), **Advanced** (AI mode, levels, status bar, per-workspace pet, character passcode, attention call rate, idle thresholds and resets, live push and its interval) and **Developer** (phone link first, then dev mode). AI mode stays on by default. |
+| `vscode/package.json`, `sidebarProvider.ts`, shared `sidebar.html`, `sidebar.js`; PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiBrowserPanel.kt`; mobile `settings.ts`, `settingsPanel.ts`, `widgetArt.ts`, `scripts/build.mjs`; `backgroundArt.test.ts` | Removed `backgroundStyle` (always scenic) and `backgroundAnimations` (`BG_ANIMATE = !REDUCED_MOTION`). `drawLegacyBackground` stays for Sprite Preview. |
+| PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiBrowserPanel.kt` | Removed `textColor` and its CSS override. Settings page: common settings on top, a collapsed **Advanced** section, and the phone link inside the collapsed **Developer settings** (not gated by dev mode). |
+| `vscode/package.json`, `vscode/src/extension.ts` | Removed `codotchi.leaderboard.autoRefresh`; the first-death leaderboard notice still shows once (no Disable button). |
+| Mobile `settingsPanel.ts`, shared `sidebar.css` | Sections can be `collapsed` (`<details>`); new collapsed **Advanced** (levels, call rate, character passcode) and collapsed **Developer**. Opened sections stay open across re-renders. |
+| `vscode/README.md`, `pycharm/README.md`, `plugin.xml` description | New "Customise your pet" section; VS Code gets a Leaderboard section; phone link described as a private beta; PyCharm Known issues removed; "raise a GitHub issue" line in Support. |
+| All manifests and lockfiles | Version 2.45.3. |
+
 ## v2.45.2 — unreleased
 
 | Files | What changed |

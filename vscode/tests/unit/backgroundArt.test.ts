@@ -537,36 +537,30 @@ describe("background wiring", () => {
   it("sidebar.js draws through backgroundArt and has no old background code", () => {
     assert.match(sidebarSource, /window\.backgroundArt\.drawBackground\(spriteCtx, W, H, BG_MODE, new Date\(\),/);
     assert.doesNotMatch(sidebarSource, /function drawBackground|function getTimeOfDay|#243444/);
-    assert.match(sidebarSource, /BG_STYLE === "legacy"[\s\S]{0,120}drawLegacyBackground\(spriteCtx, W, H, BG_MODE, new Date\(\), background\)/);
+    assert.doesNotMatch(sidebarSource, /BG_STYLE|drawLegacyBackground/);
   });
 
-  it("passes the opacity and animation settings through in both IDEs", () => {
+  it("passes the opacity setting through in both IDEs; style and animations settings are gone", () => {
     assert.match(sidebarSource, /{ opacity: BG_OPACITY, backdrop: background, animate: BG_ANIMATE,\s*catTree: hasCatTree\(state\) }/);
-    assert.match(sidebarSource, /const BG_ANIMATE = !REDUCED_MOTION/);
+    assert.match(sidebarSource, /const BG_ANIMATE = !REDUCED_MOTION;/);
     const html = fs.readFileSync(path.join(media, "sidebar.html"), "utf8");
-    assert.match(html, /data-background-style="{{backgroundStyle}}"/);
     assert.match(html, /data-background-opacity="{{backgroundOpacity}}"/);
-    assert.match(html, /data-background-animations="{{backgroundAnimations}}"/);
+    assert.doesNotMatch(html, /backgroundStyle|backgroundAnimations/);
     const pkg = JSON.parse(fs.readFileSync(path.join(root, "vscode/package.json"), "utf8"));
     const main = pkg.contributes.configuration[0].properties;
     assert.deepEqual(main["codotchi.backgroundOpacity"].enum, ["subtle", "medium", "vivid"]);
     assert.equal(main["codotchi.backgroundOpacity"].default, "medium");
-    assert.deepEqual(main["codotchi.backgroundStyle"].enum, ["scenic", "legacy"]);
-    assert.equal(main["codotchi.backgroundStyle"].default, "scenic");
-    assert.equal(main["codotchi.backgroundAnimations"].type, "boolean");
-    assert.equal(main["codotchi.backgroundAnimations"].default, true);
+    assert.equal(main["codotchi.backgroundStyle"], undefined);
+    assert.equal(main["codotchi.backgroundAnimations"], undefined);
     const provider = fs.readFileSync(path.join(root, "vscode/src/sidebarProvider.ts"), "utf8");
-    assert.match(provider, /{{backgroundStyle}}/);
     assert.match(provider, /{{backgroundOpacity}}/);
-    assert.match(provider, /{{backgroundAnimations}}/);
+    assert.doesNotMatch(provider, /backgroundStyle|backgroundAnimations/);
     const panel = fs.readFileSync(path.join(root, "pycharm/src/main/kotlin/com/codotchi/CodotchiBrowserPanel.kt"), "utf8");
-    assert.match(panel, /{{backgroundStyle}}/);
     assert.match(panel, /{{backgroundOpacity}}/);
-    assert.match(panel, /{{backgroundAnimations}}/);
+    assert.doesNotMatch(panel, /backgroundStyle|backgroundAnimations/);
     const settings = fs.readFileSync(path.join(root, "pycharm/src/main/kotlin/com/codotchi/CodotchiSettings.kt"), "utf8");
-    assert.match(settings, /var backgroundStyle: String = "scenic"/);
     assert.match(settings, /var backgroundOpacity: String = "medium"/);
-    assert.match(settings, /var backgroundAnimations: Boolean = true/);
+    assert.doesNotMatch(settings, /backgroundStyle|backgroundAnimations/);
   });
 
   it("both IDEs load backgroundArt.js", () => {
@@ -649,6 +643,6 @@ describe("the cat's cat tree (backgroundArt.js)", () => {
 
   it("sidebar.js gives the cat its tree on the scenic background", () => {
     assert.ok(sidebarSource.includes("catTree: hasCatTree(state) });"));
-    assert.match(sidebarSource.replace(/\r\n/g, "\n"), /function hasCatTree\(state\) \{\n\s*return !!\(state && state\.spriteType === "cat" && state\.stage !== "egg" && BG_STYLE !== "legacy"\);/);
+    assert.match(sidebarSource.replace(/\r\n/g, "\n"), /function hasCatTree\(state\) \{\n\s*return !!\(state && state\.spriteType === "cat" && state\.stage !== "egg"\);/);
   });
 });

@@ -328,11 +328,8 @@
   if (window.backgroundArt && window.backgroundArt.setSouthernHemisphere) {
     window.backgroundArt.setSouthernHemisphere(SOUTHERN_HEMISPHERE);
   }
-  // codotchi.backgroundStyle — "scenic" (pixel-art scenery) or "legacy" (the pre-2.25 tint and props)
-  const BG_STYLE = (document.body && document.body.dataset && document.body.dataset.backgroundStyle) || "scenic";
-  // codotchi.backgroundAnimations — false (or reduced motion) draws a still background
-  const BG_ANIMATE = !REDUCED_MOTION &&
-    !(document.body && document.body.dataset && document.body.dataset.backgroundAnimations === "false");
+  // Reduced motion draws a still background
+  const BG_ANIMATE = !REDUCED_MOTION;
 
   // ── Animation state ──────────────────────────────────────────────────────
 
@@ -3865,7 +3862,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var h = Math.max(14 * p, Math.ceil((catH * 1.1) / p) * p);
     var x = 4;
     var bg = window.backgroundArt;
-    if (bg && bg.layout && bg.getActiveSeason && BG_STYLE !== "legacy") {
+    if (bg && bg.layout && bg.getActiveSeason) {
       var season = bg.getActiveSeason(BG_MODE, new Date());
       if (season !== "plain") {
         var scene = bg.layout(season, spriteCanvas.width, spriteCanvas.height,
@@ -5740,7 +5737,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
 
   /** The cat has a cat tree in place of the edge tree (scenic background only). */
   function hasCatTree(state) {
-    return !!(state && state.spriteType === "cat" && state.stage !== "egg" && BG_STYLE !== "legacy");
+    return !!(state && state.spriteType === "cat" && state.stage !== "egg");
   }
 
   /** The cat tree's box on the stage right now ({x, y, w, h, p}), or null when there is none. */
@@ -5830,9 +5827,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     spriteCtx.fillRect(0, 0, W, H);
 
     // Sky, scenery, ground and weather (backgroundArt.js)
-    if (window.backgroundArt && BG_STYLE === "legacy") {
-      window.backgroundArt.drawLegacyBackground(spriteCtx, W, H, BG_MODE, new Date(), background);
-    } else if (window.backgroundArt) {
+    if (window.backgroundArt) {
       window.backgroundArt.drawBackground(spriteCtx, W, H, BG_MODE, new Date(),
                                           { opacity: BG_OPACITY, backdrop: background, animate: BG_ANIMATE,
                                             catTree: hasCatTree(state) });

@@ -150,8 +150,8 @@ Release status: merged to `main` as v2.44.0 and v2.44.1.
   v2.45.0 cleans up the likely holders (phone-link tasks cancelled in
   `CodotchiPlugin.dispose`, watcher threads close their `WatchService` and
   are joined), but installing 2.45.1 over a running 2.45.0 still asked for a
-  restart, and the log gave no reason (no "not unload-safe" line). Listed
-  under Known issues in `pycharm/README.md` and `plugin.xml`. Next time:
+  restart, and the log gave no reason (no "not unload-safe" line). It was
+  listed under Known issues in the PyCharm README until 2.45.3. Next time:
   add `#com.intellij.ide.plugins` under Help → Diagnostic Tools → Debug Log
   Settings, reinstall, cancel the restart and read `idea.log`. Suspects:
   PyCharm always restarting for an enabled plugin, the JCEF web view, or low
