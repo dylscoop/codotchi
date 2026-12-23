@@ -10,6 +10,8 @@
 | `vscode/package.json`, `vscode/src/extension.ts` | Removed `codotchi.leaderboard.autoRefresh`; the first-death leaderboard notice still shows once (no Disable button). |
 | Mobile `settingsPanel.ts`, shared `sidebar.css` | Sections can be `collapsed` (`<details>`); new collapsed **Advanced** (levels, call rate, character passcode) and collapsed **Developer**. Opened sections stay open across re-renders. |
 | `vscode/README.md`, `pycharm/README.md`, `plugin.xml` description | New "Customise your pet" section; VS Code gets a Leaderboard section; phone link described as a private beta; PyCharm Known issues removed; "raise a GitHub issue" line in Support. |
+| `pycharm/build.gradle.kts` | `unitTest` runs on the Java 21 toolchain (with a Java 17 `JAVA_HOME` it found 0 tests). JaCoCo added: `unitTest` records coverage, new `unitTestCoverage` task writes `build/reports/jacoco/unitTestCoverage/` (HTML, XML, CSV). |
+| `.github/workflows/tests.yml` | The PyCharm job runs `unitTestCoverage`, writes line / branch % to the job summary and uploads the report as `pycharm-coverage`. |
 | All manifests and lockfiles | Version 2.45.3. |
 
 ## v2.45.2 — unreleased
