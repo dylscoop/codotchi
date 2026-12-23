@@ -165,7 +165,7 @@ On by default; to hide them, turn off <b>Levels, achievements and daily challeng
     <change-notes><![CDATA[
 <h3>2.45.3</h3>
 <ul>
-  <li>The settings page is tidier: common settings stay at the top, less common ones are under <b>Advanced</b>, and the phone link moved to <b>Developer settings</b> while it's in private testing.</li>
+  <li>The settings page is tidier: common settings stay at the top, and less common ones are under <b>Advanced</b>.</li>
   <li>Removed the <b>Background style</b> (legacy look), <b>Animate the background</b> and <b>Text colour</b> settings. <b>Reduced motion</b> still stills the background.</li>
 </ul>
 <h3>2.45.2</h3>
