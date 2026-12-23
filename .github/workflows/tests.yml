@@ -74,5 +74,20 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew unitTest --no-configuration-cache
+      - run: ./gradlew unitTest unitTestCoverage --no-configuration-cache
         working-directory: pycharm
+      - name: Coverage summary
+        if: always()
+        working-directory: pycharm
+        run: |
+          csv=build/reports/jacoco/unitTestCoverage/unitTestCoverage.csv
+          [ -f "$csv" ] || exit 0
+          awk -F, 'NR>1 { lm+=$8; lc+=$9; bm+=$6; bc+=$7 } END {
+            printf "### PyCharm coverage\n\n| Lines | Branches |\n|---|---|\n| %.1f%% (%d of %d) | %.1f%% |\n",
+              100*lc/(lc+lm), lc, lc+lm, 100*bc/(bc+bm) }' "$csv" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pycharm-coverage
+          path: pycharm/build/reports/jacoco/unitTestCoverage/
+          if-no-files-found: ignore

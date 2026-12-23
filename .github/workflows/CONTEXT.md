@@ -4,7 +4,7 @@ GitHub Actions: one test workflow for `main`, the mobile beta build, and four le
 
 ## Files
 
-- `tests.yml` — on push/PR to `main` and manual: `sync-core.mjs --check`, sprite import `--check` plus `validate_sprites.js`, `npm test` for five Node packages (incl. `mobile`) (fails on stale `claude-codotchi/dist`), PyCharm `gradlew unitTest`.
+- `tests.yml` — on push/PR to `main` and manual: `sync-core.mjs --check`, sprite import `--check` plus `validate_sprites.js`, `npm test` for five Node packages (incl. `mobile`) (fails on stale `claude-codotchi/dist`), PyCharm `gradlew unitTest unitTestCoverage` (JaCoCo; line and branch % in the job summary, HTML/XML/CSV report uploaded as the `pycharm-coverage` artifact).
 - `mobile-android.yml` — manual only (no push trigger, to limit rebuilds): mobile tests, `cap sync`, `assembleDebug`, then a new draft release, `Codotchi mobile beta <version> (draft)`, where the version is `MOBILE_VERSION.<run number - MOBILE_PATCH_BASE>` (e.g. 1.2.0; builds up to 39 were 1.1.<run number>; admins only; the `mobile-beta-release` skill runs it once at the end of a piece of work and keeps at most 3). See `mobile/BETA_TESTING.md`.
 - `process-leaderboard.yml` — on issue opened titled `[Leaderboard]`: validates via `leaderboard-validate.mjs score`, appends to `scores.json`, drops the pet from `live.json`, pushes to `leaderboard`, deletes the issue.
 - `process-leaderboard-live.yml` — on issue opened titled `[Live]`: validates via `leaderboard-validate.mjs live`, upserts `live.json` on `leaderboard`, skips withdrawn runs, deletes the issue.

@@ -1,6 +1,7 @@
 plugins {
     id("org.jetbrains.intellij") version "1.17.4"
     id("org.jetbrains.kotlin.jvm") version "1.9.25"
+    jacoco
 }
 
 group = "com.codotchi"
@@ -175,6 +176,25 @@ tasks {
             "--details", "tree",
             "--fail-if-no-tests"
         )
+    }
+
+    // Coverage: unitTest records JaCoCo data; unitTestCoverage turns it into a report.
+    // Usage: gradlew unitTest unitTestCoverage --no-configuration-cache
+    // Report: build/reports/jacoco/unitTestCoverage/html/index.html (+ .xml, .csv)
+    jacoco.applyTo(unitTest.get())
+
+    register<JacocoReport>("unitTestCoverage") {
+        description = "Writes the JaCoCo coverage report for the last unitTest run."
+        group       = "verification"
+        dependsOn(unitTest)
+        executionData(unitTest.get().extensions.getByType<JacocoTaskExtension>().destinationFile!!)
+        classDirectories.setFrom(layout.buildDirectory.dir("classes/kotlin/main"))
+        sourceDirectories.setFrom("src/main/kotlin")
+        reports {
+            html.required.set(true)
+            xml.required.set(true)
+            csv.required.set(true)
+        }
     }
 }
 
