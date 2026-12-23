@@ -297,7 +297,8 @@ export class MobileHost {
    * caught up with the phone offline rule from when the IDE saved it. The IDE
    * pet itself is never touched. Resolves false if the pet can't be read.
    */
-  adoptPet(serialisedPet: Record<string, unknown>, ideSavedAt: number, idePlayedAt?: number): Promise<boolean> {
+  /** `from` (the IDE's sync host) adds a "was updated from VS Code" line to the log. */
+  adoptPet(serialisedPet: Record<string, unknown>, ideSavedAt: number, idePlayedAt?: number, from?: string): Promise<boolean> {
     return this.enqueue(async () => {
       if (typeof serialisedPet !== "object" || serialisedPet === null) { return false; }
       let pet: PetState;
@@ -308,7 +309,10 @@ export class MobileHost {
       this.lastSavedAt = Math.min(Number.isFinite(ideSavedAt) ? ideSavedAt : this.now(), this.now());
       // The copy was last played with in the IDE, not here: a Sync right after keeps it.
       this.playedAt = typeof idePlayedAt === "number" && Number.isFinite(idePlayedAt) ? idePlayedAt : this.lastSavedAt;
-      await this.catchUpAndShow();
+      this.state = catchUpOffline(this.state, this.lastSavedAt, this.now());
+      if (from) { this.state = { ...this.state, events: [...this.state.events, "synced_from_" + from] }; }
+      await this.save();
+      this.broadcast();
       return true;
     });
   }

@@ -166,7 +166,7 @@ function syncDeps(): PhoneSyncDeps {
     link: phoneLink,
     local: () => ({ pet: host.pet === null ? null : serialiseState(host.pet), savedAt: host.savedAt, playedAt: phonePlayedAt() }),
     phonePetName: () => (host.pet?.alive ? host.pet.name : null),
-    adopt: (pet, savedAt, playedAt) => host.adoptPet(pet, savedAt, playedAt),
+    adopt: (pet, savedAt, playedAt, from) => host.adoptPet(pet, savedAt, playedAt, from),
     sendNow: () => {
       if (host.pet !== null) { publisher.saved(serialiseState(host.pet), host.savedAt, phonePlayedAt()); }
       return publisher.flush();
@@ -247,7 +247,7 @@ const linkPanel = new LinkPanel({
   // On a device, navigating to an outside URL opens the phone's browser.
   openUrl: (url) => { if (Capacitor.isNativePlatform()) { window.location.href = url; } else { window.open(url, "_blank"); } },
   phonePetName: () => (host.pet?.alive ? host.pet.name : null),
-  adopt: (p) => host.adoptPet(p.pet, p.savedAt, syncPlayedAt(p)),
+  adopt: (p) => host.adoptPet(p.pet, p.savedAt, syncPlayedAt(p), p.host),
   sync: () => syncNow(),
   onLinkChanged: () => { void refreshSyncLabel(); },
 });

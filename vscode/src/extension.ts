@@ -527,7 +527,7 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch { /* the rotating .bak files still hold the last saves */ }
       const elapsed = Math.max(0, (Date.now() - phone.savedAt) / 1000);
       await context.globalState.update(PLAYED_KEY, syncPlayedAt(phone));
-      handleStateUpdate({ ...applyOfflineDecay(taken, elapsed), events: [] });
+      handleStateUpdate({ ...applyOfflineDecay(taken, elapsed), events: ["synced_from_phone"] });
     }
     // Every outcome sends this IDE's pet now, a different pet included: it only writes
     // this IDE's own gist file, and it's how a new pet reaches the phone's IDE pets list.

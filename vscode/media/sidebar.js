@@ -5292,6 +5292,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       }
       return Array.isArray(val) ? val[Math.floor(Math.random() * val.length)] : val;
     }
+    // Sync took the other side's newer copy (extension.ts, PhoneLinkService.kt, mobileHost.ts adoptPet)
+    if (code.indexOf("synced_from_") === 0) {
+      var syncFrom = { vscode: "VS Code", pycharm: "PyCharm", phone: "the phone" }[code.slice("synced_from_".length)] || "another device";
+      return n + " was updated from " + syncFrom + ".";
+    }
     if (code.indexOf("evolved_to_") === 0) {
       var stage = code.slice("evolved_to_".length);
       return n + " evolved into " + stage + "!";

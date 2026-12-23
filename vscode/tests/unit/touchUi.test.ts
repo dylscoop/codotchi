@@ -200,6 +200,21 @@ describe("touchUi: Play", () => {
   });
 });
 
+describe("sync log lines (sidebar.js)", () => {
+  const sidebar = fs.readFileSync(path.join(media, "sidebar.js"), "utf8");
+  it("says which side a synced pet came from", () => {
+    assert.match(sidebar, /code\.indexOf\("synced_from_"\) === 0/);
+    assert.match(sidebar, /\{ vscode: "VS Code", pycharm: "PyCharm", phone: "the phone" \}/);
+    assert.match(sidebar, /n \+ " was updated from " \+ syncFrom \+ "\."/);
+  });
+  it("both IDEs log taking the phone's copy", () => {
+    const ext = fs.readFileSync(path.join(__dirname, "../../../src/extension.ts"), "utf8");
+    assert.match(ext, /events: \["synced_from_phone"\]/);
+    const kt = fs.readFileSync(path.join(__dirname, "../../../../pycharm/src/main/kotlin/com/codotchi/PhoneLinkService.kt"), "utf8");
+    assert.match(kt, /events = listOf\("synced_from_phone"\)/);
+  });
+});
+
 describe("touchUi: hooks in sidebar.js", () => {
   it("sidebar.js exposes the hooks touchUi.js calls", () => {
     assert.match(sidebarSource, /window\.__codotchiUi = \{/);

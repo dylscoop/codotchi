@@ -315,7 +315,7 @@ export interface PhoneSyncDeps {
   /** The phone pet's name, or null when there is none. */
   phonePetName(): string | null;
   /** Replace the phone pet with this IDE copy (MobileHost.adoptPet: backup first). */
-  adopt(pet: Record<string, unknown>, savedAt: number, playedAt: number): Promise<boolean>;
+  adopt(pet: Record<string, unknown>, savedAt: number, playedAt: number, from: SyncHost): Promise<boolean>;
   /** Send the phone's pet to its gist file now. */
   sendNow(): Promise<void>;
   /** The linked IDE pet is a different pet: ask before bringing it over. */
@@ -358,13 +358,13 @@ export async function runPhoneSync(deps: PhoneSyncDeps, auto = false): Promise<P
       const view = idePetViews([remote])[0];
       if (!view || !view.alive) { return { kind: "done", changed: false, message: `The ${other} pet can't be brought over.` }; }
       if (!(await deps.confirmReplace(view))) { return { kind: "done", changed: false, message: "Nothing changed." }; }
-      const ok = await deps.adopt(remote.pet, remote.savedAt, syncPlayedAt(remote));
+      const ok = await deps.adopt(remote.pet, remote.savedAt, syncPlayedAt(remote), host);
       return ok
         ? { kind: "done", changed: true, message: `${view.name} is now on the phone, up to date with ${other}.` }
         : { kind: "error", message: `${view.name} couldn't be copied. Try again.`, signedOut: false };
     }
     case "take": {
-      const ok = await deps.adopt(remote.pet, remote.savedAt, syncPlayedAt(remote));
+      const ok = await deps.adopt(remote.pet, remote.savedAt, syncPlayedAt(remote), host);
       if (!ok) { return { kind: "error", message: "The IDE's copy couldn't be read. Nothing changed.", signedOut: false }; }
       const taken = deps.phonePetName() ?? name;
       return { kind: "done", changed: true, message: auto ? syncAutoText(taken, other) : syncResultText("take", taken, other, "phone") };
