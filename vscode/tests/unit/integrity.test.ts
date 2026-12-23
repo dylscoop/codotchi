@@ -226,3 +226,24 @@ describe("leaderboard-validate.mjs (GitHub workflow)", () => {
     assert.ok(!r.reason!.includes("\n"));
   });
 });
+
+describe("hmac.ts (plain TypeScript, so the phone app can seal and sign)", () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { createHmac } = require("crypto") as typeof import("crypto");
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { hmacSha256Hex, constantTimeEquals } = require("../../src/hmac") as typeof import("../../src/hmac");
+  it("matches Node crypto for short, block-sized, long and Unicode keys and messages", () => {
+    const keys = ["", "k", "x".repeat(64), "y".repeat(65), "ünïcødé🔑"];
+    for (const key of keys) {
+      for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 120, 200]) {
+        const msg = "a".repeat(n) + (n % 2 ? "é😀\n" : "");
+        assert.equal(hmacSha256Hex(key, msg), createHmac("sha256", key).update(msg, "utf8").digest("hex"), `key ${key.length}, msg ${n}`);
+      }
+    }
+  });
+  it("compares hex strings", () => {
+    assert.equal(constantTimeEquals("abc", "abc"), true);
+    assert.equal(constantTimeEquals("abc", "abd"), false);
+    assert.equal(constantTimeEquals("abc", "ab"), false);
+  });
+});

@@ -67,6 +67,18 @@ describe("PhoneLink", () => {
     assert.equal(await link.isSignedIn(), false);
   });
 
+  it("asks for the leaderboard's scopes too, and signing in again keeps the linked IDE pet", async () => {
+    const store = memoryStore({ [LINK_KEY]: JSON.stringify({ token: "old", gistId: "g1", linkedHost: "pycharm" }) });
+    const gh = fakeGitHub();
+    let signedIn = 0;
+    const link = new PhoneLink({ fetch: gh.fetch, store, now: () => NOW, sleep: async () => {}, onSignedIn: () => { signedIn++; } });
+    assert.deepEqual(await link.signIn(() => {}), { ok: true });
+    const ask = gh.calls.find((c) => c.url === "https://github.com/login/device/code");
+    assert.match(ask.body, /scope=gist%20read%3Auser%20public_repo/);
+    assert.deepEqual(parseLinkStore(store.map.get(LINK_KEY)), { token: "tok", gistId: null, linkedHost: "pycharm" });
+    assert.equal(signedIn, 1);
+  });
+
   it("reports a cancelled sign-in", async () => {
     const link = new PhoneLink({ fetch: fakeGitHub({ polls: ["access_denied"] }).fetch, store: memoryStore(), now: () => NOW, sleep: async () => {} });
     const r = await link.signIn(() => {});

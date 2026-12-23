@@ -13,12 +13,13 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { CommandMessage } from "./commandRouter.js";
 import { type PetState, serialiseState } from "./gameEngine.js";
 import { MobileHost, type KeyValueStore } from "./mobileHost.js";
-import { type MobileSettings, parseSettings, displayAttributes, widgetOptionsFor, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
+import { type MobileSettings, parseSettings, displayAttributes, widgetOptionsFor, devModeOn, SETTINGS_KEY, SETTINGS_MIRROR_KEY } from "./settings.js";
+import { PhoneLeaderboard, type PhoneLeaderboardFetch } from "./leaderboard.js";
 import { SettingsPanel } from "./settingsPanel.js";
 import { buildWidgetSnapshot, widgetLookKey } from "./widget.js";
 import { WidgetArtist } from "./widgetArt.js";
 import { planNotifications, ALL_NOTIFICATION_IDS } from "./notifications.js";
-import { PhoneLink, PhonePublisher, runPhoneSync } from "./link.js";
+import { PhoneLink, PhonePublisher, runPhoneSync, parseLinkStore, LINK_KEY } from "./link.js";
 import { LinkPanel } from "./linkPanel.js";
 import {
   type FetchFn, SYNC_HOST_NAMES, SYNC_PULL_INTERVAL_MS, SYNC_PULL_MIN_GAP_MS, autoSyncDue, syncPlayedAt,
@@ -131,7 +132,38 @@ function askForNotifications(): void {
 
 // The link with the IDEs. fetch is native on a device (CapacitorHttp in
 // capacitor.config.ts), so github.com's device flow works.
-const phoneLink = new PhoneLink({ fetch: window.fetch.bind(window) as unknown as FetchFn, store });
+const phoneLink = new PhoneLink({
+  fetch: window.fetch.bind(window) as unknown as FetchFn,
+  store,
+  onSignedIn: () => { void leaderboard.signedIn(); },
+});
+
+/** Open a web page: the phone's browser on a device, a new tab in a desktop browser. */
+function openUrl(url: string): void {
+  if (Capacitor.isNativePlatform()) { window.location.href = url; } else { window.open(url, "_blank"); }
+}
+
+// The GitHub leaderboard (leaderboard.ts), with the phone's GitHub sign-in.
+// The build sets __CODOTCHI_VERSION__ (scripts/build.mjs, from the APK version).
+declare const __CODOTCHI_VERSION__: string;
+const leaderboard: PhoneLeaderboard = new PhoneLeaderboard({
+  store,
+  fetch: window.fetch.bind(window) as unknown as PhoneLeaderboardFetch,
+  token: async () => parseLinkStore(await store.get(LINK_KEY))?.token ?? null,
+  startSignIn: () => { toast("Sign in with GitHub to use the leaderboard."); linkPanel.openSignIn(); },
+  post: (message) => window.postMessage(message, "*"),
+  refresh: () => { void host.refresh(); },
+  confirm: async (text) => window.confirm(text),
+  confirmName: async (name) => window.prompt(`Type your pet's name to submit it: ${name}`) === name,
+  toast: (text) => toast(text),
+  openUrl,
+  devMode: () => devModeOn(settings),
+  petRunId: (): string => host.installId,
+  clientVersion: __CODOTCHI_VERSION__,
+  now: () => Date.now(),
+});
+// A pet on the live board is pushed every LIVE_PUSH_INTERVAL_MS while the app is open.
+setInterval(() => { if (appActive && host.pet !== null) { void leaderboard.pushLive(host.pet); } }, 60_000);
 // While signed in, the phone pet goes to codotchi-phone.json in the sync gist (link step 4b).
 const publisher = new PhonePublisher({ publish: (pet, savedAt, playedAt) => phoneLink.publishPhonePet(pet, savedAt, playedAt) });
 /** The phone's "played with last" for Sync; a save from before Sync falls back to its save time. */
@@ -226,6 +258,7 @@ const host = new MobileHost({
   onForeground: cancelNotifications,
   syncLabel: () => syncLabel,
   onSyncLink: () => { void syncNow(); },
+  leaderboard,
 });
 
 const panel = new SettingsPanel({
@@ -245,7 +278,7 @@ const panel = new SettingsPanel({
 const linkPanel = new LinkPanel({
   link: phoneLink,
   // On a device, navigating to an outside URL opens the phone's browser.
-  openUrl: (url) => { if (Capacitor.isNativePlatform()) { window.location.href = url; } else { window.open(url, "_blank"); } },
+  openUrl,
   phonePetName: () => (host.pet?.alive ? host.pet.name : null),
   adopt: (p) => host.adoptPet(p.pet, p.savedAt, syncPlayedAt(p), p.host),
   sync: () => syncNow(),
@@ -295,7 +328,7 @@ window.__codotchiTouch = {
 
 // MobileHost queues every operation, so messages sent while the save is still
 // loading simply run after it. hostShim.js flushes anything posted before this.
-void loadSettings().then(() => { askForNotifications(); return host.start(); }).then(() => refreshSyncLabel()).then(() => autoSync(0));
+void loadSettings().then(() => leaderboard.load()).then(() => { askForNotifications(); return host.start(); }).then(() => refreshSyncLabel()).then(() => autoSync(0));
 window.__codotchiSend = (msg) => { void host.handleMessage(msg as CommandMessage); };
 host.startTicker();
 

@@ -121,7 +121,7 @@ describe("MobileHost", () => {
     assert.equal(store.writes, writes + 1);
   });
 
-  it("ignores leaderboard and token-cost commands", async () => {
+  it("ignores token-cost and, without a leaderboard, leaderboard commands", async () => {
     const { host, posted } = await hatched(memoryStore(), { now: 0 });
     const count = posted.length;
     for (const command of ["token_cost", "submit_leaderboard", "sign_in_leaderboard", "open_leaderboard_url"]) {

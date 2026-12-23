@@ -24,6 +24,8 @@ import {
   publishSyncEntry,
   buildSyncEntry,
   requestDeviceCode,
+  CODOTCHI_GITHUB_CLIENT_ID,
+  PHONE_SIGN_IN_SCOPE,
   pollDeviceToken,
   describeDeviceFlowError,
   SYNC_HOST_NAMES,
@@ -131,6 +133,8 @@ export interface PhoneLinkDeps {
   now?: () => number;
   /** Waits between device-flow polls (a fake in tests). */
   sleep?: (ms: number) => Promise<void>;
+  /** A sign-in finished (the leaderboard picks up the GitHub login). */
+  onSignedIn?: () => void;
 }
 
 export class PhoneLink {
@@ -162,7 +166,7 @@ export class PhoneLink {
    */
   async signIn(onCode: (code: DeviceCode) => void): Promise<{ ok: true } | { ok: false; message: string | null }> {
     const run = ++this.signInRun;
-    const start = await requestDeviceCode(this.deps.fetch);
+    const start = await requestDeviceCode(this.deps.fetch, CODOTCHI_GITHUB_CLIENT_ID, PHONE_SIGN_IN_SCOPE);
     if (!start.ok) {
       return { ok: false, message: start.reason === "network" ? "Couldn't reach GitHub. Check your connection." : "GitHub sign-in isn't available right now. Try again later." };
     }
@@ -176,8 +180,14 @@ export class PhoneLink {
       if (run !== this.signInRun) { return { ok: false, message: null }; }
       switch (poll.status) {
         case "token":
-          await this.deps.store.set(LINK_KEY, JSON.stringify({ token: poll.token, gistId: null, linkedHost: null } satisfies LinkStore));
+        {
+          // Signing in again (e.g. for the leaderboard) keeps the linked IDE pet;
+          // the gist is found again by its description.
+          const before = parseLinkStore(await this.deps.store.get(LINK_KEY));
+          await this.deps.store.set(LINK_KEY, JSON.stringify({ token: poll.token, gistId: null, linkedHost: before?.linkedHost ?? null } satisfies LinkStore));
+          this.deps.onSignedIn?.();
           return { ok: true };
+        }
         case "pending": break;
         case "slow_down": interval = poll.interval; break;
         case "failed": return { ok: false, message: describeDeviceFlowError(poll.error) };

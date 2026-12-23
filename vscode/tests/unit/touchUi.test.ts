@@ -124,6 +124,13 @@ describe("touchUi: the phone's apps and the tray", () => {
     assert.ok(!ids({}).includes("shop"), "no shop until it has stock");
   });
 
+  it("has a Leaderboard app when the host has a leaderboard", () => {
+    assert.ok(ids({ leaderboard: true }).includes("leaderboard"));
+    assert.ok(!ids({}).includes("leaderboard"));
+    assert.match(touchSource, /leaderboard: !body\.classList\.contains\("no-leaderboard"\)/);
+    assert.match(touchSource, /LEADERBOARD_IDS = \["rank-display", "lb-sign-in-status", "btn-sign-in-leaderboard", "btn-live-subscribe", "live-push-status"\]/);
+  });
+
   it("puts IDE pets in Menu, not on the grid, and has a Log app", () => {
     const all = ids({ levels: true, friends: true, sync: true, shop: true, app: true });
     assert.ok(!all.includes("ide"));

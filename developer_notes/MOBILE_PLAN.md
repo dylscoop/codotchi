@@ -28,7 +28,7 @@ the webview UI are already portable. The new work is in four places:
 | Widgets | **Snapshot only.** The app writes stats plus a PNG of the sprite (`canvas.toDataURL`) to the App Group or SharedPreferences. Widget buttons **deep-link into the app**, which does the action. | Keeps a single engine. No Swift mini-engine and no Kotlin widget engine. |
 | v1 scope | App, widget, local notifications, IDE sync | |
 | Deferred | Photo → custom sprite | It needs native subject cut-out, and the quality risk needs its own prototype |
-| Leaderboard | **Off on mobile; builds ship no leaderboard key** | `LEADERBOARD_KEY` in `integrity.ts` would be trivially extractable from an app bundle |
+| Leaderboard | **On (2026-12-23, was off).** The APK build injects the key from the `LEADERBOARD_HMAC_KEY` secret; follow-up 16 | The owner chose it: the key can be copied out of an APK, but the IDE plugins hold the same key in readable JavaScript, so the exposure is about the same |
 | Boss battles | Off | |
 
 Rejected:
@@ -95,7 +95,7 @@ before building; **later** means it's parked.
    back an in-game store.
 8. **Better start menus and first-run friendliness** (reminder: plan this in
    due course).
-9. **Leaderboard sign-in** (later). Keep the shared leaderboard on GitHub, but
+9. **Leaderboard sign-in** (later; the phone has its own since follow-up 16). Keep the shared leaderboard on GitHub, but
    make signing in easier, and later add Google sign-in and account creation.
 10. **Manage leaderboard pets from both the phone and the IDE** (done
     2026-12-08). The view-only guard is removed. Rule, chosen by the user
@@ -161,6 +161,29 @@ before building; **later** means it's parked.
     and IDE pets. **Next ideas:** drop a decoration where you let go (the
     engine places it now), and keep bag tiles in a fixed order (placed items
     move to the end today).
+
+16. **The leaderboard on the phone** (built 2026-12-23, branch
+    `docs/mobile-touch-feedback`; needs a device check). The owner asked for the
+    full leaderboard, as in the IDE, with the key in the app.
+    - Core: `hmac.ts` is HMAC-SHA256 in plain TypeScript (checked against Node
+      `crypto`), so `integrity.ts` runs in the app. `leaderboardClient.ts` builds
+      the signed score, live and delete issues and the live rank; VS Code uses it
+      too.
+    - Phone: `mobile/src/leaderboard.ts` (`PhoneLeaderboard`) signs in with the
+      phone's GitHub sign-in, now asking for `gist read:user public_repo`
+      (`PHONE_SIGN_IN_SCOPE`). An older gist-only token gets a 404 when it opens
+      an issue, which asks to sign in again (the linked IDE pet is kept). The live
+      board is pushed every 30 minutes while the app is open (`petRunId` is the
+      save's `writerId`), a dying live-board pet is offered for submission, and
+      going deathless withdraws the run. Saves are sealed (`seal` in the save);
+      saves from before are "unverified", which can still be submitted.
+    - UI: Leaderboard mode on the new-game screen, a Leaderboard app in the phone
+      (sign-in, live board, rank), and Submit and Delete on the death screen.
+    - Build: `mobile-android.yml` passes `secrets.LEADERBOARD_HMAC_KEY` to the
+      build, and `build.mjs` puts the APK version into `clientVersion`.
+    - **Watch:** phone ageing differs from the IDE (a day for going to sleep, at
+      most every 5 minutes; no ageing while closed), so phone pets may climb the
+      board at a different pace.
 
 **Already planned elsewhere:**
 

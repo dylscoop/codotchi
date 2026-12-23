@@ -29,7 +29,8 @@ import {
   TICK_INTERVAL_SECONDS,
 } from "./gameEngine.js";
 import { routeCommand, type CommandMessage } from "./commandRouter.js";
-import { buildStateUpdate, buildNoGameUpdate, type HostFeatures } from "./stateView.js";
+import { buildStateUpdate, buildNoGameUpdate, type HostFeatures, type LeaderboardView } from "./stateView.js";
+import { sealSerialisedState, verifySeal } from "./integrity.js";
 import { type Afterlife, EMPTY_AFTERLIFE, parseAfterlife } from "./afterlife.js";
 import {
   type MobileSettings,
@@ -40,9 +41,9 @@ import {
   unlockedCharacterFor,
 } from "./settings.js";
 
-/** No leaderboard (no key ships in the app), no token cost, no coding achievements. */
+/** The leaderboard (leaderboard.ts; the build injects the key), but no token cost or coding achievements. */
 export const MOBILE_HOST_FEATURES: HostFeatures = {
-  tokenCost: false, leaderboard: false, codingAchievements: false, touchUi: true,
+  tokenCost: false, leaderboard: true, codingAchievements: false, touchUi: true,
   medicineDosesToCure: PHONE_MEDICINE_DOSES_TO_CURE,
 };
 
@@ -76,6 +77,12 @@ export interface SaveFile {
   playedAt: number;
   /** When going to sleep last added a day (ms), for the cooldown. 0 if never. */
   sleepDayAt: number;
+  /**
+   * The leaderboard seal of `pet` (integrity.ts sealSerialisedState), as the
+   * IDEs' state file has. A wrong seal marks the pet "tampered"; none (a save
+   * from before 1.2.4) marks it "unverified", which can still be submitted.
+   */
+  seal?: string;
 }
 
 /** Before "Bring to phone" replaces the pet, the save is copied to this prefix + the time (ms). */
@@ -113,6 +120,19 @@ export interface MobileHostDeps {
   syncLabel?: () => string;
   /** The Sync button was pressed (main.ts runs runPhoneSync). */
   onSyncLink?: () => void;
+  /** The GitHub leaderboard (leaderboard.ts PhoneLeaderboard). Without it the commands are ignored. */
+  leaderboard?: MobileLeaderboard;
+}
+
+/** What MobileHost needs from the leaderboard (leaderboard.ts PhoneLeaderboard). */
+export interface MobileLeaderboard {
+  view(state: PetState): LeaderboardView;
+  /** A webview leaderboard command; false when it isn't one. */
+  handle(command: string, state: PetState | null): boolean;
+  /** The pet just went deathless: take its run off the board. */
+  withdraw(state: PetState): Promise<void>;
+  /** The pet just died: offer to submit it if it was on the live board. */
+  offerSubmit(state: PetState): Promise<void>;
 }
 
 
@@ -138,6 +158,7 @@ export function parseSaveFile(raw: string | null): SaveFile | null {
     highScore: d.highScore ?? null,
     playedAt: typeof d.playedAt === "number" && Number.isFinite(d.playedAt) ? d.playedAt : 0,
     sleepDayAt: typeof d.sleepDayAt === "number" && Number.isFinite(d.sleepDayAt) ? d.sleepDayAt : 0,
+    ...(typeof d.seal === "string" ? { seal: d.seal } : {}),
   };
 }
 
@@ -163,6 +184,8 @@ export class MobileHost {
   get pet(): PetState | null { return this.state; }
   /** When the save was last written (ms). */
   get savedAt(): number { return this.lastSavedAt; }
+  /** This install's id (the save's writerId): the leaderboard's live petRunId. */
+  get installId(): string { return this.writerId; }
   /** When the user last did something with the pet here (ms), 0 if never. */
   get lastPlayedAt(): number { return this.playedAt; }
 
@@ -193,7 +216,7 @@ export class MobileHost {
       this.highScore = save?.highScore ?? null;
       this.afterlife = save?.afterlife ?? EMPTY_AFTERLIFE;
       this.trainer = save?.trainer ? deserialiseTrainer(save.trainer) : null;
-      this.state = save?.pet ? deserialiseState(save.pet) : null;
+      this.state = save?.pet ? verifySeal(deserialiseState(save.pet), save.seal) : null;
       this.lastSavedAt = save?.savedAt ?? 0;
       this.playedAt = save?.playedAt ?? 0;
       this.sleepDayAt = save?.sleepDayAt ?? 0;
@@ -240,6 +263,7 @@ export class MobileHost {
       const before = this.state;
       this.state = tick(this.state, false, false, { ...MOBILE_GAME_CONFIG, ...gameConfigFor(this.settings) }, this.now());
       this.sleepDay(before);
+      this.died(before);
       if (this.now() - this.lastSavedAt >= TICK_SAVE_INTERVAL_MS) { await this.save(); }
       this.broadcast();
     });
@@ -270,15 +294,18 @@ export class MobileHost {
           const before = this.state;
           this.state = result.next;
           this.sleepDay(before);
+          this.died(before);
           this.playedAt = this.now();
           await this.save();
           this.broadcast();
+          if (result.withdrawLeaderboard) { void this.deps.leaderboard?.withdraw(result.next); }
           return;
         }
         case "host":
-          // Only the high score lives with this host. Leaderboard and token-cost
-          // commands don't exist on mobile (their buttons are hidden), so they're ignored.
+          // The high score, Sync and the leaderboard live with this host. Token
+          // cost doesn't exist on mobile (its button is hidden), so it's ignored.
           if (message.command === "sync_link") { this.deps.onSyncLink?.(); return; }
+          if (this.deps.leaderboard?.handle(message.command, this.state)) { return; }
           if (message.command === "reset_high_score") {
             this.highScore = null;
             if (this.state !== null) { this.state = { ...this.state, events: [] }; }
@@ -364,6 +391,13 @@ export class MobileHost {
     this.broadcast();
   }
 
+  /** The pet died on this step: a live-board pet is offered for submission. */
+  private died(before: PetState | null): void {
+    const s = this.state;
+    if (before === null || s === null || !before.alive || s.alive) { return; }
+    void this.deps.leaderboard?.offerSubmit(s);
+  }
+
   private async save(): Promise<void> {
     if (this.state !== null) { this.trainer = this.state.trainer; }
     const savedAt = this.now();
@@ -371,13 +405,18 @@ export class MobileHost {
       schema: SAVE_SCHEMA,
       savedAt,
       writerId: this.writerId,
-      pet: this.state === null ? null : serialiseState(this.state),
+      pet: null,
       trainer: this.trainer,
       afterlife: this.afterlife,
       highScore: this.highScore,
       playedAt: this.playedAt,
       sleepDayAt: this.sleepDayAt,
     };
+    if (this.state !== null) {
+      const pet = serialiseState(this.state) as Record<string, unknown>;
+      file.pet = pet;
+      file.seal = sealSerialisedState(pet);
+    }
     await this.deps.store.set(SAVE_KEY, JSON.stringify(file));
     this.lastSavedAt = savedAt;
     this.deps.onSaved?.(this.state, savedAt);
@@ -406,6 +445,7 @@ export class MobileHost {
       bossAccess: bossAccessForSettings(s),
       socialEnabled: devModeOn(s) && s.devModeSocial,
       syncLabel: this.deps.syncLabel?.() ?? "",
+      ...(this.deps.leaderboard ? { leaderboard: this.deps.leaderboard.view(this.state) } : {}),
       afterlife: this.afterlife,
       afterlifeName: s.afterlifeName,
       hostFeatures: mobileHostFeatures(s),

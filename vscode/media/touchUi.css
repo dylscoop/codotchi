@@ -16,6 +16,12 @@ body.touch-ui #game-screen > .mobile-settings-link,
 body.touch-ui #game-screen > #btn-inventory,
 body.touch-ui #game-screen > #inventory-panel,
 body.touch-ui:not(.touch-show-log) #game-screen > #event-log,
+body.touch-ui #game-screen #rank-display,
+body.touch-ui #game-screen #lb-sign-in-status,
+body.touch-ui #game-screen #btn-sign-in-leaderboard,
+body.touch-ui #game-screen #btn-live-subscribe,
+body.touch-ui #game-screen #live-push-status,
+body.touch-ui #game-screen #btn-view-leaderboard-live,
 body.touch-ui #mg-select #btn-mg-pat {
   display: none !important;
 }

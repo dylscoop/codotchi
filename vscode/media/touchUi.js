@@ -145,6 +145,7 @@
     if (f.shop) { list.push({ id: "shop", icon: "🛒", label: "Shop" }); }
     list.push({ id: "stats", icon: "📊", label: f.levels ? "Stats & levels" : "Stats" });
     list.push({ id: "camera", icon: "📷", label: "Camera" });
+    if (f.leaderboard) { list.push({ id: "leaderboard", icon: "🏆", label: "Leaderboard" }); }
     if (!f.logShown) { list.push({ id: "log", icon: "📜", label: "Log" }); }
     if (f.friends) { list.push({ id: "friends", icon: "🤝", label: "Friends" }); }
     if (f.sync) { list.push({ id: "sync", icon: "🔄", label: "Sync" }); }
@@ -368,6 +369,7 @@
       shop: !btnState("btn-shop").hidden,
       app: !!bridge(),
       logShown: !!prefs().showLog,
+      leaderboard: !body.classList.contains("no-leaderboard"),
     });
     list.forEach(function (a) {
       if (a.id === "feed" && btnState("btn-feed-meal").disabled && btnState("btn-feed-snack").disabled) { a.off = reasonFor("btn-feed-meal"); }
@@ -382,7 +384,7 @@
     page = name;
     sheetBody.replaceChildren();
     sheetBack.classList.toggle("hidden", !name);
-    var pages = { stats: pageStats, friends: pageFriends, shop: pageShop, menu: pageMenu, log: pageLog };
+    var pages = { stats: pageStats, friends: pageFriends, shop: pageShop, menu: pageMenu, log: pageLog, leaderboard: pageLeaderboard };
     if (name && pages[name]) { pages[name](); return; }
     page = null;
     sheetTitle.textContent = lastState && lastState.name ? lastState.name + "'s phone" : "Phone";
@@ -658,6 +660,24 @@
       list.appendChild(b);
     });
     sheetBody.appendChild(list);
+  }
+
+  // Leaderboard: the IDE's sign-in, live-board toggle and rank, shown here
+  // instead of under the pet. sidebar.js keeps them up to date.
+  var LEADERBOARD_IDS = ["rank-display", "lb-sign-in-status", "btn-sign-in-leaderboard", "btn-live-subscribe", "live-push-status"];
+  function pageLeaderboard() {
+    sheetTitle.textContent = "Leaderboard";
+    var s = lastState;
+    var deathless = !!(s && s.leaderboardIneligible === "deathless");
+    sheetBody.appendChild(el("p", "touch-page-hint", deathless
+      ? "This pet is deathless, so it can't go on the leaderboard. Hatch a pet with Leaderboard mode on (Menu → Main menu) to compete."
+      : "Put your pet on the live board to see its rank as it grows. When it dies, submit its run."));
+    var box = el("div", "touch-leaderboard");
+    sheetBody.appendChild(box);
+    LEADERBOARD_IDS.forEach(function (id) { borrow($(id), box); });
+    var view = el("button", "link-btn touch-inline-link", "Open the leaderboard");
+    view.addEventListener("click", function () { $("btn-view-leaderboard-live").click(); });
+    sheetBody.appendChild(view);
   }
 
   // Log: what your pet has been up to.

@@ -48,7 +48,9 @@ or a cable to test it. There's no public beta.
 
 Not in the beta yet: playing with the *same* pet on the IDE and the phone (a
 copy brought to the phone goes its own way).
-There's no leaderboard, token cost or coding achievements on mobile by design.
+There's no token cost or coding achievements on mobile by design. The
+leaderboard is there: hatch with Leaderboard mode on, then use the phone's
+Leaderboard app.
 
 ## One-time setup
 
