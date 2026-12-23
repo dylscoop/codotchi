@@ -118,8 +118,10 @@ ever takes a leaderboard pet's phone copy.
 1. In the IDE, turn on the link:
    - **VS Code:** Settings → search `codotchi.phoneLink.enabled` → tick it,
      and allow the GitHub sign-in it asks for.
-   - **PyCharm:** Settings → Tools → Codotchi → tick **(Beta) Link this pet with
-     the Codotchi phone app**, then enter the code it shows on GitHub.
+     It's in the **Developer** settings, and doesn't need developer mode.
+   - **PyCharm:** Settings → Tools → Codotchi → open **Developer settings** →
+     tick **(Beta, in private testing) Link this pet with the Codotchi phone
+     app**, then enter the code it shows on GitHub.
    The IDE then writes its pet to a **secret gist** on your GitHub account
    ("Codotchi pet sync"), at most every 2 minutes and when the window loses
    focus. Each IDE writes only its own file in it.

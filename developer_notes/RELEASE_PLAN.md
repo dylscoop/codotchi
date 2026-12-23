@@ -17,9 +17,10 @@ Status legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 | Release | Status | Contents |
 |---|---|---|
 | **2.43.x** | `[x]` | IDE builds published as [2.43.1](https://github.com/dylscoop/codotchi/releases/tag/v2.43.1): care animations, faster hatching and live leaderboard controls |
-| **2.44.0** | `[~]` | Scoop Coins, shop, public inventory and five hats are implemented and tested; PR, merge and public IDE release still pending |
-| **2.45.0** | `[ ]` | Friends made public, plus the first friend follow-ups |
-| **2.46.0** | `[ ]` | Sound effects with mute, and art for the secret characters |
+| **2.44.x** | `[x]` | Scoop Coins, shop, public inventory and five hats (2.44.0–2.44.1 merged; 2.44.2 small edits) |
+| **2.45.0** | `[~]` | Cleanup: snake and sheep out of the random pool, ASCII art credits, PyCharm settings freeze and update without restart |
+| **2.46.0** | `[ ]` | Friends made public, plus the first friend follow-ups |
+| **2.47.0** | `[ ]` | Sound effects with mute, and art for the secret characters |
 | **3.0.0** | `[ ]` | Demo videos, launch screenshot, ASCII art credits, final README and listing pass |
 
 Rules for every release:
@@ -102,7 +103,7 @@ never affect leaderboard eligibility.
 | All three dailies (bonus) | 15 | 15 | 25 |
 | Pet evolves | 25 | none | 30 |
 | Achievement unlocked | 25 | none | 50 |
-| Friend visit or Play together (from 2.45) | 3 | 15 | none |
+| Friend visit or Play together (from 2.46) | 3 | 15 | none |
 
 A typical IDE day is about 100–130 coins, with a hard ceiling of about 230. A
 phone day without coding is about 60–90.
@@ -138,28 +139,40 @@ A day buys a couple of consumables, a toy takes about a day, and a hat about
 | Tests | `[x]` | Earning caps, insufficient coins, item and wallet persistence, migration, Kotlin equivalents, and hat ownership and rendering. |
 | Cleanup after playtesting | `[x]` | Grouped Feed / Care / Discipline buttons and a collapsible Shop & Items section; per-game coin rates, no coins for Pat or the exhaustion call, level-up coins; stage toys and decorations with wear, breaking and replacement (old floor decor migrates to the trainer) |
 
-Release status: local VS Code and PyCharm installers have been built and
-verified. Merge the PR and publish the IDE release before starting 2.45.0.
+Release status: merged to `main` as v2.44.0 and v2.44.1.
 
 ---
 
 ## Next steps (PyCharm)
 
-- **Update without restarting.** Installing a new zip over the old one asks
-  for a restart, and the log gives no reason. Add
-  `#com.intellij.ide.plugins.DynamicPlugins` under Help → Diagnostic Tools →
-  Debug Log Settings, install the zip again, stop at the restart prompt and
-  read `idea.log` for why the plugin can't unload (likely the tick timer or
-  the JCEF web view not being disposed). `plugin.xml` itself only uses
-  extension points that support unloading.
-- **Settings page freeze.** `CodotchiConfigurable.createComponent` calls
-  `refreshSignInStatus` (line ~508), which checks the GitHub sign-in on the
-  UI thread; PyCharm logs a SlowOperations error blaming Codotchi. Move the
-  check to a background thread and update the label when it returns.
+- `[ ]` **Update without restarting: known issue (v2.45.1).** In July
+  `idea.log` said "not unload-safe because class loader cannot be unloaded".
+  v2.45.0 cleans up the likely holders (phone-link tasks cancelled in
+  `CodotchiPlugin.dispose`, watcher threads close their `WatchService` and
+  are joined), but installing 2.45.1 over a running 2.45.0 still asked for a
+  restart, and the log gave no reason (no "not unload-safe" line). It was
+  listed under Known issues in the PyCharm README until 2.45.3. Next time:
+  add `#com.intellij.ide.plugins` under Help → Diagnostic Tools → Debug Log
+  Settings, reinstall, cancel the restart and read `idea.log`. Suspects:
+  PyCharm always restarting for an enabled plugin, the JCEF web view, or low
+  memory (many LowMemoryWatcher signals before the install).
+- `[x]` **Settings page freeze (v2.45.0).** The sign-in status check, Sign
+  out and turning on the phone link read or write `PasswordSafe` on a
+  background thread now, and update the label when done.
 
 ---
 
-## 2.45.0: friends made public
+## 2.45.0: cleanup
+
+| Item | Status | Notes |
+|---|---|---|
+| Snake and sheep out of the random pool | `[x]` | `ROTATION_ANIMALS` is cat, dog, classic, kangaroo, dragon; snake and sheep (`LOCKED_ANIMALS`) only come from the `dylscoop` passcode pool |
+| ASCII art credits | `[x]` | See the 3.0.0 gate |
+| PyCharm settings freeze, update without restart | `[x]` / `[~]` | See Next steps (PyCharm) above |
+
+---
+
+## 2.46.0: friends made public
 
 The friends preview (v2.36.0–v2.37.1: CPU friends, gifts, Play together,
 marriage, matchmaker) is behind `codotchi.devModeSocial`.
@@ -174,7 +187,7 @@ real-user visits) stays in [`FUTURE_IDEAS.md`](FUTURE_IDEAS.md).
 
 ---
 
-## 2.46.0: sound and secret characters
+## 2.47.0: sound and secret characters
 
 | Item | Status | Notes |
 |---|---|---|
@@ -187,15 +200,14 @@ real-user visits) stays in [`FUTURE_IDEAS.md`](FUTURE_IDEAS.md).
 ## 3.0.0 gate
 
 - [x] **2.43.x:** [2.43.1 IDE release published](https://github.com/dylscoop/codotchi/releases/tag/v2.43.1).
-- [ ] **2.44.0:** Scoop Coins, shop and hats implemented and tested; merge and publish the IDE release.
-- [ ] **2.45.0:** Make Friends public, agree on the first follow-ups, and publish.
-- [ ] **2.46.0:** Ship sound with mute and dedicated secret-character art.
-- [ ] **ASCII art:** the user is keeping the six sourced pieces (see
-      `packages/core/ASCII_ART_CREDITS.md`). Record the GitHub repo and
-      licence they came from in all four copies of the credits file, then
-      remove the "do not publish" notices (e.g. `opencode-codotchi/README.md`).
-      Only the terminal plugins contain them; VS Code and PyCharm are not
-      affected.
+- [x] **2.44.x:** Scoop Coins, shop and hats merged to `main` (v2.44.0, v2.44.1).
+- [ ] **2.45.0:** Cleanup release (snake/sheep, credits, PyCharm fixes); publish.
+- [ ] **2.46.0:** Make Friends public, agree on the first follow-ups, and publish.
+- [ ] **2.47.0:** Ship sound with mute and dedicated secret-character art.
+- [x] **ASCII art (v2.45.0):** the six sourced pieces are credited in
+      `ASCII_ART_CREDITS.md`, shipped only in the terminal packages (OpenCode,
+      Claude Code, Claude Desktop) and the `ai_usage_codotchi` repo and
+      release notes. The "do not publish" notices are gone.
 - [ ] **Demo videos**, 10–15 s each, recorded by the user: hatching,
       answering a whim, the token-cost bubble, seasons, Deathless /
       Afterlife, the shop and a hat. Embedded in the READMEs as GIF/MP4.

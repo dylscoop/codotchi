@@ -2,7 +2,7 @@
   "name": "codotchi",
   "displayName": "Codotchi",
   "description": "Raise a virtual pet while you code",
-  "version": "2.44.2",
+  "version": "2.45.3",
   "publisher": "dylscoop",
   "license": "MIT",
   "repository": {
@@ -133,33 +133,19 @@
             "description": "Enables attention calls (the pet notifying you when it needs care). When disabled, the entire attention-call mechanic is skipped — no events fire, no cooldowns run, no state counters update.",
             "order": 3
           },
-          "codotchi.attentionCallRate": {
-            "type": "string",
-            "enum": ["fast", "medium", "slow"],
-            "enumDescriptions": [
-              "Fast — the default spawn rate.",
-              "Medium — 1.5× slower than Fast.",
-              "Slow — 2× slower than Fast."
-            ],
-            "default": "fast",
-            "description": "How quickly the random attention calls (cleaning, misbehaviour, gift, play, pat and craving) can spawn. Uses a logarithmic probability curve; this setting scales the curve down to make calls less frequent. After any call, the same call type waits 5 minutes of active time before it can fire again.",
-            "order": 4
-          },
           "codotchi.osNotifications": {
             "type": "boolean",
             "default": true,
             "description": "Send a desktop (OS) notification when your pet falls sick, hunger, happiness or energy hits 0, or health drops below 25 or gets critical, so you see it even when VS Code is minimised. Repeats every 15 minutes while it lasts. Works independently of attention calls.",
-            "order": 5
-          },
-          "codotchi.statusBarEnabled": {
-            "type": "boolean",
-            "default": true,
-            "description": "Show your pet in the status bar (its animal, name and stage; 🤢 when sick, 😴 asleep). While your pet has an attention call active, the item shows a ⚠ and the tooltip says what it wants.",
-            "order": 6
+            "order": 4
           },
           "codotchi.petSize": {
             "type": "string",
-            "enum": ["small", "medium", "large"],
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ],
             "enumDescriptions": [
               "Small — a compact pet.",
               "Medium — the default size.",
@@ -167,42 +153,16 @@
             ],
             "default": "medium",
             "description": "Display size of the pet sprite on the stage.",
-            "order": 7
-          },
-          "codotchi.reducedMotion": {
-            "type": "boolean",
-            "default": false,
-            "description": "Disable all pet animations (walking, jumping, reaction effects). The pet is drawn statically at the centre of the stage. Also respects the OS-level prefers-reduced-motion setting.",
-            "order": 8
-          },
-          "codotchi.enableLevels": {
-            "type": "boolean",
-            "default": true,
-            "markdownDescription": "Show trainer / pet levels, XP, achievements and daily challenges, with their notifications and speech bubbles. Progress is tracked even while this is off, so turning it on later shows everything you've earned.",
-            "order": 9
-          },
-          "codotchi.perWorkspacePet": {
-            "type": "boolean",
-            "default": false,
-            "scope": "window",
-            "description": "Give each workspace its own independent pet. When enabled, state is stored in a workspace-specific file derived from the workspace path. On first enable the current shared pet is copied to the workspace file as the starting point. When disabled, all workspaces share one global pet.",
-            "order": 10
-          },
-          "codotchi.characterPasscode": {
-            "type": "string",
-            "default": "",
-            "description": "Hidden character passcode. Enter the correct passcode to unlock a secret character on the next hatch.",
-            "order": 11
-          },
-          "codotchi.aiMode": {
-            "type": "boolean",
-            "default": true,
-            "description": "AI mode: suppress idle-timer resets from document changes, cursor movement, and tab switches — the three events an AI coding agent fires. Window focus and mouse movement still reset the timer normally. Enable this when you are using an AI agent to avoid the agent's edits keeping your pet perpetually active.",
-            "order": 12
+            "order": 5
           },
           "codotchi.stageHeight": {
             "type": "string",
-            "enum": ["compact", "normal", "tall", "extraTall"],
+            "enum": [
+              "compact",
+              "normal",
+              "tall",
+              "extraTall"
+            ],
             "enumDescriptions": [
               "Compact (150 px) — a shorter stage that leaves more room for the rest of the panel.",
               "Normal (180 px) — the default stage height.",
@@ -211,21 +171,35 @@
             ],
             "default": "normal",
             "description": "Height of the pet stage (the area your pet walks around in). The stage scales with the sidebar width, so the on-screen height is proportional to these sizes.",
-            "order": 13
+            "order": 6
           },
-          "codotchi.tokenCostSources": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": ["claudeCode", "openCode", "copilot"]
-            },
-            "default": ["claudeCode", "openCode"],
-            "description": "Which sources contribute to the 'Today's Token Cost' bubble. 'claudeCode' and 'openCode' report a dollar cost from local usage logs. 'copilot' reports a GitHub Copilot premium-request quota percentage (no API key needed — you'll be prompted to sign in to GitHub via VS Code's built-in authentication the first time). Select any combination, e.g. just ['copilot'], or all three to show everything at once.",
-            "order": 14
+          "codotchi.fontSize": {
+            "type": "string",
+            "enum": [
+              "small",
+              "normal",
+              "large"
+            ],
+            "default": "normal",
+            "description": "Font size used in the Codotchi sidebar panel.",
+            "order": 7
+          },
+          "codotchi.reducedMotion": {
+            "type": "boolean",
+            "default": false,
+            "description": "Disable all pet animations (walking, jumping, reaction effects). The pet is drawn statically at the centre of the stage. Also respects the OS-level prefers-reduced-motion setting.",
+            "order": 8
           },
           "codotchi.background": {
             "type": "string",
-            "enum": ["plain", "ordered", "spring", "summer", "autumn", "winter"],
+            "enum": [
+              "plain",
+              "ordered",
+              "spring",
+              "summer",
+              "autumn",
+              "winter"
+            ],
             "enumDescriptions": [
               "Pet colour with a plain dark ground strip — no sky or scenery.",
               "Season from the real month, sky from the real clock (blends through sunrise, a pastel morning, sunset and night).",
@@ -236,22 +210,15 @@
             ],
             "default": "ordered",
             "description": "Background theme for the pet canvas.",
-            "order": 15
-          },
-          "codotchi.backgroundStyle": {
-            "type": "string",
-            "enum": ["scenic", "legacy"],
-            "enumDescriptions": [
-              "Pixel-art scenery: trees, props, a blended sky, weather and visitors. Default.",
-              "The pre-2.25 look: a flat time-of-day tint, a ground strip and a few seasonal props. Background opacity and animations do not apply."
-            ],
-            "default": "scenic",
-            "description": "Drawing style for the background. Both styles follow the Background season choice.",
-            "order": 16
+            "order": 9
           },
           "codotchi.backgroundOpacity": {
             "type": "string",
-            "enum": ["subtle", "medium", "vivid"],
+            "enum": [
+              "subtle",
+              "medium",
+              "vivid"
+            ],
             "enumDescriptions": [
               "Soft scene (about 55% by day) so the pet stands out most.",
               "Lightly softened scene (about 90% by day). Default.",
@@ -259,127 +226,186 @@
             ],
             "default": "medium",
             "description": "How strongly the background scene shows behind your pet. Lower settings fade it toward the pet's backdrop colour, mostly by day; the plain background is unaffected.",
-            "order": 17
-          },
-          "codotchi.backgroundAnimations": {
-            "type": "boolean",
-            "default": true,
-            "description": "Animate the background: drifting clouds, twinkling stars, fairy lights, falling petals and leaves, showers, snowfall and passing critters. Turn off for a still scene. Reduced motion also turns these off.",
-            "order": 18
+            "order": 10
           },
           "codotchi.southernHemisphere": {
             "type": "boolean",
             "default": false,
             "description": "Use southern-hemisphere seasons for the background: December to February is summer, with a summer Christmas tree in December. A kangaroo always uses southern seasons.",
-            "order": 19
+            "order": 11
           },
-          "codotchi.fontSize": {
+          "codotchi.tokenCostSources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "claudeCode",
+                "openCode",
+                "copilot"
+              ]
+            },
+            "default": [
+              "claudeCode",
+              "openCode"
+            ],
+            "description": "Which sources contribute to the 'Today's Token Cost' bubble. 'claudeCode' and 'openCode' report a dollar cost from local usage logs. 'copilot' reports a GitHub Copilot premium-request quota percentage (no API key needed — you'll be prompted to sign in to GitHub via VS Code's built-in authentication the first time). Select any combination, e.g. just ['copilot'], or all three to show everything at once.",
+            "order": 12
+          }
+        }
+      },
+      {
+        "title": "Advanced",
+        "order": 2,
+        "properties": {
+          "codotchi.aiMode": {
+            "type": "boolean",
+            "default": true,
+            "description": "AI mode: suppress idle-timer resets from document changes, cursor movement, and tab switches — the three events an AI coding agent fires. Window focus and mouse movement still reset the timer normally. Enable this when you are using an AI agent to avoid the agent's edits keeping your pet perpetually active.",
+            "order": 1
+          },
+          "codotchi.enableLevels": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show trainer / pet levels, XP, achievements and daily challenges, with their notifications and speech bubbles. Progress is tracked even while this is off, so turning it on later shows everything you've earned.",
+            "order": 2
+          },
+          "codotchi.statusBarEnabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show your pet in the status bar (its animal, name and stage; 🤢 when sick, 😴 asleep). While your pet has an attention call active, the item shows a ⚠ and the tooltip says what it wants.",
+            "order": 3
+          },
+          "codotchi.perWorkspacePet": {
+            "type": "boolean",
+            "default": false,
+            "scope": "window",
+            "description": "Give each workspace its own independent pet. When enabled, state is stored in a workspace-specific file derived from the workspace path. On first enable the current shared pet is copied to the workspace file as the starting point. When disabled, all workspaces share one global pet.",
+            "order": 4
+          },
+          "codotchi.characterPasscode": {
             "type": "string",
-            "enum": ["small", "normal", "large"],
-            "default": "normal",
-            "description": "Font size used in the Codotchi sidebar panel.",
-            "order": 20
+            "default": "",
+            "description": "Hidden character passcode. Enter the correct passcode to unlock a secret character on the next hatch.",
+            "order": 5
+          },
+          "codotchi.attentionCallRate": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "medium",
+              "slow"
+            ],
+            "enumDescriptions": [
+              "Fast — the default spawn rate.",
+              "Medium — 1.5× slower than Fast.",
+              "Slow — 2× slower than Fast."
+            ],
+            "default": "fast",
+            "description": "How quickly the random attention calls (cleaning, misbehaviour, gift, play, pat and craving) can spawn. Uses a logarithmic probability curve; this setting scales the curve down to make calls less frequent. After any call, the same call type waits 5 minutes of active time before it can fire again.",
+            "order": 6
           },
           "codotchi.idleThresholdSeconds": {
             "type": "integer",
             "default": 120,
             "minimum": 10,
             "description": "Seconds of no IDE activity before the pet is considered idle (stats decay at 5% of the normal rate and the pet cannot lose health). Default: 120 seconds (2 minutes).",
-            "order": 21
+            "order": 7
           },
           "codotchi.idleDeepThresholdSeconds": {
             "type": "integer",
             "default": 600,
             "minimum": 30,
             "description": "Seconds of sustained idle before entering deep idle (aging stops; as in regular idle, the pet cannot lose health). Default: 600 seconds (10 minutes).",
-            "order": 22
+            "order": 8
           },
           "codotchi.idleResetOnDocumentChange": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when any document is changed (keystrokes, AI agent edits, etc.). Suppressed automatically when codotchi.aiMode is enabled.",
-            "order": 23
+            "order": 9
           },
           "codotchi.idleResetOnCursorMovement": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the text editor cursor moves or the selection changes. Suppressed automatically when codotchi.aiMode is enabled.",
-            "order": 24
+            "order": 10
           },
           "codotchi.idleResetOnTabSwitch": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the active editor tab changes. Suppressed automatically when codotchi.aiMode is enabled.",
-            "order": 25
+            "order": 11
           },
           "codotchi.idleResetOnWindowFocus": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the VS Code window gains focus (e.g. you switch back to VS Code from another app). Never suppressed by aiMode.",
-            "order": 26
+            "order": 12
           },
           "codotchi.idleResetOnMouseMovement": {
             "type": "boolean",
             "default": true,
             "description": "Reset the idle timer when the mouse moves inside the Codotchi sidebar panel (throttled to once per 30 seconds). Never suppressed by aiMode.",
-            "order": 27
-          },
-          "codotchi.leaderboard.autoRefresh": {
-            "type": "boolean",
-            "default": true,
-            "description": "Show a one-time notification about the leaderboard when your pet first dies. The leaderboard page also auto-refreshes every hour when left open in a browser — this can be disabled directly on the leaderboard page.",
-            "order": 28
+            "order": 13
           },
           "codotchi.leaderboard.livePush": {
             "type": "boolean",
             "default": false,
             "description": "When enabled via the sidebar toggle button, pushes your pet's current age to the leaderboard while it is alive, as often as Live Push Interval Minutes says. Requires a GitHub sign-in (prompted on first push).",
-            "order": 29
+            "order": 14
           },
           "codotchi.leaderboard.livePushIntervalMinutes": {
             "type": "number",
-            "enum": [10, 30, 60],
-            "enumDescriptions": ["Every 10 minutes", "Every 30 minutes", "Every 60 minutes"],
+            "enum": [
+              10,
+              30,
+              60
+            ],
+            "enumDescriptions": [
+              "Every 10 minutes",
+              "Every 30 minutes",
+              "Every 60 minutes"
+            ],
             "default": 30,
             "description": "How often a subscribed pet's live progress is sent to the leaderboard.",
-            "order": 30
-          },
-          "codotchi.phoneLink.enabled": {
-            "type": "boolean",
-            "default": false,
-            "markdownDescription": "(Beta) Show this pet in the Codotchi phone app. After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account, which the phone app reads. Asks for a GitHub sign-in with the `gist` scope only. While it's on, **Sync with phone** under your pet keeps it in step with the phone: whichever copy you played with last wins. VS Code also syncs by itself when it starts, when its window comes to the front and every 2 minutes (see **Auto-sync**). It takes the phone's copy only when that was played with later; it asks the first time and keeps a backup. A leaderboard pet never takes it.",
-            "order": 31
-          },
-          "codotchi.phoneLink.autoSync": {
-            "type": "boolean",
-            "default": true,
-            "markdownDescription": "(Beta) While `#codotchi.phoneLink.enabled#` is on, sync with the phone by itself: when VS Code starts, when its window comes to the front, and every 2 minutes while it's in front. It only acts when the phone's copy of your pet was played with later, and stays quiet otherwise. Turn it off to sync only with the **Sync with phone** button.",
-            "order": 32
+            "order": 15
           }
         }
       },
       {
         "title": "Developer",
-        "order": 2,
+        "order": 3,
         "properties": {
+          "codotchi.phoneLink.enabled": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "(Beta, in private testing — doesn't need developer mode) Show this pet in the Codotchi phone app. After each save (at most every 2 minutes) the pet is written to a secret gist on your GitHub account, which the phone app reads. Asks for a GitHub sign-in with the `gist` scope only. While it's on, **Sync with phone** under your pet keeps it in step with the phone: whichever copy you played with last wins. VS Code also syncs by itself when it starts, when its window comes to the front and every 2 minutes (see **Auto-sync**). It takes the phone's copy only when that was played with later; it asks the first time and keeps a backup. A leaderboard pet never takes it.",
+            "order": 1
+          },
+          "codotchi.phoneLink.autoSync": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "(Beta) While `#codotchi.phoneLink.enabled#` is on, sync with the phone by itself: when VS Code starts, when its window comes to the front, and every 2 minutes while it's in front. It only acts when the phone's copy of your pet was played with later, and stays quiet otherwise. Turn it off to sync only with the **Sync with phone** button.",
+            "order": 2
+          },
           "codotchi.devModeEnabled": {
             "type": "boolean",
             "default": false,
             "description": "(Developer) Check to enable developer mode. Requires the developer passcode to also be set correctly. In developer mode the pet cannot die (health is floored at 1), it ages faster, and high scores are not recorded.",
-            "order": 1
+            "order": 3
           },
           "codotchi.developerPasscode": {
             "type": "string",
             "default": "",
             "description": "(Developer) Developer passcode. Also requires 'Developer Mode Enabled' (codotchi.devModeEnabled) to be checked to activate dev mode.",
-            "order": 2
+            "order": 4
           },
           "codotchi.devModeAgingMultiplier": {
             "type": "integer",
             "default": 10,
             "minimum": 1,
             "description": "(Developer) Aging speed multiplier applied when developer mode is active. Default: 10 (10× faster than normal).",
-            "order": 3
+            "order": 5
           },
           "codotchi.devModeHealthFloor": {
             "type": "integer",
@@ -387,25 +413,25 @@
             "minimum": 0,
             "maximum": 100,
             "description": "(Developer) Minimum health value enforced when developer mode is active. Default: 1 (pet cannot die). Set to 0 to allow the pet to die normally even in dev mode — useful for testing the death flow.",
-            "order": 4
+            "order": 6
           },
           "codotchi.devModeBossBattle": {
             "type": "boolean",
             "default": false,
             "description": "(Developer) Show the Boss Battle mini-game (a preview). Only works while developer mode is active. A boss appears at pet levels 3, 5, 10 and every 5 after that.",
-            "order": 5
+            "order": 7
           },
           "codotchi.devModeBossBattleAlways": {
             "type": "boolean",
             "default": false,
             "description": "(Developer) Boss Battle is always available, even with no boss unlocked, so it can be tested. Needs 'Dev Mode Boss Battle' and developer mode.",
-            "order": 6
+            "order": 8
           },
           "codotchi.devModeSocial": {
             "type": "boolean",
             "default": false,
             "description": "(Developer) Friends, marriage and generations (a preview). Only works while developer mode is active. A CPU friend visits pets from the child stage; at Partner friendship an adult can marry; the matchmaker visits unmarried seniors.",
-            "order": 7
+            "order": 9
           }
         }
       }

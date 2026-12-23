@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.44.2</version>
+    <version>2.45.3</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -59,8 +59,12 @@ Visit <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotch
   <li><b>Seasonal scenes</b> — Follow the season and time of day, or pick a fixed background.</li>
   <li><b>Leaderboard</b> — Opt in with GitHub to share your scores.</li>
   <li><b>Saved progress</b> — Resume where you left off.</li>
-  <li><b>Settings</b> — Adjust appearance, alerts, and idle behaviour in Settings → Tools → Codotchi.</li>
 </ul>
+
+<h2>Customise your pet</h2>
+<p>Open <b>Settings → Tools → Codotchi</b> to change your pet's size, the stage, the background, alerts and which
+token costs to show. Less common options, such as AI mode, idle detection, levels and the status bar, are under
+<b>Advanced</b>.</p>
 
 <h2>Deathless mode</h2>
 <p>New pets hatch in <b>Deathless mode</b>. Health stays at 1 or above, so neglect won't kill them. They can still
@@ -138,12 +142,10 @@ settings.</p>
 <h2>More</h2>
 <h3>Levels &amp; Achievements</h3>
 <p>You and your pet earn levels as you code and care for it, and you can unlock achievements and take on daily challenges.
-On by default; to hide them, turn off <b>Settings → Tools → Codotchi → Levels, achievements and daily challenges</b>.</p>
-<h3>Show your pet on your phone (beta)</h3>
-<p>A beta feature for the Codotchi phone app beta, off by default. Turn on <b>Settings → Tools → Codotchi →
-(Beta) Link this pet with the Codotchi phone app</b> and sign in with GitHub to have your pet written to a secret gist
-on your GitHub account (at most every 2 minutes), where the phone app can show it. Press <b>Sync with phone</b> under your pet to keep it in step with the phone: whichever copy you played with last wins. <b>Auto-sync</b> (<b>(Beta) Auto-sync with the phone</b>, on by default) does the same by itself when the IDE starts, when its window comes to the front and every 2 minutes, and only acts when the phone's copy was played with later. The IDE asks the first time it takes the phone's copy and keeps a backup of your save, and a leaderboard pet never takes it. Turn it off to stop, and delete the gist on GitHub at
-any time.</p>
+On by default; to hide them, turn off <b>Levels, achievements and daily challenges</b> under <b>Settings → Tools → Codotchi → Advanced</b>.</p>
+<h3>Show your pet on your phone (private beta)</h3>
+<p>The Codotchi phone app is in private testing and isn't available yet. The phone link settings are under
+<b>Settings → Tools → Codotchi → Developer settings</b>, and they work without developer mode.</p>
 
 <hr/>
 <p><em>"Grow your best pet by writing your best code."</em></p>
@@ -152,6 +154,8 @@ any time.</p>
 
 <p><b>GitHub:</b> <a href="https://github.com/dylscoop/codotchi">github.com/dylscoop/codotchi</a></p>
 
+<p>Something not working? <a href="https://github.com/dylscoop/codotchi/issues">Raise a GitHub issue</a>.</p>
+
 <h3>Codotchi Sprites</h3>
 
 <p>Want to see a new sprite in the game? Send a drawn sprite or request one to be added — a passcode will be given every time one gets implemented.</p>
@@ -159,6 +163,23 @@ any time.</p>
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>2.45.3</h3>
+<ul>
+  <li>The settings page is tidier: common settings stay at the top, and less common ones are under <b>Advanced</b>.</li>
+  <li>Removed the <b>Background style</b> (legacy look), <b>Animate the background</b> and <b>Text colour</b> settings. <b>Reduced motion</b> still stills the background.</li>
+</ul>
+<h3>2.45.2</h3>
+<ul>
+  <li>The <b>Play</b> dropdown stays open after a game, so you can pick another one straight away.</li>
+</ul>
+<h3>2.45.0</h3>
+<ul>
+  <li><b>Hatch!</b> now asks before replacing a pet that's still alive.</li>
+  <li>When your pet brings you a gift, it sometimes finds a toy (1 in 20) or, rarely, a decoration (1 in 100) and puts it in your bag.</li>
+  <li>Snake and sheep no longer hatch at random. They're now secret pets, found only behind a character passcode.</li>
+  <li>The Codotchi settings page no longer freezes while it checks your GitHub sign-in.</li>
+  <li>Codotchi now cleans up its background tasks when unloaded. Updating still needs a restart (see Known issues).</li>
+</ul>
 <h3>2.44.2</h3>
 <ul>
   <li>Decorations on the stage now show all the time, not only while a snack is out.</li>

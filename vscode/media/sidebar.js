@@ -330,11 +330,8 @@
   if (window.backgroundArt && window.backgroundArt.setSouthernHemisphere) {
     window.backgroundArt.setSouthernHemisphere(SOUTHERN_HEMISPHERE);
   }
-  // codotchi.backgroundStyle — "scenic" (pixel-art scenery) or "legacy" (the pre-2.25 tint and props)
-  const BG_STYLE = (document.body && document.body.dataset && document.body.dataset.backgroundStyle) || "scenic";
-  // codotchi.backgroundAnimations — false (or reduced motion) draws a still background
-  const BG_ANIMATE = !REDUCED_MOTION &&
-    !(document.body && document.body.dataset && document.body.dataset.backgroundAnimations === "false");
+  // Reduced motion draws a still background
+  const BG_ANIMATE = !REDUCED_MOTION;
 
   // ── Animation state ──────────────────────────────────────────────────────
 
@@ -430,7 +427,11 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     });
   });
 
-  startBtn.addEventListener("click", function () {
+  // Hatching replaces a pet that is still alive, so ask first.
+  const hatchConfirm     = document.getElementById("hatch-confirm");
+  const hatchConfirmText = document.getElementById("hatch-confirm-text");
+
+  function postNewGame() {
     // The pet is named after it hatches; the egg starts with the default name
     const name = (petNameInput && petNameInput.value.trim()) || setupDefaultName;
     pendingNewGame = true;
@@ -441,6 +442,28 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       leaderboardMode: setupLeaderboardMode.checked,
       heir: heirAvailable(lastState) && !!(setupHeir && setupHeir.checked),
     });
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (lastState && lastState.alive && !lastState.needs_new_game) {
+      hatchConfirmText.textContent = "This replaces " + (lastState.name || "your pet") +
+        ", who is still alive. Hatch a new egg anyway?";
+      hatchConfirm.classList.remove("hidden");
+      startBtn.classList.add("hidden");
+      return;
+    }
+    postNewGame();
+  });
+
+  document.getElementById("btn-hatch-yes").addEventListener("click", function () {
+    hatchConfirm.classList.add("hidden");
+    startBtn.classList.remove("hidden");
+    postNewGame();
+  });
+
+  document.getElementById("btn-hatch-cancel").addEventListener("click", function () {
+    hatchConfirm.classList.add("hidden");
+    startBtn.classList.remove("hidden");
   });
 
   // ── Social buttons (v2.36.0) ─────────────────────────────────────────────
@@ -595,7 +618,6 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   function setInventoryOpen(open) {
     inventoryPanel.classList.toggle("hidden", !open);
     inventoryButton.setAttribute("aria-expanded", String(open));
-    inventoryButton.textContent = "Shop & Items 🎒 " + (open ? "▾" : "▸");
     if (open && lastState) { itemsKey = ""; renderItems(lastState); renderShop(lastState); }
   }
   inventoryButton.addEventListener("click", function () {
@@ -606,6 +628,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
   var actionGroups = Array.prototype.slice.call(document.querySelectorAll(".action-group"));
   var mgSelect = document.getElementById("mg-select");
   var playMenu = document.getElementById("group-play");
+  /** A game started from the Play dropdown returns to it when you tap OK on the result. */
+  var playMenuAfterGame = false;
 
   /** Put the game list back in the game panels (for Play together and the games themselves). */
   function restoreMgSelect() {
@@ -639,9 +663,20 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
       setActionGroup(button.getAttribute("aria-expanded") === "true" ? null : group);
     });
   });
-  // Picking a game from the Play dropdown opens the game panels as before
+  // Picking a game from the Play dropdown opens the game panels as before;
+  // Pat and Today's Token Cost act straight away and leave the dropdown open
   mgSelect.addEventListener("click", function (e) {
-    if (mgSelect.parentNode !== playMenu || !e.target.closest("button")) { return; }
+    var button = e.target.closest("button");
+    if (mgSelect.parentNode !== playMenu || !button) { return; }
+    if (button.id === "btn-mg-pat" || button.id === "btn-mg-cost") {
+      e.stopPropagation();
+      vscode.postMessage({ command: button.id === "btn-mg-pat" ? "pat" : "token_cost" });
+      // A 2 s cooldown so they can't be spammed
+      button.disabled = true;
+      setTimeout(function () { button.disabled = false; }, 2000);
+      return;
+    }
+    playMenuAfterGame = true;
     setActionGroup(null);
     restoreMgSelect();
     showMgOverlay();
@@ -1130,6 +1165,8 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (name === "setup" && currentScreen !== "setup") {
       hatchModeChanged = false;
       setupLeaderboardMode.checked = leaderboardModeByDefault;
+      hatchConfirm.classList.add("hidden");
+      startBtn.classList.remove("hidden");
     }
     currentScreen = name;
     setupScreen.classList.toggle("hidden", name !== "setup");
@@ -1202,6 +1239,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     mgPanels.classList.remove("hidden");
   }
   function hideMgOverlay() {
+    playMenuAfterGame = false;
     mgPanels.classList.add("hidden");
     btnGrid.classList.remove("hidden");
     mgClear();
@@ -1268,7 +1306,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     hideMgOverlay();
   });
   document.getElementById("btn-mg-ok").addEventListener("click", function () {
+    var reopen = playMenuAfterGame;
     hideMgOverlay();
+    // Leave the Play dropdown open after a game, unless the pet can't play now
+    if (reopen && lastState && !lastState.sick && lastState.energy >= PAT_ENERGY_COST) {
+      setActionGroup("play");
+    }
   });
 
   /**
@@ -3834,7 +3877,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     var h = Math.max(14 * p, Math.ceil((catH * 1.1) / p) * p);
     var x = 4;
     var bg = window.backgroundArt;
-    if (bg && bg.layout && bg.getActiveSeason && BG_STYLE !== "legacy") {
+    if (bg && bg.layout && bg.getActiveSeason) {
       var season = bg.getActiveSeason(BG_MODE, new Date());
       if (season !== "plain") {
         var scene = bg.layout(season, spriteCanvas.width, spriteCanvas.height,
@@ -4532,6 +4575,12 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     if (mgLrBtn) { mgLrBtn.textContent = playsDogGames(state) ? "Tug-of-War" : playsBoxing(state) ? "Boxing"
                                  : playsLaser(state) ? "Laser Pointer" : "Left / Right"; }
     updateBossButton(state);
+
+    // Too tired (or sick) to play: the Play dropdown closes on its own
+    if (mgSelect.parentNode === playMenu && !playMenu.classList.contains("hidden") &&
+        (state.sick || state.energy < PAT_ENERGY_COST)) {
+      setActionGroup(null);
+    }
 
     // Reset position when a brand-new or just-loaded pet first appears
     if (!lastState || !lastState.alive) {
@@ -5708,7 +5757,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
 
   /** The cat has a cat tree in place of the edge tree (scenic background only). */
   function hasCatTree(state) {
-    return !!(state && state.spriteType === "cat" && state.stage !== "egg" && BG_STYLE !== "legacy");
+    return !!(state && state.spriteType === "cat" && state.stage !== "egg");
   }
 
   /** The cat tree's box on the stage right now ({x, y, w, h, p}), or null when there is none. */
@@ -5798,9 +5847,7 @@ let lastDailies   = null;   // today's challenges + streak (dailiesView() from t
     spriteCtx.fillRect(0, 0, W, H);
 
     // Sky, scenery, ground and weather (backgroundArt.js)
-    if (window.backgroundArt && BG_STYLE === "legacy") {
-      window.backgroundArt.drawLegacyBackground(spriteCtx, W, H, BG_MODE, new Date(), background);
-    } else if (window.backgroundArt) {
+    if (window.backgroundArt) {
       window.backgroundArt.drawBackground(spriteCtx, W, H, BG_MODE, new Date(),
                                           { opacity: BG_OPACITY, backdrop: background, animate: BG_ANIMATE,
                                             catTree: hasCatTree(state) });

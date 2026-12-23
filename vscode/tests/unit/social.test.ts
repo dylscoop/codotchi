@@ -29,6 +29,9 @@ import {
   ITEM_TOY_HAPPINESS,
   MAX_ITEMS,
   MINIGAME_WINS_PER_ITEM,
+  GIFT_TOY_CHANCE,
+  GIFT_DECOR_CHANCE,
+  rollGiftItem,
   FRIENDSHIP_PER_GIFT_KIND,
   MAX_FRIENDS,
   NEW_FRIEND_CHANCE,
@@ -370,6 +373,17 @@ describe("items", () => {
     assert.deepEqual(useItem(base, "apple").events, ["item_refused"]);
     assert.deepEqual(useItem({ ...base, sleeping: true }, "fish").events, ["item_refused"]);
     assert.match(itemActionMessage(ate, "fish"), /ate the fish/);
+  });
+
+  it("a gift call brings a decoration 1% and a toy 5% of the time, from the catalogue", () => {
+    assert.equal(GIFT_DECOR_CHANCE, 0.01);
+    assert.equal(GIFT_TOY_CHANCE, 0.05);
+    const kindOf = (id: string | null) => ITEM_CATALOG.find((i) => i.id === id)?.kind;
+    const seq = (...v: number[]) => { let i = 0; return () => v[i++]; };
+    assert.equal(kindOf(rollGiftItem(seq(0.005, 0))), "decor");
+    assert.equal(kindOf(rollGiftItem(seq(0.05, 0.99))), "toy");
+    assert.equal(rollGiftItem(seq(0.07)), null);
+    assert.equal(rollGiftItem(seq(0.5)), null);
   });
 
   it("every MINIGAME_WINS_PER_ITEM minigame wins finds an item", () => {

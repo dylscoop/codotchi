@@ -16,9 +16,8 @@ Raises your codotchi in the terminal alongside your coding session.
 
 ## Install
 
-**v2.40.2 development notice:** the selected ASCII art's software-redistribution
-permissions are not yet established. See [sources, credits and release blocker](ASCII_ART_CREDITS.md).
-Do not publish this development package until permissions are resolved.
+The terminal pets use ASCII art by the artists credited in
+[ASCII art credits](ASCII_ART_CREDITS.md).
 
 Pick **one** option. Full guide (update, uninstall, troubleshooting, IDE cost
 sync): [main README](https://github.com/dylscoop/codotchi#opencode).

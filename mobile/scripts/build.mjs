@@ -59,11 +59,9 @@ const SETTINGS = {
   idleResetOnMouseMovement: "true",
   petSize: "medium",
   background: "ordered",
-  backgroundStyle: "scenic",
   backgroundOpacity: "medium",
-  backgroundAnimations: "true",
   southernHemisphere: "false",
-  // No leaderboard on mobile.
+  // A new game is a normal pet; Leaderboard mode is picked on the new-game screen.
   leaderboardModeByDefault: "false",
 };
 

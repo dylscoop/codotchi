@@ -165,14 +165,11 @@ class CodotchiBrowserPanel(
     private fun buildHtml(): String {
         val settings      = ApplicationManager.getApplication().getService(CodotchiSettings::class.java)
         val fontSizeClass = "font-${settings?.fontSize ?: "normal"}"
-        val textColor     = settings?.textColor ?: "#cccccc"
         val stageHeight      = stageHeightPx(settings?.stageHeight)
         val reducedMotion    = settings?.reducedMotion ?: false
         val petSize          = settings?.petSize ?: "medium"
         val background       = settings?.background ?: "ordered"
-        val backgroundStyle      = settings?.backgroundStyle ?: "scenic"
         val backgroundOpacity    = settings?.backgroundOpacity ?: "medium"
-        val backgroundAnimations = settings?.backgroundAnimations ?: true
         val southernHemisphere   = settings?.southernHemisphere ?: false
 
         val cssText                  = loadResource("/webview/sidebar.css")
@@ -195,9 +192,7 @@ class CodotchiBrowserPanel(
         html = html.replace("{{reducedMotion}}", reducedMotion.toString())
         html = html.replace("{{petSize}}", petSize)
         html = html.replace("{{background}}", background)
-        html = html.replace("{{backgroundStyle}}", backgroundStyle)
         html = html.replace("{{backgroundOpacity}}", backgroundOpacity)
-        html = html.replace("{{backgroundAnimations}}", backgroundAnimations.toString())
         html = html.replace("{{southernHemisphere}}", southernHemisphere.toString())
         html = html.replace("{{idleResetOnMouseMovement}}", "true")
         html = html.replace("{{leaderboardModeByDefault}}", (settings?.leaderboardModeByDefault == true).toString())
@@ -208,14 +203,9 @@ class CodotchiBrowserPanel(
         html = html.replace(Regex("""<meta\s[^>]*Content-Security-Policy[^>]*>"""), "")
 
         // Inline CSS — replace <link rel="stylesheet" href="{{cssUri}}" />
-        // Append a colour override so user preference takes precedence over
-        // the CSS default without touching the shared webview CSS file.
-        val colorOverride = """
-            body { color: $textColor !important; }
-        """.trimIndent()
         html = html.replace(
             """<link rel="stylesheet" href="{{cssUri}}" />""",
-            "<style>\n$cssText\n$colorOverride\n</style>"
+            "<style>\n$cssText\n</style>"
         )
 
         // The shared shim (vscode/media/hostShim.js) supplies acquireVsCodeApi and

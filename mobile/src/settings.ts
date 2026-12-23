@@ -22,9 +22,7 @@ export interface MobileSettings {
   petSize: "small" | "medium" | "large";
   stageHeight: "compact" | "normal" | "tall" | "extraTall";
   background: "plain" | "ordered" | "spring" | "summer" | "autumn" | "winter";
-  backgroundStyle: "scenic" | "legacy";
   backgroundOpacity: "subtle" | "medium" | "vivid";
-  backgroundAnimations: boolean;
   southernHemisphere: boolean;
   reducedMotion: boolean;
   // Gameplay
@@ -72,9 +70,7 @@ export const DEFAULT_SETTINGS: MobileSettings = {
   petSize: "medium",
   stageHeight: "normal",
   background: "ordered",
-  backgroundStyle: "scenic",
   backgroundOpacity: "medium",
-  backgroundAnimations: true,
   southernHemisphere: false,
   reducedMotion: false,
   enableAttentionCalls: true,
@@ -109,7 +105,6 @@ export const SETTING_CHOICES: { [K in keyof MobileSettings]?: readonly string[] 
   petSize: ["small", "medium", "large"],
   stageHeight: ["compact", "normal", "tall", "extraTall"],
   background: ["plain", "ordered", "spring", "summer", "autumn", "winter"],
-  backgroundStyle: ["scenic", "legacy"],
   backgroundOpacity: ["subtle", "medium", "vivid"],
   attentionCallRate: ["fast", "medium", "slow"],
   widgetBackground: ["scene", "dark", "none"],
@@ -119,8 +114,8 @@ export const SETTING_CHOICES: { [K in keyof MobileSettings]?: readonly string[] 
 
 /** Settings that sidebar.js only reads at page load: changing one reloads the page. */
 export const DISPLAY_KEYS: readonly (keyof MobileSettings)[] = [
-  "fontSize", "petSize", "stageHeight", "background", "backgroundStyle",
-  "backgroundOpacity", "backgroundAnimations", "southernHemisphere", "reducedMotion",
+  "fontSize", "petSize", "stageHeight", "background",
+  "backgroundOpacity", "southernHemisphere", "reducedMotion",
 ];
 
 /** Read stored settings, falling back to the default for anything missing or invalid. */
@@ -187,9 +182,7 @@ export function displayAttributes(s: MobileSettings): { bodyClass: string; data:
       reducedMotion: String(s.reducedMotion),
       petSize: s.petSize,
       background: s.background,
-      backgroundStyle: s.backgroundStyle,
       backgroundOpacity: s.backgroundOpacity,
-      backgroundAnimations: String(s.backgroundAnimations),
       southernHemisphere: String(s.southernHemisphere),
     },
     stageHeightPx: stageHeightPx(s.stageHeight),

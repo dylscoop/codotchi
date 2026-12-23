@@ -9,7 +9,6 @@ import com.intellij.openapi.components.*
  * Fields:
  *  - [afterlifeName]          : the user's name for their local Afterlife of buried pets (default "Afterlife")
  *  - [fontSize]               : "small" | "normal" | "large"  — maps to CSS body class
- *  - [textColor]              : CSS hex colour string           — injected as body colour override
  *  - [enableAttentionCalls]   : whether to show balloon notifications for attention calls
  *  - [osNotifications]        : desktop (OS) notification when hunger, happiness or energy hits 0, or health < 25 (default true)
  *  - [phoneLinkEnabled]       : (beta) write the pet to a secret sync gist for the phone app, view-only there (default false)
@@ -37,9 +36,7 @@ import com.intellij.openapi.components.*
  *  - [idleResetOnWindowFocus]     : reset idle timer when IDE window gains focus (default true)
  *  - [idleResetOnMouseMovement]   : reset idle timer on mouse movement in the sidebar (default true)
  *  - [background]                 : "plain" | "ordered" | "spring" | "summer" | "autumn" | "winter" (default "ordered")
- *  - [backgroundStyle]            : "scenic" | "legacy" — pixel-art scenery or the pre-2.25 look (default "scenic")
  *  - [backgroundOpacity]          : "subtle" | "medium" | "vivid" — how strongly the scene shows (default "medium")
- *  - [backgroundAnimations]       : animate clouds, stars, lights, weather and critters (default true)
  *  - [southernHemisphere]         : southern-hemisphere seasons for the background (default false; a kangaroo always uses them)
  *  - [perWorkspacePet]            : each project gets its own independent pet state file (default false)
  *  - [tokenCostIncludeClaudeCode] : include Claude Code dollar-cost usage in Today's Token Cost (default true)
@@ -59,7 +56,6 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
         var livePushIntervalMinutes: Int = 30  // 10 | 30 | 60
         var afterlifeName: String = "Afterlife"
         var fontSize:  String  = "normal"    // "small" | "normal" | "large"
-        var textColor: String  = "#cccccc"   // any CSS hex colour
         var enableAttentionCalls: Boolean = true
         var osNotifications: Boolean = true
         var statusBarEnabled: Boolean = true
@@ -87,9 +83,7 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
         var idleResetOnWindowFocus: Boolean = true
         var idleResetOnMouseMovement: Boolean = true
         var background: String = "ordered"  // "plain" | "ordered" | "spring" | "summer" | "autumn" | "winter"
-        var backgroundStyle: String = "scenic"  // "scenic" | "legacy"
         var backgroundOpacity: String = "medium"  // "subtle" | "medium" | "vivid"
-        var backgroundAnimations: Boolean = true
         var southernHemisphere: Boolean = false
         var perWorkspacePet: Boolean = false
         var tokenCostIncludeClaudeCode: Boolean = true
@@ -127,10 +121,6 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
     var fontSize: String
         get() = _state.fontSize
         set(v) { _state.fontSize = v }
-
-    var textColor: String
-        get() = _state.textColor
-        set(v) { _state.textColor = v }
 
     var enableAttentionCalls: Boolean
         get() = _state.enableAttentionCalls
@@ -241,17 +231,9 @@ class CodotchiSettings : PersistentStateComponent<CodotchiSettings.State> {
         get() = _state.background
         set(v) { _state.background = v }
 
-    var backgroundStyle: String
-        get() = _state.backgroundStyle
-        set(v) { _state.backgroundStyle = v }
-
     var backgroundOpacity: String
         get() = _state.backgroundOpacity
         set(v) { _state.backgroundOpacity = v }
-
-    var backgroundAnimations: Boolean
-        get() = _state.backgroundAnimations
-        set(v) { _state.backgroundAnimations = v }
 
     var southernHemisphere: Boolean
         get() = _state.southernHemisphere

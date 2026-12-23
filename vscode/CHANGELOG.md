@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.45.3] - Unreleased
+
+- Tidier settings: the common ones stay at the top, and less common ones (AI mode, idle detection, levels, status bar and more) are under **Advanced**.
+- Removed the **Background style** (legacy look) and **Background animations** settings. **Reduced motion** still makes the background still.
+- PyCharm: removed the **Text colour** setting.
+- VS Code: removed the leaderboard notice setting; the notice still only shows once.
+
+## [2.45.2] - Unreleased
+
+- The **Play** dropdown closes on its own when your pet is too tired (or sick) to play.
+- **Pat** and **Today's Token Cost** wait 2 seconds before they can be used again, so they can't be spammed.
+
+## [2.45.1] - Unreleased
+
+- PyCharm: updating Codotchi still needs a restart. It's listed under Known issues in the PyCharm README.
+- The **Play** dropdown stays open after a game, so you can pick another one straight away.
+- **Pat** and **Today's Token Cost** in the Play dropdown no longer close it.
+- **Shop & Items** no longer has an arrow.
+
+## [2.45.0] - Unreleased
+
+- **Hatch!** now asks before replacing a pet that's still alive, and so does the **Codotchi: New Game** command.
+- When your pet brings you a gift, it sometimes finds a toy (1 in 20) or, rarely, a decoration (1 in 100) and puts it in your bag.
+- The terminal plugins (OpenCode, Claude Code, Claude Desktop) now credit the ASCII artists whose work draws the pets.
+- PyCharm: the Codotchi settings page no longer freezes while it checks your GitHub sign-in.
+- PyCharm: Codotchi now cleans up its background tasks when unloaded. Updating still needs a restart (see Known issues in the PyCharm README).
+
 ## [2.44.2] - Unreleased
 
 - Decorations on the stage now show all the time, not only while a snack is out.

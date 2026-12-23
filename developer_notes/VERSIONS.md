@@ -1,5 +1,49 @@
 # Version History
 
+## v2.45.3 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| `vscode/package.json`; `criticalStatNotifier.test.ts` | Settings split into three categories: **General** (common), **Advanced** (AI mode, levels, status bar, per-workspace pet, character passcode, attention call rate, idle thresholds and resets, live push and its interval) and **Developer**. AI mode stays on by default. |
+| `vscode/package.json`, `sidebarProvider.ts`, shared `sidebar.html`, `sidebar.js`; PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiBrowserPanel.kt`; mobile `settings.ts`, `settingsPanel.ts`, `widgetArt.ts`, `scripts/build.mjs`; `backgroundArt.test.ts` | Removed `backgroundStyle` (always scenic) and `backgroundAnimations` (`BG_ANIMATE = !REDUCED_MOTION`). `drawLegacyBackground` stays for Sprite Preview. |
+| PyCharm `CodotchiSettings.kt`, `CodotchiConfigurable.kt`, `CodotchiBrowserPanel.kt` | Removed `textColor` and its CSS override. Settings page: common settings on top, and a collapsed **Advanced** section. |
+| `vscode/package.json`, `vscode/src/extension.ts` | Removed `codotchi.leaderboard.autoRefresh`; the first-death leaderboard notice still shows once (no Disable button). |
+| Mobile `settingsPanel.ts`, shared `sidebar.css` | Sections can be `collapsed` (`<details>`); new collapsed **Advanced** (levels, call rate, character passcode) and collapsed **Developer**. Opened sections stay open across re-renders. |
+| `vscode/README.md`, `pycharm/README.md`, `plugin.xml` description | New "Customise your pet" section; VS Code gets a Leaderboard section; phone link described as a private beta; PyCharm Known issues removed; "raise a GitHub issue" line in Support. |
+| `pycharm/build.gradle.kts` | `unitTest` runs on the Java 21 toolchain (with a Java 17 `JAVA_HOME` it found 0 tests). JaCoCo added: `unitTest` records coverage, new `unitTestCoverage` task writes `build/reports/jacoco/unitTestCoverage/` (HTML, XML, CSV). |
+| `.github/workflows/tests.yml` | The PyCharm job runs `unitTestCoverage`, writes line / branch % to the job summary and uploads the report as `pycharm-coverage`. |
+| All manifests and lockfiles | Version 2.45.3. |
+
+## v2.45.2 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| Shared `vscode/media/sidebar.js` | `renderState` closes the open Play dropdown when the pet is sick or energy drops below `PAT_ENERGY_COST`. Pat and Today's Token Cost in the dropdown disable themselves for 2 s after a tap. |
+| All manifests and lockfiles | Version 2.45.2. |
+
+## v2.45.1 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| Shared `vscode/media/sidebar.js`; `webviewAnimations.test.ts` | New `playMenuAfterGame`: a game picked from the Play dropdown reopens it when you tap OK on the result (not while sick or too tired). |
+| Shared `vscode/media/sidebar.js`, `sidebar.html` | Pat and Today's Token Cost post straight from the Play dropdown and leave it open; the Shop & Items ▸/▾ arrow is gone. |
+| `packages/core/src/gameEngine.ts`, `customCharacters.ts` (+ synced copies); PyCharm `GameEngine.kt`, `CustomCharacters.kt`; tests | Reverted the v2.45.0 change: snake and sheep are back in `ROTATION_ANIMALS` (7 animals); `LOCKED_ANIMALS` removed. |
+| `pycharm/README.md`, `plugin.xml` description, `RELEASE_PLAN.md` | New Known issues section: updating PyCharm still needs a restart (the v2.45.0 cleanup didn't avoid it). |
+| All manifests and lockfiles | Version 2.45.1. |
+
+## v2.45.0 — unreleased
+
+| Files | What changed |
+|-------|--------------|
+| `packages/core/src/gameEngine.ts`, `customCharacters.ts` (+ synced copies); PyCharm `GameEngine.kt`, `CustomCharacters.kt` | `ROTATION_ANIMALS` drops snake and sheep (5 animals, 20% each); new `LOCKED_ANIMALS` keeps them in the `dylscoop` passcode pool. Reverted in v2.45.1. |
+| `packages/core/src/gameEngine.ts` (+ synced copies), PyCharm `Items.kt`, `GameEngine.kt` | Gift calls roll once when they fire: `GIFT_DECOR_CHANCE` 0.01 gives a random catalogue decoration, the next `GIFT_TOY_CHANCE` 0.05 a random toy (`rollGiftItem`), into the bag with `item_found_<id>`; nothing when the bag is full. Tests in `social.test.ts` / `SocialTest.kt`. |
+| Shared `vscode/media/sidebar.html`, `sidebar.js`; `vscode/src/extension.ts`; `deathless.test.ts` | Hatch confirmation: with a living pet, **Hatch!** shows an inline "This replaces <name>…" confirm (`hatch-confirm`, Yes / Cancel) before posting `new_game`; reset when the setup screen opens. `codotchi.newGame` asks with a modal warning first. |
+| `vscode/tests/unit/gameEngine.test.ts`, `customCharacterText.test.ts` | Random pool never returns snake or sheep; the `dylscoop` pool still has all nine (reverted in v2.45.1). |
+| `packages/core/ASCII_ART_CREDITS.md` (+ synced copies), `asciiArt.ts`, root / OpenCode / Claude Desktop READMEs | The release blocker becomes a plain credits section; "do not publish" notices removed. |
+| `.claude/skills/release-ai-usage-codotchi/SKILL.md` (+ `.opencode` mirror) | The `ai_usage_codotchi` README template and release body credit the ASCII artists; checklist confirms the credits file ships in both zips. |
+| PyCharm `CodotchiConfigurable.kt` | Sign-in status, Sign out and phone-link turn-on touch `PasswordSafe` on a pooled thread (fixes the settings-page SlowOperations freeze). |
+| PyCharm `CodotchiPlugin.kt`, `PhoneLinkService.kt` | Unload-safe cleanup for updates without a restart: new `PhoneLinkService.shutdown()` cancels the auto-sync and trailing-write tasks from `dispose`; watcher threads close their `WatchService` (`use`) and are joined (1 s) on stop. |
+
 ## v2.44.0 — current (unreleased)
 
 | Files | What changed |
@@ -525,7 +569,7 @@ PARTNER_AWAY_MIN_MS = 20000, PARTNER_AWAY_MAX_MS = 60000
 | `opencode-codotchi/src/index.ts`, `claude-codotchi/scripts/state.mjs` | IDE write-back is atomic and skips stale writes |
 | `vscode/tests/unit/safeStateFile.test.ts`, `pycharm/.../SaveProtectionTest.kt`, `claude-codotchi/tests/unit/saveProtection.test.mjs` (new) | save-protection tests |
 
-```
+```text
 COMPANION_DECAY_TICK_INTERVAL = 10, COMPANION_LOW_STAT = 25, COMPANION_LINK_TICK_INTERVAL = 20
 COMPANION_MEAL_HUNGER = 20, COMPANION_SNACK_HUNGER = 10, COMPANION_SNACK_HAPPINESS = 5, COMPANION_PLAY_HAPPINESS = 15
 COMPANION_PET_HAPPINESS = 15, COMPANION_PET_OWNER_HAPPINESS = 5, COMPANION_PET_COOLDOWN_TICKS = 20, COMPANION_VISIT_HAPPINESS = 10
