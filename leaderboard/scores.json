@@ -49,6 +49,19 @@
       "submittedAt": 1790852851715
     },
     {
+      "schemaVersion": 2,
+      "githubUsername": "dsiowlee",
+      "petName": "Wee Stu",
+      "ageDays": 107,
+      "stage": "adult",
+      "petType": "codeling",
+      "spawnedAt": 1788440785354,
+      "diedAt": 1798000698576,
+      "clientVersion": "2.45.2",
+      "verified": true,
+      "submittedAt": 1798000762467
+    },
+    {
       "schemaVersion": 1,
       "githubUsername": "dylscoop",
       "petName": "Mind Goblin",
