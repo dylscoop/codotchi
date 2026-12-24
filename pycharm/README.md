@@ -1,11 +1,11 @@
 # codotchi — JetBrains plugin
 
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Scout.png" width="240" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/main/Scout.png" width="240" height="245" style="width:240px;height:245px;max-width:100%;object-fit:contain" alt="Scout the kelpie, the Codotchi mascot, in an autumn scene" />
 
 Grow and raise your personal virtual pet as a JetBrains plugin while you code.
 
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/dragon_adult_1x.png" height="64" alt="Dragon sprite" />
-<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/kangaroo_adult_1x.png" height="64" alt="Kangaroo sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/dragon_adult_1x.png" width="67" height="64" style="width:67px;height:64px;object-fit:contain" alt="Dragon sprite" />
+<img src="https://raw.githubusercontent.com/dylscoop/codotchi/ea58419b356a4d15bd277d6538083e1ccae9242a/kangaroo_adult_1x.png" width="79" height="64" style="width:79px;height:64px;object-fit:contain" alt="Kangaroo sprite" />
 
 ## Quick start
 
