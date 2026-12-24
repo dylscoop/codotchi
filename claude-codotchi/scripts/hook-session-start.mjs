@@ -1,16 +1,17 @@
 /**
  * hook-session-start.mjs — SessionStart hook for claude-codotchi.
  *
- * Spawns the pet if no state exists, then emits a greeting speech bubble
- * as a systemMessage back to Claude Code.
+ * Spawns the pet if no state exists and applies the daily age bump. Prints
+ * nothing into the transcript: the pet is drawn above the prompt by
+ * hooks/register.tsx.
  *
- * Output JSON: { continue: true, systemMessage: "<greeting>" }
+ * Output JSON: { continue: true }
  */
 
 import { fileURLToPath, pathToFileURL } from "url";
 import path from "path";
 import fs from "fs";
-import { loadStateFile, saveStateFile, loadConfig, accumulateDailyUsage } from "./state.mjs";
+import { loadStateFile, saveStateFile, loadConfig } from "./state.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "..", "dist");
@@ -24,12 +25,10 @@ async function main() {
   } catch {}
 
   const ge = await import(pathToFileURL(path.join(distDir, "gameEngine.js")).href);
-  const aa = await import(pathToFileURL(path.join(distDir, "asciiArt.js")).href);
 
   const cfg = loadConfig();
   const now = Date.now();
   const sessionId = hookInput.session_id ?? process.env.CLAUDE_CODE_SESSION_ID;
-  const { costUsd: dailyCostUsd, tokens: dailyTokens, hourlyCostUsd, messageCount } = accumulateDailyUsage(sessionId);
   let file = loadStateFile();
   let state;
 
@@ -61,21 +60,9 @@ async function main() {
     }
   }
 
-  const agedOvernight = (state.events ?? []).includes("aged_overnight");
-  const speech = agedOvernight
-    ? { message: `${state.name} aged a day whilst you were gone` }
-    : aa.buildContextualSpeech
-    ? aa.buildContextualSpeech(state, 0, 0, 0, 0, false, dailyCostUsd, dailyTokens, cfg.warnThresholdUsd ?? 30, cfg.shoutThresholdUsd ?? 50, hourlyCostUsd, 0, messageCount, { costStyle: "hourlyRate" })
-    : { message: `${state.name ?? "Codotchi"} is ready!` };
-
-  const rawBubble = aa.buildSpeechBubble
-    ? aa.buildSpeechBubble(state.stage, state.mood, speech.message, state.name, state.spriteType)
-    : speech.message;
-  const greeting = aa.stripAnsi ? aa.stripAnsi(rawBubble) : rawBubble;
-
-  process.stdout.write(
-    JSON.stringify({ continue: true, systemMessage: greeting }) + "\n"
-  );
+  // The pet is drawn above the prompt by the hooks module (hooks/register.tsx),
+  // so nothing is printed into the transcript.
+  process.stdout.write(JSON.stringify({ continue: true }) + "\n");
 }
 
 main().catch(() => {
