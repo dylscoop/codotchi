@@ -184,11 +184,25 @@ async function main() {
     } catch { /* network failure — keep stale cache */ }
   }
 
+  // Where there is room for one pet only (the row above the prompt, the
+  // --segment line), several alive IDE pets take turns, switching every
+  // PET_SWAP_MS like OpenCode's pet above the prompt.
+  // A local pet linked to an IDE pet (file._anchor) is that IDE's pet, so it
+  // takes its turn too (VS Code first, then PyCharm).
+  const IDE_LABELS = { vscode: "[VS Code]", pycharm: "[PyCharm]" };
+  const turnPool = hasIDEPets && IDE_LABELS[file._anchor?.ide] && state.alive !== false
+    ? [...idePets, { state, label: IDE_LABELS[file._anchor.ide] }]
+        .sort((x, y) => Object.values(IDE_LABELS).indexOf(x.label) - Object.values(IDE_LABELS).indexOf(y.label))
+    : idePets;
+  const turnPets = turnPool.length > 1
+    ? turnPool.map((_, i, list) => list[(i + aa.petSwapIndex(list.length, now)) % list.length])
+    : turnPool;
+
   if (process.argv.includes("--json")) {
     // Plain data for the hooks module (hooks/register.tsx), which draws the pet
     // beside the prompt: no ANSI codes, colours as names.
     const pets = hasIDEPets
-      ? idePets.map(({ state: s, label }) => ({ s, label, speech: aa.buildContextualSpeech(
+      ? turnPets.map(({ state: s, label }) => ({ s, label, speech: aa.buildContextualSpeech(
           s, 0, 0, 0, 0, false, 0, 0, warnUsd, shoutUsd, 0, 0, 0, { costStyle: "hourlyRate" }) }))
       : [{ s: state, label: null, speech: aa.buildContextualSpeech(
           state, 0, 0, 0, file.totalMessages ?? 0, false, dailyCostUsd, dailyTokens,
@@ -224,7 +238,7 @@ async function main() {
     // One short segment for a status line of the user's own: the pet's emoji
     // bouncing over a few columns, its name, an active call and the live rank.
     // The width to bounce over comes from COLUMNS (default 12).
-    const pet = hasIDEPets ? idePets[0].state : state;
+    const pet = hasIDEPets ? turnPets[0].state : state;
     const call = activeCallSpeech(aa, pet, now);
     const width = process.env.COLUMNS ? Number(process.env.COLUMNS) : 12;
     const emoji = pickPetEmoji(pet, cfg.statuslineEmoji);

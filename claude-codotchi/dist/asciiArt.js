@@ -499,6 +499,19 @@ const STAGE_COLOURS = {
     senior: FG_WHITE,
 };
 /** Plain colour names for the stage colours, for surfaces that take no ANSI codes. */
+/**
+ * How long a display that has room for one pet shows each pet before it
+ * switches to the next, when several are alive (OpenCode's pet above the
+ * prompt, Claude Code's row above the prompt and status line segment).
+ */
+export const PET_SWAP_MS = 2 * 60000;
+/** Which of `count` pets to show at `now`: moves on every PET_SWAP_MS. */
+export function petSwapIndex(count, now, seed = 0) {
+    if (count <= 0) {
+        return 0;
+    }
+    return (Math.floor(now / PET_SWAP_MS) + seed) % count;
+}
 export const STAGE_COLOUR_NAMES = {
     egg: "cyan",
     baby: "green",

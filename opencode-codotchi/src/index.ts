@@ -104,6 +104,7 @@ import {
   attentionCallSpeech,
   TODO_COMPLETE_PHRASES,
   SESSION_DIFF_PHRASES,
+  PET_SWAP_MS,
 } from "./asciiArt.js";
 
 // ---------------------------------------------------------------------------
@@ -2285,9 +2286,6 @@ function withSeededRandom<T>(seed: string, fn: () => T): T {
   };
   try { return fn(); } finally { Math.random = original; }
 }
-/** How often (in minutes) the pet above the prompt switches to another pet. */
-const PET_SWAP_MINUTES = 2;
-const PET_SWAP_MS = PET_SWAP_MINUTES * 60_000;
 const TIER_ANSI = { green: "\x1b[32m", yellow: "\x1b[33m", red: "\x1b[31m" } as const;
 
 /** The pet for `ide` if it still exists and is alive, regardless of the live window. */
@@ -2313,7 +2311,7 @@ function buildSnapshot(windowKey = "default"): Record<string, unknown> {
   const shown = view.shownPet;
   const current = shown ? (alive.find(p => p.ide === shown.ide) ?? stillAlivePet(shown.ide)) : undefined;
   // The pet (art + speech) is frozen between refreshes: the speech changes once
-  // at the end of each reply, and the pet switches every PET_SWAP_MINUTES
+  // at the end of each reply, and the pet switches every PET_SWAP_MS (2 minutes, shared with Claude Code)
   // (or when the current pet is gone). Both are seeded by the window key, so
   // a window is stable while different windows show different pets/phrases.
   const slot = Math.floor(now / PET_SWAP_MS);

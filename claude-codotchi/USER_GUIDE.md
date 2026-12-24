@@ -15,6 +15,8 @@ transcript is a few rows shorter instead.
 - Works in the terminal (fullscreen and classic layouts) and in the desktop
   app's Code tab.
 - On a narrow or short window it drops the bubble, then shows only its name.
+- With pets in both VS Code and PyCharm, they take turns, switching every 2
+  minutes (the same as OpenCode). The status line segment follows the same pet.
 - Collapse the row with ctrl+x ctrl+a (or its `[-]`) when you need the space.
 - `/codotchi off` hides it; `/codotchi on` brings it back.
 
