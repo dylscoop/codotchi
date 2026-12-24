@@ -22,6 +22,10 @@ export declare function colour(text: string, ansiCode: string): string;
  * ANSI codes appear as raw escape sequences rather than colours).
  */
 export declare function stripAnsi(str: string): string;
+/** Plain colour names for the stage colours, for surfaces that take no ANSI codes. */
+export declare const STAGE_COLOUR_NAMES: Record<string, string>;
+/** The plain colour name for one of this file's ANSI colour codes, or undefined. */
+export declare function ansiColourName(code: string | undefined): string | undefined;
 /**
  * Return the art lines for a pet at the given stage and mood.
  * Falls back to the stage's "happy" art if the mood has no specific art.

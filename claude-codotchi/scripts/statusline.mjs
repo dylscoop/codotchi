@@ -186,6 +186,42 @@ async function main() {
     } catch { /* network failure — keep stale cache */ }
   }
 
+  if (process.argv.includes("--json")) {
+    // Plain data for the hooks module (hooks/register.tsx), which draws the pet
+    // beside the prompt: no ANSI codes, colours as names.
+    const pets = hasIDEPets
+      ? idePets.map(({ state: s, label }) => ({ s, label, speech: aa.buildContextualSpeech(
+          s, 0, 0, 0, 0, false, 0, 0, warnUsd, shoutUsd, 0, 0, 0, { costStyle: "hourlyRate" }) }))
+      : [{ s: state, label: null, speech: aa.buildContextualSpeech(
+          state, 0, 0, 0, file.totalMessages ?? 0, false, dailyCostUsd, dailyTokens,
+          warnUsd, shoutUsd, hourlyCostUsd, 0, messageCount, { costStyle: "hourlyRate" }) }];
+    const view = {
+      enabled: cfg.terminalEnabled !== false,
+      pets: pets.map(({ s, label, speech }) => {
+        const call = activeCallSpeech(aa, s, now);
+        return {
+          name: s.name,
+          stage: s.stage,
+          alive: s.alive !== false,
+          label,
+          color: aa.STAGE_COLOUR_NAMES[s.stage] ?? "white",
+          art: aa.getArt(s.stage, call ? call.mood : s.mood, s.spriteType),
+          message: aa.stripAnsi(call ? call.message : speech.message),
+          bubble: aa.buildBubble(aa.stripAnsi(call ? call.message : speech.message), 40).map(aa.stripAnsi),
+          bubbleColor: aa.ansiColourName(call ? call.bubbleColor : speech.bubbleColor) ?? "green",
+          call: call ? call.label : null,
+        };
+      }),
+      rank: rankData && activePetState.alive ? { rank: rankData.rank, total: rankData.total } : null,
+    };
+    file.state = ge.serialiseState(state);
+    file.savedAt = now;
+    file.terminalEnabled = cfg.terminalEnabled;
+    saveStateFile(file);
+    process.stdout.write(JSON.stringify(view) + "\n");
+    return;
+  }
+
   const outputs = [];
 
   if (cfg.statuslineMode === "emoji") {

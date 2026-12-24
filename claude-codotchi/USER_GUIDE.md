@@ -1,8 +1,25 @@
 # Codotchi for Claude Code — User Guide
 
 A Tamagotchi-style virtual pet that lives inside **Claude Code**. Your pet
-appears in the statusline, reacts to your coding activity, and can be cared
+sits beside the prompt (terminal and the desktop app's Code tab), can also
+appear in the statusline, reacts to your coding activity, and can be cared
 for via the `/codotchi` slash command.
+
+## The pet beside the prompt
+
+The plugin draws your pet's ASCII art just above the right end of the message
+box, with its speech bubble when the window is wide enough. It stays there for
+the whole session and updates every few seconds.
+
+- **Terminal, fullscreen layout:** the pet floats above the right end of the
+  prompt. Switch layouts with `/tui`.
+- **Terminal, classic layout:** the pet is a row above the prompt.
+- **Desktop app, Code tab:** the pet sits beside the message box.
+- On a narrow or short window it shrinks to the art alone, then to its name.
+- `/codotchi off` hides it; `/codotchi on` brings it back.
+
+This needs a Claude Code version that supports plugin hooks modules. It is not
+shown in the desktop app's Chat tab, in VS Code or on the web.
 
 v2.39.0 uses sourced full-body artwork for the six rotation animals, including
 the coiled snake and upright winged dragon. Classic and people are unchanged.
@@ -88,8 +105,8 @@ activates the statusline script, registers the event hooks, and makes the
 | `/codotchi wake` | Wake the pet up |
 | `/codotchi clean` | Remove droppings — improves mood and cleanliness |
 | `/codotchi medicine` | Give medicine — takes 3 doses to cure sickness |
-| `/codotchi on` | Enable ASCII art in the statusline (default: on) |
-| `/codotchi off` | Disable ASCII art — shows plain text stats instead |
+| `/codotchi on` | Enable ASCII art beside the prompt and in the statusline (default: on) |
+| `/codotchi off` | Disable ASCII art — hides the pet beside the prompt; the statusline shows plain text stats instead |
 | `/codotchi emoji <emoji>` | Switch the statusline to compact mode and pin it to `<emoji>` |
 | `/codotchi emoji auto` | Switch to compact mode, auto-matching the emoji to your pet's creature |
 | `/codotchi emoji off` | Switch back to the full ASCII pet |

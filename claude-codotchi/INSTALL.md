@@ -65,7 +65,8 @@ If you have a previous version installed, use:
 
 | Feature | Description |
 |---------|-------------|
-| **Statusline pet** | Multiline ANSI ASCII art renders in the statusline, refreshes every 10 seconds |
+| **Pet beside the prompt** | ASCII art and speech bubble beside the message box (terminal and desktop Code tab), refreshes every 3 seconds |
+| **Statusline pet** | Multiline ANSI ASCII art renders in the statusline (when you have no status line of your own), refreshes every second |
 | **Coding rewards** | Every file write/edit boosts your pet's happiness and discipline |
 | **Session hooks** | Pet greets you on session start and says farewell when the session stops |
 | **`/codotchi` slash command** | Control your pet directly from Claude Code |

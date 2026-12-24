@@ -498,6 +498,23 @@ const STAGE_COLOURS = {
     adult: FG_BLUE,
     senior: FG_WHITE,
 };
+/** Plain colour names for the stage colours, for surfaces that take no ANSI codes. */
+export const STAGE_COLOUR_NAMES = {
+    egg: "cyan",
+    baby: "green",
+    child: "yellow",
+    teen: "magenta",
+    adult: "blue",
+    senior: "white",
+};
+const ANSI_COLOUR_NAMES = {
+    [FG_CYAN]: "cyan", [FG_GREEN]: "green", [FG_YELLOW]: "yellow", [FG_RED]: "red",
+    [FG_BLUE]: "blue", [FG_MAGENTA]: "magenta", [FG_WHITE]: "white", [FG_GRAY]: "gray",
+};
+/** The plain colour name for one of this file's ANSI colour codes, or undefined. */
+export function ansiColourName(code) {
+    return code === undefined ? undefined : ANSI_COLOUR_NAMES[code];
+}
 // ---------------------------------------------------------------------------
 // Art lookup
 // ---------------------------------------------------------------------------
