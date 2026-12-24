@@ -1,6 +1,16 @@
 # Version History
 
-## v2.45.4 — unreleased
+## v3.0.0 — unreleased
+
+Public launch. Includes everything from 2.45.0–2.45.4 below. Friends (2.46) and sound / secret-character art (2.47) are delayed until after 3.0.0.
+
+| Files | What changed |
+|-------|--------------|
+| `pycharm/README.md`, `plugin.xml` description | Images get an explicit width and height so the JetBrains Marketplace page no longer stretches them. |
+| Root `README.md` | OpenCode pin example points at 3.0.0. |
+| All manifests and lockfiles | Version 3.0.0. |
+
+## v2.45.4 — unreleased (folded into 3.0.0)
 
 | Files | What changed |
 |-------|--------------|
@@ -13,7 +23,7 @@
 | `packages/core/src/asciiArt.ts` (+ synced copies) | New `STAGE_COLOUR_NAMES` and `ansiColourName()`. |
 | `claude-codotchi/tests/integration/statuslineJson.test.mjs`, `tests/mod/register.test.tsx` | Tests for the JSON view and the mod's drawing (`claude plugin test .`). |
 | `claude-codotchi/scripts/package.js` | The zip includes `types/`. |
-| All manifests and lockfiles | Version 2.45.4. |
+| All manifests and lockfiles | Version 2.45.4 (never published; shipped as 3.0.0). |
 
 ## v2.45.3 — unreleased
 

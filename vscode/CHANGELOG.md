@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.0] - Unreleased
+
+Codotchi 3.0.0: the public launch. Includes every 2.45.x change below.
+
+- Attention calls read more naturally and no longer tell you which button to press.
+- Terminal plugins: the pet sits in a row above the prompt instead of printing into the chat.
+
 ## [2.45.3] - Unreleased
 
 - Tidier settings: the common ones stay at the top, and less common ones (AI mode, idle detection, levels, status bar and more) are under **Advanced**.

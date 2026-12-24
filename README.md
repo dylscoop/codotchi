@@ -165,7 +165,7 @@ On OpenCode 1.x the key is `"plugin"` (singular) instead of `"plugins"`.
 
 Restart OpenCode. It downloads the package on startup, and the plugin
 registers both the `codotchi` tool and the `/codotchi` slash command, so
-there's nothing else to copy. Pin a published version with `"opencode-codotchi@2.38.4"`; v2.40.2 is unreleased.
+there's nothing else to copy. Pin a published version with `"opencode-codotchi@3.0.0"`.
 
 > If you prefer files on disk, `npx opencode-codotchi --install` runs the same
 > installer as Option 2 straight from npm.
@@ -346,7 +346,7 @@ Requires Node.js ≥ 18.
 cd vscode
 npm install
 npx vsce package
-# produces codotchi-2.43.0.vsix
+# produces codotchi-3.0.0.vsix
 ```
 
 ### JetBrains plugin
@@ -362,7 +362,7 @@ cd pycharm
 # Windows
 gradlew.bat buildPlugin
 
-# produces pycharm/build/distributions/pycharm-codotchi-2.43.0.zip
+# produces pycharm/build/distributions/pycharm-codotchi-3.0.0.zip
 ```
 
 ## Version history
