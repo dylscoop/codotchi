@@ -1,7 +1,7 @@
 {
   "name": "claude-codotchi",
   "displayName": "Codotchi",
-  "version": "2.45.3",
+  "version": "2.45.4",
   "description": "A virtual Tamagotchi-style pet that lives inside Claude Code — shown in the statusline, rewarded by coding activity, and interactable via /codotchi.",
   "author": {
     "name": "dylscoop",
@@ -11,5 +11,6 @@
   "repository": "https://github.com/dylscoop/codotchi",
   "license": "MIT",
   "keywords": ["tamagotchi", "virtual-pet", "codotchi", "statusline", "game"],
-  "docs": "USER_GUIDE.md"
+  "docs": "USER_GUIDE.md",
+  "types": "./types/index.d.ts"
 }

@@ -6,6 +6,7 @@ Node built-in test runner suites for the Claude Code plugin.
 
 - `unit/` — script and compiled-engine unit tests (see unit/CONTEXT.md)
 - `integration/` — child-process tests of `action.mjs` / `statusline.mjs` (see integration/CONTEXT.md)
+- `mod/` — `register.test.tsx`, tests of the hooks module run by `claude plugin test .` (not by `npm test`).
 
 ## Notes for agents
 

@@ -510,6 +510,26 @@ const STAGE_COLOURS: Record<string, string> = {
   senior: FG_WHITE,
 };
 
+/** Plain colour names for the stage colours, for surfaces that take no ANSI codes. */
+export const STAGE_COLOUR_NAMES: Record<string, string> = {
+  egg:    "cyan",
+  baby:   "green",
+  child:  "yellow",
+  teen:   "magenta",
+  adult:  "blue",
+  senior: "white",
+};
+
+const ANSI_COLOUR_NAMES: Record<string, string> = {
+  [FG_CYAN]: "cyan", [FG_GREEN]: "green", [FG_YELLOW]: "yellow", [FG_RED]: "red",
+  [FG_BLUE]: "blue", [FG_MAGENTA]: "magenta", [FG_WHITE]: "white", [FG_GRAY]: "gray",
+};
+
+/** The plain colour name for one of this file's ANSI colour codes, or undefined. */
+export function ansiColourName(code: string | undefined): string | undefined {
+  return code === undefined ? undefined : ANSI_COLOUR_NAMES[code];
+}
+
 // ---------------------------------------------------------------------------
 // Art lookup
 // ---------------------------------------------------------------------------

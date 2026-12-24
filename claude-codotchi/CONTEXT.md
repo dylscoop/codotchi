@@ -1,6 +1,6 @@
 # claude-codotchi/
 
-Claude Code plugin: the pet lives in the statusline, reacts to hooks (session start, edits, stop) and is driven by the `/codotchi` slash command. A thin adapter over `packages/core`.
+Claude Code plugin: the pet is drawn beside the prompt by a hooks module and in the statusline, reacts to hooks (session start, edits, stop) and is driven by the `/codotchi` slash command. A thin adapter over `packages/core`.
 
 ## Files
 
@@ -18,7 +18,8 @@ Claude Code plugin: the pet lives in the statusline, reacts to hooks (session st
 
 - `.claude-plugin/` — plugin manifest (see .claude-plugin/CONTEXT.md)
 - `commands/` — `/codotchi` slash command (see commands/CONTEXT.md)
-- `hooks/` — hook registrations (see hooks/CONTEXT.md)
+- `hooks/` — hook registrations and the hooks module (see hooks/CONTEXT.md)
+- `types/` — `index.d.ts`, the hooks module's `$.state` contract (`PetView`, `View`), named by `plugin.json` `types`.
 - `scripts/` — runtime `.mjs` entry points and build helpers (see scripts/CONTEXT.md)
 - `src/` — generated core copies (see src/CONTEXT.md)
 - `tests/` — unit and integration tests (see tests/CONTEXT.md)

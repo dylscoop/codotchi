@@ -58,6 +58,7 @@ const includes = [
   "scripts",
   "commands",
   "hooks",
+  "types",
   ".claude-plugin",
   "settings.json",
   "install.ps1",
