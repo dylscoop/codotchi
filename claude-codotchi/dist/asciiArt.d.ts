@@ -23,6 +23,14 @@ export declare function colour(text: string, ansiCode: string): string;
  */
 export declare function stripAnsi(str: string): string;
 /** Plain colour names for the stage colours, for surfaces that take no ANSI codes. */
+/**
+ * How long a display that has room for one pet shows each pet before it
+ * switches to the next, when several are alive (OpenCode's pet above the
+ * prompt, Claude Code's row above the prompt and status line segment).
+ */
+export declare const PET_SWAP_MS: number;
+/** Which of `count` pets to show at `now`: moves on every PET_SWAP_MS. */
+export declare function petSwapIndex(count: number, now: number, seed?: number): number;
 export declare const STAGE_COLOUR_NAMES: Record<string, string>;
 /** The plain colour name for one of this file's ANSI colour codes, or undefined. */
 export declare function ansiColourName(code: string | undefined): string | undefined;

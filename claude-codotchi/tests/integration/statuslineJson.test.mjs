@@ -110,6 +110,30 @@ describe("statusline.mjs --json (integration)", () => {
     });
   });
 
+  it("two IDE pets take turns, switching every PET_SWAP_MS like OpenCode", async () => {
+    await withPet({}, async (tmpBase) => {
+      const ge = await import(pathToFileURL(path.join(distDir, "gameEngine.js")).href);
+      const aa = await import(pathToFileURL(path.join(distDir, "asciiArt.js")).href);
+      const dir = path.join(ideBase(tmpBase), "codotchi", "pycharm");
+      fs.mkdirSync(dir, { recursive: true });
+      const second = { ...ge.createPet("Pyper", "codeling", "classic"), stage: "adult" };
+      fs.writeFileSync(path.join(dir, "state.json"),
+        JSON.stringify({ state: ge.serialiseState(second), savedAt: Date.now() }), "utf8");
+      assert.equal(aa.PET_SWAP_MS, 120_000);
+      // Retry across a slot boundary rather than flake on it.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const expected = ["Jsonny", "Pyper"][aa.petSwapIndex(2, Date.now())];
+        const shown = JSON.parse(runStatusline(tmpBase, "--json")).pets[0].name;
+        const segment = runStatusline(tmpBase, "--segment");
+        if (expected !== ["Jsonny", "Pyper"][aa.petSwapIndex(2, Date.now())]) continue;
+        assert.equal(shown, expected);
+        assert.ok(segment.startsWith(expected + " "));
+        return;
+      }
+      assert.fail("slot kept changing");
+    });
+  });
+
   it("/codotchi off turns the view off", async () => {
     await withPet({}, async (tmpBase) => {
       execFileSync("node", [actionScript, "off"], { env: baseEnv(tmpBase), encoding: "utf8" });
