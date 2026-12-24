@@ -1,6 +1,6 @@
 # claude-codotchi/
 
-Claude Code plugin: the pet is drawn beside the prompt by a hooks module and in the statusline, reacts to hooks (session start, edits, stop) and is driven by the `/codotchi` slash command. A thin adapter over `packages/core`.
+Claude Code plugin: the pet is drawn in a row above the prompt by a hooks module and in the statusline, reacts to hooks (session start, edits, stop) and is driven by the `/codotchi` slash command. A thin adapter over `packages/core`.
 
 ## Files
 

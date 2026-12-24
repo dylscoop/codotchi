@@ -1,5 +1,5 @@
 /**
- * register.test.tsx — the pet drawn beside / above the prompt (hooks module).
+ * register.test.tsx — the pet drawn in a row above the prompt (hooks module).
  *
  * Run with: claude plugin test .   (from claude-codotchi/)
  */
@@ -33,25 +33,18 @@ async function start($: any, on: any, view: unknown) {
   for (let i = 0; i < 20; i++) await Promise.resolve()
 }
 
-const beside = (surface: 'terminal' | 'desktop', floatColumns: number, floatRows: number) => ({
+const above = (surface: 'terminal' | 'desktop', bodyColumns: number, maxRows: number, isFullscreen = true) => ({
   plugin: 'claude-codotchi',
   surface,
-  component: 'BesidePrompt',
-  props: { maxColumns: 20, floatRows, floatColumns, isWorking: false, view: {} },
-}) as const
-
-const above = (isFullscreen: boolean) => ({
-  plugin: 'claude-codotchi',
-  surface: 'terminal',
   component: 'AbovePrompt',
   viewport: { columns: 120, rows: 40, isFullscreen },
-  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 100, view: {} },
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows, bodyColumns, view: {} },
 }) as const
 
-test('beside the prompt: the art and the bubble when there is room', async ($, on) => {
+test('above the prompt: the art and the bubble on every surface and layout', async ($, on) => {
   await start($, on, viewWith())
-  for (const surface of ['terminal', 'desktop'] as const) {
-    const ui = await $.ui.mount(beside(surface, 100, 20) as any)
+  for (const [surface, full] of [['terminal', true], ['terminal', false], ['desktop', true]] as const) {
+    const ui = await $.ui.mount(above(surface, 100, 20, full) as any)
     expect((await ui.find({ type: 'Text', text: /Pixel/ }))?.text).toContain('Pixel')
     expect(await ui.find({ type: 'Text', text: /\(\^_\^\)/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Feeling great/ })).toBeDefined()
@@ -59,40 +52,36 @@ test('beside the prompt: the art and the bubble when there is room', async ($, o
   }
 })
 
-test('beside the prompt: art without the bubble when narrow, name alone when short', async ($, on) => {
+test('above the prompt: art without the bubble when narrow, name alone when short', async ($, on) => {
   await start($, on, viewWith())
-  let ui = await $.ui.mount(beside('terminal', 20, 20) as any)
+  let ui = await $.ui.mount(above('terminal', 20, 20) as any)
   expect(await ui.find({ type: 'Text', text: /\(\^_\^\)/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Feeling great/ })).toBeUndefined()
   await ui.unmount()
 
-  ui = await $.ui.mount(beside('terminal', 20, 2) as any)
+  ui = await $.ui.mount(above('terminal', 20, 2) as any)
   expect(await ui.find({ type: 'Text', text: /Pixel/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /\(\^_\^\)/ })).toBeUndefined()
   await ui.unmount()
 })
 
+test('an attention call shows above the bubble', async ($, on) => {
+  await start($, on, viewWith({ call: 'a pat', bubbleColor: 'yellow' }))
+  const ui = await $.ui.mount(above('desktop', 100, 20) as any)
+  expect(await ui.find({ type: 'Text', text: /wants a pat/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('nothing for a dead pet', async ($, on) => {
   await start($, on, viewWith({ alive: false }))
-  const ui = await $.ui.mount(beside('terminal', 100, 20) as any)
+  const ui = await $.ui.mount(above('terminal', 100, 20) as any)
   expect(await ui.find({ type: 'Text', text: /Pixel/ })).toBeUndefined()
   await ui.unmount()
 })
 
 test('nothing after /codotchi off', async ($, on) => {
   await start($, on, viewWith({}, false))
-  const ui = await $.ui.mount(beside('terminal', 100, 20) as any)
-  expect(await ui.find({ type: 'Text', text: /Pixel/ })).toBeUndefined()
-  await ui.unmount()
-})
-
-test('above the prompt only in the classic terminal layout', async ($, on) => {
-  await start($, on, viewWith())
-  let ui = await $.ui.mount(above(false) as any)
-  expect(await ui.find({ type: 'Text', text: /\(\^_\^\)/ })).toBeDefined()
-  await ui.unmount()
-
-  ui = await $.ui.mount(above(true) as any)
+  const ui = await $.ui.mount(above('terminal', 100, 20) as any)
   expect(await ui.find({ type: 'Text', text: /Pixel/ })).toBeUndefined()
   await ui.unmount()
 })

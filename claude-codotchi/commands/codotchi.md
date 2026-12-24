@@ -22,8 +22,8 @@ Actions:
 - /codotchi buy <item>   — Buy a shop item by ID
 - /codotchi items        — See items in your inventory
 - /codotchi use <item>   — Use an item by ID
-- /codotchi on           — Show the ASCII pet beside the prompt and in the statusline
-- /codotchi off          — Hide the pet beside the prompt; plain text stats in the statusline
+- /codotchi on           — Show the ASCII pet above the prompt and in the statusline
+- /codotchi off          — Hide the pet above the prompt; plain text stats in the statusline
 - /codotchi emoji <emoji> — Switch statusline to a moving emoji, pinned to <emoji>
 - /codotchi emoji auto   — Switch statusline to a moving emoji matching your pet
 - /codotchi emoji off    — Switch statusline back to the full ASCII pet

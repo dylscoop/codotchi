@@ -5,7 +5,7 @@ Claude Code hook registrations for the plugin.
 ## Files
 
 - `hooks.json` — wires SessionStart → `scripts/hook-session-start.mjs`, PostToolUse (Write/Edit/NotebookEdit) → `hook-post-tool.mjs`, Stop → `hook-stop.mjs` via `${CLAUDE_PLUGIN_ROOT}`; `modules` names `register.tsx`.
-- `register.tsx` — hooks module (no Node: everything through `$`). Every 3 s runs `scripts/statusline.mjs --json` with `$.process.hookEnv()` (gives `CLAUDE_PLUGIN_DATA`), stores the view in a `$.state` atom, and draws it: `BesidePrompt` (terminal fullscreen + desktop Code tab, floating `anchor="above"`) and `AbovePrompt` (terminal classic layout only).
+- `register.tsx` — hooks module (no Node: everything through `$`). Every 3 s runs `scripts/statusline.mjs --json` with `$.process.hookEnv()` (gives `CLAUDE_PLUGIN_DATA`), stores the view in a `$.state` atom, and draws it as an `AbovePrompt` row on every surface (art left, speech bubble right, `mono`), so it never covers the transcript.
 
 ## Notes for agents
 
