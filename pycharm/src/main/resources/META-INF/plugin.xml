@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.codotchi.pycharm-codotchi</id>
     <name>Codotchi</name>
-    <version>2.45.4</version>
+    <version>3.0.0</version>
     <vendor>codotchi</vendor>
 
     <description><![CDATA[
@@ -163,6 +163,11 @@ On by default; to hide them, turn off <b>Levels, achievements and daily challeng
     ]]></description>
 
     <change-notes><![CDATA[
+<h3>3.0.0</h3>
+<ul>
+  <li>Codotchi 3.0.0: the public launch. Includes every 2.45.x change below.</li>
+  <li>Attention calls read more naturally and no longer tell you which button to press.</li>
+</ul>
 <h3>2.45.3</h3>
 <ul>
   <li>The settings page is tidier: common settings stay at the top, and less common ones are under <b>Advanced</b>.</li>
