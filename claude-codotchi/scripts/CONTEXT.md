@@ -6,7 +6,7 @@ Runtime `.mjs` entry points Claude Code invokes (hooks, statusline, slash comman
 
 - `action.mjs` — `/codotchi` CLI handler: `node action.mjs <action> [value]` → prints art/status or confirmations → uses `state.mjs`, `whimSpeech.mjs`, `dist/`.
 - `state.mjs` — state/config persistence in `$CLAUDE_PLUGIN_DATA` (fallback `~/.codotchi/claude/`), transcript usage scan, live rank, IDE state-path resolution → exports `loadStateFile`, `saveStateFile`, `computeLiveRank`, `loadIDEStateFile`.
-- `statusline.mjs` — statusline renderer (every 1 s): advances pet, prints full ASCII or moving-emoji mode → uses `state.mjs`, `emoji.mjs`, `dist/`.
+- `statusline.mjs` — statusline renderer (every 1 s): advances pet, prints full ASCII or moving-emoji mode; `--json` gives the view the hooks module draws, `--segment` one short emoji + call + rank line for a status line of your own → uses `state.mjs`, `emoji.mjs`, `dist/`.
 - `hook-session-start.mjs` — SessionStart hook: spawns pet if missing, daily age bump; prints nothing into the transcript.
 - `hook-post-tool.mjs` — PostToolUse hook: throttled `applyCodeActivity` reward; prints nothing into the transcript.
 - `hook-stop.mjs` — Stop hook: final tick using IDE idle flags, counts the message; prints nothing into the transcript.

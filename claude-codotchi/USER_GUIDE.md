@@ -146,18 +146,36 @@ automatically with `refreshInterval: 1` so the shuffle is visible.
 ## Attention calls
 
 Now and then your pet asks for something: food, medicine, sleep, a clean-up,
-a pat, a game, or a meal or snack it's craving. While a call is active, the
-statusline shows it in every mode:
+a pat, a game, or a meal or snack it's craving. It may also have a gift for
+you, suggest a break, or act up. While a call is active, the row above the
+prompt shows it (e.g. `⚠ has a gift`), and so does the statusline in every
+mode:
 
 | Mode | What you see |
 |------|--------------|
 | Full ASCII (default) | The speech bubble shows the request (e.g. "I want a pat! (/codotchi pat)"), with ⚠ before the pet's name |
 | Emoji | `Pixel ⚠ wants a pat  🐶` |
-| Plain (`/codotchi off`) | An extra line: `⚠ Pixel wants a pat (/codotchi pat)` |
+| Plain (`/codotchi off`) | An extra line: `⚠ Pixel wants a pat (/codotchi pat)`, or `⚠ Pixel has a gift` |
 
-Run the command shown to answer the call. Gifts and misbehaviour can only be
-answered in the IDE (Praise / Scold). A call that isn't answered in time
-counts as a care mistake.
+Run the command shown to answer the call. A gift, a break or misbehaviour is
+only announced here; answer it in the IDE if you use one. A call that isn't
+answered in time counts as a care mistake.
+
+---
+
+## Using your own status line
+
+If you have your own `statusLine` in `~/.claude/settings.json`, it replaces
+the plugin's. You can still add a short pet segment to it: run
+
+```
+node <plugin folder>/scripts/statusline.mjs --segment
+```
+
+with the status line's JSON on stdin. It prints one line, such as
+`Pixel   🐶   ⚠ has a gift 🏆 #3/42`: the pet's emoji bouncing over a few
+columns (`COLUMNS` sets how many, default 12), any attention call and its
+leaderboard rank. The segment keeps the same width as the emoji moves.
 
 ---
 

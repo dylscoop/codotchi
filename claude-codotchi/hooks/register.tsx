@@ -93,7 +93,7 @@ export const register: Register = on => {
         </Box>
         {layout === 'bubble' && (
           <Box flexDirection="column" justifyContent="flex-end">
-            {pet.call ? <Text bold color={pet.bubbleColor} wrap="truncate-end">⚠ wants {pet.call}</Text> : null}
+            {pet.call ? <Text bold color={pet.bubbleColor} wrap="truncate-end">⚠ {pet.call}</Text> : null}
             {pet.bubble.map(row => <Text color={pet.bubbleColor} wrap="truncate-end">{row}</Text>)}
           </Box>
         )}

@@ -86,8 +86,27 @@ describe("statusline.mjs --json (integration)", () => {
   it("an attention call shows in the view", async () => {
     await withPet({ activeAttentionCall: "pat" }, async (tmpBase) => {
       const pet = JSON.parse(runStatusline(tmpBase, "--json")).pets[0];
-      assert.equal(pet.call, "a pat");
+      assert.equal(pet.call, "wants a pat");
       assert.equal(pet.bubbleColor, "yellow");
+    });
+  });
+
+  it("--segment prints one line: name, emoji, the call and no gift instructions", async () => {
+    await withPet({ activeAttentionCall: "gift" }, async (tmpBase) => {
+      const out = runStatusline(tmpBase, "--segment").trimEnd();
+      assert.equal(out.split("\n").length, 1);
+      assert.match(out, /^Jsonny +\S+ +⚠ has a gift$/u);
+      assert.doesNotMatch(out, /praise|IDE|\x1b\[/i);
+    });
+  });
+
+  it("--segment keeps a steady width as the emoji moves", async () => {
+    await withPet({}, async (tmpBase) => {
+      const a = runStatusline(tmpBase, "--segment").replace(/\r?\n$/, "");
+      await new Promise(r => setTimeout(r, 1100));
+      const b = runStatusline(tmpBase, "--segment").replace(/\r?\n$/, "");
+      assert.ok(a.startsWith("Jsonny "));
+      assert.equal(a.length, b.length);
     });
   });
 

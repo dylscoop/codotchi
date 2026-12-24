@@ -1251,7 +1251,7 @@ export interface AttentionCallText {
   phrases: string[];
   /** Mood key for the pet art next to the bubble. */
   mood: string;
-  /** Short "wants …" label for one-line displays (emoji / plain status line). */
+  /** Short phrase for one-line displays, read after the pet's name ("wants food", "has a gift"). */
   label: string;
   /** How to answer it from the terminal, or "" if it must be answered in the IDE. */
   command: string;
@@ -1265,55 +1265,55 @@ export interface AttentionCallText {
 export const ATTENTION_CALL_TEXT: Record<string, AttentionCallText> = {
   hunger: {
     phrases: ["I'm so hungry... please feed me!", "Running on empty. Feed me soon!", "Really need food right now."],
-    mood: "sad", label: "food", command: "/codotchi feed",
+    mood: "sad", label: "wants food", command: "/codotchi feed",
   },
   unhappiness: {
     phrases: ["I want to play", "Getting lonely over here.", "Need some attention."],
-    mood: "sad", label: "attention", command: "/codotchi play",
+    mood: "sad", label: "wants attention", command: "/codotchi play",
   },
   sick: {
     phrases: ["I don't feel well. I need medicine!", "Feeling sick... please give me medicine.", "Medicine please!"],
-    mood: "sick", label: "medicine", command: "/codotchi medicine",
+    mood: "sick", label: "wants medicine", command: "/codotchi medicine",
   },
   critical_health: {
     phrases: ["My health is critical! Please help me!", "I'm in rough shape. Need help!", "Critical health — please help."],
-    mood: "sick", label: "help", command: "/codotchi medicine",
+    mood: "sick", label: "needs help", command: "/codotchi medicine",
   },
   low_energy: {
     phrases: ["I'm exhausted... let me sleep!", "Nearly out of energy. Need to rest.", "So tired... let me sleep."],
-    mood: "sad", label: "sleep", command: "/codotchi sleep",
+    mood: "sad", label: "wants sleep", command: "/codotchi sleep",
   },
   poop: {
     phrases: ["There is a mess here! Can you clean it up?", "It's getting messy. Please clean!", "Could use a clean-up in here."],
-    mood: "sad", label: "a clean-up", command: "/codotchi clean",
+    mood: "sad", label: "wants a clean-up", command: "/codotchi clean",
   },
   gift: {
-    phrases: ["I brought you a gift! Praise me in the IDE to accept it.", "I have a surprise for you! (Praise me in the IDE.)", "Got something for you — praise me in the IDE to collect."],
-    mood: "happy", label: "praise (gift)", command: "",
+    phrases: ["I brought you a gift!", "I have a surprise for you!", "Got something for you!"],
+    mood: "happy", label: "has a gift", command: "",
   },
   break: {
-    phrases: ["You've been at it for 30 minutes — remember to take a break! Praise me in the IDE and I'll nap for 5 minutes while you rest.", "Time for a break! Stretch, grab some water. (Praise me in the IDE.)", "Half an hour already! Take a break — praise me in the IDE and we'll both rest."],
-    mood: "neutral", label: "praise (take a break)", command: "",
+    phrases: ["You've been at it for 30 minutes — time for a break!", "Time for a break! Stretch, grab some water.", "Half an hour already! Let's both rest."],
+    mood: "neutral", label: "says take a break", command: "",
   },
   misbehaviour: {
-    phrases: ["I'm acting up! Scold me in the IDE to discipline me.", "I need some discipline. (Scold me in the IDE.)", "Being difficult. (Scold me in the IDE.)"],
-    mood: "neutral", label: "discipline", command: "",
+    phrases: ["I'm acting up!", "I'm being naughty today.", "Feeling difficult right now."],
+    mood: "neutral", label: "is acting up", command: "",
   },
   play: {
     phrases: ["Play a game with me! (/codotchi play)", "I'm bored — let's play! (/codotchi play)", "Game time? /codotchi play"],
-    mood: "happy", label: "a game", command: "/codotchi play",
+    mood: "happy", label: "wants a game", command: "/codotchi play",
   },
   pat: {
     phrases: ["I want a pat! (/codotchi pat)", "Pat me? Pretty please! (/codotchi pat)", "A little pat would be nice. (/codotchi pat)"],
-    mood: "happy", label: "a pat", command: "/codotchi pat",
+    mood: "happy", label: "wants a pat", command: "/codotchi pat",
   },
   craving_meal: {
     phrases: ["I'm craving a proper meal! (/codotchi feed)", "Feed me? A real meal, please. (/codotchi feed)", "Could really go for a meal. (/codotchi feed)"],
-    mood: "neutral", label: "a meal", command: "/codotchi feed",
+    mood: "neutral", label: "wants a meal", command: "/codotchi feed",
   },
   craving_snack: {
     phrases: ["I'm craving a snack! (/codotchi snack)", "Snack time? (/codotchi snack)", "Just a little snack... (/codotchi snack)"],
-    mood: "happy", label: "a snack", command: "/codotchi snack",
+    mood: "happy", label: "wants a snack", command: "/codotchi snack",
   },
 };
 

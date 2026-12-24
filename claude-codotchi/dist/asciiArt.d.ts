@@ -214,7 +214,7 @@ export interface AttentionCallText {
     phrases: string[];
     /** Mood key for the pet art next to the bubble. */
     mood: string;
-    /** Short "wants …" label for one-line displays (emoji / plain status line). */
+    /** Short phrase for one-line displays, read after the pet's name ("wants food", "has a gift"). */
     label: string;
     /** How to answer it from the terminal, or "" if it must be answered in the IDE. */
     command: string;

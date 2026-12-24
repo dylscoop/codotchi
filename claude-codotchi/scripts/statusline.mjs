@@ -55,11 +55,9 @@ function activeCallSpeech(aa, petState, now) {
   return aa.attentionCallSpeech(aa.attentionCallKey(call, petState.cravingFood), Math.floor(now / 60_000));
 }
 
-/** One-line "⚠ <name> wants <label> (<how>)" text for the plain status block. */
-function callLine(call, name, ideLabel) {
-  const how = ideLabel ? `answer in ${ideLabel.replace(/[[\]]/g, "")}`
-    : call.command || "answer in the IDE";
-  return `  ⚠ ${name} wants ${call.label} (${how})`;
+/** One-line "⚠ <name> <label> (<command>)" text for the plain status block. */
+function callLine(call, name) {
+  return `  ⚠ ${name} ${call.label}${call.command ? ` (${call.command})` : ""}`;
 }
 
 async function main() {
@@ -222,6 +220,28 @@ async function main() {
     return;
   }
 
+  if (process.argv.includes("--segment")) {
+    // One short segment for a status line of the user's own: the pet's emoji
+    // bouncing over a few columns, its name, an active call and the live rank.
+    // The width to bounce over comes from COLUMNS (default 12).
+    const pet = hasIDEPets ? idePets[0].state : state;
+    const call = activeCallSpeech(aa, pet, now);
+    const width = process.env.COLUMNS ? Number(process.env.COLUMNS) : 12;
+    const emoji = pickPetEmoji(pet, cfg.statuslineEmoji);
+    const prefix = `${pet.name} `;
+    // Pad to the far end of the bounce so what follows doesn't shift each second.
+    const bounce = renderMovingEmojiLine(emoji, currentFrameIndex(now), width + prefix.length, prefix);
+    const parts = [bounce.padEnd(prefix.length + Math.max(4, width - 4) + emoji.length)];
+    if (call) parts.push(`⚠ ${call.label}`);
+    if (rankData && activePetState.alive) parts.push(`🏆 #${rankData.rank}/${rankData.total}`);
+    file.state = ge.serialiseState(state);
+    file.savedAt = now;
+    file.terminalEnabled = cfg.terminalEnabled;
+    saveStateFile(file);
+    process.stdout.write(parts.join(" ") + "\n");
+    return;
+  }
+
   const outputs = [];
 
   if (cfg.statuslineMode === "emoji") {
@@ -231,7 +251,7 @@ async function main() {
     const columns = process.env.COLUMNS ? Number(process.env.COLUMNS) : undefined;
     const callSuffix = (petState) => {
       const call = activeCallSpeech(aa, petState, now);
-      return call ? `⚠ wants ${call.label} ` : "";
+      return call ? `⚠ ${call.label} ` : "";
     };
     if (!hasIDEPets) {
       const emoji = pickPetEmoji(state, cfg.statuslineEmoji);
@@ -250,7 +270,7 @@ async function main() {
     for (const { state: ideState, label } of idePets) {
       outputs.push(aa.stripAnsi(aa.buildStatusBlock({ ...ideState, levels: cfg.levelsEnabled !== false })));
       const call = activeCallSpeech(aa, ideState, now);
-      if (call) outputs.push(callLine(call, ideState.name, label));
+      if (call) outputs.push(callLine(call, ideState.name));
     }
   } else {
     // Only show the local Claude Code pet when no IDE pet is active — it is a
