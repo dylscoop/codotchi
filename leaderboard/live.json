@@ -76,10 +76,10 @@
     "petName": "Peach Car",
     "petRunId": "b68ca4c6f25d5c541f9eb73d12e36859b0333c31516adffe676bd4e6e703fd1f",
     "spawnedAt": 1798000861170,
-    "ageDays": 2,
+    "ageDays": 4,
     "stage": "baby",
     "petType": "codeling",
-    "updatedAt": 1798081488667,
+    "updatedAt": 1798083288838,
     "clientVersion": "2.45.2",
     "verified": true
   }
