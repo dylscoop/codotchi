@@ -1184,15 +1184,8 @@ function applyTickForPet(ide: "vscode" | "pycharm"): void {
       case "attention_call_pat":
       case "attention_call_craving_meal":
       case "attention_call_craving_snack":
-      {
-        const call = attentionCallSpeech(event.replace("attention_call_", ""));
-        if (call) {
-          queueNotification(terminalEnabled
-            ? buildSpeechBubble(next.stage, call.mood, call.message, next.name, next.spriteType, ideLabel)
-            : `${ideLabel} ${next.name}: ${call.message}`);
-        }
+        notifyAttentionCall(event, next, ideLabel);
         break;
-      }
       case "became_sick":
         queueNotification(buildToast(next.stage, `${ideLabel} ${next.name} has fallen sick.`));
         break;
@@ -1212,6 +1205,15 @@ function applyTick(): void {
 // ---------------------------------------------------------------------------
 // OpenCode-local pet tick
 // ---------------------------------------------------------------------------
+
+/** Announces an `attention_call_<key>` event as a notification. */
+function notifyAttentionCall(event: string, pet: PetState, ideLabel: string): void {
+  const call = attentionCallSpeech(event.replace("attention_call_", ""));
+  if (!call) { return; }
+  queueNotification(terminalEnabled
+    ? buildSpeechBubble(pet.stage, call.mood, call.message, pet.name, pet.spriteType, ideLabel)
+    : `${ideLabel} ${pet.name}: ${call.message}`);
+}
 
 function applyTickForLocal(): void {
   if (localPetState === null || !localPetState.alive) { return; }
@@ -1242,9 +1244,25 @@ function applyTickForLocal(): void {
       case "aged_overnight":
         queueNotification(`${ideLabel} ${localPetState.name} aged a day whilst you were gone`);
         break;
-      // All other events (hunger, happiness, energy, sickness, poop, gift,
-      // misbehaviour, etc.) are intentionally ignored for the OpenCode-local pet —
-      // its stats are pinned to healthy values and do not require user attention.
+      case "attention_call_hunger":
+      case "attention_call_unhappiness":
+      case "attention_call_sick":
+      case "attention_call_critical_health":
+      case "attention_call_low_energy":
+      case "attention_call_poop":
+      case "attention_call_gift":
+      case "attention_call_break":
+      case "attention_call_misbehaviour":
+      case "attention_call_play":
+      case "attention_call_pat":
+      case "attention_call_craving_meal":
+      case "attention_call_craving_snack":
+        // Same calls as an IDE pet (whims such as a pat, a game, a snack or a
+        // gift); stat-based ones rarely fire since its stats are pinned healthy.
+        notifyAttentionCall(event, localPetState, ideLabel);
+        break;
+      // Other stat events (hunger, sickness, poop, ...) are ignored for the
+      // OpenCode-local pet: its stats are pinned to healthy values.
     }
   }
 }

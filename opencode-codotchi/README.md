@@ -9,6 +9,7 @@ Raises your codotchi in the terminal alongside your coding session.
 - **Event hooks** — reacts to `file.edited` (coding reward), `session.idle` (idle), `server.connected` (greeting)
 - **`/codotchi` slash command** — 10 actions: `status`, `feed`, `snack`, `play`, `pat`, `sleep`, `wake`, `clean`, `medicine`, `new_game`
 - **ASCII art renderer** — sourced full-body cat, dog, kangaroo, sheep, snake and winged-dragon silhouettes; ANSI-coloured speech bubbles, status bars and toasts. Eggs, Classic and people keep their existing art. Species silhouettes/signatures are preserved across moods/stages; stage labels and status convey the pet's condition.
+- **Attention calls** — when your pet (OpenCode's own or a linked IDE pet) wants a pat, a game, a snack or meal, or has a gift for you, it says so in a speech bubble. Answer with the matching `/codotchi` action.
 - **Daily cost & token tracking** — the pet reports today's LLM spend and average
   tokens per message, and changes tone by cost: normal ($0–$30), warning
   ($30–$50) and shouting ($50+). Adjust with `warnthreshold` / `shoutthreshold`.

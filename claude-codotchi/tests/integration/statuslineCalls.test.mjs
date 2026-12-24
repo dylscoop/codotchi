@@ -98,11 +98,12 @@ describe("statusline.mjs — attention calls (integration)", () => {
     });
   });
 
-  it("plain mode: a call that can't be answered in the terminal points to the IDE", async () => {
+  it("plain mode: a gift is announced without asking for praise", async () => {
     await withPetCalling("gift", {}, async (tmpBase) => {
       runAction(tmpBase, "off");
       const output = runStatusline(tmpBase);
-      assert.match(output, /⚠ Caller wants praise \(gift\) \(answer in the IDE\)/);
+      assert.match(output, /⚠ Caller has a gift$/m);
+      assert.doesNotMatch(output, /praise|IDE/i);
     });
   });
 

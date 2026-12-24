@@ -66,9 +66,9 @@ test('above the prompt: art without the bubble when narrow, name alone when shor
 })
 
 test('an attention call shows above the bubble', async ($, on) => {
-  await start($, on, viewWith({ call: 'a pat', bubbleColor: 'yellow' }))
+  await start($, on, viewWith({ call: 'has a gift', bubbleColor: 'yellow' }))
   const ui = await $.ui.mount(above('desktop', 100, 20) as any)
-  expect(await ui.find({ type: 'Text', text: /wants a pat/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /⚠ has a gift/ })).toBeDefined()
   await ui.unmount()
 })
 
