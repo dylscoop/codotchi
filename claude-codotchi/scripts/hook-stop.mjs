@@ -2,16 +2,16 @@
  * hook-stop.mjs — Stop hook for claude-codotchi.
  *
  * Fires when the Claude Code session ends or the agent stops.
- * Advances pet state one final time and emits a contextual farewell as a
- * systemMessage (visible in the Claude Code session summary area).
+ * Advances pet state one final time and counts the message. Prints nothing
+ * into the transcript: the pet is drawn above the prompt by hooks/register.tsx.
  *
- * Output JSON: { continue: true, systemMessage: "<farewell>" }
+ * Output JSON: { continue: true }
  */
 
 import { fileURLToPath, pathToFileURL } from "url";
 import path from "path";
 import fs from "fs";
-import { loadStateFile, saveStateFile, loadConfig, accumulateDailyUsage, idleFlagsForFile } from "./state.mjs";
+import { loadStateFile, saveStateFile, idleFlagsForFile } from "./state.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "..", "dist");
@@ -24,12 +24,9 @@ async function main() {
   } catch {}
 
   const ge = await import(pathToFileURL(path.join(distDir, "gameEngine.js")).href);
-  const aa = await import(pathToFileURL(path.join(distDir, "asciiArt.js")).href);
 
-  const cfg = loadConfig();
   const now = Date.now();
   const sessionId = hookInput.session_id ?? process.env.CLAUDE_CODE_SESSION_ID;
-  const { costUsd: dailyCostUsd, tokens: dailyTokens, messageCount } = accumulateDailyUsage(sessionId);
   let file = loadStateFile();
   if (!file || !file.state) {
     process.stdout.write(JSON.stringify({ continue: true }) + "\n");
@@ -55,21 +52,12 @@ async function main() {
   // Increment message count.
   file.totalMessages = (file.totalMessages ?? 0) + 1;
 
-  const speech = aa.buildContextualSpeech
-    ? aa.buildContextualSpeech(state, 0, 0, 0, file.totalMessages, false, dailyCostUsd, dailyTokens, cfg.warnThresholdUsd ?? 30, cfg.shoutThresholdUsd ?? 50, 0, 0, messageCount, { costStyle: "hourlyRate" })
-    : { message: `See you later! ${state.name ?? "Codotchi"} waves goodbye.` };
-
-  const rawBubble = aa.buildSpeechBubble
-    ? aa.buildSpeechBubble(state.stage, state.mood, speech.message, state.name, state.spriteType)
-    : speech.message;
-  const farewell = aa.stripAnsi ? aa.stripAnsi(rawBubble) : rawBubble;
-
   file.state = ge.serialiseState(state);
   file.savedAt = now;
   saveStateFile(file);
 
   process.stdout.write(
-    JSON.stringify({ continue: true, systemMessage: farewell }) + "\n"
+    JSON.stringify({ continue: true }) + "\n"
   );
 }
 

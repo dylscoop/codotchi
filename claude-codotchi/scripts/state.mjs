@@ -411,7 +411,6 @@ const DEFAULT_CONFIG = {
   levelsEnabled: true,
   warnThresholdUsd: 30,
   shoutThresholdUsd: 50,
-  petSpeechIntervalMs: 300000,
   // "full" = multi-line ASCII pet (default); "emoji" = compact moving-emoji line.
   statuslineMode: "full",
   // null = auto-match the pet's spriteType/stage/mood; set via /codotchi emoji <emoji>.

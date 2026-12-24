@@ -85,7 +85,7 @@ activates the statusline script, registers the event hooks, and makes the
 | **Statusline pet** | Multiline ANSI ASCII art renders in the statusline and refreshes every second |
 | **Statusline emoji mode** | Optional compact one-line display — your pet's name and a single emoji matching it, shuffling across the statusline about once per second |
 | **Coding rewards** | Every file write / edit boosts your pet's happiness and discipline (throttled to once per 10 s) |
-| **Session hooks** | Pet greets you on session start and says farewell when the session stops |
+| **Session hooks** | Pet state updates on session start, after edits and when Claude stops; nothing is printed into the transcript |
 | **Slash command** | `/codotchi <action>` for all care actions |
 | **Daily cost tracking** | Pet speech bubble colour reflects today's Claude API spend, with hourly rate |
 | **Attention calls** | When the pet needs something (food, medicine, a pat, a game…) the statusline shows it with a ⚠ |

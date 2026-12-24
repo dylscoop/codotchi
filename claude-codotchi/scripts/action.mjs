@@ -3,7 +3,7 @@
  *
  * Usage: node action.mjs <action> [value|name]
  *
- * Actions: status feed snack pat play sleep wake clean medicine friend playfriend gift goodbye petcat items use accept decline on off rename warnthreshold shoutthreshold orangethreshold redthreshold levels speechinterval emoji
+ * Actions: status feed snack pat play sleep wake clean medicine friend playfriend gift goodbye petcat items use accept decline on off rename warnthreshold shoutthreshold orangethreshold redthreshold levels emoji
  *
  * Prints ANSI art + status block or plain confirmation text to stdout.
  * Claude Code surfaces this output as the slash command result.
@@ -298,29 +298,6 @@ async function main() {
         saveConfig(cfg);
         message = `Statusline emoji set to ${arg}.`;
         showArt = false;
-      }
-      break;
-    }
-
-    case "speechinterval": {
-      if (valueArg === "off" || valueArg === "0") {
-        cfg.petSpeechIntervalMs = 0;
-        saveConfig(cfg);
-        message = "Mid-session pet speech disabled.";
-        showArt = false;
-      } else {
-        const secs = parseFloat(valueArg);
-        if (isNaN(secs) || secs <= 0) {
-          const currentSecs = cfg.petSpeechIntervalMs > 0 ? cfg.petSpeechIntervalMs / 1000 : 0;
-          const currentLabel = currentSecs > 0 ? `${currentSecs}s` : "off";
-          message = `Usage: /codotchi speechinterval <seconds|off>  (current: ${currentLabel})`;
-          showArt = false;
-        } else {
-          cfg.petSpeechIntervalMs = secs * 1000;
-          saveConfig(cfg);
-          message = `Pet will speak every ${secs}s during active coding.`;
-          showArt = false;
-        }
       }
       break;
     }

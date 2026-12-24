@@ -68,7 +68,7 @@ If you have a previous version installed, use:
 | **Pet above the prompt** | ASCII art and speech bubble in a row above the message box (terminal and desktop Code tab), refreshes every 3 seconds |
 | **Statusline pet** | Multiline ANSI ASCII art renders in the statusline (when you have no status line of your own), refreshes every second |
 | **Coding rewards** | Every file write/edit boosts your pet's happiness and discipline |
-| **Session hooks** | Pet greets you on session start and says farewell when the session stops |
+| **Session hooks** | Pet state updates on session start, after edits and when Claude stops; nothing is printed into the transcript |
 | **`/codotchi` slash command** | Control your pet directly from Claude Code |
 | **Daily cost tracking** | Pet speech bubble colour reflects today's Claude API spend |
 

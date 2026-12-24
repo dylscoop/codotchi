@@ -3,7 +3,7 @@ description: Interact with your codotchi virtual pet
 ---
 Run the codotchi action specified by $ARGUMENTS and display the result.
 
-Valid actions: `status` `feed` `snack` `pat` `play` `sleep` `wake` `clean` `medicine` `friend` `playfriend` `gift [item]` `goodbye` `petcat` `items` `use <item>` `shop` `buy <item>` `accept` `decline` `on` `off` `emoji <emoji|auto|off>` `rename <name>` `warnthreshold <amount>` `shoutthreshold <amount>` `orangethreshold <amount>` `redthreshold <amount>` `levels` `speechinterval <seconds|off>` `help`
+Valid actions: `status` `feed` `snack` `pat` `play` `sleep` `wake` `clean` `medicine` `friend` `playfriend` `gift [item]` `goodbye` `petcat` `items` `use <item>` `shop` `buy <item>` `accept` `decline` `on` `off` `emoji <emoji|auto|off>` `rename <name>` `warnthreshold <amount>` `shoutthreshold <amount>` `orangethreshold <amount>` `redthreshold <amount>` `levels` `help`
 
 If $ARGUMENTS is blank, run `!node "${CLAUDE_PLUGIN_ROOT}/scripts/action.mjs"` to get the pet's current art and stats, wrap that output verbatim in a fenced code block (\`\`\`), then output the following action list below it:
 
@@ -31,7 +31,6 @@ Actions:
 - /codotchi levels               — Show current 🟢/🟠/🔴 usage thresholds
 - /codotchi orangethreshold <n>  — Set 🟠 orange threshold in USD (default: $30)
 - /codotchi redthreshold <n>     — Set 🔴 red threshold in USD (default: $50)
-- /codotchi speechinterval <s>   — Pet speaks every <s> seconds during coding (or "off")
 - /codotchi warnthreshold <n>    — Alias for orangethreshold
 - /codotchi shoutthreshold <n>   — Alias for redthreshold
 - /codotchi help         — Show this action list
