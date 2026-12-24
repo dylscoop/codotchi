@@ -4,7 +4,7 @@
 
 | Files | What changed |
 |-------|--------------|
-| `claude-codotchi/hooks/register.tsx`, `hooks/hooks.json` (`modules`), `types/index.d.ts`, `.claude-plugin/plugin.json` (`types`) | Claude Code hooks module: the pet's ASCII art (and speech bubble when there is room) is drawn beside the prompt (`BesidePrompt`, floating above its right end) in the terminal's fullscreen layout and the desktop app's Code tab, and as a row above the prompt (`AbovePrompt`) in the terminal's classic layout. It refreshes every 3 s by running `statusline.mjs --json` with `$.process.hookEnv()`, so it reads the same data folder as the hooks and `/codotchi`. Hidden by `/codotchi off` and for a dead pet. |
+| `claude-codotchi/hooks/register.tsx`, `hooks/hooks.json` (`modules`), `types/index.d.ts`, `.claude-plugin/plugin.json` (`types`) | Claude Code hooks module: the pet's ASCII art, with its speech bubble to the right when there is room, is drawn as a row above the prompt (`AbovePrompt`) in the terminal (both layouts) and the desktop app's Code tab, so it never covers the transcript. It refreshes every 3 s by running `statusline.mjs --json` with `$.process.hookEnv()`, so it reads the same data folder as the hooks and `/codotchi`. Hidden by `/codotchi off` and for a dead pet. |
 | `claude-codotchi/scripts/statusline.mjs` | New `--json` mode: `{ enabled, pets: [{ name, stage, alive, label, color, art, message, bubble, bubbleColor, call }], rank }`, plain text, colours as names. Plain output unchanged. |
 | `packages/core/src/asciiArt.ts` (+ synced copies) | New `STAGE_COLOUR_NAMES` and `ansiColourName()`. |
 | `claude-codotchi/tests/integration/statuslineJson.test.mjs`, `tests/mod/register.test.tsx` | Tests for the JSON view and the mod's drawing (`claude plugin test .`). |

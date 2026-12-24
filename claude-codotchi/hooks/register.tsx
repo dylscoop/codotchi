@@ -1,13 +1,11 @@
 /**
- * register.tsx — draws the pet beside the prompt (hooks module).
+ * register.tsx — draws the pet in a row above the prompt (hooks module).
  *
  * Every few seconds it runs `scripts/statusline.mjs --json`, the same code the
- * status line uses, and keeps the result in an atom. It draws the result:
- *   - BesidePrompt: the art (and the speech bubble when there is room) floats
- *     above the right end of the prompt, in the terminal's fullscreen layout
- *     and in the desktop app's Code tab.
- *   - AbovePrompt: the same as a row above the prompt in the terminal's
- *     classic layout, where BesidePrompt is not raised.
+ * status line uses, and keeps the result in an atom. An AbovePrompt hook draws
+ * it as a row of its own above the prompt, on every surface (terminal in both
+ * layouts, desktop Code tab): the art with the speech bubble beside it. The row
+ * takes rows from the transcript instead of floating over it.
  */
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
@@ -72,39 +70,11 @@ export const register: Register = on => {
     return started
   })
 
-  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    const pet = petToDraw(await read($, view))
-    if (!pet) return next(e)
-    const layout = layoutFor(pet, e.props.floatColumns, e.props.floatRows)
-    if (layout === 'none') return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const art = trimArt(pet.art)
-    const name = (
-      <Text wrap="truncate-end">
-        <Text bold color={pet.color}>{pet.name}</Text>
-        {pet.call ? <Text color={pet.bubbleColor}> ⚠ wants {pet.call}</Text> : null}
-      </Text>
-    )
-    return (
-      <Box width={0}>
-        <Box position="absolute" anchor="above" right={0} flexDirection="row" gap={2} mono>
-          {layout === 'bubble' && (
-            <Box flexDirection="column" justifyContent="flex-end">
-              {pet.bubble.map(row => <Text color={pet.bubbleColor} wrap="truncate-end">{row}</Text>)}
-            </Box>
-          )}
-          <Box flexDirection="column">
-            {name}
-            {layout !== 'name' && art.map(row => <Text color={pet.color} wrap="truncate-end">{row}</Text>)}
-          </Box>
-        </Box>
-      </Box>
-    )
-  }).catch(($, e, next) => next(e))
-
+  // A row of its own directly above the prompt, on every surface: the art on the
+  // left, the speech bubble on its right. It takes rows from the transcript
+  // rather than drawing over it.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    // Only where BesidePrompt is not raised: the terminal's classic layout.
-    if (e.surface !== 'terminal' || e.viewport?.isFullscreen !== false || e.props.hasSurvey) return next(e)
+    if (e.props.hasSurvey) return next(e)
     const pet = petToDraw(await read($, view))
     if (!pet) return next(e)
     const art = trimArt(pet.art)
@@ -112,7 +82,7 @@ export const register: Register = on => {
     if (layout === 'none') return next(e)
     const { Box, Text } = $.ui.resolve(e)
     return (
-      <Box flexDirection="row" gap={2}>
+      <Box flexDirection="row" gap={2} mono>
         <Box flexDirection="column">
           <Text wrap="truncate-end">
             <Text bold color={pet.color}>{pet.name}</Text>
@@ -123,6 +93,7 @@ export const register: Register = on => {
         </Box>
         {layout === 'bubble' && (
           <Box flexDirection="column" justifyContent="flex-end">
+            {pet.call ? <Text bold color={pet.bubbleColor} wrap="truncate-end">⚠ wants {pet.call}</Text> : null}
             {pet.bubble.map(row => <Text color={pet.bubbleColor} wrap="truncate-end">{row}</Text>)}
           </Box>
         )}
